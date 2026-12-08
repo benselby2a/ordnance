@@ -201,7 +201,7 @@ function collapsible(panel, key, label, floating = false) {
     engine.invalidate();
   };
   b.addEventListener('click', () => set(!panel.classList.contains('collapsed')));
-  set(saved[key] === true);
+  set(saved[key] === undefined ? (key === 'card' && innerHeight < 460) : saved[key] === true);   // short landscape screens start with the card folded
 }
 collapsible(card, 'card', 'range card');
 collapsible($('controls'), 'controls', 'controls', true);

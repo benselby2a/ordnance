@@ -68,3 +68,7 @@ body[data-view="sight"] .collapse.float { display: none; }
 .app-card.collapsed { padding-bottom: 4px; }
 .app-card.collapsed .pw-title { margin: 0; padding-right: 46px; line-height: 36px; }
 .app-controls.collapsed > :not(.ctl-fire):not(.collapse) { display: none; }
+
+/* the weather fields: room for five digits and a decimal */
+.app-controls .wgrid { grid-template-columns: 1fr minmax(96px, 1.1fr); }
+.app-controls .wgrid input { min-width: 0; padding: 4px 4px; font-size: 14px; }
