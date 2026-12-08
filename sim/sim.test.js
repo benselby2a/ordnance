@@ -61,3 +61,10 @@ test('the shot lands on a rising ground sooner than on flat ground', () => {
   const rising = createSim({ range }).fire({ round, elevation: 0.02, traverse: 0, conditions, seed: 1, groundAtRender: (x, z) => Math.max(0, -z - 300) * 0.05 }).result.rangeFlat;
   assert.ok(rising < flat);
 });
+
+test('a shot that never lands throws before any event', () => {
+  const sim = createSim({ range }), seen = [];
+  for (const name of Object.values(EVENTS)) sim.bus.on(name, () => seen.push(name));
+  assert.throws(() => sim.fire({ round, elevation: 0.02, traverse: 0, conditions, seed: 1, groundAtRender: () => -1e9 }), /never reached the ground/);
+  assert.deepEqual(seen, []);
+});

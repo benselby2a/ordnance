@@ -13,10 +13,9 @@ export function arc(minutes) {
 }
 /** A signed height: feet and inches, or metres to 0.01. */
 export function height(m, metric) {
-  const sign = m < 0 ? '-' : '';
-  if (metric) return `${sign}${grp(Math.abs(m), 2)} m`;
+  if (metric) { const r = Math.round(Math.abs(m) * 100) / 100; return `${m < 0 && r > 0 ? '-' : ''}${grp(r, 2)} m`; }
   const totalIn = Math.round(Math.abs(m) / IN);
   const ft = Math.floor(totalIn / 12), inch = totalIn % 12;
-  return `${sign}${ft} ft ${inch} in`;
+  return `${m < 0 && totalIn > 0 ? '-' : ''}${ft} ft ${inch} in`;
 }
 export const angleDeg = (rad) => `${grp(rad * 180 / Math.PI, 1)}°`;

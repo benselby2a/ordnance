@@ -41,7 +41,7 @@ async function acquireLock(file = lockPath()) {
     let holder = NaN;
     try { holder = parseInt(fs.readFileSync(file, 'utf8'), 10); } catch { continue; }   // vanished: retry
     if (!(holder > 0) || !alive(holder)) {           // stale lock: holder is gone
-      try { fs.unlinkSync(file); } catch {}
+      try { if (parseInt(fs.readFileSync(file, 'utf8'), 10) === holder) fs.unlinkSync(file); } catch {}   // re-read: another waiter may have replaced it
       continue;
     }
     if (!told) { console.log(`waiting for .browser.lock (held by pid ${holder})`); told = true; }
@@ -63,8 +63,9 @@ async function launch() {
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 function serve(root = ROOT) {
   const server = http.createServer((req, res) => {
-    const p = path.join(root, decodeURIComponent(req.url.split('?')[0]));
-    if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
+    let p;
+    try { p = path.join(root, decodeURIComponent(req.url.split('?')[0])); } catch { res.writeHead(400); return res.end(); }
+    if (!p.startsWith(root + path.sep) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' });
     fs.createReadStream(p).pipe(res);
   });

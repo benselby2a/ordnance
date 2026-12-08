@@ -2,6 +2,7 @@
 // events (sim/events.js). Features (renderer, report card, sounds) listen to events and
 // never reach into the core. Task 1.L6.
 import { fly } from '../core/exterior.js';
+import { sin, cos, atan2 } from '../core/dmath.js';
 import { createBus, EVENTS } from './events.js';
 import { trunnionRender, toRender, ballisticGround } from './frames.js';
 
@@ -46,21 +47,22 @@ export function createSim({ range, bus = createBus() }) {
     /** Fire one shot. Computes the whole flight at once; the renderer plays it back by time. */
     fire(spec) {
       const { round, elevation, traverse, conditions, seed } = spec;
-      const ce = Math.cos(elevation);
-      const vel = [round.muzzleVelocity * ce * Math.cos(traverse), round.muzzleVelocity * Math.sin(elevation), round.muzzleVelocity * ce * Math.sin(traverse)];
+      const ce = cos(elevation);
+      const vel = [round.muzzleVelocity * ce * cos(traverse), round.muzzleVelocity * sin(elevation), round.muzzleVelocity * ce * sin(traverse)];
       const t0 = clock;
-      bus.emit(EVENTS.fired, { t: t0, seed, round: round.id });
-      bus.emit(EVENTS.shotExit, { t: t0, pos: { x: 0, y: 0, z: 0 }, vel: { x: vel[0], y: vel[1], z: vel[2] }, muzzleSpeed: round.muzzleVelocity });
       const flight = fly(round, { pos: [0, 0, 0], vel }, conditions, {
         baseHeight: origin.y,
         groundAt: spec.groundAtRender ? ballisticGround(spec.groundAtRender, origin) : undefined,
       });
+      if (!flight.impact) throw new Error('the shot never reached the ground (bad aim, or it started below the surface)');   // before any event
+      bus.emit(EVENTS.fired, { t: t0, seed, round: round.id });
+      bus.emit(EVENTS.shotExit, { t: t0, pos: { x: 0, y: 0, z: 0 }, vel: { x: vel[0], y: vel[1], z: vel[2] }, muzzleSpeed: round.muzzleVelocity });
       const hit = flight.impact;
       let apex = 0;
       for (let i = 1; i < flight.r.length; i += 3) apex = Math.max(apex, flight.r[i]);
-      const speed = Math.hypot(hit.vel[0], hit.vel[1], hit.vel[2]);
-      const angle = Math.atan2(Math.abs(hit.vel[1]), Math.hypot(hit.vel[0], hit.vel[2]));
-      const rangeFlat = Math.hypot(hit.pos[0], hit.pos[2]);
+      const speed = Math.sqrt(hit.vel[0] * hit.vel[0] + hit.vel[1] * hit.vel[1] + hit.vel[2] * hit.vel[2]);
+      const angle = atan2(Math.abs(hit.vel[1]), Math.sqrt(hit.vel[0] * hit.vel[0] + hit.vel[2] * hit.vel[2]));
+      const rangeFlat = Math.sqrt(hit.pos[0] * hit.pos[0] + hit.pos[2] * hit.pos[2]);
       clock = t0 + hit.t;
       bus.emit(EVENTS.impact, {
         t: clock, pos: { x: hit.pos[0], y: hit.pos[1], z: hit.pos[2] }, vel: { x: hit.vel[0], y: hit.vel[1], z: hit.vel[2] },

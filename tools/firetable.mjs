@@ -13,14 +13,15 @@ export function shoot(round, elevation, conditions = standardConditions(), opts 
   const v = round.muzzleVelocity, ce = Math.cos(elevation);
   const f = fly(round, { pos: [0, 0, 0], vel: [v * ce, v * Math.sin(elevation), 0] }, conditions, { baseHeight: range.trunnionHeight.v, ...opts });
   const h = f.impact;
+  if (!h) return { range: NaN, time: NaN, speed: NaN, apex: NaN };
   let apex = 0; for (let i = 1; i < f.r.length; i += 3) if (f.r[i] > apex) apex = f.r[i];
   return { range: Math.hypot(h.pos[0], h.pos[2]), time: h.t, speed: Math.hypot(...h.vel), apex };
 }
 
 /** Elevation (rad) that lands at `rangeM` metres, by bisection between 0 and 15 degrees. */
 export function solveElevation(round, rangeM, conditions, opts) {
-  let lo = 0, hi = 15 * Math.PI / 180;
-  if (shoot(round, hi, conditions, opts).range < rangeM) return NaN;
+  let lo = -5 * Math.PI / 180, hi = 15 * Math.PI / 180;   // the gun's limits
+  if (!(shoot(round, hi, conditions, opts).range >= rangeM) || shoot(round, lo, conditions, opts).range > rangeM) return NaN;
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2;
     if (shoot(round, mid, conditions, opts).range < rangeM) lo = mid; else hi = mid;
@@ -31,7 +32,9 @@ export function solveElevation(round, rangeM, conditions, opts) {
 /** @returns {{rangeM:number, elevMin:number, time:number, speed:number, apex:number}[]} */
 export function firetable(round, rangesM, conditions = standardConditions(), opts) {
   return rangesM.map((rangeM) => {
-    const e = solveElevation(round, rangeM, conditions, opts), s = shoot(round, e, conditions, opts);
+    const e = solveElevation(round, rangeM, conditions, opts);
+    if (Number.isNaN(e)) return { rangeM, elevMin: NaN, time: NaN, speed: NaN, apex: NaN };   // out of the gun's reach
+    const s = shoot(round, e, conditions, opts);
     return { rangeM, elevMin: e / MIN, time: s.time, speed: s.speed, apex: s.apex };
   });
 }

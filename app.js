@@ -66,7 +66,9 @@ const controls = buildControls(document.getElementById('controls'), {
   onFire() {
     const a = controls.aim;
     held = []; numbers.clear();
-    const { trajectory } = sim.fire({ round: PLACEHOLDER_ROUND, elevation: toRad(a.elev), traverse: toRad(a.trav), conditions: standardConditions(), seed: shotSeed++, groundAtRender: terrain.groundAt });
+    let trajectory;
+    try { ({ trajectory } = sim.fire({ round: PLACEHOLDER_ROUND, elevation: toRad(a.elev), traverse: toRad(a.trav), conditions: standardConditions(), seed: shotSeed++, groundAtRender: terrain.groundAt })); } catch (err) { document.getElementById('msg').textContent = err.message; return; }
+    document.getElementById('msg').textContent = '';
     fx.launch(trajectory, camera.position);
     engine.kick();
   },

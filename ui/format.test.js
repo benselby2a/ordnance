@@ -13,3 +13,8 @@ test('period and metric forms', () => {
   assert.equal(height(-1.234, true), '-1.23 m');
   assert.equal(seconds(2.4), '2.40 s');
 });
+
+test('a tiny negative height never prints a minus zero', () => {
+  assert.equal(height(-0.001, true), '0.00 m');
+  assert.equal(height(-0.001, false), '0 ft 0 in');
+});

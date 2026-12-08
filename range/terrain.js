@@ -35,9 +35,9 @@ export function buildTerrain(scene, { seed = 1 } = {}) {
   for (let j = 0; j < H - 1; j++) {
     for (let i = 0; i < W - 1; i++) {
       const a = j * W + i, b = a + 1, c = a + W, d = c + 1;
-      // split along a-d, matching heightfield.meshHeight; both triangles face up
-      idx[n++] = a; idx[n++] = d; idx[n++] = b;
-      idx[n++] = a; idx[n++] = c; idx[n++] = d;
+      // split along a-d, matching heightfield.meshHeight; counter-clockwise seen from above, so both face up
+      idx[n++] = a; idx[n++] = b; idx[n++] = d;
+      idx[n++] = a; idx[n++] = d; idx[n++] = c;
     }
   }
   const geo = new THREE.BufferGeometry();

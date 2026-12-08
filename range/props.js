@@ -77,7 +77,7 @@ export function buildProps(scene, { range, groundAt }) {
   const box = new THREE.Mesh(geo(new THREE.BoxGeometry(0.9, 0.45, 0.4)), mat({ color: new THREE.Color(0.22, 0.26, 0.16), roughness: 0.7, metalness: 0.2 }));
   box.position.set(2.2, groundAt(2.2, tr.z + 1.5) + 0.225, tr.z + 1.5); box.rotation.y = 0.35; box.castShadow = box.receiveShadow = true; group.add(box);
   const mark = new THREE.Mesh(geo(new THREE.CircleGeometry(0.35, 24)), mat({ color: 0x2b2b2b, roughness: 1 }));
-  mark.rotation.x = -Math.PI / 2; mark.position.set(0, groundAt(0, 0) + 0.01, 0); mark.receiveShadow = true; group.add(mark);
+  mark.rotation.x = -Math.PI / 2; mark.position.set(0, groundAt(0, tr.z) + 0.01, tr.z); mark.receiveShadow = true; group.add(mark);
 
   scene.add(group);
   return { boards, group, dispose() { scene.remove(group); disposables.forEach((d) => d.dispose()); } };

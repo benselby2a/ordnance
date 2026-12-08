@@ -28,13 +28,13 @@ export function buildControls(root, { onAim, onFire }) {
   root.append(axisRow('elev', 'Elev', [-10, -1, 1, 10]), axisRow('trav', 'Trav', [-10, -1, 1, 10]), fire);
   show();
   addEventListener('keydown', (e) => {
-    if (e.target.closest?.('input, select, textarea')) return;
+    if (e.target.closest?.('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
     const big = e.shiftKey ? 10 : 1;
     if (e.key === 'w' || e.key === 'W') nudge('elev', big);
     else if (e.key === 's' || e.key === 'S') nudge('elev', -big);
     else if (e.key === 'd' || e.key === 'D') nudge('trav', big);
     else if (e.key === 'a' || e.key === 'A') nudge('trav', -big);
-    else if (e.key === ' ' || e.key === 'Enter') { if (e.target.tagName === 'BUTTON') return; onFire(); }
+    else if (e.key === ' ' || e.key === 'Enter') { if (e.target.tagName === 'BUTTON') return; if (!e.repeat) onFire(); }
     else return;
     e.preventDefault();
   });

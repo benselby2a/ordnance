@@ -31,9 +31,9 @@ export function makeHeight(seed = 1) {
   return (x, z) => {
     const d = -z;                                       // distance downrange
     const pad = smooth(30, 90, Math.hypot(x, z));       // flat pad around the firing point
-    const dunes = 0.35 * (n1(x / 80 + 11, z / 80 + 5) - 0.5) * 2 + 0.12 * (n2(x / 25 + 3, z / 25 + 9) - 0.5) * 2;
+    const dunes = 0.8 * (n1(x / 80 + 11, z / 80 + 5) - 0.5) * 2 + 0.12 * (n2(x / 25 + 3, z / 25 + 9) - 0.5) * 2;
     const ridgeMask = smooth(2300, 2900, d);
-    const ridge = ridgeMask * (8 + 26 * n3(x / 800 + 2, z / 800 + 7));   // long, low swells
+    const ridge = ridgeMask * (12 + 40 * n3(x / 800 + 2, z / 800 + 7));   // long, low swells
     const edge = (1 - smooth(330, 480, Math.abs(x))) * (1 - smooth(3000, 3300, d)) * (1 - smooth(150, 300, z));
     return edge * (pad * dunes + ridge);
   };
