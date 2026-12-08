@@ -26,6 +26,7 @@ import { conditionsFromForm, DEFAULT_FORM } from './ui/conditions.js';
 import { bindNumbers } from './ui/numbers.js';
 import { toRad, LIMITS } from './ui/aim.js';
 import { layout } from './ui/layout.js';
+import BUILD from './version.js';
 
 const $ = (id) => document.getElementById(id);
 const say = (t) => { $('msg').textContent = t || ''; };
@@ -181,7 +182,7 @@ function placeCard() {
   const l = layout(innerWidth, innerHeight);
   document.body.dataset.mode = l.mode;
   const r = l.panels.card;
-  card.style.left = r.x + 'px'; card.style.top = r.y + 'px'; card.style.width = Math.min(r.w, 230) + 'px';
+  card.style.left = r.x + 'px'; card.style.top = r.y + (innerWidth < 560 ? 16 : 0) + 'px';   // clear of the version label card.style.width = Math.min(r.w, 230) + 'px';
 }
 
 // ---- pointers: a drag on the handwheels turns them, on the breech lever works it, in the sight lays finely,
@@ -271,5 +272,6 @@ dome.position.copy(camera.position);
 placeCard();
 engine.resize(innerWidth, innerHeight);
 refresh();
+{ const v = document.getElementById('version'); if (v) v.textContent = `v${BUILD.version} · build ${BUILD.build} · ${BUILD.time.replace('T', ' ').replace(/:\d\dZ$/, ' UTC')}`; }
 { const ld = document.getElementById('loading'); if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 500); } }
 window.__ready = true;
