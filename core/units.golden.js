@@ -13,3 +13,10 @@ export const EXACT = [
   { unit: 'ton', factor: 2240 * 0.45359237 }, // long ton
   { unit: 'grain', factor: 64.79891e-6 },
 ];
+
+// 1 ton/in2 (long ton-force per square inch), checked in task 1.B1:
+//   2240 lbf / 1 in2, with 1 lbf = 4.4482216152605 N (0.45359237 kg x 9.80665 m/s2)
+//   = 2240 x 4.4482216152605 N / (0.0254 m)^2
+//   = 9964.01641818352 N / 0.00064516 m2 = 15.444256336697128 MPa
+// This rounds to 15.4443 MPa (4 dp), matching docs/conventions.md; relative gap 3e-6.
+export const TON_PER_IN2_PA = (2240 * 4.4482216152605) / (0.0254 * 0.0254); // 15.444256336697128e6
