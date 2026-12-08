@@ -1,0 +1,81 @@
+// Tier 2: browser checks. One Chromium launch, named checks run in order, pass/FAIL lines,
+// and a final no-page-errors check.   usage: node tools/check.cjs [--only <name>]
+const B = require('./browser.cjs');
+
+const SIZES = [[390, 844], [844, 390], [1440, 900]];
+
+// Each check: async (ctx) => true | string (failure detail). ctx = { browser, base, page }.
+const checks = [
+  ['kit-loads', async (c) => {
+    c.page = await B.openPage(c.browser, c.base, '/ui/kit.html');
+    await B.waitSettled(c.page);
+    return c.page.errors.length === 0 || c.page.errors.join('; ');
+  }],
+  ['layout', async (c) => {
+    const bad = [];
+    for (const [w, h] of SIZES) {
+      await c.page.setViewportSize({ width: w, height: h });
+      await c.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const r = await c.page.evaluate(() => {
+        const out = { overlap: [], small: [], wide: [], mode: document.body.dataset.mode };
+        const panels = [...document.querySelectorAll('.pw-panel')];
+        const rects = panels.map((p) => p.getBoundingClientRect());
+        for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+          const a = rects[i], b = rects[j];
+          if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.overlap.push(panels[i].id + '/' + panels[j].id);
+        }
+        // Tick-boxes are tapped through their label row, so the label is the target.
+        for (const el of document.querySelectorAll('button, select, a[href], label.pw-check')) {
+          const q = el.getBoundingClientRect();
+          if (q.width < 43.5 || q.height < 43.5) out.small.push(`${el.tagName} ${Math.round(q.width)}x${Math.round(q.height)}`);
+        }
+        if (document.documentElement.scrollWidth > innerWidth) out.wide.push('page');
+        for (const p of panels) {
+          const q = p.getBoundingClientRect();
+          if (p.scrollWidth > p.clientWidth + 1) out.wide.push(p.id + ' content');
+          if (q.left < 0 || q.right > innerWidth + 0.5 || q.bottom > innerHeight + 0.5) out.wide.push(p.id + ' outside viewport');
+        }
+        return out;
+      });
+      if (r.overlap.length) bad.push(`${w}x${h} overlap ${r.overlap}`);
+      if (r.small.length) bad.push(`${w}x${h} small taps ${r.small}`);
+      if (r.wide.length) bad.push(`${w}x${h} too wide ${r.wide}`);
+      const want = { 390: 'portrait-phone', 844: 'landscape-phone', 1440: 'desktop' }[w];
+      if (r.mode !== want) bad.push(`${w}x${h} mode ${r.mode}`);
+    }
+    return bad.length === 0 || bad.join('; ');
+  }],
+];
+
+(async () => {
+  const t0 = Date.now();
+  const i = process.argv.indexOf('--only');
+  const only = i > 0 ? process.argv[i + 1] : null;
+  if (only && !checks.some(([n]) => n === only)) { console.log(`FAIL  unknown check "${only}" (have: ${checks.map(([n]) => n).join(', ')})`); process.exit(1); }
+  let failed = 0;
+  const { browser, close } = await B.launch();
+  const srv = await B.serve();
+  const ctx = { browser, base: srv.base, page: null };
+  try {
+    for (const [name, fn] of checks) {
+      if (only && name !== only) continue;
+      const t = Date.now();
+      let res;
+      try {
+        // 'layout' needs the page from 'kit-loads'; open it if run alone.
+        if (name === 'layout' && !ctx.page) ctx.page = await B.openPage(browser, srv.base, '/ui/kit.html');
+        res = await fn(ctx);
+      } catch (e) { res = 'threw: ' + e.message; }
+      const ok = res === true;
+      if (!ok) failed++;
+      console.log(`${ok ? 'pass' : 'FAIL'}  ${name}  (${((Date.now() - t) / 1000).toFixed(1)} s)${ok ? '' : '  ' + res}`);
+    }
+    if (ctx.page) {
+      const ok = ctx.page.errors.length === 0;
+      if (!ok) failed++;
+      console.log(`${ok ? 'pass' : 'FAIL'}  no-page-errors${ok ? '' : '  ' + ctx.page.errors.join('; ')}`);
+    }
+  } finally { await srv.close(); await close(); }
+  console.log(`${failed ? 'FAILED ' + failed : 'all passed'} in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

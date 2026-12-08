@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ordnance: paperwork kit</title>
+<link rel="stylesheet" href="paperwork.css">
+</head>
+<body class="paperwork">
+<section class="pw-panel" id="card" aria-label="Range card">
+  <div class="pw-head"><h1 class="pw-title">Range card</h1><span class="pw-stamp">Secret</span></div>
+  <p class="pw-sub">Ord. QF 6-pdr &middot; Mk II &middot; Proving ground</p>
+  <h2 class="pw-h">Shot record</h2>
+  <table class="pw-form">
+    <tr><th>Range</th><td>1,500 yd</td></tr>
+    <tr><th>Elevation</th><td>0&deg; 41&prime;</td></tr>
+    <tr><th>Time of flight</th><td>2.4 s</td></tr>
+    <tr><th>Remaining velocity</th><td>2,310 ft/s</td></tr>
+    <tr class="pw-total"><th>Drop at target</th><td>3 ft 2 in</td></tr>
+  </table>
+  <div class="pw-row"><button class="pw-btn" type="button">Fire</button><button class="pw-btn" type="button">Reset</button></div>
+</section>
+<section class="pw-panel" id="sheet" aria-label="Settings sheet">
+  <h1 class="pw-title">Settings</h1>
+  <p class="pw-sub">Form S-1 &middot; Gunner&rsquo;s particulars</p>
+  <h2 class="pw-h">Units</h2>
+  <label class="pw-check"><input type="checkbox" checked><span>Period units (yd, ft/s)</span></label>
+  <label class="pw-check"><input type="checkbox"><span>Metric</span></label>
+  <h2 class="pw-h">Range</h2>
+  <div class="pw-row"><select class="pw-field" aria-label="Target distance"><option>500 yd</option><option>1,000 yd</option><option>1,500 yd</option></select></div>
+  <h2 class="pw-h">Realism</h2>
+  <label class="pw-check"><input type="checkbox" checked><span>Wind and weather</span></label>
+  <p class="pw-note">Initialled: <span class="pw-stamp" style="font-size:14px">Approved</span></p>
+</section>
+<script type="module">
+import { layout } from './layout.js';
+function apply() {
+  const l = layout(innerWidth, innerHeight);
+  document.body.dataset.mode = l.mode;
+  for (const [id, r] of Object.entries(l.panels)) {
+    const s = document.getElementById(id).style;
+    s.left = r.x + 'px'; s.top = r.y + 'px'; s.width = r.w + 'px'; s.height = r.h + 'px';
+  }
+  window.__ready = true;
+}
+addEventListener('resize', apply);
+apply();
+</script>
+</body>
+</html>

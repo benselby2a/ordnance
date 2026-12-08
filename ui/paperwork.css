@@ -1,0 +1,89 @@
+/* 1940s War Office paperwork: manila cards, typewriter text, stencilled headings.
+   Pure CSS, system fonts only. The colour variables must match ui/palette.js
+   (ui/layout.test.js checks it). */
+:root {
+  --paper: #e9dcae;
+  --paper-dark: #d8c78c;
+  --paper-light: #f4ecce;
+  --ink: #1c1a14;
+  --ink-soft: #4a4128;
+  --stencil: #2f3b22;
+  --stamp: #8a1c12;
+  --rule: #7a6840;
+  --desk: #3a3a30;
+  --desk-text: #f1ead0;
+  --tap: 44px;
+  --type: "Courier New", Courier, "Liberation Mono", "DejaVu Sans Mono", monospace;
+  --stencil-font: Impact, "Arial Black", "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body.paperwork {
+  background: var(--desk) repeating-linear-gradient(45deg, rgba(255,255,255,.025) 0 2px, transparent 2px 6px);
+  color: var(--desk-text); font-family: var(--type); font-size: 15px; line-height: 1.35;
+  overflow: hidden;
+}
+.pw-panel {
+  position: absolute; overflow: auto; padding: 14px 16px 16px;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.18), transparent 12%),
+    repeating-linear-gradient(0deg, rgba(120,95,40,.05) 0 1px, transparent 1px 5px),
+    var(--paper);
+  color: var(--ink); border: 1px solid var(--rule);
+  box-shadow: 0 2px 0 var(--paper-dark), 0 6px 14px rgba(0,0,0,.45);
+}
+.pw-panel::before {            /* the folder tab */
+  content: ""; position: absolute; right: 18px; top: 0; width: 64px; height: 6px;
+  background: var(--paper-dark); border: 1px solid var(--rule); border-top: 0;
+}
+.pw-title, .pw-h {
+  font-family: var(--stencil-font); font-weight: 900; text-transform: uppercase;
+  letter-spacing: .22em; color: var(--stencil); margin: 0;
+}
+.pw-title { font-size: 22px; padding-bottom: 6px; border-bottom: 3px double var(--rule); }
+.pw-h { font-size: 14px; margin: 14px 0 6px; padding-bottom: 3px; border-bottom: 1px solid var(--rule); }
+.pw-sub { margin: 4px 0 0; color: var(--ink-soft); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+
+/* The form: ruled rows, label left, typed entry right. */
+.pw-form { width: 100%; border-collapse: collapse; }
+.pw-form th, .pw-form td { text-align: left; padding: 6px 4px; border-bottom: 1px dotted var(--rule); font-weight: normal; vertical-align: baseline; }
+.pw-form th { color: var(--ink-soft); width: 55%; text-transform: uppercase; font-size: 13px; letter-spacing: .05em; }
+.pw-form td { text-align: right; font-variant-numeric: tabular-nums; font-weight: bold; }
+.pw-form tr.pw-total td, .pw-form tr.pw-total th { border-bottom: 2px solid var(--ink); color: var(--ink); }
+
+.pw-btn, .pw-field {
+  min-height: var(--tap); min-width: var(--tap); padding: 8px 14px;
+  font: inherit; font-weight: bold; color: var(--ink); text-transform: uppercase; letter-spacing: .08em;
+  background: var(--paper-dark); border: 2px solid var(--ink); border-radius: 2px;
+  box-shadow: 0 2px 0 var(--ink); cursor: pointer; touch-action: manipulation;
+}
+.pw-btn:active { transform: translateY(2px); box-shadow: none; }
+.pw-btn:focus-visible, .pw-field:focus-visible { outline: 3px solid var(--stamp); outline-offset: 2px; }
+.pw-field { background: var(--paper-light); text-transform: none; letter-spacing: 0; box-shadow: none; }
+.pw-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.pw-row > .pw-btn { flex: 1 1 0; }
+
+/* Tick-box rows: the whole row is the tap target. */
+.pw-check { display: flex; align-items: center; gap: 12px; min-height: var(--tap); padding: 4px 0; border-bottom: 1px dotted var(--rule); cursor: pointer; text-transform: uppercase; font-size: 13px; letter-spacing: .05em; }
+.pw-check input { appearance: none; margin: 0; flex: none; width: 28px; height: 28px; background: var(--paper-light); border: 2px solid var(--ink); display: grid; place-items: center; }
+.pw-check input:checked::after { content: "X"; font: bold 22px/1 var(--type); color: var(--ink); }
+.pw-check input:focus-visible { outline: 3px solid var(--stamp); outline-offset: 2px; }
+.pw-check span { flex: 1; }
+
+/* Rubber stamp: heavy border, slight tilt, uneven ink (mask-free: a speckled gradient overlay). */
+.pw-stamp {
+  display: inline-block; padding: 3px 12px; transform: rotate(-6deg);
+  font-family: var(--stencil-font); font-weight: 900; text-transform: uppercase; letter-spacing: .2em; font-size: 20px;
+  color: var(--stamp); border: 4px double var(--stamp); border-radius: 4px; opacity: .85;
+  background: radial-gradient(circle at 20% 30%, rgba(233,220,174,.5) 0 1px, transparent 2px) 0 0 / 7px 7px;
+  mix-blend-mode: multiply;
+}
+.pw-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding-bottom: 6px; border-bottom: 3px double var(--rule); }
+.pw-head .pw-title { border: 0; padding: 0; }
+.pw-head .pw-stamp { margin: 2px 6px 0 0; flex: none; }
+body[data-mode="landscape-phone"] .pw-panel { padding: 10px 12px 12px; }
+body[data-mode="landscape-phone"] .pw-title { font-size: 17px; letter-spacing: .14em; }
+body[data-mode="landscape-phone"] .pw-stamp { font-size: 12px; border-width: 3px; padding: 1px 6px; letter-spacing: .12em; }
+.pw-note { margin: 10px 0 0; font-size: 13px; color: var(--ink-soft); }
+body[data-mode="portrait-phone"] .pw-title { font-size: 19px; letter-spacing: .14em; }
+body[data-mode="portrait-phone"] .pw-stamp { font-size: 16px; }
