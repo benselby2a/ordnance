@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3a3a30">
+<title>Ordnance</title>
+<link rel="stylesheet" href="ui/paperwork.css">
+<link rel="stylesheet" href="ui/app.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.min.js",
+  "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body class="paperwork app">
+<canvas id="gl"></canvas>
+<section class="pw-panel app-card" id="card" aria-label="Range card">
+  <h1 class="pw-title">Ordnance</h1>
+  <p class="pw-sub">Proving ground</p>
+</section>
+<a class="app-link" href="./canyon/">Canyon Run demo</a>
+<div id="msg" class="app-msg" role="alert"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
