@@ -200,6 +200,10 @@ One line per value. Quote the source exactly; don't paraphrase.
 | 6-pdr MV 1942 | S12 | TM 30-410, anti-tank gun section, para b. '6-pounder', fig. 71 | The  6-pounder  anti-tank  gun  (fig.  71),  with  a  muzzle velocity  of  2,700  feet  per  second | 2026-12-08 |
 | 6-pdr calibre/carriage | S12 | same | A  57-mm  gun, the  6-pounder  is  normally  mounted  on  a  low  90-degree  split-trail  wheeled  carriage | 2026-12-08 |
 
+## Drag fit (lead, task 1.L5, provisional)
+
+Fitted one form factor to the S10 flight times (confidence E, not a firing table) for the placeholder AP round (2.85 kg, 57 mm, 853.4 m/s, generic ogive Cd table): form factor 1.252, RMS time-of-flight error 0.9%. Residuals at 400/800/1200/1600/2000/2400 m: -0.40, -1.20, -1.03, -0.83, -0.01, +1.32 %. The trend (negative then positive) means the muzzle velocity and the drag shape do not both match S10; one parameter cannot fix that, and the table cannot support more. Redo with the real range table. Tool: `tools/fit.mjs` (about 15 s). Fire table at 500/1000/1500/2000 yd: elevation 0°04′/0°20′/0°35′/0°50′, flight 0.56/1.16/1.80/2.50 s.
+
 ## Search notes (Lane A, 2026-12-08)
 
 - Network opened later: pages were fetched with curl (WebFetch still fails DNS). Fetched: Wikipedia wikitext (S7), canadiansoldiers.com (S9), wwiitanks.co.uk (S10).

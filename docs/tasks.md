@@ -70,8 +70,8 @@ Order: flight-critical data first, so the lead can start fitting drag.
 | 1.B3 | `data/load.js`: convert `{v,u}` to SI; fail on the four error cases | 1.B1 | M | done 2026-12-08 |
 | 1.B4 | `core/atmosphere.js`: ISA, humidity, wind profile (reference temperature from data) | 1.B1 | M | done 2026-12-08 |
 | 1.B5 | `tools/datasheet.mjs`: generate `docs/datasheet.md` from `data/*.js` | 1.B3 | S | done 2026-12-08 |
-| 1.B6 | `tools/firetable.mjs`: elevation for each range, time, remaining velocity | 1.L5 | M | todo |
-| 1.B7 | `tools/validate.mjs` and `tools/targets.js` | 1.B6, 1.A3 | M | todo |
+| 1.B6 | `tools/firetable.mjs`: elevation for each range, time, remaining velocity | 1.L5 | M | review |
+| 1.B7 | `tools/validate.mjs` and `tools/targets.js` | 1.B6, 1.A3 | M | review (runs in 0.7 s; rows without real data say "skipped") |
 
 - **Read:** `docs/conventions.md` (Units, Data, Tests), and `docs/physics.md` §1 for 1.B4.
 - **Files:** the task's own module and its test, plus `tools/` for 1.B5–1.B7. Each module has a `*.test.js` beside it; the golden values are already in `*.golden.js` from 1.0.
@@ -110,9 +110,9 @@ Order: flight-critical data first, so the lead can start fitting drag.
 | 1.L2 | Desert range terrain, flat beyond the edge, and `groundAt(x, z)` | 1.L1d | L | review |
 | 1.L3 | `core/dmath.js`: deterministic sin, cos, exp, log, pow, atan2 (fdlibm-style port) | 1.0 | M | done 2026-12-08 |
 | 1.L4 | `core/exterior.js`: point mass, RK4, golden tests | 1.B4, 1.L3 | M | done 2026-12-08 (2,000 yd flight about 6 ms warm in Node, goal was 5) |
-| 1.L5 | Drag from shape, and the form-factor fit to the range table | 1.L4, 1.A2, 1.A3 | M | todo |
+| 1.L5 | Drag from shape, and the form-factor fit to the range table | 1.L4, 1.A2, 1.A3 | M | review (provisional: fitted to S10 flight times, E; redo with the real table) |
 | 1.L6 | `sim/`: frames, events, the shot glue between core, data and the page | 1.L4, 1.B3 | M | done 2026-12-08 |
-| 1.L7 | **Data gate:** settle conflicts, choose values, write `data/required.js` | 1.A1–1.A7 | M | todo |
+| 1.L7 | **Data gate:** settle conflicts, choose values, write `data/required.js` | 1.A1–1.A7 | M | waiting on the owner: decision sheet in `docs/data-gate.md` |
 | 1.L8 | Phase end: tiers 2 and 3, `/code-review high` from `phase-1-start`, try-out note | all | M | todo |
 
 - **1.L1a–d done when:** `render/demo.html` shows a lit plane, shapes, sky, clouds, haze and shadows, refines when still, and stops drawing (`__canyonDebug().looping` is false); `canyon/` is unchanged and its own check still passes; `docs/engine.md` names the new modules. Each sub-task leaves the demo working.
