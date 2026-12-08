@@ -54,13 +54,14 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     let lastLabel = -99;
     for (const m of px.range) {   // range marks below the crosshair: lay the target on the mark for that range
       if (m.y > R) continue;
-      const long = m.y - lastLabel >= 14;                     // label only marks with room, so the text never overlaps
+      const long = m.y >= 26 && m.y - lastLabel >= 16;        // label only marks clear of the lead ticks and of each other, so no text overlaps
       g.beginPath(); g.moveTo(cx - (long ? 9 : 5), cy + m.y); g.lineTo(cx + (long ? 9 : 5), cy + m.y); g.stroke();
       if (long) { g.textAlign = 'left'; g.fillText(String(m.yd), cx + 13, cy + m.y); lastLabel = m.y; }
     }
-    for (const m of px.lead) {   // lead marks along the horizontal line, both sides
+    let lastX = -99;
+    for (const m of px.lead) {   // lead marks along the horizontal line, both sides; a label only where it has room
       for (const sgn of [-1, 1]) { const x = cx + sgn * m.x; if (Math.abs(sgn * m.x) > R) continue; g.beginPath(); g.moveTo(x, cy - 7); g.lineTo(x, cy + 7); g.stroke(); }
-      g.textAlign = 'center'; if (m.x < R) g.fillText(String(m.mph), cx + m.x, cy - 15);
+      if (m.x < R && m.x - lastX >= 30) { g.textAlign = 'center'; g.fillText(String(m.mph), cx + m.x, cy - 15); lastX = m.x; }
     }
   }
 
