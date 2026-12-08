@@ -30,9 +30,9 @@ try { renderer = createRenderer(canvas); } catch (e) {
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 30000);
-camera.position.set(0, 1.95, 5);
+camera.position.set(0, 2.1, 6.5);
 camera.rotation.order = 'YXZ';
-let yaw = 0, pitch = 0;                    // radians; yaw 0 looks down the range (-z)
+let yaw = 0, pitch = -0.2;                    // radians; yaw 0 looks down the range (-z)
 let userFov = null;                        // null until the user zooms; then degrees
 const FOV_MIN = 8, FOV_MAX = 60, PITCH_MAX = 1.2;
 const baseFov = (W, H) => (W / H < 1 ? 70 : 50);

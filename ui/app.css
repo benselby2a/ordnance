@@ -7,12 +7,6 @@ canvas#gl { display: block; position: fixed; inset: 0; touch-action: none; }
 .app-units .pw-btn { width: 100%; margin-top: 6px; font-size: 12px; }
 .app-card .pw-title { font-size: 18px; }
 .app-card .pw-sub { font-size: 12px; }
-.app-link {
-  position: fixed; right: 10px; top: 8px; padding: 6px 10px; min-height: 32px;
-  font: 12px var(--type); color: var(--desk-text); background: rgba(28,26,20,.6);
-  border: 1px solid var(--rule); text-decoration: none; letter-spacing: .04em;
-}
-.app-link:hover, .app-link:focus-visible { background: rgba(28,26,20,.85); outline: 2px solid var(--stamp); }
 .app-msg { position: fixed; left: 12px; bottom: 10px; color: var(--desk-text); font: 13px var(--type); pointer-events: none; }
 
 .app-controls { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 10px 12px 12px; width: min(420px, calc(100vw - 16px)); }

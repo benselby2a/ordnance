@@ -104,7 +104,7 @@ const checks = [
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(150);
       const r = await page.evaluate(() => {
-        const els = ['#card', '#controls', '.app-link'].map((q) => document.querySelector(q));
+        const els = ['#card', '#controls'].map((q) => document.querySelector(q));
         const rs = els.map((e) => e.getBoundingClientRect()), out = [];
         for (let i = 0; i < rs.length; i++) {
           const a = rs[i];
