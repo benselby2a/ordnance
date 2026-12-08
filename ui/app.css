@@ -1,13 +1,26 @@
 /* App shell: full-screen canvas with a small range-card strip and a corner link. */
 body.app { background: #1c1a17; }
 canvas#gl { display: block; position: fixed; inset: 0; touch-action: none; }
-.app-card { overflow: hidden; padding: 8px 14px 10px; pointer-events: none; }
+.app-card { overflow: hidden; padding: 8px 14px 10px; }
+.app-card .app-numbers { margin-top: 6px; font-size: 12px; }
+.app-card .app-numbers th, .app-card .app-numbers td { padding: 3px 2px; }
+.app-units .pw-btn { width: 100%; margin-top: 6px; font-size: 12px; }
 .app-card .pw-title { font-size: 18px; }
 .app-card .pw-sub { font-size: 12px; }
 .app-link {
-  position: fixed; right: 10px; bottom: 8px; padding: 6px 10px; min-height: 32px;
+  position: fixed; right: 10px; top: 8px; padding: 6px 10px; min-height: 32px;
   font: 12px var(--type); color: var(--desk-text); background: rgba(28,26,20,.6);
   border: 1px solid var(--rule); text-decoration: none; letter-spacing: .04em;
 }
 .app-link:hover, .app-link:focus-visible { background: rgba(28,26,20,.85); outline: 2px solid var(--stamp); }
 .app-msg { position: fixed; left: 12px; bottom: 10px; color: var(--desk-text); font: 13px var(--type); pointer-events: none; }
+
+.app-controls { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 10px 12px 12px; width: min(420px, calc(100vw - 16px)); }
+.app-controls::before { display: none; }
+.ctl-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.ctl-label { width: 42px; font: bold 12px var(--type); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }
+.ctl-out { flex: 1; text-align: center; font: bold 15px var(--type); font-variant-numeric: tabular-nums; min-width: 64px; }
+.ctl-step { padding: 4px 6px; flex: 0 0 auto; font-size: 12px; }
+.ctl-fire { width: 100%; margin-top: 4px; background: var(--stamp); color: var(--paper-light); letter-spacing: .3em; font-size: 16px; }
+body[data-mode="landscape-phone"] .app-controls { left: auto; right: 8px; transform: none; width: 330px; padding: 6px 8px 8px; }
+body[data-mode="landscape-phone"] .app-card .app-numbers { font-size: 11px; }

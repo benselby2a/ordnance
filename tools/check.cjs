@@ -69,6 +69,56 @@ const checks = [
     if (page.errors.length) bad.push(page.errors.join('; '));
     return bad.length === 0 || bad.join('; ');
   }],
+  // Firing: the controls change the aim, FIRE plays the shell back, the numbers card fills from the
+  // impact event, the same aim gives the same numbers, and the page stops drawing afterwards.
+  ['fire-shot', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 844, height: 390, timeout: 60000 });
+    const bad = [];
+    const card = () => page.evaluate(() => [...document.querySelectorAll('#numbers tr')].map((r) => r.textContent).join('|'));
+    if (!(await card()).includes('--')) bad.push('card should start empty');
+    await page.click('button[aria-label="Elev up 10 minutes"]');
+    const elev = await page.textContent('#controls .ctl-out');
+    if (!elev.startsWith('0')) bad.push('elevation readout ' + elev);
+    await page.evaluate(() => window.__ordFire(30, 0));
+    await page.waitForFunction(() => !document.querySelector('#numbers').textContent.includes('--'), null, { timeout: 30000 });
+    const first = await card();
+    await B.waitSettled(page, 60000);
+    let d = await page.evaluate(() => window.__ordDebug());
+    if (d.looping) bad.push('still looping after the shot');
+    await page.evaluate(() => window.__ordFire(30, 0));
+    await page.waitForTimeout(300);
+    await page.waitForFunction(() => !window.__ordDebug().animating, null, { timeout: 30000 });
+    if ((await card()) !== first) bad.push('same aim gave different numbers');
+    if (!/Range.*yd/.test(first)) bad.push('card: ' + first);
+    await page.click('#units');
+    if (!(await card()).includes('m/s')) bad.push('metric toggle did not change the card');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // The app's panels and link never overlap, and stay inside the viewport, at the three sizes.
+  ['app-layout', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { timeout: 60000 });
+    const bad = [];
+    for (const [w, h] of SIZES) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(150);
+      const r = await page.evaluate(() => {
+        const els = ['#card', '#controls', '.app-link'].map((q) => document.querySelector(q));
+        const rs = els.map((e) => e.getBoundingClientRect()), out = [];
+        for (let i = 0; i < rs.length; i++) {
+          const a = rs[i];
+          if (a.left < -0.5 || a.top < -0.5 || a.right > innerWidth + 0.5 || a.bottom > innerHeight + 0.5) out.push(els[i].id + els[i].className + ' outside');
+          for (let j = i + 1; j < rs.length; j++) { const b = rs[j]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(`${els[i].id || els[i].className}/${els[j].id || els[j].className}`); }
+        }
+        for (const b of document.querySelectorAll('#controls button, #units')) { const q = b.getBoundingClientRect(); if (q.width < 43.5 || q.height < 43.5) out.push('small ' + b.textContent); }
+        return out;
+      });
+      if (r.length) bad.push(`${w}x${h}: ${r.join(', ')}`);
+    }
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // The app shell (index.html): loads, settles, draws while dragging, settles again.
   ['app-loads', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { timeout: 60000 });

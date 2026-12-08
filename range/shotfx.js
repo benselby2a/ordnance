@@ -1,0 +1,106 @@
+// Shell and impact markers (task 1.C6): a tracer that plays a trajectory back by time, a faint path
+// line, a dust puff and a ground ring at the impact. Draw-only-when-needed: update() returns true
+// while anything is still moving, so the engine keeps drawing exactly that long.
+// Playback reads only a trajectory (render frame: t, pos) from the sim; it never touches sim state.
+import * as THREE from 'three';
+
+const PUFF_N = 36, PUFF_S = 3.2;   // particles, seconds of life
+
+/** @param {THREE.Scene} scene @param {(x:number,z:number)=>number} groundAt */
+export function createShotFx(scene, groundAt, { onLand } = {}) {
+  const group = new THREE.Group(); scene.add(group);
+  const own = [];
+  const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffa040, toneMapped: false }); own.push(tracerMat);
+  const tracer = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), tracerMat); own.push(tracer.geometry);
+  tracer.visible = false; group.add(tracer);
+
+  const pathMat = new THREE.LineBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.35, depthWrite: false }); own.push(pathMat);
+  let path = null;
+
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xb3261e, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }); own.push(ringMat);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 40), ringMat); own.push(ring.geometry);
+  ring.rotation.x = -Math.PI / 2; ring.visible = false; group.add(ring);
+
+  const puffGeo = new THREE.BufferGeometry(); own.push(puffGeo);
+  const puffPos = new Float32Array(PUFF_N * 3), puffVel = new Float32Array(PUFF_N * 3);
+  puffGeo.setAttribute('position', new THREE.BufferAttribute(puffPos, 3));
+  // a soft round sprite, computed here so no image file is needed
+  const N = 32, px = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const d = Math.hypot((x + 0.5) / N - 0.5, (y + 0.5) / N - 0.5) * 2, a = Math.max(0, 1 - d), i = 4 * (y * N + x);
+    px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = Math.round(255 * a * a * (3 - 2 * a));
+  }
+  const sprite = new THREE.DataTexture(px, N, N); sprite.needsUpdate = true; own.push(sprite);
+  const puffMat = new THREE.PointsMaterial({ map: sprite, color: 0xb89a70, size: 1, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false }); own.push(puffMat);
+  const puff = new THREE.Points(puffGeo, puffMat); puff.frustumCulled = false; puff.visible = false; group.add(puff);
+
+  let traj = null, clock = 0, puffAge = -1, puffBase = 1, flying = false;
+  const at = new THREE.Vector3();
+
+  function sampleAt(t) {   // linear interpolation along the stored samples
+    const T = traj.t, P = traj.pos; let lo = 0, hi = T.length - 1;
+    if (t >= T[hi]) return at.set(P[3 * hi], P[3 * hi + 1], P[3 * hi + 2]);
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (T[mid] <= t) lo = mid; else hi = mid; }
+    const f = (t - T[lo]) / (T[hi] - T[lo] || 1);
+    return at.set(P[3 * lo] + f * (P[3 * hi] - P[3 * lo]), P[3 * lo + 1] + f * (P[3 * hi + 1] - P[3 * lo + 1]), P[3 * lo + 2] + f * (P[3 * hi + 2] - P[3 * lo + 2]));
+  }
+
+  function clear() {
+    flying = false; traj = null; tracer.visible = false; ring.visible = false; puff.visible = false; puffAge = -1;
+    if (path) { group.remove(path); path.geometry.dispose(); path = null; }
+  }
+
+  function impactAt(p) {
+    const g = groundAt(p.x, p.z), d = Math.hypot(p.x - lastCam.x, p.z - lastCam.z);
+    puffBase = Math.max(0.6, 0.012 * d);                          // scales so it reads from far away
+    ring.position.set(p.x, g + 0.05, p.z); ring.scale.setScalar(Math.max(1.5, 0.014 * d)); ring.visible = true;
+    for (let i = 0; i < PUFF_N; i++) {
+      puffPos[3 * i] = p.x; puffPos[3 * i + 1] = g + 0.2; puffPos[3 * i + 2] = p.z;
+      const a = (i * 2.399963) % (Math.PI * 2), r = 0.3 + (i % 5) * 0.18;
+      puffVel[3 * i] = Math.cos(a) * r; puffVel[3 * i + 1] = 0.6 + (i % 7) * 0.25; puffVel[3 * i + 2] = Math.sin(a) * r;
+    }
+    puffGeo.attributes.position.needsUpdate = true; puffAge = 0; puff.visible = true;
+  }
+  const lastCam = new THREE.Vector3();
+
+  return {
+    group, get flying() { return flying; },
+    /** Start playback of a trajectory {t: Float64Array, pos: Float64Array (x,y,z per sample)}. */
+    launch(trajectory, cameraPos) {
+      clear(); traj = trajectory; clock = 0; flying = true; lastCam.copy(cameraPos || at.set(0, 0, 0));
+      const n = traj.t.length, line = new THREE.BufferGeometry();
+      line.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(traj.pos), 3));
+      path = new THREE.Line(line, pathMat); path.frustumCulled = false; group.add(path);
+      tracer.visible = true;
+    },
+    clear,
+    /** Advance by dtMs; true while anything still moves. */
+    update(dtMs, cameraPos) {
+      let moving = false;
+      if (cameraPos) lastCam.copy(cameraPos);
+      if (flying) {
+        clock += dtMs / 1000;
+        const end = traj.t[traj.t.length - 1];
+        const p = sampleAt(Math.min(clock, end));
+        tracer.position.copy(p);
+        const dist = Math.hypot(p.x - lastCam.x, p.y - lastCam.y, p.z - lastCam.z);
+        tracer.scale.setScalar(0.04 + 0.0035 * dist);
+        if (clock >= end) { flying = false; tracer.visible = false; impactAt(p); onLand?.(); } else moving = true;
+      }
+      if (puffAge >= 0) {
+        puffAge += dtMs / 1000;
+        const k = puffAge;
+        for (let i = 0; i < PUFF_N; i++) {
+          puffPos[3 * i] += puffVel[3 * i] * puffBase * dtMs / 1000 * 3;
+          puffPos[3 * i + 1] += puffVel[3 * i + 1] * puffBase * dtMs / 1000 * (3 - Math.min(2.5, k * 1.4));
+          puffPos[3 * i + 2] += puffVel[3 * i + 2] * puffBase * dtMs / 1000 * 3;
+        }
+        puffGeo.attributes.position.needsUpdate = true;
+        puffMat.size = puffBase * (1.5 + 2.5 * k); puffMat.opacity = Math.max(0, 0.85 * (1 - k / PUFF_S));
+        if (k >= PUFF_S) { puffAge = -1; puff.visible = false; } else moving = true;
+      }
+      return moving;
+    },
+    dispose() { clear(); scene.remove(group); own.forEach((o) => o.dispose()); },
+  };
+}

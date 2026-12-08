@@ -1,0 +1,35 @@
+// The numbers card (task 1.C6): fills a table from sim events. It reads events only and never the
+// sim, so what it shows is exactly what the sim announced. Period units, with a metric toggle.
+import { EVENTS } from '../sim/events.js';
+import { distance, speed, seconds, height, angleDeg, arc } from './format.js';
+import { toMinutes } from './aim.js';
+
+/** Pure: the rows for a shot, from the two events. */
+export function rows(impact, result, metric) {
+  if (!impact) return [['Range', '--'], ['Time of flight', '--'], ['Drop', '--'], ['Remaining velocity', '--'], ['Angle of fall', '--']];
+  // drop below the line of departure at the point of impact: range * tan(elevation) minus the height reached
+  const drop = result ? impact.rangeFlat * Math.tan(result.elevation) - impact.pos.y : null;
+  return [
+    ['Range', distance(impact.rangeFlat, metric)],
+    ['Time of flight', seconds(impact.timeOfFlight)],
+    ['Drop', drop === null ? '--' : height(drop, metric)],
+    ['Remaining velocity', speed(impact.speed, metric)],
+    ['Angle of fall', angleDeg(impact.angle)],
+    ...(result ? [['Fired at', arc(toMinutes(result.elevation))]] : []),
+  ];
+}
+
+/** Wire a table body element to a bus. Returns {setMetric, clear}. */
+export function bindNumbers(bus, tbody) {
+  let impact = null, result = null, metric = false;
+  const draw = () => {
+    tbody.replaceChildren(...rows(impact, result, metric).map(([k, v]) => {
+      const tr = document.createElement('tr'), th = document.createElement('th'), td = document.createElement('td');
+      th.textContent = k; td.textContent = v; tr.append(th, td); return tr;
+    }));
+  };
+  bus.on(EVENTS.impact, (e) => { impact = e; result = null; });
+  bus.on(EVENTS.shotResult, (e) => { result = e; draw(); });
+  draw();
+  return { setMetric(m) { metric = m; draw(); }, clear() { impact = result = null; draw(); } };
+}

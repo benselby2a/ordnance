@@ -10,6 +10,15 @@ import { num } from './render/params.js';
 import { buildTerrain } from './range/terrain.js';
 import { buildProps } from './range/props.js';
 import range from './data/range.js';
+import { buildGun } from './gun/placeholder.js';
+import { createShotFx } from './range/shotfx.js';
+import { createSim } from './sim/sim.js';
+import { createBus, EVENTS } from './sim/events.js';
+import { trunnionRender } from './sim/frames.js';
+import { PLACEHOLDER_ROUND, standardConditions } from './sim/defaults.js';
+import { buildControls } from './ui/controls.js';
+import { bindNumbers } from './ui/numbers.js';
+import { toRad } from './ui/aim.js';
 import { layout } from './ui/layout.js';
 
 const canvas = document.getElementById('gl');
@@ -21,7 +30,7 @@ try { renderer = createRenderer(canvas); } catch (e) {
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 30000);
-camera.position.set(0, 1.7, 4);
+camera.position.set(0, 1.95, 5);
 camera.rotation.order = 'YXZ';
 let yaw = 0, pitch = 0;                    // radians; yaw 0 looks down the range (-z)
 let userFov = null;                        // null until the user zooms; then degrees
@@ -38,22 +47,50 @@ const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, 
 const terrain = buildTerrain(scene);
 const props = buildProps(scene, { range, groundAt: terrain.groundAt });
 
+const gun = buildGun(scene, trunnionRender(range), terrain.groundAt);
+// The sim computes a shot at once; the card is told only when the shell lands on screen.
+const display = createBus();
+let held = [];
+const fx = createShotFx(scene, terrain.groundAt, { onLand() { for (const [n, e] of held) display.emit(n, e); held = []; engine.invalidate(); } });
+const sim = createSim({ range });
+for (const n of [EVENTS.impact, EVENTS.shotResult]) sim.bus.on(n, (e) => held.push([n, e]));
+const numbers = bindNumbers(display, document.getElementById('numbers'));
+let metric = false, shotSeed = 1;
+const unitsBtn = document.getElementById('units');
+unitsBtn.addEventListener('click', () => {
+  metric = !metric; numbers.setMetric(metric);
+  unitsBtn.textContent = metric ? 'Units: m, m/s' : 'Units: yd, ft/s'; unitsBtn.setAttribute('aria-pressed', String(metric));
+});
+const controls = buildControls(document.getElementById('controls'), {
+  onAim(a) { gun.setAim(toRad(a.elev), toRad(a.trav)); engine.invalidate(); },
+  onFire() {
+    const a = controls.aim;
+    held = []; numbers.clear();
+    const { trajectory } = sim.fire({ round: PLACEHOLDER_ROUND, elevation: toRad(a.elev), traverse: toRad(a.trav), conditions: standardConditions(), seed: shotSeed++, groundAtRender: terrain.groundAt });
+    fx.launch(trajectory, camera.position);
+    engine.kick();
+  },
+});
+
 const hooks = {
+  update(dtMs) { return fx.update(dtMs, camera.position); },
   focusPoint: new THREE.Vector3(0, 1, -40),
   layoutCamera(W, H) {
     camera.aspect = W / H;
     camera.fov = userFov ?? baseFov(W, H);
   },
 };
-const engine = createEngine({ renderer, scene, camera, lights, hooks });
+let engine;
+engine = createEngine({ renderer, scene, camera, lights, hooks });
 
 // HUD: place the range card with the shared layout maths; a small strip, top left.
 const card = document.getElementById('card');
 function placeCard() {
   const l = layout(innerWidth, innerHeight);
+  document.body.dataset.mode = l.mode;
   const r = l.panels.card;
   card.style.left = r.x + 'px'; card.style.top = r.y + 'px';
-  card.style.width = Math.min(r.w, 240) + 'px';
+  card.style.width = Math.min(r.w, 230) + 'px';
 }
 
 function setFov(f) {
@@ -104,6 +141,7 @@ addEventListener('keydown', (e) => {
 addEventListener('resize', () => { placeCard(); engine.resize(innerWidth, innerHeight); });
 
 window.__ordDebug = () => engine.debug();
+window.__ordFire = (elevMin = 0, travMin = 0) => { controls.set({ elev: elevMin, trav: travMin }); document.querySelector('.ctl-fire').click(); };
 window.__ordStep = (n) => { engine.step(n); };
 window.__ordView = (pos, tgt) => { camera.position.set(...pos); camera.lookAt(...tgt); dome.position.copy(camera.position); engine.invalidate(); };
 

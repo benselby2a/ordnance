@@ -90,13 +90,13 @@ Order: flight-critical data first, so the lead can start fitting drag.
 | 1.C2 | Browser tools: `tools/browser.cjs` (lock, one launch), `tools/check.cjs`, `tools/shots.cjs` | 1.0 | M | review |
 | 1.C3 | App shell: `index.html`, `app.js`, import map, query parameters, `window.__ready` | 1.L1d | M | review |
 | 1.C4 | Range props: boards at 250 yd steps to 2,000 yd, flags, firing point, sandbags, ammunition box | 1.C3, 1.L2 | M | review |
-| 1.C5 | Placeholder gun and aiming: drag to traverse and elevate; fire | 1.C3, 1.L4 | M | todo |
-| 1.C6 | Shell and impact markers; the numbers card (range, time, drop, remaining velocity) | 1.C5 | M | todo |
+| 1.C5 | Placeholder gun and aiming: elevation and traverse in minutes of arc (buttons and keys); fire. Placeholder round in `sim/defaults.js` (confidence E) | 1.C3, 1.L4 | M | review |
+| 1.C6 | Shell and impact markers; the numbers card (range, time, drop, remaining velocity) | 1.C5 | M | review |
 
 - **1.C1 done when:** layout checks at 390×844, 844×390 and 1440×900 show no overlapping panels, tap targets of at least 44 px and text contrast of at least 4.5:1. The layout maths is a Node-testable module; the browser tier only checks it is wired up.
 - **1.C2 done when:** one Chromium launch serves every check; two runs started together wait for each other through `.browser.lock`; `--only <name>` runs one check.
 - **1.C4 done when:** a Node test builds each board and checks its distance from the trunnion position in `data/range.js`.
-- **1.C6 done when:** the card reads from the sim's `impact` event only (no direct sim access) and shows period units with a metric toggle.
+- **1.C6 done when:** the card reads from sim events only (`impact` and `shotResult`, held back until the shell lands on screen; no direct sim access) and shows period units with a metric toggle.
 - **Files and Read:** per task; `docs/engine.md` for 1.C2–1.C5.
 
 ### Lead tasks (Sonnet, with the safeguards in `docs/strategy.md` §2)
