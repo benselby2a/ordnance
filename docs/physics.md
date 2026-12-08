@@ -63,7 +63,7 @@ The state is position **r** and velocity **v** in the ballistic frame. Air-relat
 - **Impact:** find where the path crosses the surface by linear interpolation between steps, then take one fractional RK4 step to that point.
 - Ricochet and target hits are detected by segment-against-shape tests on each step.
 
-**Test switches.** `fly(projectile, muzzleState, atmosphere, opts)` accepts `opts.spin = false`, `opts.cd = <constant>` (overrides the Cd table) and `opts.atmosphere = 'constant'` (fixed ρ and a, no wind profile). The analytic tests below use these, so each isolates one effect.
+**Test switches.** `fly(projectile, muzzleState, atmosphere, opts)` accepts `opts.spin = false`, `opts.cd = <constant>` (overrides the Cd table), `opts.atmosphere = 'constant'` (fixed ρ and a at the ground values, no wind), `opts.rho` (overrides density; 0 is a vacuum), `opts.gravity` (0 for the no-gravity test), `opts.baseHeight` (trunnion height above the ground, for air and wind) and `opts.groundAt(x, z)` (ground height; default flat). The analytic tests below use these, so each isolates one effect.
 
 **Golden tests:**
 
