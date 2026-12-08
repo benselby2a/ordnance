@@ -16,4 +16,8 @@ export default {
   S10: { title: 'wwiitanks.co.uk, Ordnance Q.F. 6pdr 7cwt MKIV-V gun data (site-calculated flight times and penetration)', type: 'tertiary', where: 'https://wwiitanks.co.uk/FORM-Gun_Data.php?I=376' },
   S11: { title: 'Wikipedia, Panzer III (wikitext), citing Caruthers 2013 pp.58-59', type: 'tertiary', where: 'https://en.wikipedia.org/w/index.php?title=Panzer_III&action=raw' },
   S12: { title: 'US War Department TM 30-410, Handbook on the British Army (30 Sep 1942)', type: 'secondary', where: 'https://archive.org/stream/TM30-410HandbookOnTheBritishArmy1942/TM30-410HandbookOnTheBritishArmy1942_djvu.txt' },
+  S13: { title: 'US War Department FM 23-75, 57-mm Gun, M1 (1944): crew drill, immediate action, sight reticles (US copy of the 6-pdr)', type: 'secondary', where: 'https://archive.org/stream/FM23-75_1944/FM23-75_1944_djvu.txt' },
+  S14: { title: 'Office, Chief of Ordnance, Catalog of Standard Ordnance Items, Vol. 2 (1944), 57 mm Antitank Gun M1 on Carriage M1A3 (pp. 157-158) and direct-sighting telescopes (pp. 286, 286A)', type: 'secondary', where: 'https://archive.org/stream/CatalogOfStandardOrdnanceItemsVolume2/Catalog%20of%20Standard%20Ordnance%20Items%2C%20Volume%202_djvu.txt' },
+  S15: { title: 'Office, Chief of Ordnance R&D Division, Antitank Artillery (Stahr, ed.), chapter on the 57-mm gun (British 6-pounder in US production)', type: 'secondary', where: 'https://archive.org/stream/AntitankArtileryDevelopment/Antitank%20artilery%20development_djvu.txt' },
+  S16: { title: 'US War Department, Antitank Weapons (July 1944), page 57 MM GUN M1 ON CARRIAGE M1A3', type: 'secondary', where: 'https://archive.org/stream/AntitankWeaponJune1944/Antitank%20Weapon%20June%201944_djvu.txt' },
 };
