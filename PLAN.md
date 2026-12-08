@@ -22,7 +22,7 @@ The project reuses the engine and graphics built for Canyon Run (the `Whatsoutth
 | Failures | Misfires and hangfires, loading errors, barrel wear and heat |
 | Realism levels | **Recruit:** range readout and predicted shell path. **Gunner:** period sight only; range judged by eye. **Expert:** no readouts; wind read from dust and smoke |
 | Conditions | Wind (gusts, changes with height), air temperature, pressure and altitude, cordite temperature, time of day |
-| Target setup | Ready-made trial layouts |
+| Target setup | Ready-made trial layouts; targets are placed by the layout, not by hand |
 | Saving | Settings and layouts kept on the device, a shot log you can download as CSV, replays of any shot from any camera, and shareable links that recreate a setup and shot exactly |
 | Learning | A guided first-run tutorial covering the drill and the physics |
 | Shot views | Through the sight, a slow-motion shell camera, an impact close-up with a cutaway, and a side view of the whole flight in the report |
@@ -34,6 +34,14 @@ The project reuses the engine and graphics built for Canyon Run (the `Whatsoutth
 | Offline | Installable to the home screen and playable without a connection (a PWA) |
 | First playable | The gun, the full drill and accurate flight at range boards. Damage comes next |
 | Next gun | Decided after the 6-pounder is finished |
+| Crew inside targets | Not modelled. Only mechanical parts are tracked (engine, fuel, ammunition, gun, radio, tracks and running gear) |
+| UI style | Period documents: manila card, typewriter text, stencilled labels, range cards and trial report forms in the style of 1940s War Office paperwork |
+| Handwheels | Circular drag on the wheel; one circle is one turn of the real wheel, capped at a realistic cranking speed |
+| Ammunition | Unlimited; the ready box refills itself |
+| Gun position | One fixed, prepared firing point facing down the range |
+| Firing feedback | Vibration (where the device supports it), camera shake scaled to distance from the muzzle, blast dust and smoke briefly hiding the target, hearing muffled briefly after each shot at the gun |
+| Tank versions | Matched to the date: 1942 gives Panzer III Ausf. G/H/J; 1944 gives Ausf. L/M with spaced armour and skirts |
+| Test devices | iPhone (Safari), iPad, desktop/laptop. WebKit's limits set the performance and memory budget |
 
 ---
 
@@ -163,14 +171,13 @@ Every source is seeded and replayable:
 **Behind the armour**
 - Spall and fragments leave in a cone. Their number and energy depend on how much energy the shot had left.
 - Each fragment is traced against the internal parts, which are boxes and cylinders, each with a toughness and an effect when hit:
-  - crew stations
   - engine
   - fuel
   - ammunition: fire, then possibly explosion
   - gun
   - radio
   - tracks and running gear
-- The target's state follows from what was hit: mobility kill, firepower kill, crew casualties, fire, or catastrophic loss.
+- The target's state follows from what was hit: mobility kill, firepower kill, fire, or catastrophic loss.
 
 **HE**
 - Burst at the fuze point.

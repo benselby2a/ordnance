@@ -101,7 +101,7 @@ Fill in one table for each version used (for 1942: Ausf. G, H, J, L).
 | Rear | | | | | | | todo |
 | Roof / belly | | | | | | | todo |
 
-**Internal layout:** positions of the crew stations, engine, fuel tanks, ammunition stowage, gun and radio, plus overall dimensions.
+**Internal layout:** positions of the engine, fuel tanks, ammunition stowage, gun and radio, plus overall dimensions.
 
 ## Materials (structures)
 
