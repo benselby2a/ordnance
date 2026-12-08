@@ -420,8 +420,46 @@ Each phase ends with a pushed, deployed build that passes the checks.
 
 ---
 
-## 12. Working practice
+## 12. Building safely with Sonnet
+
+Most of the work is planned so that Sonnet can do it safely, with Opus kept for the hard parts. Six things make that safe:
+
+1. **The repo carries its own context.** `CLAUDE.md` is loaded automatically at the start of every session. It points to:
+   - `docs/conventions.md`: units, coordinate frames, determinism, data format, module boundaries;
+   - `docs/physics.md`: equations, sources and golden tests;
+   - `docs/engine.md`: how the renderer works and the traps it has already hit;
+   - `docs/tasks.md`: what to do next.
+
+   No session has to rediscover any of this.
+2. **Small tasks with exact acceptance criteria.** `docs/tasks.md` splits each phase into tasks that fit one session. Each task lists the files to change and what "done" means. Later phases are broken down by Opus at the start of each phase.
+3. **Each task is tagged with a model:**
+   - **[Opus]:** the physics derivations, the engine's internals, and work across several systems.
+   - **[Sonnet]:** well-specified work that tests or screenshots check.
+   - **[Opus review]:** Sonnet builds it, Opus reviews it before it counts as done.
+
+   About two-thirds of the tasks are Sonnet.
+4. **Tests decide, not judgement.**
+   - **Golden tests:** analytic and published values for the physics.
+   - **`validate.mjs`:** the historical accuracy targets.
+   - **Headless browser checks:** features work, and the page always stops drawing.
+   - **Reference screenshots:** compared before and after each visual change.
+
+   A Sonnet session can't quietly get the physics wrong, because the checks fail.
+5. **Hard rules in `CLAUDE.md`:**
+   - never weaken a test or tolerance;
+   - no unsourced numbers;
+   - `core/` stays pure and deterministic;
+   - no asset files;
+   - stop and report after two failed fixes instead of guessing.
+6. **Phase gates.** Each phase ends with an Opus review task (`/code-review high`) that checks the phase against this plan and the conventions before the next phase starts.
+
+**When to switch models:** when a task is tagged [Opus], when a check fails twice, or when a change spreads beyond the files the task lists. Switch with `/model`.
+
+---
+
+## 13. Working practice
 
 - **Branches:** commit and push straight to `main` after each finished change, once the checks pass. Pages deploys from `main`.
 - **Checks:** physics tests in Node and `validate.mjs` run first, then the headless browser checks. A change that misses an accuracy target doesn't merge.
+- **Tasks:** take the next task from `docs/tasks.md`, one per session, and mark it done when its acceptance criteria pass.
 - **Sources:** a change to a data value includes its source in `data/sources.md`.
