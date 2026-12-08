@@ -29,6 +29,7 @@ This is the **evidence worksheet**: where researched values are gathered, each w
 | S7 | Wikipedia, Ordnance QF 6-pounder, wikitext (tertiary). Cites Foss, Jane's Pocket Book of Towed Artillery p.17; Bird & Livingston pp.60, 62 (penetration table); Hogg, Allied Artillery of WWII (1998); an RA pamphlet | Tertiary | https://en.wikipedia.org/w/index.php?title=Ordnance_QF_6-pounder&action=raw |
 | S8 | Wikipedia Talk:Ordnance QF 6-pounder, user post citing Hunnicutt (not reliable) | Tertiary | https://en.wikipedia.com/wiki/Talk:Ordnance_QF_6-pounder |
 | S11 | Wikipedia, Panzer III, wikitext (tertiary), citing Caruthers 2013 | Tertiary | https://en.wikipedia.org/w/index.php?title=Panzer_III&action=raw |
+| S12 | US War Department TM 30-410, Handbook on the British Army (30 Sep 1942) | Secondary (period US intelligence handbook) | https://archive.org/stream/TM30-410HandbookOnTheBritishArmy1942/TM30-410HandbookOnTheBritishArmy1942_djvu.txt (para b. 6-pounder, with fig. 71) |
 | S9 | canadiansoldiers.com, 6-pounder Anti-Tank Gun page (data from Illustrated Encyclopedia of 20th Century Weapons and Warfare, 1978, p.1117; Henry, Osprey, p.41) | Secondary | https://canadiansoldiers.com/weapons/ordnance/6pounder.htm |
 | S10 | wwiitanks.co.uk, Ordnance Q.F. 6pdr 7cwt MKIV-V gun data (flight times and penetration are the site's own calculation from calibre, mass and MV) | Tertiary / calculated | https://wwiitanks.co.uk/FORM-Gun_Data.php?I=376 |
 
@@ -196,6 +197,8 @@ One line per value. Quote the source exactly; don't paraphrase.
 | Tank gun pen | S7 | wikitext | AP in use as a tank gun, penetration was 81&nbsp;mm (for Mark 3 gun) and 83&nbsp;mm (Mark 5) at 500 yards and target at 30°. | 2026-12-08 |
 | Panzer III A-C | S11 | Armour section | The Panzer III Ausf. A through C had {{convert\|15\|mm\|in\|2\|abbr=on}} of [[rolled homogeneous armour]] on all sides with {{convert\|10\|mm\|in\|2\|abbr=on}} on the top and {{convert\|5\|mm\|in\|2\|abbr=on}} on the bottom. | 2026-12-08 |
 | Panzer III D-J,L | S11 | Armour section | upgraded to {{convert\|30\|mm\|in\|2\|abbr=on}} on the front, sides and rear in the Ausf. D, E, F, and G models, with the H model having a second {{convert\|30\|mm\|in\|2\|abbr=on}} layer of face-hardened steel applied to the front and rear hull. The Ausf. J model had a solid {{convert\|50\|mm\|in\|2\|abbr=on}} plate on the front and rear, while the Ausf. J¹, L, and M models had an additional layer of offset {{convert\|20\|mm\|in\|2\|abbr=on}} homogeneous steel plate on the front hull and turret | 2026-12-08 |
+| 6-pdr MV 1942 | S12 | TM 30-410, anti-tank gun section, para b. '6-pounder', fig. 71 | The  6-pounder  anti-tank  gun  (fig.  71),  with  a  muzzle velocity  of  2,700  feet  per  second | 2026-12-08 |
+| 6-pdr calibre/carriage | S12 | same | A  57-mm  gun, the  6-pounder  is  normally  mounted  on  a  low  90-degree  split-trail  wheeled  carriage | 2026-12-08 |
 
 ## Search notes (Lane A, 2026-12-08)
 
@@ -205,3 +208,12 @@ One line per value. Quote the source exactly; don't paraphrase.
 - 1.A5: only Wikipedia (S11) fetched. Panzer Tracts / Tank Museum not reachable or not found.
 - 1.A6 materials: not found. One web search (57 mm penetration of sandbags, brick, concrete) gave only titles; leads: US WWII 'Terminal Ballistic Data' (57-mm APC M86 perforation of concrete pillboxes; scribd copy), uxo.defence.gov.au Projectile6pr57mmRev02.pdf (host blocked: no HTTP response), FM 3-06.11 ch.7 (theblackvault.com). All unread, so no values.
 - 1.A7: remaining rows (recoil, carriage geometry, sights, graticule, barrel life, misfire drill): not found.
+
+## Second pass notes (Lane A, 2026-12-08)
+
+- New value: S12 (period US handbook) gives 6-pdr muzzle velocity 2,700 ft/s (822.96 m/s, derived), gun type not stated (probably the early AP shot). Compare S9 AP 2693 fps; S7 AP 853 m/s (L/43), 892 m/s (L/50). Adds to the muzzle velocity conflict; nothing chosen.
+- Real range table / firing table for the 6-pr: NOT FOUND ONLINE after: archive.org advancedsearch (about 20 queries: 6-pounder, 6 pdr, range table, handbook, Bird & Livingston, Hogg, Ordnance Board, Panzer Tracts), full text of TM 30-410, Tschappat Text-book of Ordnance and Gunnery, Hayes Elements of Ordnance, Wikipedia (article and talk), canadiansoldiers.com, wwiitanks.co.uk. Bird & Livingston and Hogg are not on archive.org (copyright). We should ask the user for a copy of the range table or a scan.
+- Hosts blocked from curl: wiki.warthunder.com, old-wiki.warthunder.com (HTTP 401 on one URL), uxo.defence.gov.au (no response), apps.dtic.mil, scribd.com, theblackvault.com, dn*.ca.archive.org (HTTP 403 on file downloads, so only stream/_djvu.txt pages work). tankmuseum.org answers (HTTP 200) but its search for 6-pounder returned only RSS/paging links; no data read.
+- Rifling (grooves, twist, direction, depth), chamber volume, charge mass, peak pressure, shot length/ogive for AP/APCBC: NOT FOUND. One extended web search returned only 1899 handbook material for other guns (unusable).
+- 1.A6 materials: NOT FOUND with exact quotes suitable for Poncelet/NDRC constants. Wikipedia concrete/brick/sand pages hold no ballistic constants; Tschappat (c.1917) has no Poncelet constants; FM 5-15 archive page was HTML only.
+- 1.A5: no further Panzer III data found (angles, side/rear/roof, BHN, dimensions).
