@@ -37,7 +37,7 @@ Size: **S** under 1 hour, **M** about half a day, **L** a day or more (split it 
 
 | ID | Task | Who | Depends | Size | Status |
 |---|---|---|---|---|---|
-| 1.0 | Kick-off: tag `phase-1-start`, write interfaces and failing tests, brief the lanes | Lead | — | M | todo |
+| 1.0 | Kick-off: tag `phase-1-start`, write interfaces and failing tests, brief the lanes | Lead | — | M | done 2026-12-08 |
 
 **1.0:** module stubs and JSDoc for `core/units.js`, `core/rng.js`, `core/dmath.js`, `core/atmosphere.js`, `core/exterior.js`, `data/load.js`; `sim/events.js` with every event and its payload; `data/range.js` (the firing-point origin and the range-board positions); the golden values in `*.golden.js` with their sources; each task's tests marked `todo`.
 
