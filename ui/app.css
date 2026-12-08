@@ -64,7 +64,7 @@ body[data-view="sight"] #version { display: none; }
 .collapse { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0; font-size: 22px; line-height: 1; z-index: 2; }
 .collapse.float { position: fixed; right: auto; z-index: 6; }
 body[data-view="sight"] .collapse.float { display: none; }
-.app-card.collapsed > :not(.pw-title):not(.collapse) { display: none; }
+.app-card.collapsed > :not(.pw-title):not(.collapse):not(.summary) { display: none; }
 .app-card.collapsed { padding-bottom: 4px; }
 .app-card.collapsed .pw-title { margin: 0; padding-right: 46px; line-height: 36px; }
 .app-controls.collapsed > :not(.ctl-fire):not(.collapse) { display: none; }
@@ -72,3 +72,8 @@ body[data-view="sight"] .collapse.float { display: none; }
 /* the weather fields: room for five digits and a decimal */
 .app-controls .wgrid { grid-template-columns: 1fr minmax(96px, 1.1fr); }
 .app-controls .wgrid input { min-width: 0; padding: 4px 4px; font-size: 14px; }
+
+/* the folded range card keeps the last shot's range and flight time */
+.app-card .summary { display: none; }
+.app-card.collapsed .summary { display: block; font: bold 11px "Courier New", monospace; padding: 0 50px 4px 0; min-height: 0; }
+.app-card.collapsed .summary:empty { display: none; }

@@ -204,6 +204,11 @@ function collapsible(panel, key, label, floating = false) {
   set(saved[key] === undefined ? (key === 'card' && innerHeight < 460) : saved[key] === true);   // short landscape screens start with the card folded
 }
 collapsible(card, 'card', 'range card');
+{   // the folded card still shows the last shot: range and flight time, from the numbers table
+  const sum = document.createElement('div'); sum.className = 'summary'; sum.setAttribute('aria-hidden', 'true'); card.append(sum);
+  const upd = () => { const v = [...document.querySelectorAll('#numbers tr')].slice(0, 2).map((r) => r.lastElementChild?.textContent.trim()); sum.textContent = v[0] && v[0] !== '--' ? v.join(' · ') : ''; };
+  new MutationObserver(upd).observe($('numbers'), { childList: true, subtree: true, characterData: true }); upd();
+}
 collapsible($('controls'), 'controls', 'controls', true);
 
 // ---- pointers: a drag on the handwheels turns them, on the breech lever works it, in the sight lays finely,
