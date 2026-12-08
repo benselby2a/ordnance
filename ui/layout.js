@@ -17,7 +17,7 @@ export function layout(w, h) {
   const mode = layoutMode(w, h);
   let card, sheet;
   if (mode === 'portrait-phone') {
-    const ch = (h - 3 * GAP) * 0.45;
+    const ch = (h - 3 * GAP) * 0.5;
     card = rect(GAP, GAP, w - 2 * GAP, ch);
     sheet = rect(GAP, 2 * GAP + ch, w - 2 * GAP, h - 3 * GAP - ch);
   } else if (mode === 'landscape-phone') {
@@ -27,7 +27,7 @@ export function layout(w, h) {
   } else {
     const cw = Math.min(560, (w - 3 * GAP) * 0.45);
     const sw = Math.min(520, w - 3 * GAP - cw);
-    const ph = Math.min(h - 2 * GAP, 760);
+    const ph = Math.min(h - 2 * GAP, 600);
     card = rect(GAP * 2, GAP * 2, cw, ph - GAP * 2);
     sheet = rect(GAP * 3 + cw, GAP * 2, sw, ph - GAP * 2);
   }
