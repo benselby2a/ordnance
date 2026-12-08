@@ -1,0 +1,343 @@
+# Ordnance: design and execution plan
+
+Ordnance is an artillery simulator. You serve the gun by hand and fire it at a proving ground. The physics is accurate and checked against historical data, and hits damage targets according to that physics. It starts with the British **Ordnance, QF 6-pounder 7 cwt** anti-tank gun. More guns from other eras come later.
+
+The project reuses the engine and graphics built for Canyon Run (the `Whatsoutthere/canyon` folder) and stays **fully procedural**: no model, texture or audio files.
+
+---
+
+## 1. Decisions
+
+| Area | Decision |
+|---|---|
+| Experience | Proving-ground sandbox: choose ammunition, conditions and targets, fire, then study the results |
+| Setting | Desert range: a wide plain with range boards and low ridges, reusing the canyon's terrain, sky, lighting, dust and renderer |
+| Era | Date selector. **1942:** Mk II barrel, AP and APC. **1944:** Mk IV barrel with muzzle brake, APCBC and APDS. The date also sets which ammunition and targets are available |
+| Breech | You open it by hand **every shot**. The real gun was semi-automatic (it opened itself on run-out after a shot); the tutorial and notes explain this |
+| Crew | You do every job. The camera moves to each station for each drill step |
+| Platform | Phones first, with desktop just as good. Swipes are the main controls; mouse and keyboard do the same things |
+| Units | Period units by default (yards, ft/s, inches, the period sight markings), with a metric switch for readouts |
+| Targets | Armour plates, Panzer III, trucks and halftracks, walls, sandbags and earth. Static at first, moving in a later phase |
+| Damage | Component level: penetration per hit, fragments traced inside the target, parts knocked out, damage shown on the model. Small debris uses simple physics; large parts stay attached |
+| Failures | Misfires and hangfires, loading errors, barrel wear and heat |
+| Realism levels | **Recruit:** range readout and predicted shell path. **Gunner:** period sight only; range judged by eye. **Expert:** no readouts; wind read from dust and smoke |
+| Conditions | Wind (gusts, changes with height), air temperature, pressure and altitude, cordite temperature, time of day |
+| Target setup | Ready-made trial layouts |
+| Saving | Settings and layouts kept on the device, a shot log you can download as CSV, replays of any shot from any camera, and shareable links that recreate a setup and shot exactly |
+| Learning | A guided first-run tutorial covering the drill and the physics |
+| Shot views | Through the sight, a slow-motion shell camera, an impact close-up with a cutaway, and a side view of the whole flight in the report |
+| Physics extras | Spin and drift, APDS sabot discard, ricochets that continue and can hit something else. Coriolis left out |
+| After each shot | A full report panel |
+| Goals | Optional challenges with best times kept; the sandbox stays free |
+| Sound | Synthesised in the browser and driven by the physics, with sound arriving later than the flash over distance |
+| Performance | Quality first, even if phones drop below 30 fps during action. A manual quality setting gives slow phones a fallback; it never switches on by itself |
+| Offline | Installable to the home screen and playable without a connection (a PWA) |
+| First playable | The gun, the full drill and accurate flight at range boards. Damage comes next |
+| Next gun | Decided after the 6-pounder is finished |
+
+---
+
+## 2. Principles
+
+1. **The physics is separate from the graphics.** The ballistics core in `/core` is plain JavaScript: no three.js, no DOM, and it runs in Node. The graphics only display what the core calculates.
+2. **The same inputs always give the same shot.** The core uses fixed steps and a seeded random number generator, so a seed and a setup replay bit for bit. Replays and shareable links depend on this.
+3. **"Accurate" is checked against history.** The firing table we calculate must match a period range table within set limits (section 9), and an automated check enforces them.
+4. **Guns, ammunition and targets are data files.** Adding a gun from another era should mean a new data file, not new code.
+5. **Every number has a source.** Each value is recorded in `data/sources.md` with where it came from and how much we trust it. Estimates are marked as estimates.
+6. **No asset files.** Geometry, materials, textures and sound are all generated in code.
+
+---
+
+## 3. What we reuse from Canyon Run
+
+| Reused from Canyon Run | New or changed |
+|---|---|
+| three.js r170 vendored with an import map, no build step | — |
+| Renderer: TAA, two shadow maps (wide sun map plus a sharp close-up map), still-frame refinement, drawing only when needed | Continuous drawing while a shell is in flight or anything is moving |
+| Procedural terrain, sky, haze, clouds and cloud shadows, the atmosphere pass | A flatter desert plain with range boards, ridges and a firing point |
+| Rock, sand and plant shaders | Steel, paint, brass, canvas and wood materials for the gun and targets |
+| World-fixed dust trails | Muzzle-blast dust, smoke, impact debris |
+| Headless test harness (`tools/check.cjs`) and `window.__…` test hooks | Physics tests in Node, firing-table check |
+| GitHub Pages deploy | Same, plus a service worker for offline play |
+
+---
+
+## 4. Architecture
+
+```
+/index.html, /app.js          page, UI shell, routing of views
+/vendor/three/                three.js r170 (from Canyon Run)
+/core/                        physics only: runs in Node, no three.js
+  units.js                    period and SI units, conversions
+  rng.js                      seeded random numbers (mulberry32, as in the canyon)
+  atmosphere.js               standard atmosphere, wind, humidity, speed of sound
+  interior.js                 inside the barrel: propellant burn, pressure, muzzle velocity
+  exterior.js                 flight through the air (modified point-mass model)
+  recoil.js                   recoil, run-out, carriage response
+  dispersion.js               round-to-round scatter
+  terminal/
+    armour.js                 penetration, angle effects, shatter gap, ricochet
+    behind.js                 spall and fragments traced inside the target
+    he.js                     HE burst and fragments (Gurney/Mott)
+    materials.js              earth, sand, sandbags, brick, concrete
+  sim.js                      world clock, events, ties the above together
+/data/
+  sources.md                  every value: source, confidence
+  guns/qf6pdr.js              geometry, barrels by mark, sights, recoil, drill steps
+  ammo/qf6pdr/*.js            AP, APC, APCBC, APCR, APDS, HE
+  targets/*.js                plates, Panzer III (by version), trucks, walls
+  layouts/*.js                ready-made trial layouts
+/render/                      engine pieces from Canyon Run
+/gun/                         parametric gun builder and its moving parts
+/targets/                     procedural target builders and damage display
+/drill/                       drill state machine, gestures, prompts
+/views/                       crew, sight, binoculars, shell camera, impact, report
+/audio/                       synthesised sound
+/tools/
+  check.cjs                   headless browser checks (as in the canyon)
+  firetable.mjs               writes a firing table CSV from the core
+  validate.mjs                compares against historical tables, fails on misses
+```
+
+---
+
+## 5. Physics model
+
+### 5.1 Atmosphere
+- ICAO standard atmosphere, with settings for temperature, pressure, altitude and humidity.
+- Wind has a speed and a direction, changes with height (power-law profile), and gusts from a seeded noise function.
+- Outputs air density and speed of sound wherever drag is calculated.
+
+### 5.2 Inside the barrel
+Uses the standard single-chamber model of a gun firing:
+- **Gas pressure:** the Noble-Abel equation of state, with a covolume term.
+- **Burn rate:** Vieille's law, r = a·pⁿ, with a form function for the shape of the cordite (tubular sticks).
+- **Pressure along the bore:** Lagrange / Pidduck-Kent correction between breech and shot base.
+- **Losses:** shot-start pressure, bore friction and engraving, heat lost to the barrel.
+
+Outputs the pressure–time curve, the pressure–travel curve, muzzle velocity and time in the barrel. We tune it to published muzzle velocities and peak pressures for each round and barrel.
+
+This model also gives:
+- **Charge temperature:** cold cordite gives a lower muzzle velocity.
+- **Barrel wear:** tracked in effective full charges (EFC). Muzzle velocity falls as wear grows.
+- **Barrel heat:** the barrel heats with each shot and cools over time. Heat changes muzzle velocity and scatter.
+
+### 5.3 Flight through the air
+A **modified point-mass** model (the STANAG 4355 approach), integrated with fixed-step RK4 at about 1 ms:
+- Drag from a Cd(Mach) curve for each projectile. The curve is first estimated from the projectile's shape (a McDrag-style method), then tuned to historical time-of-flight data.
+- Spin from the rifling, decaying over the flight.
+- Yaw of repose (the steady tilt of the shell's nose off its path) and the spin drift it causes.
+- Wind, gusts and wind changing with height.
+- **APDS:** the sabot separates shortly after the muzzle. The core then flies with its own drag and mass, and the sabot petals become separate projectiles.
+- **Ricochet:** when a shot glances off a plate or the ground, it continues on a new path with energy loss, deformation and tumbling, and can hit something else.
+
+### 5.4 Gun dynamics
+- **Recoil:** a recoil mass on a hydraulic buffer (force proportional to velocity squared through the throttling orifice) and a recuperator spring.
+- **Forces included:** momentum from the propellant gas, and the Mk IV's muzzle brake.
+- **Outputs:** the recoil length and curve, run-out, and the jump of the carriage.
+
+The recoil and run-out curves drive the animation.
+
+### 5.5 Scatter (dispersion)
+Every source is seeded and replayable:
+- muzzle velocity variation, round to round and between ammunition lots
+- barrel jump
+- sight alignment error
+- layer error, which grows with how quickly the gun was laid
+- barrel heat
+
+### 5.6 Damage (terminal ballistics)
+
+**Armour**
+- Each target has armour **panels**, each with thickness, angle, hardness (BHN), and whether it is homogeneous or face-hardened.
+- Penetration uses formulas fitted to trial data (de Marre and Thompson types), tuned to WW2 firing trials. It accounts for:
+  - the shot's velocity and angle on impact;
+  - the plate's effective thickness at that angle;
+  - the shot turning into the plate as it bites (normalisation), helped by a cap where the round has one;
+  - **shatter gap** against face-hardened plate;
+  - shot breaking up;
+  - ricochet when the angle is too steep.
+- **Layered plates** (the Panzer III's bolted-on plates) are solved one layer at a time.
+- Outputs: penetrated or not, the residual velocity and mass of the shot, and the armour the round could have beaten.
+
+**Behind the armour**
+- Spall and fragments leave in a cone. Their number and energy depend on how much energy the shot had left.
+- Each fragment is traced against the internal parts, which are boxes and cylinders, each with a toughness and an effect when hit:
+  - crew stations
+  - engine
+  - fuel
+  - ammunition: fire, then possibly explosion
+  - gun
+  - radio
+  - tracks and running gear
+- The target's state follows from what was hit: mobility kill, firepower kill, crew casualties, fire, or catastrophic loss.
+
+**HE**
+- Burst at the fuze point.
+- Fragment speed from the Gurney equation; fragment sizes from the Mott distribution.
+- Fragments are traced against everything nearby.
+- Blast effect falls with distance (scaled distance).
+
+**Soft targets and structures**
+- **Trucks and halftracks:** thin steel, fuel tanks, tyres and engine blocks.
+- **Earth, sand and sandbags:** how deep a shot goes into soil (Poncelet-type formula).
+- **Brick and concrete:** how deep a shot goes into concrete (Petry or NDRC formulas).
+- Results: a crater, a breach or loose debris. Damaged material is removed from the procedural shape.
+
+**Shown on the model**
+- Holes sized to the shot, gouges, dents, cracks, scorching, smoke and fire.
+- Small debris and fragments fly under simple physics.
+- Damage stays until the range is reset.
+
+**Honesty:** penetration and damage behind armour are statistical in the real world. The report shows the range of likely outcomes alongside the one this shot got.
+
+---
+
+## 6. The 6-pounder model (procedural)
+
+The gun is built from parameters in `data/guns/qf6pdr.js`, in the same no-asset-files style as the canyon:
+
+- **Lathe shapes:** barrel by mark (Mk II, Mk IV with brake), breech ring, recoil cylinders, wheel hubs.
+- **Extruded shapes:** shield plates (with bevels and the sight aperture), cradle, split trails, spades.
+- **Tubes:** handles, levers, handwheel spokes.
+
+**Moving parts:**
+- traverse
+- elevation
+- the recoiling mass
+- the breech block, its lever and the extractors
+- the firing mechanism
+- the trails and spades
+- the wheels
+
+**Materials:** painted steel with wear, chipping and dust; bare metal on wearing surfaces; brass cases; canvas covers.
+
+We check proportions against side-on photos and drawings before building materials.
+
+**Starting figures** (approximate, to confirm in Phase 0):
+- 57 mm calibre.
+- Mk II barrel about 43 calibres long; Mk IV about 50 calibres with a muzzle brake.
+- Elevation about −5° to +15°; traverse about 90°.
+- Weight in action about 1.1 t.
+- AP shot about 2.85 kg at roughly 820–850 m/s. APDS (1944) at about 1,200 m/s or more.
+
+---
+
+## 7. Drill and controls
+
+The drill is a **state machine read from the gun's data file**. Each step lists:
+- the gestures that trigger it;
+- what must be true first;
+- how long it takes;
+- how it can go wrong.
+
+Other guns add steps (charge choice, ramming, sponging, priming) without changes to the core.
+
+### 7.1 6-pounder drill
+
+| Step | Touch / mouse | Keys | Simulated |
+|---|---|---|---|
+| Open breech | Swipe the lever down and back | O | Lever travel; the block drops; extractors set; an empty case is thrown out if one is in the chamber |
+| Choose round | Tap a round in the ready box | 1–6 | Only rounds available on the chosen date |
+| Load | Drag the round to the chamber, then flick it forward | L | A round fully home closes the breech; a round pushed in short stops it closing |
+| Close breech | Swipe the lever up, if the breech didn't close by itself | C | — |
+| Traverse | Drag the traverse handwheel | ← → (Shift for fine) | Handwheel turns per degree from the data file |
+| Elevate | Drag the elevation handwheel | ↑ ↓ (Shift for fine) | Same |
+| Lay through the sight | In the sight view, drag for fine laying; use the graticule's range and lead marks | — | Graticule drawn from the data file |
+| Fire | Press and hold the firing lever | Space | Misfire or hangfire chance |
+| After the shot | Automatic | — | Recoil, run-out, the barrel heats; the empty case stays in until you open the breech |
+
+### 7.2 Failures
+- **Misfire:** wait the set time, recock and fire again. If it still fails, unload by hand and set the round aside.
+- **Hangfire:** the round fires late. Opening the breech too soon is a dangerous mistake, and the sim reports it.
+- **Loading error:** a round not fully home, or a round loaded roughly, can jam or be damaged.
+- **Wear and heat:** shown in the report, and they change muzzle velocity and scatter.
+
+### 7.3 Gestures and camera
+- A gesture that starts on a gun part takes control of the pointer. A drag anywhere else moves the camera.
+- The camera moves to the right position for each step (breech close-up, ready box, sight view). You can still drag to look around.
+
+---
+
+## 8. Views, report and sound
+
+- **Views:**
+  - crew view
+  - through the sight, with the period graticule
+  - observer with binoculars
+  - shell camera in slow motion, with the time scale shown
+  - impact close-up with a cutaway of the shot's path
+- **Report panel:**
+  - side view of the flight, with drop and peak height
+  - time of flight
+  - velocity at the muzzle and at impact
+  - pressure curves
+  - the armour the shot faced against what the round could penetrate
+  - the cutaway of the path through each layer
+  - parts knocked out
+  - the range of likely outcomes
+- **Sound** is synthesised and driven by the sim, and delayed by distance:
+  - muzzle blast;
+  - the supersonic crack of the shell;
+  - the strike on steel, earth or brick;
+  - the breech, brass and handwheels.
+
+---
+
+## 9. Accuracy targets (checked automatically)
+
+| Check | Target |
+|---|---|
+| Muzzle velocity for each round, standard conditions | ±1% of the published value |
+| Peak chamber pressure | ±3% of the published value |
+| Time of flight at 500 / 1,000 / 1,500 yd | ±2% of the range table |
+| Elevation needed at 1,000 yd | ±0.5 mil |
+| Correction for charge temperature | Right direction, within ±25% of the table's correction |
+| Penetration at 30°, 500 and 1,000 yd | Inside the spread of published trial results |
+| Repeatability | The same seed and inputs give bit-identical results |
+| Vacuum and textbook test cases | Match the analytic answers to 1e-6 |
+
+---
+
+## 10. Phases
+
+Each phase ends with a pushed, deployed build that passes the checks.
+
+| # | Phase | Deliverable | Done when |
+|---|---|---|---|
+| 0 | **Research and data pack** | `data/sources.md` filled in: the gun, barrels, sights, recoil, every round, range table data, penetration data, Panzer III armour layout by version | Every value the sim needs has a source, or is flagged as an estimate |
+| 1 | **Repo skeleton** | Canyon engine carried over; desert range with range boards; `check.cjs`; Pages deploy; installable PWA shell | The range renders, the checks pass, it installs |
+| 2 | **Flight physics** | `atmosphere.js`, `exterior.js`, `firetable.mjs`, `validate.mjs`, Node tests | Textbook cases pass; firing table within the targets |
+| 3 | **Inside the barrel and recoil** | `interior.js`, `recoil.js`; charge temperature, wear, heat | Muzzle velocity and pressure within the targets |
+| 4 | **Gun model** | Parametric 6-pounder (both marks), all moving parts, materials | Lines up with reference photos at three angles |
+| 5 | **Drill and controls** | State machine, gestures, keys, camera per step, failures, realism levels | Full load-and-fire loop on phone and desktop, checked headless |
+| 6 | **Firing effects and shot views** | Flash, blast dust, smoke, tracer, sight view, shell camera, side view in the report | **First playable version** |
+| 7a | **Armour damage** | Plates, penetration, ricochet, sabot discard, impact close-up, cutaway | Penetration within the targets |
+| 7b | **Panzer III** | Procedural hull and turret by version, armour panels, internal parts, fragments traced inside | Results match the expected outcomes per area and range |
+| 7c | **HE, soft targets, structures** | HE fragments, trucks and halftracks, walls, sandbags, craters | Results believable and documented |
+| 8 | **Sound** | Synthesised sound, delayed by distance | Sound timing matches the physics |
+| 9 | **Saving and sharing** | Shot log with CSV, replays, shareable links, saved layouts | A shared link replays the same shot exactly |
+| 10 | **Tutorial and challenges** | Guided tutorial, optional challenges with best times | Playable start to finish by a new user |
+| 11 | **Moving targets** | Tanks driving along set routes | Leading a moving target works with the period graticule |
+| 12 | **Polish** | Quality setting, accessibility, help | — |
+
+---
+
+## 11. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Primary sources (range tables, handbooks, trial reports) may only be in archives (The National Archives WO files, the Tank Museum, Royal Artillery collections) | Use published compilations first (e.g. Bird & Livingston, *WWII Ballistics: Armor and Gunnery*; Hogg); mark their confidence; replace with primary data when found |
+| Penetration figures disagree between nations and sources | Model the British acceptance standard; show the spread |
+| Drag curves are estimated from shape | Tune them to time-of-flight tables; record any remaining error in the report |
+| Phone performance with quality first | A manual quality setting; measure on real phones each phase |
+| Gestures fighting the camera | Gestures on gun parts take control first; tested on touch devices |
+| Synthesised sound may not convince | Physically based synthesis, tuned by ear against reference recordings (used only for listening, never shipped) |
+
+---
+
+## 12. Working practice
+
+- **Branches:** develop on a feature branch; merge to `main` and push after each finished change once the checks pass. Pages deploys from `main`.
+- **Checks:** physics tests in Node and `validate.mjs` run first, then the headless browser checks. A change that misses an accuracy target doesn't merge.
+- **Sources:** a change to a data value includes its source in `data/sources.md`.
