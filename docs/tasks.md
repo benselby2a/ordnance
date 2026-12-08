@@ -86,8 +86,8 @@ Order: flight-critical data first, so the lead can start fitting drag.
 
 | ID | Task | Depends | Size | Status |
 |---|---|---|---|---|
-| 1.C1 | Period-paperwork UI kit (CSS), with sample range card and settings sheet | 1.0 | M | todo |
-| 1.C2 | Browser tools: `tools/browser.cjs` (lock, one launch), `tools/check.cjs`, `tools/shots.cjs` | 1.0 | M | todo |
+| 1.C1 | Period-paperwork UI kit (CSS), with sample range card and settings sheet | 1.0 | M | review |
+| 1.C2 | Browser tools: `tools/browser.cjs` (lock, one launch), `tools/check.cjs`, `tools/shots.cjs` | 1.0 | M | review |
 | 1.C3 | App shell: `index.html`, `app.js`, import map, query parameters, `window.__ready` | 1.L1d | M | todo |
 | 1.C4 | Range props: boards at 250 yd steps to 2,000 yd, flags, firing point, sandbags, ammunition box | 1.C3, 1.L2 | M | todo |
 | 1.C5 | Placeholder gun and aiming: drag to traverse and elevate; fire | 1.C3, 1.L4 | M | todo |
