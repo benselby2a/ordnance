@@ -88,7 +88,7 @@ Order: flight-critical data first, so the lead can start fitting drag.
 |---|---|---|---|---|
 | 1.C1 | Period-paperwork UI kit (CSS), with sample range card and settings sheet | 1.0 | M | review |
 | 1.C2 | Browser tools: `tools/browser.cjs` (lock, one launch), `tools/check.cjs`, `tools/shots.cjs` | 1.0 | M | review |
-| 1.C3 | App shell: `index.html`, `app.js`, import map, query parameters, `window.__ready` | 1.L1d | M | todo |
+| 1.C3 | App shell: `index.html`, `app.js`, import map, query parameters, `window.__ready` | 1.L1d | M | review |
 | 1.C4 | Range props: boards at 250 yd steps to 2,000 yd, flags, firing point, sandbags, ammunition box | 1.C3, 1.L2 | M | todo |
 | 1.C5 | Placeholder gun and aiming: drag to traverse and elevate; fire | 1.C3, 1.L4 | M | todo |
 | 1.C6 | Shell and impact markers; the numbers card (range, time, drop, remaining velocity) | 1.C5 | M | todo |
@@ -107,7 +107,7 @@ Order: flight-critical data first, so the lead can start fitting drag.
 | 1.L1b | Extract the material patch (baked light, cloud shadows, shadow blend) | 1.L1a | M | done 2026-12-08 |
 | 1.L1c | Extract sky, clouds, the atmosphere pass and the lens pass | 1.L1b | M | done 2026-12-08 |
 | 1.L1d | Extract TAA, accumulation, shadows, the render loop; `render/demo.html` | 1.L1c | L | done 2026-12-08 |
-| 1.L2 | Desert range terrain, flat beyond the edge, and `groundAt(x, z)` | 1.L1d | L | todo |
+| 1.L2 | Desert range terrain, flat beyond the edge, and `groundAt(x, z)` | 1.L1d | L | review |
 | 1.L3 | `core/dmath.js`: deterministic sin, cos, exp, log, pow, atan2 (fdlibm-style port) | 1.0 | M | done 2026-12-08 |
 | 1.L4 | `core/exterior.js`: point mass, RK4, golden tests | 1.B4, 1.L3 | M | done 2026-12-08 (2,000 yd flight about 6 ms warm in Node, goal was 5) |
 | 1.L5 | Drag from shape, and the form-factor fit to the range table | 1.L4, 1.A2, 1.A3 | M | todo |
