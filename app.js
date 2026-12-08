@@ -8,6 +8,8 @@ import { addSun } from './render/lights.js';
 import { addSky, addClouds, sunDirection } from './render/sky.js';
 import { num } from './render/params.js';
 import { buildTerrain } from './range/terrain.js';
+import { buildProps } from './range/props.js';
+import range from './data/range.js';
 import { layout } from './ui/layout.js';
 
 const canvas = document.getElementById('gl');
@@ -34,6 +36,7 @@ addSky(scene, renderer, sunDir);
 const dome = addClouds(scene, sunDir, { cover: 0.52, offset: [4000, 9000] });
 const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400 });
 const terrain = buildTerrain(scene);
+const props = buildProps(scene, { range, groundAt: terrain.groundAt });
 
 const hooks = {
   focusPoint: new THREE.Vector3(0, 1, -40),
