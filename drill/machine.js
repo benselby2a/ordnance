@@ -4,7 +4,7 @@
 // call carries the time `t` (s), so Node tests walk the whole drill and replays are exact.
 //
 // State vocabulary used by `requires`: breechOpen, breechClosed, chamberEmpty, chamberHasLive,
-// chamberHasCase, roundSelected, roundHome, cocked.
+// chamberHasCase, roundSelected, roundHome, cocked, noPending (no hangfire still burning).
 import { stream } from '../core/rng.js';
 
 const CONDITIONS = {
@@ -16,11 +16,12 @@ const CONDITIONS = {
   roundSelected: (s) => s.selected !== null,
   roundHome: (s) => s.chamber !== null && s.chamber.home,
   cocked: (s) => s.cocked,
+  noPending: (s) => s.pending === null,
 };
 const WHY = {
   breechOpen: 'the breech is not open', breechClosed: 'the breech is not closed', chamberEmpty: 'the chamber is not empty',
   chamberHasLive: 'there is no live round in the chamber', chamberHasCase: 'there is no case in the chamber',
-  roundSelected: 'no round has been chosen', roundHome: 'the round is not home', cocked: 'the gun is not cocked',
+  roundSelected: 'no round has been chosen', roundHome: 'the round is not home', cocked: 'the gun is not cocked', noPending: 'a hangfire is still burning',
 };
 
 /**
@@ -62,7 +63,7 @@ export function createDrill(gun, { seed, rounds }) {
       const events = [];
       settle(t, events);
       const c = check(id);
-      if (!c.ok) return { ok: false, reason: c.reason, events, duration: 0 };
+      if (!c.ok) return { ok: false, reason: c.reason, events, duration: 0 };   // events: a hangfire that went off first
       const dur = c.step.duration;
       switch (id) {
         case 'chooseRound':
@@ -72,7 +73,10 @@ export function createDrill(gun, { seed, rounds }) {
         case 'openBreech': {
           if (s.pending) {   // opening on a hangfire: the round is still burning
             events.push({ type: 'danger', t, reason: 'breech opened on a hangfire' });
+          } else if (s.failedAt !== null && t - s.failedAt < gun.firing.safeWait && s.chamber && s.chamber.kind === 'live') {
+            events.push({ type: 'danger', t, reason: 'breech opened before the safe wait after a misfire' });
           }
+          s.failedAt = null;
           s.breech = 'open';
           if (s.chamber) { events.push({ type: s.chamber.kind === 'case' ? 'caseEjected' : 'roundUnloaded', t, round: s.chamber.round }); s.chamber = null; s.cocked = false; s.pending = null; }
           events.push({ type: 'breechOpened', t });

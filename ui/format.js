@@ -8,7 +8,7 @@ export const speed = (ms, metric) => (metric ? `${grp(ms, 0)} m/s` : `${grp(ms /
 export const seconds = (s) => `${grp(s, 2)} s`;
 /** Whole degrees and minutes of arc: 41 minutes is 0° 41′. */
 export function arc(minutes) {
-  const sign = minutes < 0 ? '-' : '', m = Math.abs(Math.round(minutes));
+  const m = Math.abs(Math.round(minutes)), sign = minutes < 0 && m > 0 ? '-' : '';
   return `${sign}${Math.floor(m / 60)}° ${String(m % 60).padStart(2, '0')}′`;
 }
 /** A signed height: feet and inches, or metres to 0.01. */

@@ -97,6 +97,7 @@ function refresh() {
   const st = drill.state;
   panel.setState(st); panel.setHint(hintFor(st));
   gun.setCartridge(st.chamber, st.breech === 'open');
+  cams.setRound(ROUNDS[st.selected] ?? ROUNDS.ap);
   engine.invalidate();
 }
 function handle(ev) {
@@ -123,7 +124,7 @@ function runStep(id, args = {}) {
   const now = performance.now() / 1000;
   if (now < busyUntil) { say('Wait: the gun is still moving.'); return false; }
   const res = drill.do(id, args, now);
-  if (!res.ok) { say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1) + '.'); return false; }
+  if (!res.ok) { for (const ev of res.events) handle(ev); say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1) + '.'); if (res.events.length) refresh(); return false; }
   say(''); if (id !== 'chooseRound') busyUntil = now + res.duration;   // choosing a round does not tie up the gun
   const st = drill.state;
   if (id === 'openBreech') moveBreech(1, res.duration);
@@ -194,7 +195,7 @@ function screenOf(obj) {
 canvas.addEventListener('pointerdown', (e) => {
   ptrs.set(e.pointerId, [e.clientX, e.clientY]);
   engine.moving = true; canvas.setPointerCapture(e.pointerId); engine.kick();
-  if (ptrs.size === 2) { pinch = spread(); gesture = null; return; }
+  if (ptrs.size === 2) { if (gesture?.type === 'lever') moveBreech(gesture.open ? 1 : 0, 0.2); pinch = spread(); gesture = null; return; }
   const hit = cams.view === 'sight' ? null : pick(e);
   if (hit === 'elev' || hit === 'trav') {
     const c = screenOf(hit === 'elev' ? gun.parts.elevHandwheel : gun.parts.travHandwheel);
@@ -223,7 +224,7 @@ const release = (e) => {
   ptrs.delete(e.pointerId);
   if (gesture?.type === 'lever') {
     const r = leverDrag(gesture.dy ?? 0, gesture.open);
-    if (r.release) runStep(r.release); else moveBreech(gesture.open ? 1 : 0, 0.2);
+    if (!r.release || !runStep(r.release)) moveBreech(gesture.open ? 1 : 0, 0.2);   // a refused step puts the lever back
   }
   if (ptrs.size === 1) pinch = 0;
   if (ptrs.size === 0) { gesture = null; engine.moving = false; engine.hold(250); }

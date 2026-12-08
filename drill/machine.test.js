@@ -84,3 +84,24 @@ test('the same seed gives the same failures', () => {
     return out.join(); };
   assert.equal(run(5), run(5)); assert.notEqual(run(5), run(6));
 });
+
+test('a hangfire cannot be recocked or fired again while it is burning, and a late round fires only once', () => {
+  const d = mk({ misfireProbability: 0, hangfireProbability: 1, hangfireDelay: 2 });
+  d.do('openBreech', {}, 0); d.do('chooseRound', { round: 'ap' }, 1); d.do('load', {}, 2); d.do('fire', {}, 3);
+  assert.match(d.do('recock', {}, 3.1).reason, /hangfire is still burning/);
+  assert.match(d.do('fire', {}, 3.2).reason, /hangfire is still burning|not cocked/);
+  d.tick(10); assert.equal(d.state.shots, 1);
+});
+
+test('a hangfire that goes off before a refused step is still reported', () => {
+  const d = mk({ misfireProbability: 0, hangfireProbability: 1, hangfireDelay: 2 });
+  d.do('openBreech', {}, 0); d.do('chooseRound', { round: 'ap' }, 1); d.do('load', {}, 2); d.do('fire', {}, 3);
+  const r = d.do('recock', {}, 10);
+  assert.equal(r.ok, false); assert.deepEqual(r.events.map((e) => e.type), ['fired']);
+});
+
+test('opening the breech before the safe wait after a misfire is reported as dangerous', () => {
+  const d = mk({ misfireProbability: 1, hangfireProbability: 0, safeWait: 60 });
+  d.do('openBreech', {}, 0); d.do('chooseRound', { round: 'ap' }, 1); d.do('load', {}, 2); d.do('fire', {}, 3);
+  assert.ok(d.do('openBreech', {}, 10).events.some((e) => e.type === 'danger'));
+});

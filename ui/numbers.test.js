@@ -14,3 +14,10 @@ test('drop is measured from the line of departure', () => {
   const r = rows(impact, { elevation: 0.01 }, true);
   assert.equal(r[2][1], `${(914.4 * Math.tan(0.01) + 0.9).toFixed(2)} m`);
 });
+
+test('drift is measured across the aim line, not along z', () => {
+  const tr = 40 * Math.PI / 180, R = 1000;
+  const at = (side) => ({ rangeFlat: R, timeOfFlight: 1, speed: 300, angle: 0.05, pos: { x: R * Math.cos(tr) + side * -Math.sin(tr), y: 0, z: R * Math.sin(tr) + side * Math.cos(tr) } });
+  assert.equal(rows(at(0), { elevation: 0, traverse: tr }, true)[5][1], 'R 0.00 m');
+  assert.equal(rows(at(100), { elevation: 0, traverse: tr }, true)[5][1], 'R 100.00 m');
+});

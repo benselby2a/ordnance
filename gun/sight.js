@@ -33,5 +33,3 @@ export function markPixels(grat, fovRad, heightPx) {
   };
 }
 
-/** The view's field of view for the sight: the telescope's true field, in radians. */
-export const sightFov = (gun) => gun.sight.fieldOfView;

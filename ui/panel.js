@@ -98,9 +98,7 @@ export function buildPanel(root, { rounds, onStep, onAim, onView, onWeather, onF
     setState(st) {
       open.textContent = st.breech === 'open' ? 'Close breech' : 'Open breech'; open.dataset.step = st.breech === 'open' ? 'closeBreech' : 'openBreech';
       chipBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.round === st.selected)));
-      for (const b of [open, load, unload, recock]) b.classList.toggle('busy', false);
     },
-    setBusy(on) { root.classList.toggle('busy', on); },
     setView(name) { for (const n in viewBtns) viewBtns[n].setAttribute('aria-pressed', String(n === name)); },
   };
 }

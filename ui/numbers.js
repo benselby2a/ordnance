@@ -6,8 +6,8 @@ import { toMinutes } from './aim.js';
 
 // Sideways miss from the aim line: the lateral position at impact less where the traverse alone would put it.
 function driftText(impact, result, metric) {
-  const d = impact.pos.z - impact.pos.x * Math.tan(result.traverse);
-  return `${d >= 0 ? 'R ' : 'L '}${height(Math.abs(d), metric)}`;
+  const d = impact.pos.z * Math.cos(result.traverse) - impact.pos.x * Math.sin(result.traverse);   // perpendicular to the aim line
+  return `${d >= -0.005 ? 'R ' : 'L '}${height(Math.abs(d), metric)}`;   // a miss under half a centimetre is not called left
 }
 
 /** Pure: the rows for a shot, from the two events. */

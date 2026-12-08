@@ -147,7 +147,7 @@ Order: flight-critical data first, so the lead can start fitting drag.
 | 2.L5 | Gun builder: the parts hierarchy and procedural geometry (barrel, breech ring and block, cradle, recoil cylinders, shield, trails, spades, wheels, handwheels, sight) with dimension tests against the data file | 2.L1 | XL | review (first full model, shown in the app; close-up detail and materials come in later passes) |
 | 2.L6 | Drill interaction: handwheel gestures, breech lever, round loading, firing lever, camera per step, keys | 2.L2, 2.L5 | L | review (buttons, keys, handwheel drag, lever drag, three views; browser check `drill-flow`) |
 | 2.L7 | Conditions panel, placeholder recoil animation, wiring into `app.js` (the minutes-of-arc buttons stay as a fine-adjust fallback) | 2.L3, 2.L6 | M | review |
-| 2.L8 | Phase end: tiers 2 and 3, `/code-review high` from `phase-2-start`, try-out note | all | M | todo |
+| 2.L8 | Phase end: tiers 2 and 3, `/code-review high` from `phase-2-start`, try-out note | all | M | done 2026-12-08 (note: `docs/tryouts/phase-2.md`) |
 
 - **2.L1 done when:** every field loads through `data/load.js`; a field with no source is `E` and says so; the datasheet regenerates.
 - **2.L2 done when:** a Node test walks the full drill (open, choose, load, close, lay, fire, open again) and one test for each failure path (round not home, breech closed on a short round, fire with the breech open, open on a hangfire).

@@ -166,7 +166,6 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   scene.add(root);
   const limits = gun.limits;
   const recoilNormal = gun.recoil.normalLength;
-  const tmp = new THREE.Vector3();
   const api = {
     group: root, parts, mark, barrelLength: Lbarrel, breechBack: BREECH_BACK,
     /** Elevation in rad above the line of fire, clamped to the limits; turns the handwheel by the data's ratio. */
@@ -198,6 +197,5 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
     dispose() { scene.remove(root); own.forEach((o) => o.dispose()); },
   };
   api.setElevation(0); api.setTraverse(0); api.setRecoil(0); api.setBreech(0);
-  void tmp;
   return api;
 }

@@ -18,7 +18,8 @@ export function lookAngles(from, to) {
  * @param {{camera:THREE.PerspectiveCamera, gun:object, gunData:object, round:object, trunnion:{x:number,y:number,z:number},
  *          engine:{invalidate:()=>void}}} cfg
  */
-export function createCameras({ camera, gun, gunData, round, trunnion, engine }) {
+export function createCameras({ camera, gun, gunData, round: round0, trunnion, engine }) {
+  let round = round0;
   const T = new THREE.Vector3(trunnion.x, trunnion.y, trunnion.z);
   const baseFov = (W, H) => (W / H < 1 ? 70 : 50);
   const presets = {
@@ -36,7 +37,7 @@ export function createCameras({ camera, gun, gunData, round, trunnion, engine })
     overlay = document.createElement('canvas'); overlay.id = 'reticle'; overlay.setAttribute('aria-hidden', 'true');
     Object.assign(overlay.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', display: 'none' });
     document.body.insertBefore(overlay, document.getElementById('card'));
-    grat = graticule(gunData, round);
+    if (!grat) grat = graticule(gunData, round);   // for the chosen round on a standard day, as a real sight is made
   }
   function drawReticle() {
     if (!overlay) return;
@@ -78,7 +79,7 @@ export function createCameras({ camera, gun, gunData, round, trunnion, engine })
       if (name === view && !tween) return; const was = view; view = name;
       if (was === 'sight' && overlay) overlay.style.display = 'none';
       if (name === 'sight') {
-        ensureOverlay(); overlay.style.display = 'block'; s.fov = sightFovDeg; userFov = null; api.followSight(); drawReticle();
+        tween = null; ensureOverlay(); overlay.style.display = 'block'; s.fov = sightFovDeg; userFov = null; api.followSight(); drawReticle();
         engine.invalidate(); return;
       }
       const p = presets[name], from = { pos: s.pos.clone(), yaw: s.yaw, pitch: s.pitch, fov: camera.fov };
@@ -113,6 +114,8 @@ export function createCameras({ camera, gun, gunData, round, trunnion, engine })
       return moving;
     },
     sightActive: () => view === 'sight',
+    /** The round in the chamber: the graticule is made for it. */
+    setRound(r) { if (r !== round) { round = r; grat = null; if (view === 'sight') { ensureOverlay(); drawReticle(); } } },
     /** Redraw the graticule (after a resize). */
     redraw: drawReticle,
   };
