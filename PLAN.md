@@ -39,8 +39,8 @@ The project reuses the engine and graphics built for Canyon Run (the `canyon/` f
 | Handwheels | Circular drag on the wheel; one circle is one turn of the real wheel, capped at a realistic cranking speed |
 | Ammunition | Unlimited; the ready box refills itself |
 | Gun position | One fixed, prepared firing point facing down the range |
-| Firing feedback | Vibration (where the device supports it), camera shake scaled to distance from the muzzle, blast dust and smoke briefly hiding the target, hearing muffled briefly after each shot at the gun |
-| Tank versions | Matched to the date: 1942 gives Panzer III Ausf. G/H/J; 1944 gives Ausf. L/M with spaced armour and skirts |
+| Firing feedback | Vibration (Android only: Safari on iPhone and iPad doesn't allow web pages to vibrate), camera shake scaled to distance from the muzzle, blast dust and smoke briefly hiding the target, hearing muffled briefly after each shot at the gun |
+| Tank versions | Matched to the date: 1942 gives Panzer III Ausf. G/H/J; 1944 gives Ausf. L/M with spaced armour and skirts. By mid-1944 the Panzer III was largely out of front-line service; the notes say so |
 | Test devices | iPhone (Safari), iPad, desktop/laptop. WebKit's limits set the performance and memory budget |
 
 ---
@@ -283,6 +283,12 @@ Other guns add steps (charge choice, ramming, sponging, priming) without changes
   - the cutaway of the path through each layer
   - parts knocked out
   - the range of likely outcomes
+- **Firing feedback:**
+  - camera shake, scaled to the camera's distance from the muzzle;
+  - blast dust and smoke briefly hiding the target;
+  - hearing muffled briefly after each shot at the gun;
+  - vibration where the device allows it (not on iPhone or iPad).
+- **UI style:** menus, HUD, range cards, the report panel and the tutorial are styled as 1940s War Office paperwork (manila card, typewriter text, stencilled labels), drawn in CSS and canvas with no image files. The 3D views stay clean.
 - **Sound** is synthesised and driven by the sim, and delayed by distance:
   - muzzle blast;
   - the supersonic crack of the shell;
@@ -313,16 +319,16 @@ Each phase ends with a pushed, deployed build that passes the checks.
 | # | Phase | Deliverable | Done when |
 |---|---|---|---|
 | 0 | **Research and data pack** | `data/sources.md` filled in: the gun, barrels, sights, recoil, every round, range table data, penetration data, Panzer III armour layout by version | Every value the sim needs has a source, or is flagged as an estimate |
-| 1 | **Repo skeleton** | Canyon engine carried over; desert range with range boards; `check.cjs`; Pages deploy; installable PWA shell | The range renders, the checks pass, it installs |
+| 1 | **Repo skeleton** | Canyon engine carried over; desert range with range boards and the fixed firing point; `check.cjs`; Pages deploy; installable PWA shell; the period-paperwork UI style | The range renders, the checks pass, it installs |
 | 2 | **Flight physics** | `atmosphere.js`, `exterior.js`, `firetable.mjs`, `validate.mjs`, Node tests | Textbook cases pass; firing table within the targets |
 | 3 | **Inside the barrel and recoil** | `interior.js`, `recoil.js`; charge temperature, wear, heat | Muzzle velocity and pressure within the targets |
 | 4 | **Gun model** | Parametric 6-pounder (both marks), all moving parts, materials | Lines up with reference photos at three angles |
 | 5 | **Drill and controls** | State machine, gestures, keys, camera per step, failures, realism levels | Full load-and-fire loop on phone and desktop, checked headless |
-| 6 | **Firing effects and shot views** | Flash, blast dust, smoke, tracer, sight view, shell camera, side view in the report | **First playable version** |
+| 6 | **Firing effects and shot views** | Flash, blast dust, smoke, tracer, camera shake, blast hiding the target, vibration, sight view, shell camera, side view in the report | **First playable version** |
 | 7a | **Armour damage** | Plates, penetration, ricochet, sabot discard, impact close-up, cutaway | Penetration within the targets |
 | 7b | **Panzer III** | Procedural hull and turret by version, armour panels, internal parts, fragments traced inside | Results match the expected outcomes per area and range |
 | 7c | **HE, soft targets, structures** | HE fragments, trucks and halftracks, walls, sandbags, craters | Results believable and documented |
-| 8 | **Sound** | Synthesised sound, delayed by distance | Sound timing matches the physics |
+| 8 | **Sound** | Synthesised sound, delayed by distance, muffled hearing after each shot | Sound timing matches the physics |
 | 9 | **Saving and sharing** | Shot log with CSV, replays, shareable links, saved layouts | A shared link replays the same shot exactly |
 | 10 | **Tutorial and challenges** | Guided tutorial, optional challenges with best times | Playable start to finish by a new user |
 | 11 | **Moving targets** | Tanks driving along set routes | Leading a moving target works with the period graticule |
@@ -345,6 +351,6 @@ Each phase ends with a pushed, deployed build that passes the checks.
 
 ## 12. Working practice
 
-- **Branches:** develop on a feature branch; merge to `main` and push after each finished change once the checks pass. Pages deploys from `main`.
+- **Branches:** commit and push straight to `main` after each finished change, once the checks pass. Pages deploys from `main`.
 - **Checks:** physics tests in Node and `validate.mjs` run first, then the headless browser checks. A change that misses an accuracy target doesn't merge.
 - **Sources:** a change to a data value includes its source in `data/sources.md`.
