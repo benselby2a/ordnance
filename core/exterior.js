@@ -17,7 +17,8 @@ const G0 = 9.80665;
  */
 export function stability(projectile, speed, rho, p) {
   const sp = projectile.spin, S = Math.PI * projectile.diameter * projectile.diameter / 4;
-  return (sp.Ix * p) ** 2 / (2 * rho * sp.Iy * S * projectile.diameter * speed * speed * sp.CMa);
+  const ip = sp.Ix * p;
+  return (ip * ip) / (2 * rho * sp.Iy * S * projectile.diameter * speed * speed * sp.CMa);
 }
 
 /** Spin rate at the muzzle, rad/s: p0 = 2 pi v / (n d). Sign follows the twist. */
@@ -89,7 +90,7 @@ export function fly(projectile, muzzle, conditions, opts = {}) {
   const air0 = airAt(0, conditions);
   const rhoFixed = opts.rho;
   const sp = opts.spin === false ? null : projectile.spin ?? null;
-  let pnow = sp ? muzzleSpin(projectile, Math.sqrt(muzzle.vel[0] ** 2 + muzzle.vel[1] ** 2 + muzzle.vel[2] ** 2)) : 0;
+  let pnow = sp ? muzzleSpin(projectile, Math.sqrt(muzzle.vel[0] * muzzle.vel[0] + muzzle.vel[1] * muzzle.vel[1] + muzzle.vel[2] * muzzle.vel[2])) : 0;
   const muzzleP = pnow;
   let rhoNow = 0, uNow = 0;   // for the spin decay after each step
 
@@ -162,6 +163,6 @@ export function fly(projectile, muzzle, conditions, opts = {}) {
     s = next; t += dt;
     ts.push(t); rs.push(s[0], s[1], s[2]); vs.push(s[3], s[4], s[5]);
   }
-  const sg = sp ? stability(projectile, Math.sqrt(muzzle.vel[0] ** 2 + muzzle.vel[1] ** 2 + muzzle.vel[2] ** 2), air0.rho, muzzleP) : null;
+  const sg = sp ? stability(projectile, Math.sqrt(muzzle.vel[0] * muzzle.vel[0] + muzzle.vel[1] * muzzle.vel[1] + muzzle.vel[2] * muzzle.vel[2]), air0.rho, muzzleP) : null;
   return { t: Float64Array.from(ts), r: Float64Array.from(rs), v: Float64Array.from(vs), impact, sg };
 }
