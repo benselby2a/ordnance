@@ -10,4 +10,6 @@ export default {
   S4: { title: 'I. V. Hogg, British and American Artillery of World War Two', type: 'secondary', where: 'Published' },
   S5: { title: 'Panzer III armour data by version', type: 'secondary', where: 'Tank Museum; Jentz & Doyle, Panzer Tracts' },
   S6: { title: 'Ammunition Pamphlets / Ammunition Notes for 6-pr rounds', type: 'primary', where: 'The National Archives' },
+  S7: { title: 'Wikipedia, Ordnance QF 6-pounder (infobox; tertiary)', type: 'tertiary', where: 'https://en.wikipedia.org/wiki/Ordnance_QF_6-pounder' },
+  S8: { title: 'Wikipedia Talk:Ordnance QF 6-pounder (post citing Hunnicutt; unreliable)', type: 'tertiary', where: 'https://en.wikipedia.com/wiki/Talk:Ordnance_QF_6-pounder' },
 };
