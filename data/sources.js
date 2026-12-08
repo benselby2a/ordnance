@@ -10,6 +10,8 @@ export default {
   S4: { title: 'I. V. Hogg, British and American Artillery of World War Two', type: 'secondary', where: 'Published' },
   S5: { title: 'Panzer III armour data by version', type: 'secondary', where: 'Tank Museum; Jentz & Doyle, Panzer Tracts' },
   S6: { title: 'Ammunition Pamphlets / Ammunition Notes for 6-pr rounds', type: 'primary', where: 'The National Archives' },
-  S7: { title: 'Wikipedia, Ordnance QF 6-pounder (infobox; tertiary)', type: 'tertiary', where: 'https://en.wikipedia.org/wiki/Ordnance_QF_6-pounder' },
+  S7: { title: 'Wikipedia, Ordnance QF 6-pounder (infobox; tertiary)', type: 'tertiary', where: 'https://en.wikipedia.org/w/index.php?title=Ordnance_QF_6-pounder&action=raw' },
   S8: { title: 'Wikipedia Talk:Ordnance QF 6-pounder (post citing Hunnicutt; unreliable)', type: 'tertiary', where: 'https://en.wikipedia.com/wiki/Talk:Ordnance_QF_6-pounder' },
+  S9: { title: 'canadiansoldiers.com, 6-pounder Anti-Tank Gun page (data from Illustrated Encyclopedia of 20th Century Weapons and Warfare 1978 p.1117; Henry, Osprey)', type: 'secondary', where: 'https://canadiansoldiers.com/weapons/ordnance/6pounder.htm' },
+  S10: { title: 'wwiitanks.co.uk, Ordnance Q.F. 6pdr 7cwt MKIV-V gun data (site-calculated flight times and penetration)', type: 'tertiary', where: 'https://wwiitanks.co.uk/FORM-Gun_Data.php?I=376' },
 };
