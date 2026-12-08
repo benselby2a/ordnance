@@ -18,11 +18,11 @@ export default {
     traverseHalf: { v: 45, u: 'deg', src: 'S7', conf: 'C', note: 'S7 gives 90 degrees total' },
   },
   rifling: {
-    twistCalibresPerTurn: E(30, '', 'one turn in 30 calibres, right hand: a guess until found'),
-    righthand: { v: 1, u: '', src: 'EST', conf: 'E' },
+    twistCalibresPerTurn: { v: 30, u: '', src: 'S14', conf: 'B', note: 'US M1 copy: right hand, 1 turn in 30 calibres; S15 says the British rifling was followed as closely as possible' },
+    righthand: { v: 1, u: '', src: 'S14', conf: 'B' },
   },
   carriage: {
-    wheelDiameter: E(760, 'mm'), wheelWidth: E(110, 'mm'), track: E(1500, 'mm'),
+    wheelDiameter: E(800, 'mm', 'about 32 in over a 8.00-16 tyre (S15 gives the tyre size)'), wheelWidth: E(200, 'mm', 'tyre section 8 in, S15'), track: { v: 57.7, u: 'in', src: 'S14', conf: 'B', note: 'US M1A3 carriage' },
     trailLength: E(2800, 'mm'), trailSpread: E(1500, 'mm', 'split trail, distance between the spades'),
     axleHeight: E(380, 'mm'),
   },
@@ -31,13 +31,13 @@ export default {
   breech: {
     blockTravel: E(110, 'mm'), leverArc: E(70, 'deg'), ringLength: E(380, 'mm'), ringWidth: E(200, 'mm'),
   },
-  recoil: { normalLength: E(600, 'mm'), maxLength: E(900, 'mm'), runOutTime: E(0.8, 's') },
+  recoil: { normalLength: { v: 29.75, u: 'in', src: 'S14', conf: 'B', note: 'US M1 recoil mechanism; OCR reading of 29 3/4' }, maxLength: { v: 31.5, u: 'in', src: 'S14', conf: 'B', note: 'OCR reading of 31 1/2' }, runOutTime: E(0.8, 's') },
   handwheels: {
     elevation: { turnsPerDegree: E(1.0, ''), diameter: E(260, 'mm') },
     traverse: { turnsPerDegree: E(1.6, ''), diameter: E(260, 'mm') },
   },
   sight: {
-    magnification: E(3, ''), fieldOfView: E(10, 'deg', 'true field'), eyeRelief: E(60, 'mm'),
+    magnification: { v: 3, u: '', src: 'S14', conf: 'B', note: 'US telescope M69C; the British No. 22c is not found' }, fieldOfView: { v: 10.45, u: 'deg', src: 'S14', conf: 'B', note: '10 deg 27 min, M69C' }, eyeRelief: { v: 4.384, u: 'in', src: 'S14', conf: 'B' },
     graticuleRanges: { v: [200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800, 2000], u: '', src: 'EST', conf: 'E', note: 'yards; marks shown in the sight view' },
     leadMarks: { v: [5, 10, 15, 20], u: '', src: 'EST', conf: 'E', note: 'mph of target speed, in half-width steps' },
   },
