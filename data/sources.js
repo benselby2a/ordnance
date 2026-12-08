@@ -4,6 +4,7 @@
 // goes in data/research.md.
 
 export default {
+  EST: { title: 'Estimate by the build (no source found yet); always confidence E, replaced when research finds a value', type: 'estimate', where: 'docs/tasks.md, task 2.L1' },
   S1: { title: 'Handbook for the Ordnance, QF 6-pr 7 cwt (all marks)', type: 'primary', where: 'The National Archives / Royal Artillery collections' },
   S2: { title: 'Range table for the QF 6-pr 7 cwt', type: 'primary', where: 'The National Archives (WO)' },
   S3: { title: 'Bird & Livingston, WWII Ballistics: Armor and Gunnery', type: 'secondary', where: 'Published' },
