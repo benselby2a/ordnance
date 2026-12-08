@@ -1,5 +1,7 @@
 # Data gate (task 1.L7): decisions for the owner
 
+**APPROVED by the owner: all six recommended values accepted, with the fallbacks for the gaps (S10 flight times at confidence E, twist 1 in 30 cal, generic ogive).** Applied: AP mass 2.86 kg, muzzle velocity 853 m/s (L/43). The L/50 value (892 m/s) and APCBC from S7 are used when those variants are built.
+
 Each row is a place where the sources disagree or have gaps, with the value I would use. Approve the lot, or change any row. Nothing here is written into `data/required.js` until you do. Evidence for every number is in `data/research.md`.
 
 ## Conflicts, with a recommended choice

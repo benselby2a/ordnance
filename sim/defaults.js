@@ -3,7 +3,7 @@
 // form factor 1.252 is fitted to S10 flight times by tools/fit.mjs (confidence E, see data/research.md).
 // These live here, not in data/, only because they are placeholders; the data gate moves them.
 export const PLACEHOLDER_ROUND = Object.freeze({
-  id: 'placeholder-ap', mass: 2.85, diameter: 0.057, muzzleVelocity: 853.4, formFactor: 1.252,
+  id: 'placeholder-ap', mass: 2.86, diameter: 0.057, muzzleVelocity: 853, formFactor: 1.252,
   // spin and aerodynamics: all estimates (E). Ix from a solid cylinder of the shot's mass and radius times 0.8,
   // Iy from a 3.5-calibre cylinder; twist is one turn in 30 calibres, right hand; coefficients typical of an ogive shot, with CLa scaled so the drift at 1,800 m matches the Litz rule (1.25 (sg + 1.2) t^1.4 in), E.
   spin: { twist: 30, Ix: 9.3e-4, Iy: 9.0e-3, CMa: 2.8, CLa: 1.3, Clp: -0.015 },
@@ -18,5 +18,5 @@ export function standardConditions() {
 /** The rounds the drill offers for now: placeholders, until the data gate fixes real values (task 1.L7). */
 export const ROUNDS = Object.freeze({
   ap: { ...PLACEHOLDER_ROUND, label: 'AP' },
-  apcbc: { ...PLACEHOLDER_ROUND, id: 'placeholder-apcbc', label: 'APCBC', mass: 3.23, muzzleVelocity: 792, spin: { ...PLACEHOLDER_ROUND.spin, Ix: PLACEHOLDER_ROUND.spin.Ix * 3.23 / 2.85, Iy: PLACEHOLDER_ROUND.spin.Iy * 3.23 / 2.85 } },
+  apcbc: { ...PLACEHOLDER_ROUND, id: 'placeholder-apcbc', label: 'APCBC', mass: 3.23, muzzleVelocity: 792, spin: { ...PLACEHOLDER_ROUND.spin, Ix: PLACEHOLDER_ROUND.spin.Ix * 3.23 / 2.86, Iy: PLACEHOLDER_ROUND.spin.Iy * 3.23 / 2.86 } },
 });
