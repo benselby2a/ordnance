@@ -11,7 +11,7 @@ const types = (r) => r.events.map((e) => e.type);
 test('the gun data loads with sources and SI units', () => {
   assert.ok(Math.abs(gun.calibre - 0.057) < 1e-12);
   assert.ok(Math.abs(gun.limits.elevationMax - 15 * Math.PI / 180) < 1e-12);
-  assert.equal(gun.drill.length, 6);
+  assert.equal(gun.drill.length, 7);
 });
 
 test('the full drill: open, choose, load, fire, open, load, fire', () => {
@@ -49,7 +49,7 @@ test('failure: a round pushed short will not let the breech close, and cannot be
   assert.equal(c.ok, false); assert.match(c.reason, /not home/);
   assert.equal(d.can('fire').ok, false);
   // opening unloads the short round; it can then be loaded properly
-  assert.deepEqual(types(d.do('openBreech', {}, 4)), ['roundUnloaded', 'breechOpened']);
+  assert.deepEqual(types(d.do('unload', {}, 4)), ['roundUnloaded']);
   assert.equal(d.do('load', {}, 5).ok, true); assert.equal(d.state.breech, 'closed');
 });
 

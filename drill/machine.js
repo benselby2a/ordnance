@@ -87,6 +87,11 @@ export function createDrill(gun, { seed, rounds }) {
           if (s.chamber && !s.chamber.home) return { ok: false, reason: WHY.roundHome + ': the breech will not close', events, duration: 0 };
           s.breech = 'closed'; s.cocked = s.chamber !== null; events.push({ type: 'breechClosed', t, auto: false });
           break;
+        case 'unload':
+          if (s.chamber === null) return { ok: false, reason: 'the chamber is empty', events, duration: 0 };
+          events.push({ type: s.chamber.kind === 'case' ? 'caseEjected' : 'roundUnloaded', t, round: s.chamber.round });
+          s.chamber = null; s.cocked = false;
+          break;
         case 'recock':
           s.cocked = true; events.push({ type: 'cocked', t });
           break;
