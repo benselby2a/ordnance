@@ -59,3 +59,12 @@ body[data-mode="landscape-phone"] .app-controls .wreset { margin-top: 4px; }
 /* version and build time, top right */
 #version { position: fixed; top: calc(6px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); z-index: 5; font: 10px "Courier New", monospace; color: #f0e6c0; background: rgba(30,30,24,.55); padding: 2px 6px; pointer-events: none; }
 body[data-view="sight"] #version { display: none; }
+
+/* collapsible windows */
+.collapse { position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0; font-size: 22px; line-height: 1; z-index: 2; }
+.collapse.float { position: fixed; right: auto; z-index: 6; }
+body[data-view="sight"] .collapse.float { display: none; }
+.app-card.collapsed > :not(.pw-title):not(.collapse) { display: none; }
+.app-card.collapsed { padding-bottom: 4px; }
+.app-card.collapsed .pw-title { margin: 0; padding-right: 46px; line-height: 36px; }
+.app-controls.collapsed > :not(.ctl-fire):not(.collapse) { display: none; }

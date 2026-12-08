@@ -185,6 +185,27 @@ function placeCard() {
   card.style.left = r.x + 'px'; card.style.top = r.y + (innerWidth < 560 ? 16 : 0) + 'px';   // clear of the version label card.style.width = Math.min(r.w, 230) + 'px';
 }
 
+// ---- collapsible windows: a button on each hides all but the title (card) or all but FIRE (controls)
+function collapsible(panel, key, label, floating = false) {
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem('ord-ui') || '{}'); } catch { /* private mode */ }
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'pw-btn collapse'; (floating ? document.body : panel).append(b);
+  if (floating) {   // sits just above the panel (which scrolls and clips), following it as it resizes
+    b.classList.add('float');
+    const place = () => { const r = panel.getBoundingClientRect(); b.style.top = Math.max(4, r.top - 48) + 'px'; b.style.left = (r.right - 44) + 'px'; };
+    new ResizeObserver(place).observe(panel); addEventListener('resize', place); panel.addEventListener('transitionend', place); place(); setTimeout(place, 0);
+  }
+  const set = (c) => {
+    panel.classList.toggle('collapsed', c); b.textContent = c ? '+' : '\u2212';
+    b.setAttribute('aria-expanded', String(!c)); b.setAttribute('aria-label', (c ? 'Show ' : 'Hide ') + label);
+    try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), [key]: c })); } catch { /* ignore */ }
+    engine.invalidate();
+  };
+  b.addEventListener('click', () => set(!panel.classList.contains('collapsed')));
+  set(saved[key] === true);
+}
+collapsible(card, 'card', 'range card');
+collapsible($('controls'), 'controls', 'controls', true);
+
 // ---- pointers: a drag on the handwheels turns them, on the breech lever works it, in the sight lays finely,
 // anywhere else looks around; two fingers pinch to zoom. The engine keeps drawing while any is down.
 const ptrs = new Map(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
