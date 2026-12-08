@@ -28,6 +28,7 @@ This is the **evidence worksheet**: where researched values are gathered, each w
 | S6 | Text of Ammunition Pamphlets / Ammunition Notes for 6-pr rounds | Primary | The National Archives |
 | S7 | Wikipedia, Ordnance QF 6-pounder, wikitext (tertiary). Cites Foss, Jane's Pocket Book of Towed Artillery p.17; Bird & Livingston pp.60, 62 (penetration table); Hogg, Allied Artillery of WWII (1998); an RA pamphlet | Tertiary | https://en.wikipedia.org/w/index.php?title=Ordnance_QF_6-pounder&action=raw |
 | S8 | Wikipedia Talk:Ordnance QF 6-pounder, user post citing Hunnicutt (not reliable) | Tertiary | https://en.wikipedia.com/wiki/Talk:Ordnance_QF_6-pounder |
+| S11 | Wikipedia, Panzer III, wikitext (tertiary), citing Caruthers 2013 | Tertiary | https://en.wikipedia.org/w/index.php?title=Panzer_III&action=raw |
 | S9 | canadiansoldiers.com, 6-pounder Anti-Tank Gun page (data from Illustrated Encyclopedia of 20th Century Weapons and Warfare, 1978, p.1117; Henry, Osprey, p.41) | Secondary | https://canadiansoldiers.com/weapons/ordnance/6pounder.htm |
 | S10 | wwiitanks.co.uk, Ordnance Q.F. 6pdr 7cwt MKIV-V gun data (flight times and penetration are the site's own calculation from calibre, mass and MV) | Tertiary / calculated | https://wwiitanks.co.uk/FORM-Gun_Data.php?I=376 |
 
@@ -125,6 +126,18 @@ Fill in one table for each version used (for 1942: Ausf. G, H, J, L).
 | Rear | | | | | | | todo |
 | Roof / belly | | | | | | | todo |
 
+Findings so far (S11, Wikipedia Panzer III wikitext, citing Caruthers (2013) pp.58-59; tertiary, confidence C). Thicknesses only; angles, hardness and per-area detail not found.
+
+| Version | Front (hull/turret) | Notes | Status |
+|---|---|---|---|
+| Ausf. G | 30 mm front, sides, rear (Ausf. D to G) | late G: extra armour on gun mantlet | found, partial |
+| Ausf. H | 30 mm + second 30 mm layer of face-hardened steel on front and rear hull | | found, partial |
+| Ausf. J | solid 50 mm plate on front and rear | Hull and turret front 50 mm | found, partial |
+| Ausf. L | additional layer of offset 20 mm homogeneous steel plate on front hull and turret (also J1, M) | base thickness per S11 J: 50 mm | found, partial |
+| All | Ausf. A-C: 15 mm all sides, 10 mm top, 5 mm bottom | | found |
+
+Side, rear, roof, angles, BHN, type per area, internal layout: not found (only Wikipedia fetched; Panzer Tracts and Tank Museum not found online).
+
 **Internal layout:** positions of the engine, fuel tanks, ammunition stowage, gun and radio, plus overall dimensions.
 
 ## Materials (structures)
@@ -181,9 +194,14 @@ One line per value. Quote the source exactly; don't paraphrase.
 | S10 method | S10 | gun data page | The information we use to calculate the penetration tables, flight times and the hit probability comes from the Gun Calibre, the Shell Mass(Kg) and the muzzle velocity, plus range reductions to allow for gravity and wind resistance. | 2026-12-08 |
 | Flight time AP | S10 | gun data page | Flight Time(Secs) \| 0.12 \| 0.24 \| 0.49 \| 1.03 \| 1.61 \| 2.24 \| 2.91 \| 3.62 | 2026-12-08 |
 | Tank gun pen | S7 | wikitext | AP in use as a tank gun, penetration was 81&nbsp;mm (for Mark 3 gun) and 83&nbsp;mm (Mark 5) at 500 yards and target at 30°. | 2026-12-08 |
+| Panzer III A-C | S11 | Armour section | The Panzer III Ausf. A through C had {{convert\|15\|mm\|in\|2\|abbr=on}} of [[rolled homogeneous armour]] on all sides with {{convert\|10\|mm\|in\|2\|abbr=on}} on the top and {{convert\|5\|mm\|in\|2\|abbr=on}} on the bottom. | 2026-12-08 |
+| Panzer III D-J,L | S11 | Armour section | upgraded to {{convert\|30\|mm\|in\|2\|abbr=on}} on the front, sides and rear in the Ausf. D, E, F, and G models, with the H model having a second {{convert\|30\|mm\|in\|2\|abbr=on}} layer of face-hardened steel applied to the front and rear hull. The Ausf. J model had a solid {{convert\|50\|mm\|in\|2\|abbr=on}} plate on the front and rear, while the Ausf. J¹, L, and M models had an additional layer of offset {{convert\|20\|mm\|in\|2\|abbr=on}} homogeneous steel plate on the front hull and turret | 2026-12-08 |
 
 ## Search notes (Lane A, 2026-12-08)
 
 - Network opened later: pages were fetched with curl (WebFetch still fails DNS). Fetched: Wikipedia wikitext (S7), canadiansoldiers.com (S9), wwiitanks.co.uk (S10).
 - Not found: rifling (grooves, twist, direction), chamber volume, charge mass, peak pressure, projectile length/shape/diameter, tracer burn time, real range table S2 (elevation, remaining velocity), temperature/charge corrections. archive.org advanced search for 6-pr handbook, range table, Bird & Livingston, Hogg returned nothing relevant (only a 13-pr 1909 handbook and unrelated items).
 - S7 and S10 and S9 are secondary or tertiary; S10 flight times and penetrations are the site's own calculation, not trial data. S9 pounds figures are rounded.
+- 1.A5: only Wikipedia (S11) fetched. Panzer Tracts / Tank Museum not reachable or not found.
+- 1.A6 materials: not found. One web search (57 mm penetration of sandbags, brick, concrete) gave only titles; leads: US WWII 'Terminal Ballistic Data' (57-mm APC M86 perforation of concrete pillboxes; scribd copy), uxo.defence.gov.au Projectile6pr57mmRev02.pdf (host blocked: no HTTP response), FM 3-06.11 ch.7 (theblackvault.com). All unread, so no values.
+- 1.A7: remaining rows (recoil, carriage geometry, sights, graticule, barrel life, misfire drill): not found.

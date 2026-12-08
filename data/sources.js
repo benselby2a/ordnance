@@ -14,4 +14,5 @@ export default {
   S8: { title: 'Wikipedia Talk:Ordnance QF 6-pounder (post citing Hunnicutt; unreliable)', type: 'tertiary', where: 'https://en.wikipedia.com/wiki/Talk:Ordnance_QF_6-pounder' },
   S9: { title: 'canadiansoldiers.com, 6-pounder Anti-Tank Gun page (data from Illustrated Encyclopedia of 20th Century Weapons and Warfare 1978 p.1117; Henry, Osprey)', type: 'secondary', where: 'https://canadiansoldiers.com/weapons/ordnance/6pounder.htm' },
   S10: { title: 'wwiitanks.co.uk, Ordnance Q.F. 6pdr 7cwt MKIV-V gun data (site-calculated flight times and penetration)', type: 'tertiary', where: 'https://wwiitanks.co.uk/FORM-Gun_Data.php?I=376' },
+  S11: { title: 'Wikipedia, Panzer III (wikitext), citing Caruthers 2013 pp.58-59', type: 'tertiary', where: 'https://en.wikipedia.org/w/index.php?title=Panzer_III&action=raw' },
 };
