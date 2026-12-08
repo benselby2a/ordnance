@@ -297,6 +297,77 @@ Other guns add steps (charge choice, ramming, sponging, priming) without changes
 
 ---
 
+## 8a. Visual quality
+
+The visual target is **close-up detail that holds up at a few centimetres from the breech, and a range that holds up at 1,500 yd through the sight**, with lighting at least as good as the canyon's. Everything is still generated in code.
+
+### Gun (the hero object)
+- **Geometry detail:**
+  - breech ring and block with machined faces and chamfers;
+  - bolts, nuts and split pins;
+  - weld beads on the shield and trails;
+  - the rough, softly rounded surface of cast parts (made with noise displacement);
+  - hinge pins, chains, handwheel spokes and grips;
+  - stencilled markings.
+- **Levels of detail:** close-up meshes for the breech and sight; simpler versions further away.
+- **Materials** are physically based (PBR) and built at load time into canvas or render-target textures:
+  - paint over primer over steel, with chipping on edges, scratches where hands and tools touch, and dust in crevices;
+  - bare, oiled metal in the bore and on the sliding faces;
+  - brass that tarnishes, with fingerprints;
+  - canvas and wood grain.
+  - Wear follows curvature and ambient occlusion, which are baked from the procedural mesh, so edges and handles wear the way real ones do.
+- **Light:** ambient occlusion baked onto the gun; contact shadows under the wheels and spades.
+
+### Range and desert
+- **Terrain** from the canyon generator, re-tuned for a wide plain:
+  - sand ripples close up, gravel and scrub further out, low ridges on the horizon;
+  - finer close-up detail around the firing point: footprints, spent cases, scuffs where the spades dug in;
+  - levels of detail so that 1,500 yd stays sharp through the sight.
+- **Props:** range boards, flags, sandbags, an ammunition box and limber, each with the same material quality as the gun.
+
+### Targets
+- **Panzer III:**
+  - built as a set of panels that match the armour data;
+  - welds, bolts, hatches, vision ports, track links, road wheels, tools and spare track;
+  - period paint with dust and weathering.
+- **Damage:**
+  - holes that cut through the actual geometry;
+  - spall marks inside;
+  - scorching that heats and then cools;
+  - smoke and fire;
+  - pieces of track and kit thrown off.
+- **Plates:** mill scale, the pattern of each hit, and the bulge on the back face.
+
+### Effects
+- **Muzzle flash:** scaled to the propellant and the muzzle brake, with light that falls on the gun and the ground for one frame.
+- **Muzzle blast:** blast dust rolling out along the ground; smoke that drifts with the wind and is lit by the sun (volumetric).
+- **Heat haze:** shimmer from the muzzle blast and, after firing, from the hot barrel. This is a visual effect only; heat haze as a range condition was left out.
+- **Tracer:** glows with bloom and fades with burn time.
+- **Impact:** sparks and spall on steel, dust and earth on ground hits.
+- **Fire and smoke:** from damaged targets.
+
+### Camera and optics
+- **Sight view:** the period telescope's field of view, darkening at the edges, the graticule, and blur when the eye isn't centred.
+- **Binoculars:** binocular overlap, slight shake.
+- **Shell camera:** motion blur; time slows near the impact.
+- **Depth of field:** in close-ups and the impact view.
+
+### Rendering (from the canyon, extended)
+- **Kept from the canyon:** TAA, two shadow maps, still-frame refinement, bloom, AgX tone mapping, the atmosphere pass with light shafts, clouds and cloud shadows, baked sky light and bounce light.
+- **Added:**
+  - screen-space ambient occlusion (GTAO) for moving parts;
+  - a third, very sharp shadow map for close-ups of the breech;
+  - reflections from the sky and environment on metal;
+  - motion blur;
+  - depth of field.
+
+### How we check it
+- **Reference photos:** each visual phase is compared against photos of surviving 6-pounders and Panzer IIIs at matching angles and lighting.
+- **Screenshots in the checks:** the headless checks save screenshots from a fixed set of cameras, so we can see whether the look got better or worse with each change.
+- **Mid-action frames:** quality comes first, so we accept lower frame rates during action (section 1). Each phase records how it runs on an iPhone and an iPad.
+
+---
+
 ## 9. Accuracy targets (checked automatically)
 
 | Check | Target |
@@ -322,17 +393,17 @@ Each phase ends with a pushed, deployed build that passes the checks.
 | 1 | **Repo skeleton** | Canyon engine carried over; desert range with range boards and the fixed firing point; `check.cjs`; Pages deploy; installable PWA shell; the period-paperwork UI style | The range renders, the checks pass, it installs |
 | 2 | **Flight physics** | `atmosphere.js`, `exterior.js`, `firetable.mjs`, `validate.mjs`, Node tests | Textbook cases pass; firing table within the targets |
 | 3 | **Inside the barrel and recoil** | `interior.js`, `recoil.js`; charge temperature, wear, heat | Muzzle velocity and pressure within the targets |
-| 4 | **Gun model** | Parametric 6-pounder (both marks), all moving parts, materials | Lines up with reference photos at three angles |
+| 4 | **Gun model** | Parametric 6-pounder (both marks), all moving parts, close-up detail (bolts, welds, castings), baked wear and ambient occlusion, PBR materials, a third close-up shadow map, GTAO | Lines up with reference photos at three angles and holds up in a close-up of the breech |
 | 5 | **Drill and controls** | State machine, gestures, keys, camera per step, failures, realism levels | Full load-and-fire loop on phone and desktop, checked headless |
 | 6 | **Firing effects and shot views** | Flash, blast dust, smoke, tracer, camera shake, blast hiding the target, vibration, sight view, shell camera, side view in the report | **First playable version** |
 | 7a | **Armour damage** | Plates, penetration, ricochet, sabot discard, impact close-up, cutaway | Penetration within the targets |
-| 7b | **Panzer III** | Procedural hull and turret by version, armour panels, internal parts, fragments traced inside | Results match the expected outcomes per area and range |
+| 7b | **Panzer III** | Procedural hull and turret by version with full exterior detail and weathering, armour panels, internal parts, fragments traced inside, holes cut through the model, fire and smoke | Results match the expected outcomes per area and range |
 | 7c | **HE, soft targets, structures** | HE fragments, trucks and halftracks, walls, sandbags, craters | Results believable and documented |
 | 8 | **Sound** | Synthesised sound, delayed by distance, muffled hearing after each shot | Sound timing matches the physics |
 | 9 | **Saving and sharing** | Shot log with CSV, replays, shareable links, saved layouts | A shared link replays the same shot exactly |
 | 10 | **Tutorial and challenges** | Guided tutorial, optional challenges with best times | Playable start to finish by a new user |
 | 11 | **Moving targets** | Tanks driving along set routes | Leading a moving target works with the period graticule |
-| 12 | **Polish** | Quality setting, accessibility, help | — |
+| 12 | **Polish** | Quality setting, accessibility, help, a final visual pass against the reference photos | — |
 
 ---
 
