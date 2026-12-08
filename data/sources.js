@@ -1,0 +1,13 @@
+// The source list. Every source ID used in data/*.js must be listed here;
+// data/load.js fails on an unknown ID. Add a source here before using it,
+// with enough detail to find it again. Evidence (quotes, page numbers)
+// goes in data/research.md.
+
+export default {
+  S1: { title: 'Handbook for the Ordnance, QF 6-pr 7 cwt (all marks)', type: 'primary', where: 'The National Archives / Royal Artillery collections' },
+  S2: { title: 'Range table for the QF 6-pr 7 cwt', type: 'primary', where: 'The National Archives (WO)' },
+  S3: { title: 'Bird & Livingston, WWII Ballistics: Armor and Gunnery', type: 'secondary', where: 'Published' },
+  S4: { title: 'I. V. Hogg, British and American Artillery of World War Two', type: 'secondary', where: 'Published' },
+  S5: { title: 'Panzer III armour data by version', type: 'secondary', where: 'Tank Museum; Jentz & Doyle, Panzer Tracts' },
+  S6: { title: 'Ammunition Pamphlets / Ammunition Notes for 6-pr rounds', type: 'primary', where: 'The National Archives' },
+};

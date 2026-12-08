@@ -1,6 +1,10 @@
-# Data sheet and sources (Phase 0)
+# Research worksheet
 
-The simulator uses the values listed here, each with a source and how much we trust it. Code in `/data` must not use a value that isn't listed here.
+This is the **evidence worksheet**: where researched values are gathered, each with its source, an exact quote and a confidence grade. It is not what the code reads.
+
+- **The code reads `data/*.js`** (one source of truth). When a value is chosen, it is written there with its source ID, and `tools/datasheet.mjs` generates `docs/datasheet.md` from those files.
+- **The source list is `data/sources.js`** (IDs S1–S6 and later ones). The loader fails on an ID not in that file.
+- **Every value needs an evidence line** in the log below: source ID, locator (page, table or URL), the exact quote, and the date retrieved. A value without a quote is not `found`.
 
 **Confidence:**
 - **A:** primary source (handbook, range table, trial report).
@@ -112,3 +116,13 @@ Fill in one table for each version used (for 1942: Ausf. G, H, J, L).
 | Brick masonry | | | | | todo |
 | Reinforced concrete | | | | | todo |
 | Truck body steel | | | | | todo |
+
+---
+
+## Evidence log
+
+One line per value. Quote the source exactly; don't paraphrase.
+
+| Item | Source | Locator (page / table / URL) | Exact quote | Retrieved |
+|---|---|---|---|---|
+| | | | | |

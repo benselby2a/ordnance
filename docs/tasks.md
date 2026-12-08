@@ -1,268 +1,178 @@
 # Tasks
 
-Work through these in order: take the first `todo` task whose dependencies are `done`. Each task is small enough for one session. Mark it `done` with the date when its acceptance criteria pass and it's pushed.
+The build runs in eight phases, each ending in a build you try (`docs/strategy.md`). Take the first `todo` task whose dependencies are `done`, unless you were given one. Mark it `done` with the date once its "Done when" passes and it is pushed.
 
-**Model tags:**
-- **[Opus]:** hard maths, the engine's internals, or work across several systems. If you aren't Opus, tell the user before starting.
-- **[Sonnet]:** well-specified work that tests or screenshots can check.
-- **[Opus review]:** Sonnet may do the work, but it ends with a review by Opus (`/code-review high`) before the task counts as done.
+**Status:** `todo` → `doing` → `done`. Visual work finished by a lane is `review` until someone has looked at the pictures. A task that can't continue is `blocked`, with the reason beside it.
 
-**Phase gate:** every phase ends with an **[Opus]** review task. It checks the phase's code against `PLAN.md`, `docs/conventions.md` and the acceptance criteria, and fixes what it finds.
+**Who:**
+- **[Lead]:** hard work (physics, engine internals, anything across several systems). Done by the lead session, with the safeguards in `docs/strategy.md` §2.
+- **[Lane A/B/C]:** well-specified work that tests can check. Done by a Sonnet lane in a worktree. Lanes never edit shared or protected files (`docs/strategy.md` §4).
 
-**Later phases:** they are listed in outline. The first task of each, **[Opus]**, breaks the phase down into tasks in this same format, before any code is written.
+**Read only what the task's "Read" line names.** Don't load every document.
+
+## Task template
+
+```
+### <ID> <Title>  [Who]  depends: <IDs or none>  size: S | M | L
+- Read: <file §section, ...>
+- Files: <the files this task may change; nothing else>
+- Not in this task: <what to leave alone>
+- Done when: <checks that pass, each one a command or a number>
+- Verify: <exact commands, e.g. npm test>
+```
+
+Size: **S** under 1 hour, **M** about half a day, **L** a day or more (split it before starting).
+
+**Research tasks** also need an evidence line for every value in `data/research.md`: source ID, locator (page, table or URL), the exact quote, and the date retrieved. A value without a quote isn't `found`.
 
 ---
 
-## Phase 0: Research and data
+## Phase 1: First shot
 
-| ID | Task | Model | Depends | Status |
+**Try-out:** a placeholder gun on the desert range. You aim, fire and watch a shell fly with real flight physics. Markers show where it landed, and a numbers card compares the shot with the range table.
+
+**Lanes:** the lead takes the engine extraction, deterministic maths, terrain, flight and drag. Lane A researches. Lane B builds the core and tools. Lane C builds the UI, browser tools and then the app.
+
+### Kick-off
+
+| ID | Task | Who | Depends | Size | Status |
+|---|---|---|---|---|---|
+| 1.0 | Kick-off: tag `phase-1-start`, write interfaces and failing tests, brief the lanes | Lead | — | M | todo |
+
+**1.0:** module stubs and JSDoc for `core/units.js`, `core/rng.js`, `core/dmath.js`, `core/atmosphere.js`, `core/exterior.js`, `data/load.js`; `sim/events.js` with every event and its payload; `data/range.js` (the firing-point origin and the range-board positions); the golden values in `*.golden.js` with their sources; each task's tests marked `todo`.
+
+### Lane A: research (Sonnet)
+
+Order: flight-critical data first, so the lead can start fitting drag.
+
+| ID | Task | Depends | Size | Status |
 |---|---|---|---|---|
-| 0.1 | Gun data: fill in the gun table in `data/sources.md` | Sonnet | — | todo |
-| 0.2 | Ammunition data: fill in the ammunition table, for each round and barrel mark | Sonnet | — | todo |
-| 0.3 | Range table extract for validation, plus corrections | Sonnet | — | todo |
-| 0.4 | Penetration data for validation | Sonnet | — | todo |
-| 0.5 | Panzer III armour by version, plus its internal layout | Sonnet | — | todo |
-| 0.6 | Materials for structures and soft targets | Sonnet | — | todo |
-| 0.7 | **Gate:** cross-check sources, settle conflicts, choose values | Opus | 0.1–0.6 | todo |
+| 1.A1 | Gun basics for flight: calibre, barrel length and rifling twist by mark, elevation limits | 1.0 | S | todo |
+| 1.A2 | AP and APC rounds: masses, dimensions, shape, muzzle velocities, peak pressures | 1.0 | M | todo |
+| 1.A3 | Range table extract and corrections, for validation | 1.0 | M | todo |
+| 1.A4 | Penetration data for validation (B&L and trial reports) | 1.A2 | M | todo |
+| 1.A5 | Panzer III armour by version, internal layout, dimensions | 1.0 | M | todo |
+| 1.A6 | Materials: sand, sandbags, brick, concrete, truck steel | 1.0 | S | todo |
+| 1.A7 | Remaining gun and ammunition rows (APCBC, APDS, HE; carriage, sight, breech, recoil) | 1.A2 | M | todo |
 
-**For 0.1–0.6:**
-- **What:**
-  - Search published and online sources.
-  - Record each value with its source ID, a confidence grade (A, B, C or E) and a status.
-  - Add new sources to the source list with enough detail to find them again.
-  - When sources disagree, record **every** value and mark the item `conflict`. Don't choose between them; 0.7 decides.
-- **Don't invent values.** If nothing is found, leave the value blank and the status `todo`.
-- **Done when:** every row has a value or an explicit "not found", and every value has a source ID.
+- **Read:** `data/research.md`, `data/sources.js`, `docs/tasks.md` (research rules above).
+- **Files:** `data/research.md` and `data/sources.js` only.
+- **Not in this task:** code, and choosing between conflicting sources. Record every value and mark the row `conflict`.
+- **Done when:** every row has a value with an evidence line, or an explicit "not found" with where it was looked for.
+- **If the range table can't be found** (1.A3): record that, and use the best published firing table (Bird & Livingston, Hogg), marked confidence B. The validation then checks against that table, and the try-out note says so.
 
-**For 0.7:**
-- **Done when:**
-  - Every `conflict` is settled, with the reason written down.
-  - Every value the Phase 2 and 3 physics needs is A, B or C, or explicitly accepted as E.
-  - `data/required.js` is written.
+### Lane B: core and tools (Sonnet)
 
----
-
-## Phase 1: Skeleton, engine and range
-
-| ID | Task | Model | Depends | Status |
+| ID | Task | Depends | Size | Status |
 |---|---|---|---|---|
-| 1.1 | Extract the engine from `canyon/scene.js` into `render/` | Opus | — | todo |
-| 1.2 | Generalise TAA for many moving objects | Opus | 1.1 | todo |
-| 1.3 | App shell: `index.html`, `app.js`, import map, query params, `window.__ready` | Sonnet | 1.1 | todo |
-| 1.4 | Desert range terrain generator | Opus | 1.1 | todo |
-| 1.5 | Range props: range boards, flags, firing point, sandbags | Sonnet | 1.3, 1.4 | todo |
-| 1.6 | Period-paperwork UI kit (CSS) | Sonnet | 1.3 | todo |
-| 1.7 | Installable app: manifest, service worker, icon made by code | Sonnet | 1.3 | todo |
-| 1.8 | `tools/check.cjs` and `tools/shots.cjs` for Ordnance | Sonnet | 1.3 | todo |
-| 1.9 | **Gate:** Phase 1 review | Opus | 1.1–1.8 | todo |
+| 1.B1 | `core/units.js`: exact factors, round trips | 1.0 | S | todo |
+| 1.B2 | `core/rng.js`: mulberry32 with named streams | 1.0 | S | todo |
+| 1.B3 | `data/load.js`: convert `{v,u}` to SI; fail on the four error cases | 1.B1 | M | todo |
+| 1.B4 | `core/atmosphere.js`: ISA, humidity, wind profile (reference temperature from data) | 1.B1 | M | todo |
+| 1.B5 | `tools/datasheet.mjs`: generate `docs/datasheet.md` from `data/*.js` | 1.B3 | S | todo |
+| 1.B6 | `tools/firetable.mjs`: elevation for each range, time, remaining velocity | 1.L5 | M | todo |
+| 1.B7 | `tools/validate.mjs` and `tools/targets.js` | 1.B6, 1.A3 | M | todo |
 
-**1.1 Extract the engine (Opus)**
-- **Files:** new `render/*.js`. `canyon/` stays unchanged.
-- **What:** move the scene-agnostic engine pieces into modules:
-  - renderer setup and tone mapping
-  - the noise texture
-  - the material patch (baked light, cloud shadows, two-map shadow blend)
-  - sky and clouds
-  - the atmosphere pass
-  - TAA
-  - accumulation
-  - shadows (`markShadows`, the snapping near map)
-  - the render loop (`kick`/`tick`)
-  - the lens pass
-  - query-parameter tuning
+- **Read:** `docs/conventions.md` (Units, Data, Tests), and `docs/physics.md` §1 for 1.B4.
+- **Files:** the task's own module and its test, plus `tools/` for 1.B5–1.B7. Each module has a `*.test.js` beside it; the golden values are already in `*.golden.js` from 1.0.
+- **Done when (1.B1):** every conversion has a test and a round-trip test; `1 ton/in² = 15.4443 MPa` is checked against the source in `data/research.md`.
+- **Done when (1.B2):** golden values for the first 5 draws per stream; adding a stream doesn't change existing ones.
+- **Done when (1.B3):** a test for each error: unknown unit, `null` value, unknown source ID, and an `E` value in a required field.
+- **Done when (1.B4):** the ISA golden table passes within 0.05%; the wind profile equals the input at the reference height, rises with height and is zero for zero wind.
+- **Done when (1.B7):** the validation prints pass/fail rows and exits non-zero on any failure. The tolerances copy `PLAN.md` §9. It runs in under 5 s.
+- **Verify:** `npm test`.
 
-  Leave out everything canyon-specific (the path, the ship, flight, boulders).
-- **Done when:**
-  - A test page `render/demo.html` shows a lit plane, a few shapes, sky, clouds, haze and shadows, and refines when still.
-  - Its headless check passes and shows the page stops drawing.
-  - `docs/engine.md` is updated to match the module names.
+### Lane C: UI, browser tools and app (Sonnet)
 
-**1.2 Generalise TAA (Opus)**
-- **What:** reprojection for any number of moving objects, each with its current and previous world matrices, either through a box list or a motion-vector buffer. Choose the approach and record the choice in `docs/engine.md`.
-- **Done when:** a demo with a spinning, moving box shows no smearing in a screenshot under TAA, and the same shot with the fix turned off does smear. Save both screenshots for comparison.
-
-**1.3 App shell (Sonnet)**
-- **Files:** `index.html`, `app.js`, `ui/`.
-- **What:**
-  - One full-screen canvas from `render/`.
-  - A camera on the firing point, looking downrange.
-  - The import map for `vendor/three`.
-  - `num()` query parameters as in the canyon.
-  - `window.__ready` once the first frame is drawn.
-  - A link to `/canyon/` in the corner.
-- **Done when:** the page loads with no console errors, and `tools/check.cjs` (task 1.8) passes its load test.
-
-**1.4 Desert range terrain (Opus)**
-- **What:**
-  - A wide plain, at least 2.5 km downrange by 1 km across, with low ridges at the far end.
-  - Generated from a seed, reusing the canyon's rock and sand shaders and baked light.
-  - A flat, level area for the firing point.
-  - Level of detail, so that distant ground stays sharp at the sight's magnification (`PLAN.md` §8a).
-  - A height query `groundAt(x, z)` that the sim can use for impacts.
-- **Done when:**
-  - Reference screenshots from the firing point, from 1,000 yd and from above look like a desert range.
-  - `groundAt` matches the rendered surface to within 5 cm, checked at 100 random points.
-
-**1.5 Range props (Sonnet)**
-- **What:**
-  - Range boards at 250-yard intervals out to 2,000 yd, with stencilled distances drawn in canvas, not image files.
-  - Flags.
-  - A firing point with sandbags and a ready-ammunition box.
-  - Each is a function in `targets/props.js` that returns a three.js group.
-- **Done when:**
-  - Each board stands at its exact range from the trunnion position. The test computes the distance.
-  - The reference screenshots show them.
-
-**1.6 Period-paperwork UI kit (Sonnet)**
-- **What:**
-  - CSS variables and classes for manila card, typewriter text (system monospace), stencilled headings, form rules and a rubber-stamp effect, all drawn in CSS.
-  - A sample "range card" panel and a settings sheet.
-  - Must work at phone width and in landscape.
-- **Done when:** screenshots at 390×844, 844×390 and 1440×900 show readable panels that don't overlap.
-
-**1.7 Installable app (Sonnet)**
-- **What:**
-  - `manifest.webmanifest`.
-  - `sw.js`, cache-first for the app's files, with a version constant.
-  - The icon is drawn by `tools/make-icon.mjs` (canvas in headless Chromium) and its PNG output is committed. This is generated by code, so it is allowed.
-  - The iOS meta tags.
-- **Done when:** the app installs from Chrome, and the service worker serves the app offline. The check loads the page, goes offline and reloads.
-
-**1.8 Checks and screenshots (Sonnet)**
-- **What:**
-  - `tools/check.cjs`, following the canyon's pattern (`docs/conventions.md` → Tests).
-  - `tools/shots.cjs` renders the fixed list of views in `tools/views.js` into `shots/`, waiting for `__settled`.
-  - Add `shots/` to `.gitignore`.
-- **Done when:** both run cleanly, and the check reports that the page settles after a camera drag.
-
----
-
-## Phase 2: Flight physics
-
-| ID | Task | Model | Depends | Status |
+| ID | Task | Depends | Size | Status |
 |---|---|---|---|---|
-| 2.1 | `core/units.js` and its tests | Sonnet | — | todo |
-| 2.2 | `core/rng.js`: mulberry32 with named streams, and tests | Sonnet | — | todo |
-| 2.3 | `data/schema.js`, `data/load.js` and tests | Sonnet | 2.1, 0.7 | todo |
-| 2.4 | `core/atmosphere.js` and tests | Sonnet + Opus review | 2.1 | todo |
-| 2.5 | `core/exterior.js`: point mass with RK4, and tests | Opus | 2.4 | todo |
-| 2.6 | Spin, yaw of repose and drift (modified point mass) | Opus | 2.5 | todo |
-| 2.7 | Drag curves from projectile shape, plus a fitting tool | Opus | 2.5, 0.7 | todo |
-| 2.8 | `tools/firetable.mjs` (CSV output) | Sonnet | 2.5 | todo |
-| 2.9 | `tools/validate.mjs` and `tools/targets.js` | Sonnet | 2.8, 0.3 | todo |
-| 2.10 | **Gate:** Phase 2 review; mark `docs/physics.md` §1–3 verified | Opus | 2.1–2.9 | todo |
+| 1.C1 | Period-paperwork UI kit (CSS), with sample range card and settings sheet | 1.0 | M | todo |
+| 1.C2 | Browser tools: `tools/browser.cjs` (lock, one launch), `tools/check.cjs`, `tools/shots.cjs` | 1.0 | M | todo |
+| 1.C3 | App shell: `index.html`, `app.js`, import map, query parameters, `window.__ready` | 1.L1d | M | todo |
+| 1.C4 | Range props: boards at 250 yd steps to 2,000 yd, flags, firing point, sandbags, ammunition box | 1.C3, 1.L2 | M | todo |
+| 1.C5 | Placeholder gun and aiming: drag to traverse and elevate; fire | 1.C3, 1.L4 | M | todo |
+| 1.C6 | Shell and impact markers; the numbers card (range, time, drop, remaining velocity) | 1.C5 | M | todo |
 
-**2.1 units:**
-- Exact factors from `docs/conventions.md`.
-- Every conversion has a test, and so does its round trip.
+- **1.C1 done when:** layout checks at 390×844, 844×390 and 1440×900 show no overlapping panels, tap targets of at least 44 px and text contrast of at least 4.5:1. The layout maths is a Node-testable module; the browser tier only checks it is wired up.
+- **1.C2 done when:** one Chromium launch serves every check; two runs started together wait for each other through `.browser.lock`; `--only <name>` runs one check.
+- **1.C4 done when:** a Node test builds each board and checks its distance from the trunnion position in `data/range.js`.
+- **1.C6 done when:** the card reads from the sim's `impact` event only (no direct sim access) and shows period units with a metric toggle.
+- **Files and Read:** per task; `docs/engine.md` for 1.C2–1.C5.
 
-**2.2 rng:**
-- `stream(seed, name)` returns a generator.
-- Different names give independent sequences.
-- The same seed and name always give the same sequence (golden values for the first 5 draws).
-- Adding a new stream doesn't change existing ones.
+### Lead tasks (Sonnet, with the safeguards in `docs/strategy.md` §2)
 
-**2.3 schema and loader:**
-- The loader converts `{ v, u }` values to SI.
-- It throws on an unknown unit, a null value, an unknown source ID, or an `E` value in a required field.
-- Each of those error cases has a test.
+| ID | Task | Depends | Size | Status |
+|---|---|---|---|---|
+| 1.L1a | Extract the renderer, tone mapping and noise texture into `render/` | 1.0 | M | todo |
+| 1.L1b | Extract the material patch (baked light, cloud shadows, shadow blend) | 1.L1a | M | todo |
+| 1.L1c | Extract sky, clouds, the atmosphere pass and the lens pass | 1.L1b | M | todo |
+| 1.L1d | Extract TAA, accumulation, shadows, the render loop; `render/demo.html` | 1.L1c | L | todo |
+| 1.L2 | Desert range terrain, flat beyond the edge, and `groundAt(x, z)` | 1.L1d | L | todo |
+| 1.L3 | `core/dmath.js`: deterministic sin, cos, exp, log, pow, atan2 (fdlibm-style port) | 1.0 | M | todo |
+| 1.L4 | `core/exterior.js`: point mass, RK4, golden tests | 1.B4, 1.L3 | M | todo |
+| 1.L5 | Drag from shape, and the form-factor fit to the range table | 1.L4, 1.A2, 1.A3 | M | todo |
+| 1.L6 | `sim/`: frames, events, the shot glue between core, data and the page | 1.L4, 1.B3 | M | todo |
+| 1.L7 | **Data gate:** settle conflicts, choose values, write `data/required.js` | 1.A1–1.A7 | M | todo |
+| 1.L8 | Phase end: tiers 2 and 3, `/code-review high` from `phase-1-start`, try-out note | all | M | todo |
 
-**2.4 atmosphere:**
-- Implement `docs/physics.md` §1.
-- Golden ISA table within 0.05%.
-- Wind profile tests: at the reference height the result equals the input; it increases with height; zero wind gives zero.
+- **1.L1a–d done when:** `render/demo.html` shows a lit plane, shapes, sky, clouds, haze and shadows, refines when still, and stops drawing (`__canyonDebug().looping` is false); `canyon/` is unchanged and its own check still passes; `docs/engine.md` names the new modules. Each sub-task leaves the demo working.
+- **1.L2 done when:** `groundAt` matches the rendered surface within 5 cm at 100 random points (a Node test on the height function, no GPU); the plain beyond the terrain edge is flat and level so shots landing there still return a height; the three reference views look like a desert range.
+- **1.L3 done when:** results agree with a reference implementation to 1 ulp on a test grid, and the same on JavaScriptCore and V8 (checked by comparing printed bit patterns recorded in the test).
+- **1.L4 done when:** the five golden tests in `docs/physics.md` §2 pass, with spin off and constant atmosphere and drag selectable through `fly()` options; 2,000 yd flight under 5 ms in Node.
+- **1.L5 done when:** the fitted form factor and its residual errors are written into `data/research.md`; time of flight at 500, 1,000 and 1,500 yd is within the targets in `PLAN.md` §9.
+- **1.L6 done when:** firing in Node with a seed gives a result hash that is the same on every run.
 
-**2.5 exterior:**
-- Implement `docs/physics.md` §2.
-- All five golden tests.
-- API: `fly(projectile, muzzleState, atmosphere, opts)` returns `{ t, r, v }` as typed arrays plus an impact record.
-- Pure: no DOM, no three.js.
-- Speed: a 2,000-yd flight takes under 5 ms in Node.
+### Phase 1 order
 
-**2.6 modified point mass:**
-- Implement `docs/physics.md` §3, transcribed from [McCoy] and [STANAG 4355].
-- Mark §3 verified in `docs/physics.md`.
-- Golden tests as listed there.
-
-**2.7 drag:**
-- Estimate C_D(M) from shape, recording the method in `docs/physics.md`.
-- A fitting tool solves for the form factor i against the time-of-flight data.
-- Record the fitted i and the residual errors in `data/sources.md`.
-
-**2.8 firetable:**
-- For each round, a CSV of range in yards, elevation in minutes, time of flight, remaining velocity in ft/s and drift.
-- Ranges every 100 yd up to the gun's maximum elevation.
-- Each row must solve for the elevation that hits that range (a bisection on elevation).
-
-**2.9 validate:**
-- Compare the firetable output with `data/validation/*.json`.
-- Tolerances live in `tools/targets.js` and copy `PLAN.md` §9.
-- Print a table of pass/fail rows; exit with a non-zero code on any failure.
+1. Lead: 1.0 (everything waits on it).
+2. In parallel: Lane A (1.A1 first), Lane B (1.B1, 1.B2, then the rest), Lane C (1.C1, 1.C2), lead (1.L1a, 1.L3).
+3. Lead: 1.L1b–d, 1.L4; then 1.L2 and 1.L5 once their data and modules arrive. Lane C takes 1.C3 onwards once 1.L1d lands.
+4. Lead: 1.L7, 1.L6, 1.L8.
 
 ---
 
-## Phase 3: Inside the barrel and recoil (outline)
+## Phase 2: The real gun (outline)
 
-- **3.0** [Opus] Break this phase down into tasks.
-- **Inside the barrel** [Opus]: `docs/physics.md` §4, with its golden tests.
-- **Recoil** [Opus]: §5.
-- **Charge temperature, wear and heat** [Sonnet + Opus review], with tests and validation targets.
-- **Gate** [Opus].
+**Try-out:** the detailed 6-pounder, served by hand through the whole drill.
 
-## Phase 4: The gun model (outline)
+The lead's first task is **2.0**: write the interfaces and failing tests for the phase and break it into tasks in the template above.
 
-- **4.0** [Opus] Break this phase down; write the gun builder framework (`gun/build.js`) and the specification for the moving-parts hierarchy.
-- **Parts** [Sonnet], one task each, built from the data file:
-  - barrel by mark (Mk II; Mk IV with muzzle brake)
-  - breech ring and block
-  - cradle and recoil cylinders
-  - shield
-  - trails and spades
-  - wheels
-  - handwheels
-  - sight
+- **Lead:** gun builder framework and the parts hierarchy; the drill state-machine format in the data file; spin, yaw of repose and drift (`docs/physics.md` §3); sight optics.
+- **Lane A/B, gun parts** (one task per part, each with dimension tests in Node against the data file): barrels by mark, breech ring and block, cradle and recoil cylinders, shield, trails and spades, wheels, handwheels, sight.
+- **Lane C, drill:** state machine and its tests (every step's conditions and failure paths), gestures fed with synthetic pointer events, circular handwheels, camera per step, keyboard, the conditions panel, a placeholder recoil animation from the data's recoil length.
 
-  Each part is done when it matches the reference photos in screenshots.
-- **Materials** [Opus]: baked wear, curvature and ambient-occlusion masks; paint-primer-steel layers.
-- **Close-up shadow map and GTAO** [Opus].
-- **Gate** [Opus].
+## Phase 3: Firing for real (outline)
 
-## Phase 5: Drill and controls (outline)
+**Try-out:** the full shot, with fire, blast and recoil, failures and realism levels.
 
-All [Sonnet] unless marked otherwise:
-- **5.0** [Opus] Break this phase down; design the drill state machine format in the data file.
-- The drill state machine and its tests: every step's conditions, every failure path, and a test for each.
-- Gesture recognition: swipe on the lever, drag-and-flick to load, circular drag on the handwheels.
-- The camera moving to each step.
-- Keyboard controls.
-- The realism levels (Recruit, Gunner, Expert).
-- Misfire and hangfire drills.
-- The sight view and its graticule.
-- **Gate** [Opus].
+- **Lead:** interior ballistics (`docs/physics.md` §4); recoil (§5); TAA for moving parts; the close-up shadow map; GTAO; the material system.
+- **Lane A, effects:** flash, blast dust, smoke, tracer, shake, blast hiding the target, muffled hearing, vibration.
+- **Lane B, failures and realism:** misfires, hangfires, loading errors, wear and heat; Recruit, Gunner and Expert.
+- **Lane C, views:** shell camera, report panel; applying materials to the gun.
 
-## Phase 6: Firing effects and shot views (outline)
+## Phase 4: Armour plates (outline)
 
-- Muzzle flash with its one-frame light; volumetric smoke [Opus].
-- Blast dust, tracer, camera shake, the blast hiding the target, vibration [Sonnet].
-- The shell camera with motion blur [Sonnet + Opus review].
-- The report panel with the side view of the flight [Sonnet].
-- **Gate** [Opus]. This is the **first playable version**.
+**Try-out:** fire at plates, see the result, and pick the date.
 
-## Phase 7: Damage (outline)
+- **Lead:** penetration, ricochet, sabot discard (`docs/physics.md` §7); the sound synthesis core.
+- **Lane A:** plates, hit marks, bulge, trial layouts. **Lane B:** impact close-up and cutaway; the date selector. **Lane C:** gun sounds with distance delay.
 
-- **7a** Penetration, angle effects, shatter gap and ricochet [Opus]. Plates and their hit marks [Sonnet]. The impact close-up and cutaway [Sonnet + Opus review].
-- **7b** Panzer III geometry, built from the armour data [Sonnet, one area per task]. The internal parts and fragment tracing [Opus]. Holes cut through the model [Opus]. Fire and smoke [Sonnet].
-- **7c** HE fragments [Opus]. Trucks and walls [Sonnet]. Craters and re-baking the light [Opus].
-- **Gate** after each of 7a, 7b and 7c [Opus].
+## Phase 5: Panzer III (outline)
 
-## Phases 8–12 (outline)
+- **Lead:** internal parts and fragment tracing; holes cut through the model; damage states.
+- **Lane A:** hull areas by version. **Lane B:** turret, running gear, tracks. **Lane C:** weathering, fire and smoke, the damage section of the report.
 
-| Phase | Work | Model |
-|---|---|---|
-| 8 | Sound synthesis core | Opus |
-| 8 | Each sound | Sonnet |
-| 9 | Saving, CSV export, replays, shareable links | Sonnet (the determinism checks are already in place) |
-| 10 | Tutorial and challenges | Sonnet |
-| 11 | Moving targets: route following | Sonnet |
-| 11 | Leading the target, checked against the graticule | Opus review |
-| 12 | Polish | Sonnet, with a final visual review by Opus |
+## Phase 6: HE, soft targets, structures (outline)
+
+- **Lead:** HE fragments; earth and concrete penetration; craters and re-baking the light.
+- **Lane A:** trucks and halftracks. **Lane B:** walls, sandbags, debris. **Lane C:** impact sounds.
+
+## Phase 7: Keep and share (outline)
+
+- **Lead:** replay determinism across browsers; the share-link format with its result hash.
+- **Lane A:** shot log, CSV, replays. **Lane B:** links, installable app and offline play, generated icons. **Lane C:** tutorial and challenges.
+
+## Phase 8: Moving targets and polish (outline)
+
+- **Lead:** leading a moving target, checked against the graticule; the final visual review.
+- **Lane A:** moving targets and routes. **Lane B:** quality setting, accessibility. **Lane C:** help and the polish list.

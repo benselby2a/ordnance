@@ -1,0 +1,35 @@
+{
+  "permissions": {
+    "ask": [
+      "Edit(/CLAUDE.md)",
+      "Edit(/PLAN.md)",
+      "Edit(/docs/conventions.md)",
+      "Edit(/docs/strategy.md)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/tools/test-fast.mjs)",
+      "Edit(/tools/lint.mjs)",
+      "Edit(/tools/hooks/**)",
+      "Edit(/tools/targets.js)",
+      "Edit(/data/validation/**)",
+      "Edit(**/*.golden.js)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/hooks/guard-push.mjs\"",
+            "timeout": 60,
+            "statusMessage": "Checking before push..."
+          }
+        ]
+      }
+    ]
+  },
+  "worktree": {
+    "baseRef": "head"
+  }
+}

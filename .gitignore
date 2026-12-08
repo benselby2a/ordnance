@@ -1,0 +1,8 @@
+# Screenshot output from the browser tools (never committed)
+shots/
+node_modules/
+# Personal Claude Code settings and agent worktrees
+.claude/settings.local.json
+.claude/worktrees/
+# Lock file the browser tools use to run one at a time
+.browser.lock

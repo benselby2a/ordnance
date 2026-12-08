@@ -4,7 +4,7 @@ This file gives the equations the sim uses, their sources, and the golden tests 
 
 **Verification status.** Each section is marked:
 - **verified:** checked against the cited source in an earlier session.
-- **to verify:** written from standard texts, but not yet checked line by line. The **[Opus]** task that implements the section must check it against the source first and mark it verified.
+- **to verify:** written from standard texts, but not yet checked line by line. The lead task that implements the section must check it against the source first and mark it verified.
 - **outline:** the approach only. The implementing task fills in the equations.
 
 **Main sources:**
@@ -63,6 +63,8 @@ The state is position **r** and velocity **v** in the ballistic frame. Air-relat
 - **Impact:** find where the path crosses the surface by linear interpolation between steps, then take one fractional RK4 step to that point.
 - Ricochet and target hits are detected by segment-against-shape tests on each step.
 
+**Test switches.** `fly(projectile, muzzleState, atmosphere, opts)` accepts `opts.spin = false`, `opts.cd = <constant>` (overrides the Cd table) and `opts.atmosphere = 'constant'` (fixed ρ and a, no wind profile). The analytic tests below use these, so each isolates one effect.
+
 **Golden tests:**
 
 1. **Vacuum.** With ρ = 0:
@@ -71,12 +73,12 @@ The state is position **r** and velocity **v** in the ballistic frame. Air-relat
    - apex height H = (v₀·sin θ)²/(2g)
 
    Tolerance 1e-6 relative. Test v₀ = 800 m/s at θ = 0.5°, 5° and 45°.
-2. **Quadratic drag, no gravity.** g = 0, constant C_D, ρ and a, no wind. With k = ρ·S·C_D/(2m):
+2. **Quadratic drag, no gravity.** g = 0, `opts.cd` constant, `opts.atmosphere = 'constant'`, no wind. With k = ρ·S·C_D/(2m):
    - v(x) = v₀·e^(−k·x)
    - t(x) = (e^(k·x) − 1)/(k·v₀)
 
    Tolerance 1e-6 relative at x = 500, 1,000 and 2,000 m.
-3. **Wind symmetry.** A crosswind of +w and −w gives mirror-image lateral deflection, to 1e-9.
+3. **Wind symmetry.** With **spin off** (spin drift is one-sided by nature), a crosswind of +w and −w gives mirror-image lateral deflection, to 1e-9.
 4. **Monotonic range.** Range increases with elevation from 0° to 15° (the 6-pounder's limit).
 5. **Determinism.** Two runs with the same input give arrays that match bit for bit (`assert.deepStrictEqual` on Float64Arrays).
 
@@ -84,17 +86,17 @@ The state is position **r** and velocity **v** in the ballistic frame. Air-relat
 
 ## 3. Flight: spin and drift (modified point mass): outline
 
-These terms are added in Phase 2, task 2.5 **[Opus]**, transcribed from [McCoy] (chapter on the modified point-mass trajectory) and [STANAG 4355].
+These terms are added in Phase 2, by the lead,, transcribed from [McCoy] (chapter on the modified point-mass trajectory) and [STANAG 4355].
 
 | Term | What it does |
 |---|---|
 | Spin rate | Starts at p₀ = 2π·v₀/(n·d), where n is the rifling twist in calibres per turn. It decays through the spin-damping moment coefficient C_lp |
 | Yaw of repose | The small steady tilt of the projectile's axis off the flight path, which follows from spin, the overturning moment C_Mα and the curvature of the path. It adds lift (C_Lα) and Magnus force (C_Npα) |
 | Spin drift | The lateral drift that results. It is to the right for right-hand twist |
-| Gyroscopic stability | S_g = (I_x·p)² / (2·ρ·I_y·S·d·u²·C_Mα). The muzzle value must be above 1. Report S_g in the shot report |
+| Gyroscopic stability | s_g = (I_x·p)² / (2·ρ·I_y·S·d·u²·C_Mα). The muzzle value must be above 1. Report s_g in the shot report |
 
 **Golden tests:**
-- S_g > 1 at the muzzle for every 6-pounder round, at standard conditions.
+- s_g > 1 at the muzzle for every 6-pounder round, at standard conditions.
 - Drift is zero when p = 0.
 - Drift flips sign when the twist direction flips.
 - If [McCoy] contains a published worked example, reproduce it to its printed precision.
@@ -120,6 +122,9 @@ This is the standard single-chamber model from [C&J]. Symbols:
 | η | Covolume |
 | δ | Propellant density |
 | γ | Ratio of specific heats |
+| S_b | Burning surface of the propellant |
+| V_g | Initial volume of the propellant grains |
+| a_v | Vieille burn-rate coefficient |
 
 **Equations:**
 
@@ -131,8 +136,8 @@ This is the standard single-chamber model from [C&J]. Symbols:
 - **Pressures (Lagrange gradient):**
   - p_base = p / (1 + C/(3m))
   - p_breech = p_base · (1 + C/(2m))
-- **Burn rate (Vieille's law):** r = β·pⁿ.
-- **Burnt fraction:** dz/dt = (S_g(z)/V_g)·r, where S_g(z)/V_g is the form function, the burning surface over the initial grain volume. For tubular cordite with one perforation, the surface stays close to constant (neutral burning).
+- **Burn rate (Vieille's law):** r = a_v·pⁿ.
+- **Burnt fraction:** dz/dt = (S_b(z)/V_g)·r, where S_b(z)/V_g is the form function, the burning surface over the initial grain volume. For tubular cordite with one perforation, the surface stays close to constant (neutral burning).
 - **Shot motion:**
   - m·dv/dt = A·p_base − R_bore(x, v)
   - dx/dt = v
@@ -140,10 +145,10 @@ This is the standard single-chamber model from [C&J]. Symbols:
 
 **Outputs:** muzzle velocity, the curves p(t), p_breech(t), p_base(t) and p against travel, the barrel time, and the peak breech pressure.
 
-**Calibration:** β, and the loss factors where data is missing, are fitted so the muzzle velocity and peak pressure match the data sheet for each round.
+**Calibration:** a_v, and the loss factors where data is missing, are fitted so the muzzle velocity and peak pressure match the data sheet for each round.
 
 **Effects:**
-- **Charge temperature** changes the burn rate, with β multiplied by (1 + k_T·(T_charge − 21 °C)). Fit k_T to the range table's temperature correction if the table has one.
+- **Charge temperature** changes the burn rate, with a_v multiplied by (1 + k_T·(T_charge − T_ref)). T_ref is the standard charge temperature stated by the range table (data, not code). Fit k_T to the range table's temperature correction if the table has one.
 - **Barrel wear** (counted in effective full charges) adds chamber volume and lowers the shot-start force.
 - **Heat** raises the charge temperature for a round left sitting in a hot chamber.
 
@@ -156,7 +161,7 @@ This is the standard single-chamber model from [C&J]. Symbols:
 
 ## 5. Recoil (`core/recoil.js`): outline
 
-- **Free recoil momentum:** m_r·V_r = m·v₀ + β_g·C·v₀, with β_g the gas momentum factor (from sources; typically quoted as 1.5–1.75). A muzzle brake reduces the gas term by its efficiency.
+- **Free recoil momentum:** m_r·V_r = m·v₀ + k_g·C·v₀, with k_g the gas momentum factor (from sources; typically quoted as 1.5–1.75). A muzzle brake reduces the gas term by its efficiency.
 - **Recoil motion:** the recoiling mass against a hydraulic buffer, with force K·ẋ² through the orifice, plus a recuperator spring with a preload. Recoil length comes from the data sheet; K is fitted to it.
 - **Run-out:** the spring returns the recoiling parts, with the buffer damping the run-out.
 - **Carriage:** transmitted force against the spades and wheels, which can produce jump if the trail isn't set.
@@ -171,8 +176,9 @@ This is the standard single-chamber model from [C&J]. Symbols:
 ## 6. Drag calibration and validation: outline
 
 - `tools/firetable.mjs` writes elevation, time of flight, remaining velocity and drift against range for each round.
-- `tools/validate.mjs` compares that output with `data/validation/*.json`, which is transcribed from the range table.
-- **Fitting:** one form factor i per projectile, fitted with a 1-D minimiser on time-of-flight error. The fitted i and its residual errors are recorded in `data/sources.md`. Don't fit more parameters than the table can support.
+- `tools/validate.mjs` (under 5 s, so it fits the fast tier) compares that output with `data/validation/*.json`, which is transcribed from the range table.
+- **If the range table can't be found:** validate against the best published firing table (Bird & Livingston, Hogg) at confidence B, and say so in the try-out note and the shot report. The targets in `PLAN.md` §9 are unchanged; only the evidence behind them is weaker, and the report shows that.
+- **Fitting:** one form factor i per projectile, fitted with a 1-D minimiser on time-of-flight error. The fitted i and its residual errors are recorded in `data/research.md`. Don't fit more parameters than the table can support.
 
 ---
 

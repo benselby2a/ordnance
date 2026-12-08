@@ -1,0 +1,13 @@
+{
+  "name": "ordnance",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.15"
+  },
+  "scripts": {
+    "test": "node tools/test-fast.mjs",
+    "check": "node tools/check.cjs",
+    "shots": "node tools/shots.cjs"
+  }
+}

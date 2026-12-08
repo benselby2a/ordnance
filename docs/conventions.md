@@ -22,7 +22,7 @@ These rules keep the code consistent across sessions and models. If a rule has t
 - **Angles:**
   - Radians in code.
   - Degrees only in data and UI. Use `units.deg(x)` / `units.toDeg(x)`.
-  - Mils: the British WW2 sights may use degrees and minutes rather than mils. Use whatever the data sheet says for each sight.
+  - Elevation is shown in **degrees and minutes of arc** (1° = 60′), as on British WW2 sights, unless a sight's data says otherwise. Accuracy targets are in minutes, not mils.
 
 ## Coordinate frames
 
@@ -30,8 +30,12 @@ There are two frames. Convert between them in **one place only**: `sim/frames.js
 
 | Frame | Used by | Axes |
 |---|---|---|
-| **Ballistic** | `core/` | x downrange (the gun's zero line of fire), y up, z to the right when looking downrange. Right-handed. Origin at the trunnion axis, on the gun's centre line |
+| **Ballistic** | `core/` | x downrange (the gun's zero line of fire), y up, z to the right when looking downrange. Right-handed. Origin at the trunnion axis, on the gun's centre line, at the height and position given in `data/range.js` |
 | **Render** | three.js, `render/`, `gun/`, `targets/` | x right, y up, −z downrange (three.js convention). Right-handed. Origin at the firing point on the ground |
+
+**One origin, defined once.** `data/range.js` holds the trunnion position relative to the firing-point ground origin (height above ground, and position on the range), and the positions of the range boards. The range boards, the targets and `sim/frames.js` all take it from there, so "1,000 yd" means the same thing everywhere.
+
+**Terrain.** `groundAt(x, z)` returns a height for any point. Beyond the edge of the generated terrain the ground is flat and level at the height of the terrain's edge, so a shot landing out there still gets an impact.
 
 Conversion, ignoring the origin offset:
 - render.x = ballistic.z
@@ -54,11 +58,16 @@ This is a pure rotation (determinant +1).
   - It provides mulberry32 generators, as in the canyon.
   - Each purpose has its **own named stream**, derived from the shot seed and a fixed per-purpose constant: muzzle velocity, jump, layer error, misfire, fragments, and so on.
   - Separate streams mean that adding a random draw for one purpose never changes the numbers drawn for another. The canyon learned this the hard way.
-- **Floating point:** use plain `Math` functions only. Don't reorder sums for speed in `core/`, because the order of operations changes the last bits and breaks bit-identical replays.
+- **Floating point and cross-browser determinism:**
+  - Addition, subtraction, multiplication, division and `Math.sqrt` are exact under IEEE 754 and behave the same everywhere.
+  - `Math.sin`, `cos`, `tan`, `exp`, `log`, `pow` and the `**` operator are **not**: V8 (Chrome) and JavaScriptCore (Safari) can differ in the last bit. In `core/`, use `core/dmath.js`, a deterministic port, instead. `tools/lint.mjs` fails the fast tests if `core/` uses the others. For small integer powers, multiply.
+  - Don't reorder sums for speed in `core/`: the order changes the last bits.
+  - Shareable links also carry a **result hash** of the shot, so a replay on another device that differs is detected rather than silently wrong.
 
 ## Data files
 
 - Data lives in `data/` as ES modules that export plain objects, with JSDoc typedefs in `data/schema.js`.
+- **One source of truth.** `data/*.js` is what the code reads. `data/sources.js` lists the sources. `data/research.md` is the evidence worksheet (quotes, locators, conflicts) that values are chosen from. `docs/datasheet.md` is **generated** from `data/*.js` by `tools/datasheet.mjs`; never edit it by hand.
 - **Every physical number is a sourced value:**
 
 ```js
@@ -81,9 +90,10 @@ export default {
 - The loader (`data/load.js`) converts every `{ v, u }` to SI and **fails loudly** in four cases:
   - the unit is unknown;
   - a value is `null`;
-  - the source ID isn't in `data/sources.md`;
+  - the source ID isn't in `data/sources.js`;
   - an `E` (estimate) value is used where `PLAN.md` requires a sourced value. Validation-critical values are listed in `data/required.js`.
-- **The example shows the format only:** the values and source IDs are placeholders. Real values come from `data/sources.md`.
+- **The example shows the format only:** the values and source IDs are placeholders. Real values are chosen from `data/research.md`.
+- **Reference temperature and similar constants are data too.** The 21 °C charge-temperature reference, for example, comes from the range table's stated standard (`data/`), not from code.
 
 ## Module boundaries
 
@@ -97,16 +107,30 @@ gun/ targets/ views/ drill/ audio/ ui/   features: import sim/, render/, data/
 
 - `core/` must never import three.js or DOM code, so that the physics tests run in plain Node.
 - **Features talk to the sim through events,** e.g. `fired`, `shotExit`, `impact`, `penetration`, `componentHit`, `breechOpened`. They don't reach into sim state directly.
+- **`sim/events.js` is the contract.** It lists every event name and the shape of its payload (JSDoc types). Lead-only: change it at kick-off or in a separate commit, never inside a lane.
+- **No asset files.** The one exception: icons generated by `tools/make-icon.mjs` go in `icons/`, and screenshot baselines go in `tools/baselines/`. Both are made by code. `tools/lint.mjs` enforces this.
 
 ## Tests
 
-- **Physics tests** use `node:test` and `node:assert`, in `core/**/*.test.js`. No test framework dependency.
-- **Golden values** (expected numbers) sit in the test file with a comment naming where they came from: an analytic formula, a published table, or a published worked example.
-- **Accuracy validation** (`tools/validate.mjs`) reads the historical data in `data/validation/` and the tolerances in `tools/targets.js`. Those tolerances copy `PLAN.md` §9; change them only by changing the plan.
-- **Browser checks** (`tools/check.cjs`) use the canyon's pattern:
+Three tiers (`docs/strategy.md` §6):
+
+| Tier | Command | Runs | Budget |
+|---|---|---|---|
+| 1. Fast | `npm test` | Syntax, rule checks, Node unit tests, `validate.mjs`. No browser | **Under 30 s**, enforced |
+| 2. Browser | `npm run check` | Headless Chromium checks, one launch, serialised by `.browser.lock` | About 5 min, phase end |
+| 3. Pictures | `npm run shots` | Baseline views compared pixel by pixel, plus hero shots | About 3 min, phase end |
+
+- **Use `npm test`, not `node --test core/`.** On Node 22 a bare directory argument fails; `tools/test-fast.mjs` finds the test files itself.
+- **Unit tests** use `node:test` and `node:assert`, in `*.test.js` beside the code. No test framework dependency. Tests that need three.js (geometry, terrain heights) run through `tools/node-three.mjs`, which resolves `three` as the page's import map does. WebGL isn't available in Node, so only maths, geometry and scene-graph code can run there.
+- **Golden values** (expected numbers) sit in `*.golden.js` files next to the test, each with a comment naming where it came from: an analytic formula, a published table, or a published worked example. They are protected files.
+- **Test switches on the physics.** `fly()` takes options to turn off spin and to fix the drag coefficient and the atmosphere, so analytic tests isolate one effect.
+- **Accuracy validation** (`tools/validate.mjs`) reads `data/validation/` and the tolerances in `tools/targets.js`. Those tolerances copy `PLAN.md` §9; change them only by changing the plan.
+- **Browser checks** (`tools/check.cjs`):
   - a tiny viewport, `?dpr=0.25&accum=3`;
   - wait for `window.__ready`;
   - pass/fail lines;
   - a final check that there were no page errors;
-  - every gesture must be followed by the page settling (no endless redraw).
-- **Screenshots** (`tools/shots.cjs`) render a fixed list of camera views into `shots/`, which git ignores. Compare them by eye before and after any visual change, and attach them when reporting.
+  - every gesture must be followed by the page settling (no endless redraw);
+  - actions go through fixed-step hooks (`window.__ordStep(n)`), never real-time waits.
+- **Screenshots** (`tools/shots.cjs`) render fixed camera views into `shots/` (git ignores it), compare the baseline views with `tools/baselines/`, and attach hero shots to the try-out note.
+- **A test is never weakened to pass.** Don't change golden values, tolerances or assertions, and don't skip or delete a test. A `todo` marker is for tests written before their code, and the task that implements the code removes it.

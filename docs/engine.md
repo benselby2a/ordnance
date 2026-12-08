@@ -1,6 +1,6 @@
 # The rendering engine (from Canyon Run)
 
-Ordnance renders with the engine built for Canyon Run. The original is `canyon/scene.js`, about 2,700 lines, and it still runs at `/canyon/`. Phase 1 extracts the reusable parts into `render/`.
+Ordnance renders with the engine built for Canyon Run. The original is `canyon/scene.js`, about 2,700 lines, and it still runs at `/canyon/`. Phase 1 extracts the reusable parts into `render/` in four steps (tasks 1.L1a–d), each leaving `render/demo.html` working.
 
 This file explains how the engine works and the traps it has already fallen into, so a session can change it safely. **Read it before touching rendering.**
 
@@ -113,10 +113,12 @@ Most constants can be overridden with a query parameter (`num('name', default)`)
 
 Ordnance's versions are `window.__ord*`. Any action a check needs must have a fixed-step hook, never a real-time wait.
 
-**Headless runs:**
-- Chromium with SwiftShader (`--use-angle=swiftshader --enable-unsafe-swiftshader`).
+**Headless runs (browser tier, `docs/strategy.md` §6):**
+- Chromium with SwiftShader (`--use-angle=swiftshader --enable-unsafe-swiftshader`). There is no GPU, so starting the canyon takes about 12.7 s (launch 0.5 s, load, build and first frame 12.2 s, light bake 1.1 s). Budget for that.
 - Viewport 480×270, `?dpr=0.25&accum=3`.
-- Run them one at a time.
+- **One launch per run, one browser at a time.** `tools/browser.cjs` takes the lock `.browser.lock`; a second run waits. Reset state through hooks between checks instead of reloading the page.
+
+**Testing without a browser:** plain Node can run three.js maths, geometry and scene-graph code through `tools/node-three.mjs` (`node --import ./tools/node-three.mjs --test ...`), so gun-part dimensions, terrain heights and layout maths belong in fast Node tests. Only rendering needs the browser.
 
 ## Gotchas
 
