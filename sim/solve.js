@@ -16,14 +16,24 @@ export function shoot(round, elevation, conditions = standardConditions(), opts 
   return { range: Math.hypot(h.pos[0], h.pos[2]), time: h.t, speed: Math.hypot(...h.vel), apex };
 }
 
-/** Elevation (rad) that lands at `rangeM` metres, by bisection between 0 and 15 degrees. */
+/**
+ * Elevation (rad) that lands at `rangeM` metres on flat ground, or NaN if the gun cannot reach it.
+ * Secant iteration from the vacuum estimate (about five flights); bisection if that fails to settle.
+ */
 export function solveElevation(round, rangeM, conditions, opts) {
-  let lo = -5 * Math.PI / 180, hi = 15 * Math.PI / 180;   // the gun's limits
-  if (!(shoot(round, hi, conditions, opts).range >= rangeM) || shoot(round, lo, conditions, opts).range > rangeM) return NaN;
-  for (let i = 0; i < 40; i++) {
-    const mid = (lo + hi) / 2;
-    if (shoot(round, mid, conditions, opts).range < rangeM) lo = mid; else hi = mid;
+  const lim = [-5 * Math.PI / 180, 15 * Math.PI / 180];
+  const f = (e) => shoot(round, e, conditions, opts).range - rangeM;
+  let e0 = 0.5 * Math.asin(Math.min(1, 9.80665 * rangeM / (round.muzzleVelocity * round.muzzleVelocity))), f0 = f(e0);
+  let e1 = e0 * 1.05 + 1e-4, f1 = f(e1);
+  for (let i = 0; i < 14 && Math.abs(f1) > 1e-4; i++) {
+    if (f1 === f0) break;
+    const e2 = e1 - f1 * (e1 - e0) / (f1 - f0);
+    if (!(e2 > lim[0] && e2 < lim[1])) break;
+    e0 = e1; f0 = f1; e1 = e2; f1 = f(e1);
   }
+  if (Math.abs(f1) <= 1e-4) return e1;
+  let lo = lim[0], hi = lim[1];   // fall back to bisection between the gun's limits
+  if (!(f(hi) >= 0) || f(lo) > 0) return NaN;
+  for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (f(mid) < 0) lo = mid; else hi = mid; }
   return (lo + hi) / 2;
 }
-

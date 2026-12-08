@@ -1,7 +1,7 @@
-// App shell: the render engine, the range ground, the sky, and a look-around camera at the
-// firing point. Render frame (docs/conventions.md): x right, y up, -z downrange, origin on the
-// ground at the firing point. Test hooks: window.__ready, __settled, __ordDebug(), __ordStep(n),
-// __ordView(pos, target).
+// App shell: the render engine, the range, the 6-pounder and its drill, the camera views, the shot
+// playback and the numbers card. Render frame (docs/conventions.md): x right, y up, -z downrange,
+// origin on the ground at the firing point. Test hooks: window.__ready, __settled, __ordDebug(),
+// __ordStep(n), __ordView(pos, target), __ordFire(elevMin, travMin), __ordDrill(), __gun.
 import * as THREE from 'three';
 import { createRenderer, createEngine } from './render/engine.js';
 import { addSun } from './render/lights.js';
@@ -17,141 +17,249 @@ import { createShotFx } from './range/shotfx.js';
 import { createSim } from './sim/sim.js';
 import { createBus, EVENTS } from './sim/events.js';
 import { trunnionRender } from './sim/frames.js';
-import { PLACEHOLDER_ROUND, standardConditions } from './sim/defaults.js';
-import { buildControls } from './ui/controls.js';
+import { ROUNDS } from './sim/defaults.js';
+import { createDrill } from './drill/machine.js';
+import { angleDelta, wheelToDegrees, leverDrag } from './drill/gesturemath.js';
+import { createCameras } from './views/cameras.js';
+import { buildPanel } from './ui/panel.js';
+import { conditionsFromForm, DEFAULT_FORM } from './ui/conditions.js';
 import { bindNumbers } from './ui/numbers.js';
-import { toRad } from './ui/aim.js';
+import { toRad, LIMITS } from './ui/aim.js';
 import { layout } from './ui/layout.js';
 
-const canvas = document.getElementById('gl');
+const $ = (id) => document.getElementById(id);
+const say = (t) => { $('msg').textContent = t || ''; };
+const canvas = $('gl');
 let renderer;
-try { renderer = createRenderer(canvas); } catch (e) {
-  document.getElementById('msg').textContent = 'This browser could not start WebGL.';
-  throw e;
-}
+try { renderer = createRenderer(canvas); } catch (e) { say('This browser could not start WebGL.'); throw e; }
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 30000);
-camera.position.set(0, 2.1, 6.5);
-camera.rotation.order = 'YXZ';
-let yaw = 0, pitch = -0.2;                    // radians; yaw 0 looks down the range (-z)
-let userFov = null;                        // null until the user zooms; then degrees
-const FOV_MIN = 8, FOV_MAX = 60, PITCH_MAX = 1.2;
-const baseFov = (W, H) => (W / H < 1 ? 70 : 50);
-const fovNow = () => userFov ?? baseFov(innerWidth, innerHeight);
-function aim() { camera.rotation.set(pitch, yaw, 0); }
-aim();
-
 const sunDir = sunDirection(num('elev', 38), num('az', 200));
 addSky(scene, renderer, sunDir);
 const dome = addClouds(scene, sunDir, { cover: 0.52, offset: [4000, 9000] });
 const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400 });
 const terrain = buildTerrain(scene);
-const props = buildProps(scene, { range, groundAt: terrain.groundAt });
+buildProps(scene, { range, groundAt: terrain.groundAt });
 
 const gunSI = load(gunData, 'gun');
-const gun = buildQF6(scene, gunSI, { trunnion: trunnionRender(range), mark: 'II' });
+gunSI.firing.misfireProbability = num('misfire', gunSI.firing.misfireProbability);   // ?misfire=0 and ?hangfire=0 for tests
+gunSI.firing.hangfireProbability = num('hangfire', gunSI.firing.hangfireProbability);
+const trunnion = trunnionRender(range);
+const gun = buildQF6(scene, gunSI, { trunnion, mark: 'II' });
 window.__gun = gun;
-// The sim computes a shot at once; the card is told only when the shell lands on screen.
+
+// ---- shot playback: the sim computes a shot at once; the card is told only when the shell lands on screen
 const display = createBus();
 let held = [];
 const fx = createShotFx(scene, terrain.groundAt, { onLand() { for (const [n, e] of held) display.emit(n, e); held = []; engine.invalidate(); } });
 const sim = createSim({ range });
 for (const n of [EVENTS.impact, EVENTS.shotResult]) sim.bus.on(n, (e) => held.push([n, e]));
-const numbers = bindNumbers(display, document.getElementById('numbers'));
-let metric = false, shotSeed = 1;
-const unitsBtn = document.getElementById('units');
-unitsBtn.addEventListener('click', () => {
+const numbers = bindNumbers(display, $('numbers'));
+let metric = false, shotSeed = num('seed', 1);
+$('units').addEventListener('click', () => {
   metric = !metric; numbers.setMetric(metric);
-  unitsBtn.textContent = metric ? 'Units: m, m/s' : 'Units: yd, ft/s'; unitsBtn.setAttribute('aria-pressed', String(metric));
-});
-const controls = buildControls(document.getElementById('controls'), {
-  onAim(a) { gun.setElevation(toRad(a.elev)); gun.setTraverse(toRad(a.trav)); engine.invalidate(); },
-  onFire() {
-    const a = controls.aim;
-    held = []; numbers.clear();
-    let trajectory;
-    try { ({ trajectory } = sim.fire({ round: PLACEHOLDER_ROUND, elevation: toRad(a.elev), traverse: toRad(a.trav), conditions: standardConditions(), seed: shotSeed++, groundAtRender: terrain.groundAt })); } catch (err) { document.getElementById('msg').textContent = err.message; return; }
-    document.getElementById('msg').textContent = '';
-    fx.launch(trajectory, camera.position);
-    engine.kick();
-  },
+  $('units').textContent = metric ? 'Units: m, m/s' : 'Units: yd, ft/s'; $('units').setAttribute('aria-pressed', String(metric));
 });
 
+// ---- the drill, the animations and the weather
+const drill = createDrill(gunSI, { seed: shotSeed, rounds: Object.keys(ROUNDS) });
+let weather = { ...DEFAULT_FORM }, busyUntil = 0, breechK = 0;
+const anims = [];
+const tween = (dur, fn, done) => { anims.push({ t0: performance.now(), dur, fn, done }); engine.kick(); };
+const ease = (k) => k * k * (3 - 2 * k);
+function setBreech(k) { breechK = k; gun.setBreech(k); }
+function moveBreech(to, dur) { const from = breechK; tween(dur * 1000, (k) => setBreech(from + (to - from) * ease(k))); }
+function recoilAnim() {
+  const out = 70, back = gunSI.recoil.runOutTime * 1000;
+  tween(out, (k) => gun.setRecoil(k), () => tween(back, (k) => gun.setRecoil(1 - ease(k))));
+}
+
+let aimNow = { elev: 0, trav: 0 };   // minutes of arc, may be fractional (handwheels)
+const clampAim = (a) => ({ elev: Math.max(LIMITS.elevMin, Math.min(LIMITS.elevMax, a.elev)), trav: Math.max(LIMITS.travMin, Math.min(LIMITS.travMax, a.trav)) });
+function layGun(a, fromPanel = true) {
+  aimNow = clampAim(a); gun.setElevation(toRad(aimNow.elev)); gun.setTraverse(toRad(aimNow.trav));
+  if (!fromPanel) panel.setAim(aimNow);
+  engine.invalidate();
+}
+
+function hintFor(st) {
+  if (st.pending) return 'No bang yet. Stand clear.';
+  if (st.breech === 'closed') {
+    if (!st.chamber) return 'Open the breech to begin.';
+    if (st.chamber.kind === 'case') return 'Spent case in the chamber: open the breech.';
+    return st.cocked ? 'Ready. Lay the gun, then FIRE.' : 'Not cocked: recock, or open the breech.';
+  }
+  if (st.chamber) return st.chamber.home ? 'Round home: close the breech.' : 'Round not home: take it out and load again.';
+  return st.selected ? 'Load the round.' : 'Choose a round.';
+}
+function refresh() {
+  const st = drill.state;
+  panel.setState(st); panel.setHint(hintFor(st));
+  gun.setCartridge(st.chamber, st.breech === 'open');
+  engine.invalidate();
+}
+function handle(ev) {
+  switch (ev.type) {
+    case 'fired': shoot(ev.round); break;
+    case 'misfire': say(`Misfire. Wait ${Math.round(ev.wait)} s, then recock and try again, or open the breech.`); break;
+    case 'hangfire': say('No bang. A hangfire? Stand clear and wait.'); break;
+    case 'danger': say('The breech was opened on a hangfire. That is dangerous.'); break;
+    case 'caseEjected': say('Empty case ejected.'); break;
+    case 'roundUnloaded': say('Round taken out.'); break;
+    default: break;
+  }
+}
+function shoot(roundId) {
+  const round = ROUNDS[roundId] ?? ROUNDS.ap;
+  held = []; numbers.clear();
+  let trajectory;
+  try {
+    ({ trajectory } = sim.fire({ round, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: shotSeed++, groundAtRender: terrain.groundAt }));
+  } catch (err) { say(err.message); return; }
+  say(''); fx.launch(trajectory, camera.position); recoilAnim(); engine.kick();
+}
+function runStep(id, args = {}) {
+  const now = performance.now() / 1000;
+  if (now < busyUntil) { say('Wait: the gun is still moving.'); return false; }
+  const res = drill.do(id, args, now);
+  if (!res.ok) { say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1) + '.'); return false; }
+  say(''); if (id !== 'chooseRound') busyUntil = now + res.duration;   // choosing a round does not tie up the gun
+  const st = drill.state;
+  if (id === 'openBreech') moveBreech(1, res.duration);
+  else if (id === 'closeBreech') moveBreech(0, res.duration);
+  else if (id === 'load' && st.breech === 'closed') moveBreech(0, res.duration);   // a round fully home closes the breech
+  else if (id === 'unload') { /* nothing to move */ }
+  for (const ev of res.events) handle(ev);
+  refresh();
+  return true;
+}
+
+const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() } });
+const panel = buildPanel($('controls'), {
+  rounds: Object.entries(ROUNDS).map(([id, r]) => ({ id, label: r.label })),
+  onStep: runStep,
+  onAim: (a) => layGun(a),
+  onView: (n) => { cams.setView(n); panel.setView(n); document.body.dataset.view = n; engine.kick(); },
+  onWeather: (f) => { weather = f; },
+  onFire: () => runStep('fire'),
+});
+panel.setView('crew');
+
 const hooks = {
-  update(dtMs) { return fx.update(dtMs, camera.position); },
-  focusPoint: new THREE.Vector3(0, 1, -40),
-  layoutCamera(W, H) {
-    camera.aspect = W / H;
-    camera.fov = userFov ?? baseFov(W, H);
+  update(dtMs) {
+    const now = performance.now();
+    for (let i = anims.length - 1; i >= 0; i--) {
+      const a = anims[i], k = Math.min(1, (now - a.t0) / a.dur);
+      a.fn(k);
+      if (k >= 1) { anims.splice(i, 1); a.done?.(); }
+    }
+    const late = drill.tick(now / 1000);
+    if (late.length) { late.forEach(handle); refresh(); }
+    const camMoving = cams.update();
+    return fx.update(dtMs, camera.position) || anims.length > 0 || camMoving || drill.state.pending !== null;
   },
+  focusPoint: new THREE.Vector3(0, 1, -40),
+  layoutCamera(W, H) { camera.aspect = W / H; cams.resize(W, H); },
 };
 let engine;
 engine = createEngine({ renderer, scene, camera, lights, hooks });
+cams.setView('crew', true);
 
-// HUD: place the range card with the shared layout maths; a small strip, top left.
-const card = document.getElementById('card');
+// ---- HUD placement
+const card = $('card');
 function placeCard() {
   const l = layout(innerWidth, innerHeight);
   document.body.dataset.mode = l.mode;
   const r = l.panels.card;
-  card.style.left = r.x + 'px'; card.style.top = r.y + 'px';
-  card.style.width = Math.min(r.w, 230) + 'px';
+  card.style.left = r.x + 'px'; card.style.top = r.y + 'px'; card.style.width = Math.min(r.w, 230) + 'px';
 }
 
-function setFov(f) {
-  userFov = Math.max(FOV_MIN, Math.min(FOV_MAX, f));
-  camera.fov = userFov; camera.updateProjectionMatrix();
-  engine.invalidate();
-}
-function look(dyaw, dpitch) {
-  const k = fovNow() / 50;                 // finer steps when zoomed in
-  yaw -= dyaw * k; pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, pitch - dpitch * k));
-  aim(); engine.invalidate();
-}
-
-// Pointers: one drags to look, two pinch to zoom. The engine keeps drawing while any is down.
-const ptrs = new Map();
-let pinch = 0;
+// ---- pointers: a drag on the handwheels turns them, on the breech lever works it, in the sight lays finely,
+// anywhere else looks around; two fingers pinch to zoom. The engine keeps drawing while any is down.
+const ptrs = new Map(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let pinch = 0, gesture = null;
 const spread = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+function pick(e) {
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  camera.updateMatrixWorld(true); ray.setFromCamera(ndc, camera);
+  const hits = ray.intersectObjects([gun.parts.elevHit, gun.parts.travHit, gun.parts.leverHit], false);
+  return hits.length ? hits[0].object.userData.hit : null;
+}
+function screenOf(obj) {
+  const v = new THREE.Vector3(); obj.updateWorldMatrix(true, false); obj.getWorldPosition(v); v.project(camera);
+  const r = canvas.getBoundingClientRect(); return [r.left + (v.x * 0.5 + 0.5) * r.width, r.top + (-v.y * 0.5 + 0.5) * r.height];
+}
 canvas.addEventListener('pointerdown', (e) => {
   ptrs.set(e.pointerId, [e.clientX, e.clientY]);
   engine.moving = true; canvas.setPointerCapture(e.pointerId); engine.kick();
-  if (ptrs.size === 2) pinch = spread();
+  if (ptrs.size === 2) { pinch = spread(); gesture = null; return; }
+  const hit = cams.view === 'sight' ? null : pick(e);
+  if (hit === 'elev' || hit === 'trav') {
+    const c = screenOf(hit === 'elev' ? gun.parts.elevHandwheel : gun.parts.travHandwheel);
+    gesture = { type: 'wheel', which: hit, c, a: Math.atan2(e.clientY - c[1], e.clientX - c[0]) };
+  } else if (hit === 'lever') gesture = { type: 'lever', y0: e.clientY, open: drill.state.breech === 'open' };
+  else gesture = { type: cams.view === 'sight' ? 'lay' : 'look' };
 });
 canvas.addEventListener('pointermove', (e) => {
-  const p = ptrs.get(e.pointerId);
-  if (!p) return;
+  const p = ptrs.get(e.pointerId); if (!p) return;
   const dx = e.clientX - p[0], dy = e.clientY - p[1];
   ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-  if (ptrs.size === 1) look(dx * 0.004, dy * 0.004);
-  else if (ptrs.size === 2) { const s = spread(); if (pinch > 0 && s > 0) setFov(fovNow() * pinch / s); pinch = s; }
+  if (ptrs.size === 2) { const s = spread(); if (pinch > 0 && s > 0) cams.zoom(pinch / s); pinch = s; return; }
+  if (!gesture) return;
+  if (gesture.type === 'wheel') {
+    const a = Math.atan2(e.clientY - gesture.c[1], e.clientX - gesture.c[0]), turn = angleDelta(gesture.a, a); gesture.a = a;
+    const turns = gesture.which === 'elev' ? gunSI.handwheels.elevation.turnsPerDegree : gunSI.handwheels.traverse.turnsPerDegree;
+    const minutes = wheelToDegrees(turn, turns) * 60;
+    layGun(gesture.which === 'elev' ? { ...aimNow, elev: aimNow.elev + minutes } : { ...aimNow, trav: aimNow.trav + minutes }, false);
+  } else if (gesture.type === 'lever') {
+    gesture.dy = e.clientY - gesture.y0; setBreech(leverDrag(gesture.dy, gesture.open).pos); engine.invalidate();
+  } else if (gesture.type === 'lay') {
+    layGun({ elev: aimNow.elev - dy * 0.25, trav: aimNow.trav + dx * 0.25 }, false);
+  } else cams.look(dx * 0.004, dy * 0.004);
 });
 const release = (e) => {
   ptrs.delete(e.pointerId);
+  if (gesture?.type === 'lever') {
+    const r = leverDrag(gesture.dy ?? 0, gesture.open);
+    if (r.release) runStep(r.release); else moveBreech(gesture.open ? 1 : 0, 0.2);
+  }
   if (ptrs.size === 1) pinch = 0;
-  if (ptrs.size === 0) { engine.moving = false; engine.hold(250); }
+  if (ptrs.size === 0) { gesture = null; engine.moving = false; engine.hold(250); }
 };
 canvas.addEventListener('pointerup', release);
 canvas.addEventListener('pointercancel', release);
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); setFov(fovNow() * Math.exp(e.deltaY * 0.001)); engine.hold(250); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); cams.zoom(Math.exp(e.deltaY * 0.001)); engine.hold(250); }, { passive: false });
 addEventListener('keydown', (e) => {
   const s = 0.05;
-  if (e.key === 'ArrowLeft') look(-s, 0);
-  else if (e.key === 'ArrowRight') look(s, 0);
-  else if (e.key === 'ArrowUp') look(0, -s);
-  else if (e.key === 'ArrowDown') look(0, s);
+  if (e.key === 'ArrowLeft') cams.look(-s, 0); else if (e.key === 'ArrowRight') cams.look(s, 0);
+  else if (e.key === 'ArrowUp') cams.look(0, -s); else if (e.key === 'ArrowDown') cams.look(0, s);
   else return;
   e.preventDefault(); engine.hold(250);
 });
-addEventListener('resize', () => { placeCard(); engine.resize(innerWidth, innerHeight); });
+addEventListener('resize', () => { placeCard(); engine.resize(innerWidth, innerHeight); cams.redraw(); });
 
+// ---- test hooks
 window.__ordDebug = () => engine.debug();
-window.__ordFire = (elevMin = 0, travMin = 0) => { controls.set({ elev: elevMin, trav: travMin }); document.querySelector('.ctl-fire').click(); };
 window.__ordStep = (n) => { engine.step(n); };
 window.__ordView = (pos, tgt) => { camera.position.set(...pos); camera.lookAt(...tgt); dome.position.copy(camera.position); engine.invalidate(); };
+window.__ordDrill = () => drill.state;
+window.__ordScreenOf = (name) => screenOf(gun.parts[name]);   // pixel position of a gun part, for gesture tests
+window.__ordAim = () => ({ ...aimNow });
+// Serve one round through the whole drill with no waiting, then fire it. Returns true if it fired.
+window.__ordFire = (elevMin = 0, travMin = 0) => {
+  layGun({ elev: elevMin, trav: travMin }, false);
+  const go = (id, a) => { busyUntil = 0; return runStep(id, a); };
+  if (drill.state.chamber && drill.state.breech === 'closed') go('openBreech');
+  if (drill.state.breech === 'closed') go('openBreech');
+  if (drill.state.chamber) go('unload');
+  go('chooseRound', { round: 'ap' }); go('load');
+  return go('fire');
+};
 
 dome.position.copy(camera.position);
 placeCard();
 engine.resize(innerWidth, innerHeight);
+refresh();
 window.__ready = true;

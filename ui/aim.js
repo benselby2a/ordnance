@@ -1,7 +1,7 @@
 // Aim state and its limits, pure so Node can test it. Elevation and traverse are radians in the
 // sim; the player works in minutes of arc (1 degree = 60 minutes).
 export const ARC_MIN = Math.PI / (180 * 60);          // one minute of arc, rad
-export const LIMITS = Object.freeze({ elevMin: -5 * 60, elevMax: 15 * 60, travMin: -4 * 60, travMax: 4 * 60 });   // minutes
+export const LIMITS = Object.freeze({ elevMin: -5 * 60, elevMax: 15 * 60, travMin: -45 * 60, travMax: 45 * 60 });   // minutes
 
 /** @returns {{elev:number, trav:number}} aim in whole minutes of arc */
 export const newAim = () => ({ elev: 0, trav: 0 });

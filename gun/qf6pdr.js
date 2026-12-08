@@ -130,6 +130,12 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   add(rec, geo(new THREE.BoxGeometry(0.02, 0.1, 0.03)), steel, -rw * 0.5 - 0.01, -0.02, BREECH_BACK - 0.1, 'firingLever');
   add(rec, geo(new THREE.CylinderGeometry(0.012, 0.012, 0.04, 8)), brass, rw * 0.5 + 0.01, 0.07, BREECH_BACK - 0.2).rotation.z = Math.PI / 2;
 
+  // the cartridge, seen sticking out of the open breech: brass case, with the shot's nose on a live round
+  const cart = group(rec, 'cartridge', 0, 0, BREECH_BACK);
+  const caseM = add(cart, geo(new THREE.CylinderGeometry(0.031, 0.026, 0.3, 16)), brass, 0, 0, 0.15, 'cartridgeCase'); caseM.rotation.x = Math.PI / 2;
+  const noseM = add(cart, geo(new THREE.ConeGeometry(0.0285, 0.14, 16)), steel, 0, 0, 0.3 + 0.07, 'cartridgeNose'); noseM.rotation.x = Math.PI / 2;
+  cart.visible = false;
+
   // sight: bracket and telescope on the left of the cradle (it elevates with the barrel but does not recoil)
   const sightG = group(cradle, 'sight', -0.2, 0.13, 0.12);
   add(sightG, geo(new THREE.BoxGeometry(0.04, 0.1, 0.08)), paint, 0, -0.06, 0);
@@ -150,9 +156,13 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
     return spin;
   }
   const sx = (x) => (x < 0 ? -1 : 1);
+  const hitMat = new THREE.MeshBasicMaterial({ visible: false }); own.push(hitMat);
+  const hit = (parent, r, name, kind, x = 0, y = 0, z = 0) => { const h = add(parent, geo(new THREE.SphereGeometry(r, 8, 6)), hitMat, x, y, z, name); h.userData.hit = kind; h.castShadow = h.receiveShadow = false; return h; };
   const elevWheel = handwheel('elevHandwheel', -0.34, H - 0.2, 0.18, gun.handwheels.elevation.diameter);
   const travWheel = handwheel('travHandwheel', 0.34, H - 0.3, 0.1, gun.handwheels.traverse.diameter);
 
+  hit(elevWheel.parent, 0.2, 'elevHit', 'elev'); hit(travWheel.parent, 0.2, 'travHit', 'trav');
+  hit(lever, 0.14, 'leverHit', 'lever', 0, -0.25, 0.02);
   scene.add(root);
   const limits = gun.limits;
   const recoilNormal = gun.recoil.normalLength;
@@ -173,6 +183,11 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
     setRecoil(k) { rec.position.z = k * recoilNormal; },
     /** Breech: 0 closed, 1 fully open. The block drops by its travel and the lever swings by its arc. */
     setBreech(k) { blockG.position.y = -k * gun.breech.blockTravel; lever.rotation.z = k * gun.breech.leverArc; },
+    /** Show the chambered round or case at the open breech: null, or {kind:'live'|'case', home:boolean}; open: breech state. */
+    setCartridge(chamber, open) {
+      cart.visible = !!chamber && open;
+      if (chamber) { cart.position.z = BREECH_BACK + (chamber.home ? -0.05 : 0.12); noseM.visible = chamber.kind === 'live'; }
+    },
     /** Muzzle centre in world (render) coordinates. */
     muzzle(out = new THREE.Vector3()) { out.set(0, 0, muzzleZ); rec.updateWorldMatrix(true, false); return rec.localToWorld(out); },
     /** The sight's eye position and aim direction, world frame. */

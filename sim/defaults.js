@@ -14,3 +14,9 @@ export const PLACEHOLDER_ROUND = Object.freeze({
 export function standardConditions() {
   return { groundTemp: 288.15, groundPressure: 101325, humidity: 0, altitude: 0, wind: { speed: 0, direction: 0 }, refHeight: 2, windExponent: 0.14 };
 }
+
+/** The rounds the drill offers for now: placeholders, until the data gate fixes real values (task 1.L7). */
+export const ROUNDS = Object.freeze({
+  ap: { ...PLACEHOLDER_ROUND, label: 'AP' },
+  apcbc: { ...PLACEHOLDER_ROUND, id: 'placeholder-apcbc', label: 'APCBC', mass: 3.23, muzzleVelocity: 792, spin: { ...PLACEHOLDER_ROUND.spin, Ix: PLACEHOLDER_ROUND.spin.Ix * 3.23 / 2.85, Iy: PLACEHOLDER_ROUND.spin.Iy * 3.23 / 2.85 } },
+});

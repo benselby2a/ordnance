@@ -9,12 +9,35 @@ canvas#gl { display: block; position: fixed; inset: 0; touch-action: none; }
 .app-card .pw-sub { font-size: 12px; }
 .app-msg { position: fixed; left: 12px; bottom: 10px; color: var(--desk-text); font: 13px var(--type); pointer-events: none; }
 
-.app-controls { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 10px 12px 12px; width: min(420px, calc(100vw - 16px)); }
+.app-controls { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 8px 10px 10px; width: min(420px, calc(100vw - 16px)); }
 .app-controls::before { display: none; }
+.app-controls .tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.app-controls .tab { flex: 1; padding: 4px 2px; font-size: 12px; letter-spacing: .04em; }
+.app-controls .tab[aria-selected="true"] { background: var(--ink); color: var(--paper-light); }
+.app-controls .page { min-height: 100px; }
+.app-controls .hint { display: block; min-height: 34px; font: bold 13px var(--type); color: var(--ink-soft); margin-bottom: 6px; }
+.app-controls .row { display: flex; gap: 6px; margin-top: 6px; }
+.app-controls .row > .pw-btn { flex: 1 1 0; padding: 4px 2px; font-size: 12px; letter-spacing: .02em; }
+.app-controls .chips { display: flex; gap: 6px; }
+.app-controls .chip { flex: 1; padding: 4px; font-size: 13px; }
+.app-controls .chip[aria-checked="true"], .app-controls .view[aria-pressed="true"] { background: var(--ink); color: var(--paper-light); }
+.app-controls .note { margin: 8px 0 0; font-size: 12px; color: var(--ink-soft); }
+.app-controls .wgrid { display: grid; grid-template-columns: 1fr 96px; gap: 4px 8px; align-items: center; }
+.app-controls .wgrid label { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); }
+.app-controls .wgrid input { width: 100%; padding: 4px 6px; font-size: 15px; }
+.app-controls .wreset { width: 100%; margin-top: 6px; font-size: 12px; }
+.app-controls.busy .step { opacity: .6; }
 .ctl-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
 .ctl-label { width: 42px; font: bold 12px var(--type); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }
 .ctl-out { flex: 1; text-align: center; font: bold 15px var(--type); font-variant-numeric: tabular-nums; min-width: 64px; }
 .ctl-step { padding: 4px 6px; flex: 0 0 auto; font-size: 12px; }
-.ctl-fire { width: 100%; margin-top: 4px; background: var(--stamp); color: var(--paper-light); letter-spacing: .3em; font-size: 16px; }
-body[data-mode="landscape-phone"] .app-controls { left: auto; right: 8px; transform: none; width: 330px; padding: 6px 8px 8px; }
+.ctl-fire { width: 100%; margin-top: 6px; background: var(--stamp); color: var(--paper-light); letter-spacing: .3em; font-size: 16px; }
+body[data-view="sight"] #card { display: none; }
+body[data-mode="landscape-phone"] .app-controls { left: auto; right: 8px; transform: none; width: 340px; padding: 6px 8px 8px; bottom: 6px; }
+body[data-mode="landscape-phone"] .app-controls .page { min-height: 0; }
+body[data-mode="landscape-phone"] .app-controls .hint { min-height: 28px; margin-bottom: 2px; }
 body[data-mode="landscape-phone"] .app-card .app-numbers { font-size: 11px; }
+.app-controls { max-height: calc(100vh - 16px); overflow-y: auto; }
+body[data-mode="landscape-phone"] .app-controls .wgrid { grid-template-columns: auto 78px auto 78px; }
+body[data-mode="landscape-phone"] .app-controls .note { display: none; }
+body[data-mode="landscape-phone"] .app-controls .wreset { margin-top: 4px; }

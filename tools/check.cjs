@@ -72,10 +72,11 @@ const checks = [
   // Firing: the controls change the aim, FIRE plays the shell back, the numbers card fills from the
   // impact event, the same aim gives the same numbers, and the page stops drawing afterwards.
   ['fire-shot', async (c) => {
-    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 844, height: 390, timeout: 60000 });
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 844, height: 390, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
     const bad = [];
     const card = () => page.evaluate(() => [...document.querySelectorAll('#numbers tr')].map((r) => r.textContent).join('|'));
     if (!(await card()).includes('--')) bad.push('card should start empty');
+    await page.click('[data-tab="lay"]');
     await page.click('button[aria-label="Elev up 10 minutes"]');
     const elev = await page.textContent('#controls .ctl-out');
     if (!elev.startsWith('0')) bad.push('elevation readout ' + elev);
@@ -96,6 +97,50 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // The drill by hand: buttons walk the breech, the round and the gun through every step; a wrong
+  // step says why; a handwheel drag and the breech lever (pointer events) do the same jobs.
+  ['drill-flow', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
+    const bad = [];
+    const st = () => page.evaluate(() => window.__ordDrill());
+    const msg = () => page.textContent('#msg');
+    const step = async (name) => { await page.click(`#controls [data-step="${name}"]`); await page.waitForTimeout(1700); };
+    await page.click('#controls .ctl-fire');
+    if (!/not closed|no live round|not cocked/.test(await msg())) bad.push('firing an empty gun gave: ' + (await msg()));
+    await step('openBreech');
+    if ((await st()).breech !== 'open') bad.push('breech did not open');
+    await page.click('#controls .ctl-fire');
+    await page.click('#controls [data-step="load"]');
+    if (!/no round has been chosen/i.test(await msg())) bad.push('loading with no round chosen: ' + (await msg()));
+    await page.click('#controls [data-round="ap"]');
+    await step('load');
+    let s = await st();
+    if (!(s.breech === 'closed' && s.chamber && s.chamber.kind === 'live' && s.cocked)) bad.push('load did not leave a cocked live round: ' + JSON.stringify(s));
+    await page.click('#controls .ctl-fire');
+    await page.waitForFunction(() => !document.querySelector('#numbers').textContent.includes('--'), null, { timeout: 30000 });
+    s = await st();
+    if (s.chamber.kind !== 'case' || s.shots !== 1) bad.push('after the shot: ' + JSON.stringify(s));
+    // a handwheel drag turns the elevation
+    await page.click('[data-tab="view"]'); await page.click('[data-view="breech"]'); await page.waitForTimeout(1200);
+    const [wx, wy] = await page.evaluate(() => window.__ordScreenOf('elevHandwheel'));
+    const e0 = (await page.evaluate(() => window.__ordAim())).elev;
+    await page.mouse.move(wx + 8, wy); await page.mouse.down();
+    for (let a = 0; a <= 1.6; a += 0.2) await page.mouse.move(wx + 8 * Math.cos(a), wy + 8 * Math.sin(a));
+    await page.mouse.up();
+    const e1 = (await page.evaluate(() => window.__ordAim())).elev;
+    if (!(e1 > e0)) bad.push(`handwheel drag did not raise the elevation (${e0} -> ${e1})`);
+    // the lever: a long downward drag opens the breech
+    const [lx, ly] = await page.evaluate(() => window.__ordScreenOf('leverHit'));
+    await page.mouse.move(lx, ly); await page.mouse.down(); await page.mouse.move(lx, ly + 40, { steps: 4 }); await page.mouse.move(lx, ly + 110, { steps: 4 }); await page.mouse.up();
+    await page.waitForTimeout(1200);
+    if ((await st()).breech !== 'open') bad.push('lever drag did not open the breech: ' + JSON.stringify(await st()));
+    // the sight view draws the graticule
+    await page.click('[data-view="sight"]'); await page.waitForTimeout(400);
+    if (!(await page.evaluate(() => { const r = document.getElementById('reticle'); return !!r && r.style.display === 'block'; }))) bad.push('sight view has no graticule');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // The app's panels and link never overlap, and stay inside the viewport, at the three sizes.
   ['app-layout', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { timeout: 60000 });
@@ -103,7 +148,10 @@ const checks = [
     for (const [w, h] of SIZES) {
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(150);
-      const r = await page.evaluate(() => {
+      const r = [];
+      for (const tab of ['drill', 'lay', 'view', 'weather']) {
+        await page.click(`[data-tab="${tab}"]`);
+        r.push(...(await page.evaluate(() => {
         const els = ['#card', '#controls'].map((q) => document.querySelector(q));
         const rs = els.map((e) => e.getBoundingClientRect()), out = [];
         for (let i = 0; i < rs.length; i++) {
@@ -111,10 +159,11 @@ const checks = [
           if (a.left < -0.5 || a.top < -0.5 || a.right > innerWidth + 0.5 || a.bottom > innerHeight + 0.5) out.push(els[i].id + els[i].className + ' outside');
           for (let j = i + 1; j < rs.length; j++) { const b = rs[j]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(`${els[i].id || els[i].className}/${els[j].id || els[j].className}`); }
         }
-        for (const b of document.querySelectorAll('#controls button, #units')) { const q = b.getBoundingClientRect(); if (q.width < 43.5 || q.height < 43.5) out.push('small ' + b.textContent); }
+        for (const b of document.querySelectorAll('#controls button, #controls input, #units')) { if (!b.offsetParent) continue; const q = b.getBoundingClientRect(); if (q.width < 43.5 || q.height < 43.5) out.push('small ' + b.textContent + ' ' + Math.round(q.width) + 'x' + Math.round(q.height)); }
         return out;
-      });
-      if (r.length) bad.push(`${w}x${h}: ${r.join(', ')}`);
+        })));
+      }
+      if (r.length) bad.push(`${w}x${h}: ${[...new Set(r)].join(', ')}`);
     }
     await page.context().close();
     return bad.length === 0 || bad.join('; ');

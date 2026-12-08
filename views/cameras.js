@@ -1,0 +1,120 @@
+// Camera views (task 2.L6): crew, breech close-up and the gun's sight, with a short move between them,
+// free look around the crew and breech views, and the sight's graticule drawn over the picture.
+// Render frame: x right, y up, -z downrange.
+import * as THREE from 'three';
+import { graticule, markPixels } from '../gun/sight.js';
+
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = (k) => k * k * (3 - 2 * k);
+const wrap = (d) => { while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+
+/** Yaw and pitch (YXZ order, looking down -z at zero) for a camera at `from` looking at `to`. */
+export function lookAngles(from, to) {
+  const d = new THREE.Vector3().subVectors(to, from);
+  return { yaw: Math.atan2(-d.x, -d.z), pitch: Math.atan2(d.y, Math.hypot(d.x, d.z)) };
+}
+
+/**
+ * @param {{camera:THREE.PerspectiveCamera, gun:object, gunData:object, round:object, trunnion:{x:number,y:number,z:number},
+ *          engine:{invalidate:()=>void}}} cfg
+ */
+export function createCameras({ camera, gun, gunData, round, trunnion, engine }) {
+  const T = new THREE.Vector3(trunnion.x, trunnion.y, trunnion.z);
+  const baseFov = (W, H) => (W / H < 1 ? 70 : 50);
+  const presets = {
+    crew: { pos: new THREE.Vector3(0, 2.1, 6.5), ...lookAngles(new THREE.Vector3(0, 2.1, 6.5), new THREE.Vector3(0, 0.9, 0)), yaw: 0, pitch: -0.2 },
+    breech: (() => { const pos = new THREE.Vector3(T.x - 0.95, T.y + 0.5, T.z + 1.55); return { pos, ...lookAngles(pos, new THREE.Vector3(T.x + 0.1, T.y - 0.5, T.z + 0.25)) }; })(),
+  };
+  let view = 'crew', s = { pos: presets.crew.pos.clone(), yaw: presets.crew.yaw, pitch: presets.crew.pitch, fov: null };   // fov null = the default for the window
+  let tween = null, size = [innerWidth, innerHeight], userFov = null;
+  const sightFovDeg = gunData.sight.fieldOfView * 180 / Math.PI;
+
+  // ---- the graticule overlay, made on first use (a few flights to find the marks)
+  let overlay = null, grat = null;
+  function ensureOverlay() {
+    if (overlay) return;
+    overlay = document.createElement('canvas'); overlay.id = 'reticle'; overlay.setAttribute('aria-hidden', 'true');
+    Object.assign(overlay.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', display: 'none' });
+    document.body.insertBefore(overlay, document.getElementById('card'));
+    grat = graticule(gunData, round);
+  }
+  function drawReticle() {
+    if (!overlay) return;
+    const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
+    overlay.width = Math.round(W * dpr); overlay.height = Math.round(H * dpr);
+    const g = overlay.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.46;
+    // the tube: everything outside a circle is dark
+    g.fillStyle = 'rgba(8,8,6,0.94)'; g.beginPath(); g.rect(0, 0, W, H); g.arc(cx, cy, R, 0, Math.PI * 2, true); g.fill('evenodd');
+    g.strokeStyle = 'rgba(15,14,10,.9)'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+    const px = markPixels(grat, camera.fov * Math.PI / 180, H);
+    g.strokeStyle = 'rgba(10,10,8,.92)'; g.fillStyle = 'rgba(10,10,8,.95)'; g.lineWidth = 1.4; g.font = '11px "Courier New", monospace'; g.textBaseline = 'middle';
+    g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke();   // crosshair
+    let lastLabel = -99;
+    for (const m of px.range) {   // range marks below the crosshair: lay the target on the mark for that range
+      if (m.y > R) continue;
+      const long = m.y - lastLabel >= 14;                     // label only marks with room, so the text never overlaps
+      g.beginPath(); g.moveTo(cx - (long ? 9 : 5), cy + m.y); g.lineTo(cx + (long ? 9 : 5), cy + m.y); g.stroke();
+      if (long) { g.textAlign = 'left'; g.fillText(String(m.yd), cx + 13, cy + m.y); lastLabel = m.y; }
+    }
+    for (const m of px.lead) {   // lead marks along the horizontal line, both sides
+      for (const sgn of [-1, 1]) { const x = cx + sgn * m.x; if (Math.abs(sgn * m.x) > R) continue; g.beginPath(); g.moveTo(x, cy - 7); g.lineTo(x, cy + 7); g.stroke(); }
+      g.textAlign = 'center'; if (m.x < R) g.fillText(String(m.mph), cx + m.x, cy - 15);
+    }
+  }
+
+  function apply() {
+    camera.position.copy(s.pos); camera.rotation.order = 'YXZ'; camera.rotation.set(s.pitch, s.yaw, 0);
+    const f = s.fov ?? userFov ?? baseFov(size[0], size[1]);
+    if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); }
+  }
+
+  const api = {
+    get view() { return view; },
+    get fov() { return camera.fov; },
+    resize(W, H) { size = [W, H]; apply(); if (view === 'sight') drawReticle(); },
+    /** Move to a view. */
+    setView(name, instant = false) {
+      if (name === view && !tween) return; const was = view; view = name;
+      if (was === 'sight' && overlay) overlay.style.display = 'none';
+      if (name === 'sight') {
+        ensureOverlay(); overlay.style.display = 'block'; s.fov = sightFovDeg; userFov = null; api.followSight(); drawReticle();
+        engine.invalidate(); return;
+      }
+      const p = presets[name], from = { pos: s.pos.clone(), yaw: s.yaw, pitch: s.pitch, fov: camera.fov };
+      s.fov = null; userFov = null;
+      const target = { pos: p.pos.clone(), yaw: p.yaw, pitch: p.pitch, fov: baseFov(size[0], size[1]) };
+      if (instant || was === 'sight') { Object.assign(s, { pos: target.pos, yaw: target.yaw, pitch: target.pitch }); apply(); }
+      else tween = { from, to: target, t0: performance.now(), dur: 650 };
+      engine.invalidate();
+    },
+    /** Free look (not in the sight). */
+    look(dyaw, dpitch) {
+      if (view === 'sight') return;
+      const k = camera.fov / 50; s.yaw -= dyaw * k; s.pitch = Math.max(-1.2, Math.min(1.2, s.pitch - dpitch * k)); apply(); engine.invalidate();
+    },
+    zoom(factor) { if (view === 'sight') return; userFov = Math.max(8, Math.min(60, camera.fov * factor)); s.fov = userFov; apply(); engine.invalidate(); },
+    /** In the sight the camera sits at the eyepiece and looks along the telescope. */
+    followSight() {
+      gun.group.updateMatrixWorld(true);
+      const { pos, dir } = gun.sightPose();
+      s.pos.copy(pos); const a = lookAngles(new THREE.Vector3(), dir); s.yaw = a.yaw; s.pitch = a.pitch; apply();
+    },
+    /** Per frame: the tween, and the sight following the gun. True while moving. */
+    update() {
+      let moving = false;
+      if (tween) {
+        const k = Math.min(1, (performance.now() - tween.t0) / tween.dur), e = ease(k), { from, to } = tween;
+        s.pos.lerpVectors(from.pos, to.pos, e); s.yaw = from.yaw + wrap(to.yaw - from.yaw) * e; s.pitch = lerp(from.pitch, to.pitch, e);
+        camera.fov = lerp(from.fov, to.fov, e); camera.updateProjectionMatrix(); apply();
+        if (k >= 1) tween = null; else moving = true;
+      }
+      if (view === 'sight') { api.followSight(); moving = moving || false; }
+      return moving;
+    },
+    sightActive: () => view === 'sight',
+    /** Redraw the graticule (after a resize). */
+    redraw: drawReticle,
+  };
+  return api;
+}
