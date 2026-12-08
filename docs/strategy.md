@@ -38,10 +38,13 @@ Installing to the home screen (the PWA) waits until Phase 7 on purpose: a servic
 | Role | Who | Does |
 |---|---|---|
 | **Lead** | The main Claude Code session, on Sonnet | Kicks off each phase, writes the interfaces and the failing tests, does the **[Lead]** tasks (the hard ones: physics, engine internals, cross-system work), briefs the lanes, merges their work, pushes, runs the phase-end checks and the review, writes the try-out note |
-| **Lanes** (up to 3) | Sonnet sub-agents, each in its own git worktree, running in the background | Work through the **[Lane]** tasks in their brief. Commit in their worktree. Never push, never edit shared or protected files |
+| **Research lane** | A Sonnet sub-agent, running ahead of each phase | Finds and records the data the next phase needs (`data/research.md`, `data/sources.js` only). Parallel because the web is slow and the lead isn't blocked. The one lane that is always worth it |
+| **Build lanes** (optional, up to 3) | Sonnet sub-agents, each in its own git worktree | Only for independent, well-specified chunks (see the rule below). Commit in their worktree. Never push, never edit shared or protected files |
 | **You** | — | Try each build, approve it or send feedback, settle data conflicts the research can't, check performance on your devices |
 
 The lead works on its own tasks while the lanes run. It doesn't wait idle for them.
+
+**Default: one agent builds, one research lane runs ahead.** Phase 1 showed that lanes pay off for research (slow web work) and for self-contained pieces that the lead isn't blocked on (the paperwork kit, the browser tools, the first app shell). They cost more than they save for work that builds on the previous step, because each lane needs a brief, a worktree, a report, a review and a merge, and all lanes share one machine and one browser. So the lead does sequential work itself. A build lane is started only when there are **two or more independent chunks, each over about half an hour**, with a test that says when each is done. Section 9 lists where that is likely; treat it as a menu, not a plan.
 
 ---
 
@@ -192,7 +195,7 @@ Your feedback becomes tasks: fixes before the tag, or work for a later phase. Ap
 
 ## 9. Lanes by phase
 
-The lead's column includes the kick-off, merges, phase-end checks and review in every phase.
+The lead's column includes the kick-off, merges, phase-end checks and review in every phase. **Lane columns are a menu:** by default the lead does the build work and only a research lane runs (see section 2). Start a build lane only when the rule in section 2 is met. Phase 1 above is how it was actually run.
 
 | Phase | Lead | Lane A | Lane B | Lane C |
 |---|---|---|---|---|
@@ -211,6 +214,6 @@ The lead's column includes the kick-off, merges, phase-end checks and review in 
 
 - The lead does the work that sets direction (interfaces, physics derivations, engine internals) and the lanes do the well-specified work that tests can check.
 - Lanes read only the sections their tasks name, not every document.
-- Lanes run in the background; the lead carries on with its own tasks.
+- Lanes run in the background; the lead carries on with its own tasks. Prefer fewer lanes: no lane for a step that builds on the one before.
 - The slow checks run once per phase, not once per change.
 - A task that fails review goes back to the same lane with the review notes, rather than to a fresh agent that has to start from cold.

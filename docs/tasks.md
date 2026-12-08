@@ -131,15 +131,30 @@ Order: flight-critical data first, so the lead can start fitting drag.
 
 ---
 
-## Phase 2: The real gun (outline)
+## Phase 2: The real gun
 
-**Try-out:** the detailed 6-pounder, served by hand through the whole drill.
+**Try-out:** the detailed 6-pounder, served by hand through the whole drill: open the breech, choose and load a round, close it, lay with the handwheels and the sight, fire. Spin drift shows in the shot. A conditions panel sets the weather.
 
-The lead's first task is **2.0**: write the interfaces and failing tests for the phase and break it into tasks in the template above.
+**How it is run:** one lead agent builds in order (section 2 of `docs/strategy.md`); one research lane runs ahead on the data the build needs. Values the research has not found are placed in `data/guns/qf6pdr.js` at confidence `E` with a note, so the build never waits. The gun's dimensions are estimates until research fills them.
 
-- **Lead:** gun builder framework and the parts hierarchy; the drill state-machine format in the data file; spin, yaw of repose and drift (`docs/physics.md` §3); sight optics.
-- **Lane A/B, gun parts** (one task per part, each with dimension tests in Node against the data file): barrels by mark, breech ring and block, cradle and recoil cylinders, shield, trails and spades, wheels, handwheels, sight.
-- **Lane C, drill:** state machine and its tests (every step's conditions and failure paths), gestures fed with synthetic pointer events, circular handwheels, camera per step, keyboard, the conditions panel, a placeholder recoil animation from the data's recoil length.
+| ID | Task | Depends | Size | Status |
+|---|---|---|---|---|
+| 2.R | Research lane: handwheel turns per degree, recoil length, carriage and shield dimensions, breech lever and block travel, sight No. 22c (magnification, field, graticule), rifling twist, firing mechanism, misfire drill and wait times | none | M | todo |
+| 2.L1 | `data/guns/qf6pdr.js`: gun geometry, handwheel ratios, sight, recoil and the drill steps, all `{v,u,src,conf}` | none | M | todo |
+| 2.L2 | `drill/machine.js`: the drill state machine, read from the gun's data file; every step's conditions, timing and failure paths | 2.L1 | L | todo |
+| 2.L3 | Spin and drift in `core/exterior.js` (`docs/physics.md` §3): spin rate and decay, gyroscopic stability, yaw of repose, drift | none | L | todo |
+| 2.L4 | Sight optics: `gun/sight.js` pure maths (magnification, field of view, graticule marks in range and lead) and the sight view | 2.L1 | M | todo |
+| 2.L5 | Gun builder: the parts hierarchy and procedural geometry (barrel, breech ring and block, cradle, recoil cylinders, shield, trails, spades, wheels, handwheels, sight) with dimension tests against the data file | 2.L1 | XL | todo |
+| 2.L6 | Drill interaction: handwheel gestures, breech lever, round loading, firing lever, camera per step, keys | 2.L2, 2.L5 | L | todo |
+| 2.L7 | Conditions panel, placeholder recoil animation, wiring into `app.js` (the minutes-of-arc buttons stay as a fine-adjust fallback) | 2.L3, 2.L6 | M | todo |
+| 2.L8 | Phase end: tiers 2 and 3, `/code-review high` from `phase-2-start`, try-out note | all | M | todo |
+
+- **2.L1 done when:** every field loads through `data/load.js`; a field with no source is `E` and says so; the datasheet regenerates.
+- **2.L2 done when:** a Node test walks the full drill (open, choose, load, close, lay, fire, open again) and one test for each failure path (round not home, breech closed on a short round, fire with the breech open, open on a hangfire).
+- **2.L3 done when:** s_g > 1 at the muzzle for the placeholder round; drift is zero when spin is zero; drift flips sign with the twist direction; the 2,000 yd flight stays under 10 ms in Node; the form-factor fit is redone.
+- **2.L4 done when:** the graticule's range marks match `fly()` elevations for the same ranges to within one minute of arc (a Node test).
+- **2.L5 done when:** every dimension in the geometry equals its data-file value (Node, three.js geometry without WebGL); closeup views of the breech, sight and shield are looked at (marked `review`).
+- **2.L6 done when:** synthetic pointer events complete the whole drill in a browser check.
 
 ## Phase 3: Firing for real (outline)
 
