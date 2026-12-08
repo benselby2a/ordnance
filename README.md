@@ -6,3 +6,4 @@ Everything is procedural (no model, texture or audio files) and runs in the brow
 
 - [PLAN.md](PLAN.md): the design and execution plan
 - [data/sources.md](data/sources.md): the data sheet and sources used by the simulator
+- [canyon/](canyon/): Canyon Run, the procedural canyon demo whose engine and graphics Ordnance builds on
