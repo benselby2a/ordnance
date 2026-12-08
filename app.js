@@ -10,7 +10,9 @@ import { num } from './render/params.js';
 import { buildTerrain } from './range/terrain.js';
 import { buildProps } from './range/props.js';
 import range from './data/range.js';
-import { buildGun } from './gun/placeholder.js';
+import { buildQF6 } from './gun/qf6pdr.js';
+import gunData from './data/guns/qf6pdr.js';
+import { load } from './data/load.js';
 import { createShotFx } from './range/shotfx.js';
 import { createSim } from './sim/sim.js';
 import { createBus, EVENTS } from './sim/events.js';
@@ -47,7 +49,9 @@ const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, 
 const terrain = buildTerrain(scene);
 const props = buildProps(scene, { range, groundAt: terrain.groundAt });
 
-const gun = buildGun(scene, trunnionRender(range), terrain.groundAt);
+const gunSI = load(gunData, 'gun');
+const gun = buildQF6(scene, gunSI, { trunnion: trunnionRender(range), mark: 'II' });
+window.__gun = gun;
 // The sim computes a shot at once; the card is told only when the shell lands on screen.
 const display = createBus();
 let held = [];
@@ -62,7 +66,7 @@ unitsBtn.addEventListener('click', () => {
   unitsBtn.textContent = metric ? 'Units: m, m/s' : 'Units: yd, ft/s'; unitsBtn.setAttribute('aria-pressed', String(metric));
 });
 const controls = buildControls(document.getElementById('controls'), {
-  onAim(a) { gun.setAim(toRad(a.elev), toRad(a.trav)); engine.invalidate(); },
+  onAim(a) { gun.setElevation(toRad(a.elev)); gun.setTraverse(toRad(a.trav)); engine.invalidate(); },
   onFire() {
     const a = controls.aim;
     held = []; numbers.clear();

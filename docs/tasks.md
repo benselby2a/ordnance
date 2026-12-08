@@ -143,8 +143,8 @@ Order: flight-critical data first, so the lead can start fitting drag.
 | 2.L1 | `data/guns/qf6pdr.js`: gun geometry, handwheel ratios, sight, recoil and the drill steps, all `{v,u,src,conf}` | none | M | done 2026-12-08 (most values are estimates until 2.R lands) |
 | 2.L2 | `drill/machine.js`: the drill state machine, read from the gun's data file; every step's conditions, timing and failure paths | 2.L1 | L | done 2026-12-08 |
 | 2.L3 | Spin and drift in `core/exterior.js` (`docs/physics.md` §3): spin rate and decay, gyroscopic stability, yaw of repose, drift | none | L | done 2026-12-08 (coefficients E; range changes by under 1e-4, so no refit needed; 2,000 yd flight about 12 ms warm) |
-| 2.L4 | Sight optics: `gun/sight.js` pure maths (magnification, field of view, graticule marks in range and lead) and the sight view | 2.L1 | M | todo |
-| 2.L5 | Gun builder: the parts hierarchy and procedural geometry (barrel, breech ring and block, cradle, recoil cylinders, shield, trails, spades, wheels, handwheels, sight) with dimension tests against the data file | 2.L1 | XL | todo |
+| 2.L4 | Sight optics: `gun/sight.js` pure maths (magnification, field of view, graticule marks in range and lead) and the sight view | 2.L1 | M | maths done 2026-12-08; the sight view comes with 2.L6 |
+| 2.L5 | Gun builder: the parts hierarchy and procedural geometry (barrel, breech ring and block, cradle, recoil cylinders, shield, trails, spades, wheels, handwheels, sight) with dimension tests against the data file | 2.L1 | XL | review (first full model, shown in the app; close-up detail and materials come in later passes) |
 | 2.L6 | Drill interaction: handwheel gestures, breech lever, round loading, firing lever, camera per step, keys | 2.L2, 2.L5 | L | todo |
 | 2.L7 | Conditions panel, placeholder recoil animation, wiring into `app.js` (the minutes-of-arc buttons stay as a fine-adjust fallback) | 2.L3, 2.L6 | M | todo |
 | 2.L8 | Phase end: tiers 2 and 3, `/code-review high` from `phase-2-start`, try-out note | all | M | todo |

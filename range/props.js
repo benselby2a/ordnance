@@ -66,8 +66,8 @@ export function buildProps(scene, { range, groundAt }) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
   let n = 0;
   for (let row = 0; row < 3; row++) for (let k = 0; k < 14; k++) {
-    const a = Math.PI * (0.12 + 0.76 * k / 13), r = 3.4 + 0.1 * row;
-    const x = Math.cos(a) * r * 1.0, z = tr.z + Math.sin(a) * r * 0.8 + 0.8;   // behind and to the sides of the gun (+z)
+    const a = Math.PI * (0.12 + 0.76 * k / 13), r = 4.6 + 0.1 * row;
+    const x = Math.cos(a) * r * 1.0, z = tr.z + Math.sin(a) * r * 0.7 + 0.6;   // behind and to the sides of the gun (+z)
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a + Math.PI / 2);
     v.set(x, groundAt(x, z) + 0.11 + (row === 2 ? 0.22 : 0), z);
     m4.compose(v, q, s); bags.setMatrixAt(n++, m4);
