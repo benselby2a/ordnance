@@ -274,4 +274,10 @@ engine.resize(innerWidth, innerHeight);
 refresh();
 { const v = document.getElementById('version'); if (v) v.textContent = `v${BUILD.version} · build ${BUILD.build} · ${BUILD.time.replace('T', ' ').replace(/:\d\dZ$/, ' UTC')}`; }
 { const ld = document.getElementById('loading'); if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 500); } }
+// If a newer build has been published, say so (the host may serve cached files for a few minutes).
+fetch('version.js', { cache: 'no-store' }).then((r) => r.text()).then((t) => {
+  const n = Number((t.match(/build:\s*(\d+)/) || [])[1]);
+  const v = document.getElementById('version');
+  if (n > BUILD.build && v) { v.textContent += ` · build ${n} is out: tap to reload`; v.style.pointerEvents = 'auto'; v.style.cursor = 'pointer'; v.addEventListener('click', () => location.reload(), { once: true }); }
+}).catch(() => {});
 window.__ready = true;
