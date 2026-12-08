@@ -4,6 +4,12 @@ import { EVENTS } from '../sim/events.js';
 import { distance, speed, seconds, height, angleDeg, arc } from './format.js';
 import { toMinutes } from './aim.js';
 
+// Sideways miss from the aim line: the lateral position at impact less where the traverse alone would put it.
+function driftText(impact, result, metric) {
+  const d = impact.pos.z - impact.pos.x * Math.tan(result.traverse);
+  return `${d >= 0 ? 'R ' : 'L '}${height(Math.abs(d), metric)}`;
+}
+
 /** Pure: the rows for a shot, from the two events. */
 export function rows(impact, result, metric) {
   if (!impact) return [['Range', '--'], ['Time of flight', '--'], ['Drop', '--'], ['Remaining velocity', '--'], ['Angle of fall', '--']];
@@ -15,6 +21,7 @@ export function rows(impact, result, metric) {
     ['Drop', drop === null ? '--' : height(drop, metric)],
     ['Remaining velocity', speed(impact.speed, metric)],
     ['Angle of fall', angleDeg(impact.angle)],
+    ...(result ? [['Drift', driftText(impact, result, metric)]] : []),
     ...(result ? [['Fired at', arc(toMinutes(result.elevation))]] : []),
   ];
 }

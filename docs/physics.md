@@ -84,7 +84,11 @@ The state is position **r** and velocity **v** in the ballistic frame. Air-relat
 
 ---
 
-## 3. Flight: spin and drift (modified point mass): outline
+## 3. Flight: spin and drift (modified point mass)
+
+**Implemented (task 2.L3), simplified.** `fly()` adds the yaw-of-repose lift; Magnus force and the C_Npα term are folded into one effective lift slope. The steady yaw is `α_R = 2 I_x p (v × a) / (ρ S d C_Mα v⁴)`, set by gyroscopic precession against the overturning moment. The lift it causes is `a = (C_Lα I_x p / (m d C_Mα u²)) (a_pm × u)`, in which the air density cancels. Spin decays by `dp/dt = ρ S d² u C_lp p / (2 I_x)`. Stability `s_g` is exported by `core/exterior.js`. The coefficients are estimates (`E`), and C_Lα is scaled so the drift at 1,800 m matches the Litz rule `1.25 (s_g + 1.2) t^1.4` inches. Replace them with shape-derived values when a source is found. Tests: `core/exterior.spin.test.js`.
+
+### Outline (original plan)
 
 These terms are added in Phase 2, by the lead,, transcribed from [McCoy] (chapter on the modified point-mass trajectory) and [STANAG 4355].
 

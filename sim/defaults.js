@@ -4,6 +4,9 @@
 // These live here, not in data/, only because they are placeholders; the data gate moves them.
 export const PLACEHOLDER_ROUND = Object.freeze({
   id: 'placeholder-ap', mass: 2.85, diameter: 0.057, muzzleVelocity: 853.4, formFactor: 1.252,
+  // spin and aerodynamics: all estimates (E). Ix from a solid cylinder of the shot's mass and radius times 0.8,
+  // Iy from a 3.5-calibre cylinder; twist is one turn in 30 calibres, right hand; coefficients typical of an ogive shot, with CLa scaled so the drift at 1,800 m matches the Litz rule (1.25 (sg + 1.2) t^1.4 in), E.
+  spin: { twist: 30, Ix: 9.3e-4, Iy: 9.0e-3, CMa: 2.8, CLa: 1.3, Clp: -0.015 },
   cd: [[0, 0.25], [0.8, 0.26], [0.95, 0.33], [1.05, 0.42], [1.2, 0.40], [2, 0.31], [3, 0.27], [5, 0.22]],
 });
 

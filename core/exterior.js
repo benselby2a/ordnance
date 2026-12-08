@@ -1,5 +1,5 @@
 // Flight through the air. Point mass with fixed-step RK4 (docs/physics.md §2).
-// Spin and drift (the modified point-mass terms, §3) are added in Phase 2. Task 1.L4.
+// Spin drift (a modified point-mass term, §3) is added in Phase 2, task 2.L3.
 //
 //   d r/dt = v
 //   d v/dt = -(rho S Cd(M) / (2 m)) |u| u + g,   u = v - wind(h),  M = |u| / a(h)
@@ -12,16 +12,39 @@ import { airAt, windAt } from './atmosphere.js';
 const G0 = 9.80665;
 
 /**
+ * Gyroscopic stability factor s_g = (Ix p)^2 / (2 rho Iy S d u^2 CMa) (docs/physics.md §3), p the spin rate.
+ * @returns {number} dimensionless; above 1 the shot is stable
+ */
+export function stability(projectile, speed, rho, p) {
+  const sp = projectile.spin, S = Math.PI * projectile.diameter * projectile.diameter / 4;
+  return (sp.Ix * p) ** 2 / (2 * rho * sp.Iy * S * projectile.diameter * speed * speed * sp.CMa);
+}
+
+/** Spin rate at the muzzle, rad/s: p0 = 2 pi v / (n d). Sign follows the twist. */
+export function muzzleSpin(projectile, speed) {
+  return (2 * Math.PI * speed) / (projectile.spin.twist * projectile.diameter);
+}
+
+/**
  * @typedef {Object} Projectile
  * @property {number} mass       kg
  * @property {number} diameter   m, reference diameter
  * @property {Array<[number, number]>} cd  drag coefficient against Mach, ascending Mach
  * @property {number} formFactor scales cd (fitted to the range table)
+ * @property {SpinData} [spin]   spin and aerodynamic data; without it (or with opts.spin = false) there is no drift
+ *
+ * @typedef {Object} SpinData
+ * @property {number} twist  rifling twist, calibres per turn; positive for right-hand, negative for left-hand
+ * @property {number} Ix     kg m2, axial moment of inertia
+ * @property {number} Iy     kg m2, transverse moment of inertia
+ * @property {number} CMa    overturning-moment coefficient slope (per rad)
+ * @property {number} CLa    lift coefficient slope (per rad)
+ * @property {number} Clp    spin-damping moment coefficient (negative)
  */
 
 /**
  * @typedef {Object} FlyOptions
- * @property {boolean} [spin=true]        false turns spin and drift off (no effect until Phase 2)
+ * @property {boolean} [spin=true]        false turns spin and drift off
  * @property {number}  [cd]               a constant Cd overrides the table
  * @property {'standard'|'constant'} [atmosphere='standard']  'constant' fixes density and speed of sound at the
  *                                         ground values and removes wind
@@ -65,6 +88,10 @@ export function fly(projectile, muzzle, conditions, opts = {}) {
   const table = projectile.cd;
   const air0 = airAt(0, conditions);
   const rhoFixed = opts.rho;
+  const sp = opts.spin === false ? null : projectile.spin ?? null;
+  let pnow = sp ? muzzleSpin(projectile, Math.sqrt(muzzle.vel[0] ** 2 + muzzle.vel[1] ** 2 + muzzle.vel[2] ** 2)) : 0;
+  const muzzleP = pnow;
+  let rhoNow = 0, uNow = 0;   // for the spin decay after each step
 
   // Acceleration at a state; writes into out[0..2].
   const out = [0, 0, 0];
@@ -81,7 +108,17 @@ export function fly(projectile, muzzle, conditions, opts = {}) {
     const cd = (opts.cd !== undefined ? opts.cd : cdAt(table, u / a)) * ff;
     const k = rho === 0 ? 0 : (rho * area * cd * u) / (2 * projectile.mass);
     out[0] = -k * ux; out[1] = -k * uy - g; out[2] = -k * uz;
+    rhoNow = rho; uNow = u;
+    if (sp && u > 1) {
+      // Yaw of repose: the steady tilt of the axis that makes the spinning shot follow its curving path.
+      // Its lift is a = (CLa Ix p / (m d CMa u^2)) (a_pm x u); the air density cancels (docs/physics.md §3).
+      const c = (sp.CLa * sp.Ix * pnow) / (projectile.mass * projectile.diameter * sp.CMa * u * u);
+      const ax = out[0], ay = out[1], az = out[2];
+      out[0] += c * (ay * uz - az * uy); out[1] += c * (az * ux - ax * uz); out[2] += c * (ax * uy - ay * ux);
+    }
   }
+  // Spin decays through the damping moment: dp/dt = rho S d^2 u Clp p / (2 Ix). Euler per step is enough, p changes slowly.
+  const decay = (h) => { if (sp) pnow += h * (rhoNow * area * projectile.diameter * projectile.diameter * uNow * sp.Clp * pnow) / (2 * sp.Ix); };
 
   // One RK4 step of length h from state s (array of 6) into a new array.
   function step(s, h) {
@@ -109,7 +146,7 @@ export function fly(projectile, muzzle, conditions, opts = {}) {
   let impact = null;
   const steps = Math.ceil(maxTime / dt);
   for (let i = 0; i < steps; i++) {
-    const next = step(s, dt);
+    const next = step(s, dt); decay(dt);
     const g0 = groundAt(s[0], s[2]), g1 = groundAt(next[0], next[2]);
     if (next[1] < g1 && s[1] >= g0) {
       // Crossed the ground: linear estimate of where, then one shortened RK4 step to that point.
@@ -125,5 +162,6 @@ export function fly(projectile, muzzle, conditions, opts = {}) {
     s = next; t += dt;
     ts.push(t); rs.push(s[0], s[1], s[2]); vs.push(s[3], s[4], s[5]);
   }
-  return { t: Float64Array.from(ts), r: Float64Array.from(rs), v: Float64Array.from(vs), impact };
+  const sg = sp ? stability(projectile, Math.sqrt(muzzle.vel[0] ** 2 + muzzle.vel[1] ** 2 + muzzle.vel[2] ** 2), air0.rho, muzzleP) : null;
+  return { t: Float64Array.from(ts), r: Float64Array.from(rs), v: Float64Array.from(vs), impact, sg };
 }
