@@ -103,10 +103,10 @@ Order: flight-critical data first, so the lead can start fitting drag.
 
 | ID | Task | Depends | Size | Status |
 |---|---|---|---|---|
-| 1.L1a | Extract the renderer, tone mapping and noise texture into `render/` | 1.0 | M | todo |
-| 1.L1b | Extract the material patch (baked light, cloud shadows, shadow blend) | 1.L1a | M | todo |
-| 1.L1c | Extract sky, clouds, the atmosphere pass and the lens pass | 1.L1b | M | todo |
-| 1.L1d | Extract TAA, accumulation, shadows, the render loop; `render/demo.html` | 1.L1c | L | todo |
+| 1.L1a | Extract the renderer, tone mapping and noise texture into `render/` | 1.0 | M | done 2026-12-08 |
+| 1.L1b | Extract the material patch (baked light, cloud shadows, shadow blend) | 1.L1a | M | done 2026-12-08 |
+| 1.L1c | Extract sky, clouds, the atmosphere pass and the lens pass | 1.L1b | M | done 2026-12-08 |
+| 1.L1d | Extract TAA, accumulation, shadows, the render loop; `render/demo.html` | 1.L1c | L | done 2026-12-08 |
 | 1.L2 | Desert range terrain, flat beyond the edge, and `groundAt(x, z)` | 1.L1d | L | todo |
 | 1.L3 | `core/dmath.js`: deterministic sin, cos, exp, log, pow, atan2 (fdlibm-style port) | 1.0 | M | done 2026-12-08 |
 | 1.L4 | `core/exterior.js`: point mass, RK4, golden tests | 1.B4, 1.L3 | M | todo |

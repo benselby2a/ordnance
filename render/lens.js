@@ -1,0 +1,44 @@
+// The lens and film pass: gentle grade, vignette, grain and heat shimmer, applied to the
+// finished display colours. Extracted from canyon/scene.js (task 1.L1c).
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import * as THREE from 'three';
+import { Q, num } from './params.js';
+
+export const TONE = Q.get('tone') || 'agx';
+
+export function makeLensPass() {
+  return new ShaderPass({
+    uniforms: { uHeat0: { value: new THREE.Vector4() }, uHeat1: { value: new THREE.Vector4() }, uHeatR: { value: 0 },
+      tDiffuse: { value: null }, uVig: { value: num('vignette', 0.32) }, uGrain: { value: num('grain', 0.035) }, uGrade: { value: num('grade', 1) }, uAspect: { value: 1 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig, uGrain, uGrade, uAspect, uHeatR; uniform vec4 uHeat0, uHeat1; varying vec2 vUv;
+      // heat shimmer: hot exhaust bends light, so the picture ripples in a band behind each engine
+      vec2 heat(vec4 seg){
+        vec2 a = seg.xy, b = seg.zw, ab = b - a, asp = vec2(uAspect, 1.0);
+        float t = clamp(dot((vUv - a) * asp, ab * asp) / max(dot(ab * asp, ab * asp), 1e-8), 0.0, 1.0);
+        float d = length((vUv - a - ab * t) * asp);
+        float w = smoothstep(uHeatR * (1.0 + 1.5 * t), 0.0, d) * smoothstep(0.0, 0.15, t) * (1.0 - t * 0.6);
+        vec2 p = vUv * vec2(uAspect, 1.0) / max(uHeatR, 1e-4);
+        return w * uHeatR * 0.09 * vec2(sin(p.y * 9.0 + sin(p.x * 5.0) * 2.0), cos(p.x * 8.0 + sin(p.y * 6.0) * 2.0));
+      }
+      float h12(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      void main(){
+        vec2 uv = vUv;
+        if (uHeatR > 0.0) uv += heat(uHeat0) + heat(uHeat1);
+        vec3 c = texture2D(tDiffuse, uv).rgb;
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        // grade
+        vec3 g = c + uGrade * ((1.0 - l) * (1.0 - l) * vec3(-0.018, 0.0, 0.024) + l * l * vec3(0.022, 0.008, -0.02));
+        g = mix(vec3(l), g, 1.0 + ${TONE === 'aces' ? 0.04 : 0.16} * uGrade);      // a touch more saturation (AgX is muted)
+        g = mix(g, g * g * (3.0 - 2.0 * g), ${TONE === 'aces' ? 0.12 : 0.25} * uGrade);                      // soft S-curve
+        // vignette (natural lens falloff toward the corners)
+        vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
+        float r2 = dot(d, d) / dot(vec2(uAspect, 1.0) * 0.5, vec2(uAspect, 1.0) * 0.5);
+        g *= 1.0 - uVig * smoothstep(0.15, 1.0, r2);
+        // film grain, strongest in the mid-tones
+        float n = h12(gl_FragCoord.xy) + h12(gl_FragCoord.xy + 71.3) - 1.0;
+        g += uGrain * n * (0.3 + 0.7 * 4.0 * l * (1.0 - l));
+        gl_FragColor = vec4(clamp(g, 0.0, 1.0), 1.0);
+      }`,
+  });
+}

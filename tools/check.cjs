@@ -45,6 +45,30 @@ const checks = [
     }
     return bad.length === 0 || bad.join('; ');
   }],
+  // The render engine (render/demo.html): loads, refines, stops drawing when still, draws while
+  // something moves, and settles again. Starting WebGL on SwiftShader takes about 12 s.
+  ['engine-demo', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/render/demo.html', { timeout: 60000 });
+    c.demo = page;
+    const bad = [];
+    await B.waitSettled(page, 60000);
+    let d = await page.evaluate(() => window.__ordDebug());
+    if (d.looping) bad.push('still looping after settling');
+    if (d.refining) bad.push('still refining after settling');
+    const before = d.renders;
+    await page.evaluate(() => window.__ordSpin(true));
+    await page.evaluate(() => window.__ordStep(6));
+    d = await page.evaluate(() => window.__ordDebug());
+    if (!d.looping) bad.push('not drawing while an object moves');
+    if (d.renders < before + 6) bad.push('step did not draw');
+    await page.evaluate(() => window.__ordSpin(false));
+    await page.evaluate(() => window.__ordStep(1));
+    await B.waitSettled(page, 30000);
+    d = await page.evaluate(() => window.__ordDebug());
+    if (d.looping) bad.push('looping after the moving object stopped');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    return bad.length === 0 || bad.join('; ');
+  }],
 ];
 
 (async () => {

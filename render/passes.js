@@ -1,0 +1,225 @@
+// Post-processing passes: the atmosphere pass (haze, dust, light shafts) and TAA.
+// Extracted from canyon/scene.js (task 1.L1c / 1.L1d). The TAA mover box is now
+// configurable (setMover) instead of hard-coded to the canyon's ship.
+import * as THREE from 'three';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { Q, num, smooth } from './params.js';
+import { getNoise } from './noise.js';
+import { CLOUD, CLOUD_GLSL } from './materials.js';
+
+// ---------------------------------------------------------------- atmosphere (post-processing)
+// Works from each pixel's depth: haze thickens with distance and turns from warm dust to a pale
+// blue-grey far away; extra dust pools low down (thinning with height); and light shafts: the
+// first SHAFT_LEN metres of every view ray are checked against the sun's shadow map, so the dust
+// glows where sunlight crosses it and stays dark in shadow.
+export const SHAFT_STEPS = 8, SHAFT_LEN = 700;
+export const NEAR_R = Math.max(0, num('nearshadow', 40));   // half-size of the sharp shadow map around the camera, metres
+const FLARE = num('flare', 0.15);
+export class AtmospherePass extends Pass {
+  constructor(camera, sun, sunDir) {
+    super();
+    this.camera = camera; this.sun = sun;
+    const lin = (hex) => new THREE.Color().setStyle(hex, THREE.SRGBColorSpace);
+    this.material = new THREE.ShaderMaterial({
+      defines: { STEPS: SHAFT_STEPS },
+      uniforms: {
+        tDiffuse: { value: null }, tDepth: { value: null }, tShadow: { value: null },
+        uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uShadowMat: { value: new THREE.Matrix4() },
+        uCamPos: { value: new THREE.Vector3() }, uSunDir: { value: sunDir.clone() },
+        uSunCol: { value: sun.color.clone().multiplyScalar(sun.intensity) },
+        uDust: { value: lin(Q.get('fog') ?? '#c9a98d') }, uFar: { value: lin('#b4bfca') },
+        uDens: { value: num('fogd', 0.0005) }, uHaze: { value: num('haze', 0.0016) }, uHazeH: { value: 30 },
+        uScatter: { value: num('shafts', 0.09) }, uFrame: { value: 0 }, uHasShadow: { value: 0 },
+        uSunUV: { value: new THREE.Vector2() }, uFlare: { value: 0 }, uAspect: { value: 1 },
+        uNoise: { value: getNoise() }, uCloudCover: CLOUD.cover, uCloudOff: CLOUD.off, uSunW: CLOUD.sun,
+      },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: /* glsl */`
+        #include <packing>
+        uniform sampler2D tDiffuse, tDepth, tShadow;
+        uniform mat4 uProjInv, uCamWorld, uShadowMat;
+        uniform vec3 uCamPos, uSunDir, uSunCol, uDust, uFar;
+        uniform float uDens, uHaze, uHazeH, uScatter, uFrame, uHasShadow, uFlare, uAspect;
+        uniform vec2 uSunUV;
+        varying vec2 vUv;
+        ${CLOUD_GLSL}
+        float ign(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+        float litAt(vec3 p){
+          vec4 sc = uShadowMat * vec4(p, 1.0);
+          vec3 c = sc.xyz / sc.w;
+          if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
+          return step(c.z - 0.0015, unpackRGBAToDepth(texture2D(tShadow, c.xy)));
+        }
+        // lens flare: faint coloured reflections of the sun inside the lens, strung along the line
+        // from the sun through the middle of the frame. Only while the camera itself is in sunlight
+        // (checked in the shadow map at the lens) and the sun isn't behind cloud.
+        vec3 flare(){
+          float vis = 0.0;
+          for (int i = 0; i < 5; i++) {
+            vec2 o = 0.6 * vec2(float(i % 3) - 1.0, float(i / 3) - 0.5);
+            vis += litAt(uCamPos + uSunDir * 2.0 + vec3(o.x, 0.0, o.y));
+          }
+          vis = vis / 5.0 * (1.0 - 0.9 * cloudAt(uCamPos.xz + uSunDir.xz * ((CLOUD_H - uCamPos.y) / max(uSunDir.y, 0.05))));
+          if (vis <= 0.0) return vec3(0.0);
+          vec2 asp = vec2(uAspect, 1.0), v = (vec2(0.5) - uSunUV);
+          vec3 acc = vec3(0.0);
+          // (position along the line, radius, colour)
+          const vec3 G0 = vec3(0.55, 0.035, 0.0), G1 = vec3(1.25, 0.06, 0.0), G2 = vec3(1.55, 0.022, 0.0), G3 = vec3(2.1, 0.11, 0.0), G4 = vec3(-0.35, 0.05, 0.0);
+          vec3 g[5]; g[0] = G0; g[1] = G1; g[2] = G2; g[3] = G3; g[4] = G4;
+          vec3 c[5]; c[0] = vec3(1.0, 0.7, 0.35); c[1] = vec3(0.45, 1.0, 0.6); c[2] = vec3(1.0, 0.5, 0.8); c[3] = vec3(0.4, 0.6, 1.0); c[4] = vec3(1.0, 0.85, 0.6);
+          for (int i = 0; i < 5; i++) {
+            vec2 p = uSunUV + v * g[i].x;
+            float d = length((vUv - p) * asp) / g[i].y;
+            float disc = smoothstep(1.0, 0.75, d) * (0.35 + 0.65 * smoothstep(0.55, 1.0, d));   // brighter rim
+            acc += c[i] * disc;
+          }
+          // a wide soft halo ring around the middle of the frame
+          float rr = length((vUv - uSunUV - v * 2.0) * asp);
+          acc += vec3(0.9, 0.75, 1.0) * 0.25 * smoothstep(0.06, 0.0, abs(rr - 0.42));
+          return acc * vis * uFlare;
+        }
+        void main(){
+          vec4 col = texture2D(tDiffuse, vUv);
+          float z = texture2D(tDepth, vUv).x;
+          vec3 fl = uFlare > 0.0 ? flare() : vec3(0.0);
+          if (z >= 1.0) { gl_FragColor = vec4(col.rgb + fl, col.a); return; }   // sky and clouds
+          vec4 v = uProjInv * vec4(vUv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0); v /= v.w;
+          vec3 wp = (uCamWorld * v).xyz, rd = wp - uCamPos;
+          float d = length(rd); rd /= d;
+          // transmittance: overall haze (as the old fog), times dust that thins with height
+          float T = exp(-uDens * d);
+          float yc = max(uCamPos.y, -2.0), yp = max(wp.y, -2.0), dy = yp - yc;
+          float ec = exp(-yc / uHazeH), ep = exp(-yp / uHazeH);
+          T *= exp(-uHaze * d * (abs(dy) > 0.01 ? uHazeH * (ec - ep) / dy : ec));
+          // light shafts: share of the ray (first part) that is in sunlight
+          float lit = 1.0;
+          if (uHasShadow > 0.5) {
+            float L = min(d, ${SHAFT_LEN}.0), j = fract(ign(gl_FragCoord.xy) + uFrame * 0.618034);
+            lit = 0.0;
+            for (int i = 0; i < STEPS; i++) lit += litAt(uCamPos + rd * (L * (float(i) + j) / float(STEPS)));
+            lit /= float(STEPS);
+          }
+          float mu = max(dot(rd, uSunDir), 0.0);
+          vec3 air = mix(uDust, uFar, smoothstep(150.0, 1500.0, d)) * mix(0.75, 1.0, lit)
+                   + uSunCol * uScatter * (0.35 + 1.4 * pow(mu, 6.0)) * lit;
+          gl_FragColor = vec4(mix(air, col.rgb, T) + fl, col.a);
+        }`,
+      depthTest: false, depthWrite: false,
+    });
+    this.fsQuad = new FullScreenQuad(this.material);
+    this._sp = new THREE.Vector3(); this._d = new THREE.Vector3();
+  }
+  render(renderer, writeBuffer, readBuffer) {
+    const u = this.material.uniforms, cam = this.camera, sh = this.sun.shadow;
+    u.tDiffuse.value = readBuffer.texture; u.tDepth.value = readBuffer.depthTexture;
+    this.depth = readBuffer.depthTexture;   // the scene's depth, for the smoothing pass after this one
+    u.uProjInv.value.copy(cam.projectionMatrixInverse); u.uCamWorld.value.copy(cam.matrixWorld);
+    u.uCamPos.value.setFromMatrixPosition(cam.matrixWorld);
+    u.tShadow.value = sh.map ? sh.map.texture : null; u.uHasShadow.value = sh.map ? 1 : 0;
+    u.uShadowMat.value.copy(sh.matrix);
+    // flare strength: the sun's place on screen, fading out as it leaves the frame
+    const sp = this._sp.copy(u.uSunDir.value).multiplyScalar(1000).add(u.uCamPos.value).project(cam);
+    const facing = cam.getWorldDirection(this._d).dot(u.uSunDir.value);
+    const edge = Math.max(Math.abs(sp.x), Math.abs(sp.y));
+    u.uFlare.value = facing > 0 ? FLARE * smooth(1.25, 0.8, edge) : 0;
+    u.uSunUV.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5);
+    u.uAspect.value = readBuffer.width / readBuffer.height;
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    this.fsQuad.render(renderer);
+  }
+  dispose() { this.material.dispose(); this.fsQuad.dispose(); }
+}
+
+// ---------------------------------------------------------------- smoothing while moving (TAA)
+// Each moving frame is shifted by a different fraction of a pixel, then blended with the frames
+// before it: every pixel's position last frame is found from its depth and the previous camera,
+// and the old colour there is kept (limited to the range of its neighbours now, so nothing
+// smears). Edges and fine detail stop crawling and flickering while the camera moves.
+export class TAAPass extends Pass {
+  constructor(camera, atmos) {
+    super();
+    this.camera = camera; this.atmos = atmos; this.needsSwap = true;
+    const opt = { type: THREE.HalfFloatType, depthBuffer: false };
+    this.hist = [new THREE.WebGLRenderTarget(1, 1, opt), new THREE.WebGLRenderTarget(1, 1, opt)];
+    this.cur = 0; this.valid = false;
+    this.boxC = new THREE.Vector3(); this.boxH = new THREE.Vector3();   // half-size 0 = no moving object
+    this.prevVP = new THREE.Matrix4(); this.projUnjit = new THREE.Matrix4();
+    this.material = new THREE.ShaderMaterial({
+      uniforms: {
+        tCur: { value: null }, tHist: { value: null }, tDepth: { value: null }, uTexel: { value: new THREE.Vector2() },
+        uProjInv: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() }, uValid: { value: 0 },
+        uShipInv: { value: new THREE.Matrix4() }, uShipPrev: { value: new THREE.Matrix4() }, uBoxC: { value: new THREE.Vector3() }, uBoxH: { value: new THREE.Vector3() },
+      },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `
+        uniform sampler2D tCur, tHist, tDepth; uniform vec2 uTexel; uniform mat4 uProjInv, uCamWorld, uPrevVP, uShipInv, uShipPrev; uniform vec3 uBoxC, uBoxH; uniform float uValid;
+        varying vec2 vUv;
+        vec3 tm(vec3 c){ return c / (1.0 + max(c.r, max(c.g, c.b))); }       // blend in a squashed range,
+        vec3 itm(vec3 c){ return c / max(1.0 - max(c.r, max(c.g, c.b)), 1e-3); } // so bright pixels don't dominate
+        // old frame read with a sharp (Catmull-Rom) filter: plain bilinear reads would soften the
+        // picture a little more every frame
+        vec3 histCR(vec2 uv){
+          vec2 ts = 1.0 / uTexel, sp = uv * ts, t1 = floor(sp - 0.5) + 0.5, f = sp - t1;
+          vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+          vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+          vec2 w12 = w1 + w2, t0 = (t1 - 1.0) * uTexel, t3 = (t1 + 2.0) * uTexel, t12 = (t1 + w2 / w12) * uTexel;
+          vec3 r = texture2D(tHist, vec2(t12.x, t0.y)).rgb * w12.x * w0.y
+                 + texture2D(tHist, vec2(t0.x, t12.y)).rgb * w0.x * w12.y
+                 + texture2D(tHist, t12).rgb * w12.x * w12.y
+                 + texture2D(tHist, vec2(t3.x, t12.y)).rgb * w3.x * w12.y
+                 + texture2D(tHist, vec2(t12.x, t3.y)).rgb * w12.x * w3.y;
+          return max(r / (w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y), 0.0);
+        }
+        void main(){
+          vec3 cur = tm(texture2D(tCur, vUv).rgb), mn = cur, mx = cur;
+          for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+            if (i == 0 && j == 0) continue;
+            vec3 c = tm(texture2D(tCur, vUv + vec2(float(i), float(j)) * uTexel).rgb); mn = min(mn, c); mx = max(mx, c);
+          }
+          float z = texture2D(tDepth, vUv).x;
+          vec4 v = uProjInv * vec4(vUv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0); v /= v.w;
+          vec4 w = uCamWorld * v;
+          // a point on the moving object was carried along with it: find it where the object was (box test in its local space; no box = no test)
+          vec3 sp = (uShipInv * w).xyz;
+          if (all(lessThan(abs(sp - uBoxC), uBoxH))) w = uShipPrev * vec4(sp, 1.0);
+          vec4 pc = uPrevVP * w;
+          vec2 puv = pc.xy / pc.w * 0.5 + 0.5;
+          float a = 1.0;
+          vec3 h = cur;
+          if (uValid > 0.5 && pc.w > 0.0 && all(greaterThan(puv, vec2(0.0))) && all(lessThan(puv, vec2(1.0)))) {
+            h = clamp(tm(histCR(puv)), mn, mx);
+            a = 0.15;
+          }
+          gl_FragColor = vec4(itm(mix(h, cur, a)), 1.0);
+        }`,
+      depthTest: false, depthWrite: false,
+    });
+    this.copyMat = new THREE.ShaderMaterial({
+      uniforms: { t: { value: null } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }',
+      depthTest: false, depthWrite: false,
+    });
+    this.fsQuad = new FullScreenQuad(this.material);
+  }
+  /** The one moving object smoothed by its own previous matrix (many-object TAA comes in Phase 3). */
+  setMover(object, centre, half) { this.ship = object; this.shipPrev = null; if (object) { this.boxC.copy(centre); this.boxH.copy(half); } else this.boxH.set(0, 0, 0); }
+  setSize(w, h) { for (const r of this.hist) r.setSize(w, h); this.valid = false; }
+  render(renderer, writeBuffer, readBuffer) {
+    const u = this.material.uniforms, cam = this.camera;
+    const src = this.hist[this.cur], dst = this.hist[1 - this.cur];
+    u.tCur.value = readBuffer.texture; u.tHist.value = src.texture; u.tDepth.value = this.atmos.depth;
+    u.uTexel.value.set(1 / readBuffer.width, 1 / readBuffer.height);
+    u.uProjInv.value.copy(cam.projectionMatrixInverse); u.uCamWorld.value.copy(cam.matrixWorld);
+    u.uPrevVP.value.copy(this.prevVP); u.uValid.value = this.valid ? 1 : 0;
+    if (this.ship) { u.uShipInv.value.copy(this.ship.matrixWorld).invert(); u.uShipPrev.value.copy(this.shipPrev || this.ship.matrixWorld); u.uBoxC.value.copy(this.boxC); u.uBoxH.value.copy(this.boxH); }
+    this.fsQuad.material = this.material; renderer.setRenderTarget(dst); this.fsQuad.render(renderer);
+    this.copyMat.uniforms.t.value = dst.texture;
+    this.fsQuad.material = this.copyMat; renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.fsQuad.render(renderer);
+    this.cur = 1 - this.cur; this.valid = true;
+    this.prevVP.multiplyMatrices(this.projUnjit, cam.matrixWorldInverse);   // where things were, for next frame
+    if (this.ship) (this.shipPrev ||= new THREE.Matrix4()).copy(this.ship.matrixWorld);
+  }
+  dispose() { for (const r of this.hist) r.dispose(); this.material.dispose(); this.copyMat.dispose(); this.fsQuad.dispose(); }
+}
+export const TAA = num('taa', 1) > 0;

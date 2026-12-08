@@ -1,8 +1,24 @@
 # The rendering engine (from Canyon Run)
 
-Ordnance renders with the engine built for Canyon Run. The original is `canyon/scene.js`, about 2,700 lines, and it still runs at `/canyon/`. Phase 1 extracts the reusable parts into `render/` in four steps (tasks 1.L1a–d), each leaving `render/demo.html` working.
+Ordnance renders with the engine built for Canyon Run. The original is `canyon/scene.js`, about 2,700 lines, and it still runs at `/canyon/`. Phase 1 extracted the reusable parts into `render/` (see Modules below).
 
 This file explains how the engine works and the traps it has already fallen into, so a session can change it safely. **Read it before touching rendering.**
+
+## Modules (`render/`)
+
+| File | Contents |
+|---|---|
+| `params.js` | `?name=value` tuning (`num`), `DPR`, `smooth`, `halton`, `mulberry32`. Safe to import in Node |
+| `noise.js` | the cached 3D noise texture (`getNoise()`) |
+| `materials.js` | cloud shadows (`CLOUD`, `CLOUD_GLSL`), the two-shadow-map blend (`LIGHTS_BEGIN`), baked light, `patchCommon`, `makeLitMaterial()` |
+| `passes.js` | `AtmospherePass` (haze, dust, light shafts), `TAAPass` (`setMover` for the one object smoothed by its own previous matrix) |
+| `lens.js` | grade, vignette, grain, heat shimmer |
+| `sky.js` | `sunDirection`, `addSky` (with the environment map), `addClouds` |
+| `lights.js` | `addSun`: the wide 4096 map, the near 2048 map and the sky light |
+| `engine.js` | `createRenderer`, `createEngine`: the pass chain, accumulation, shadows, the draw-only-when-needed loop, `resize`, `step`, `invalidate`, `hold` |
+| `demo.html` | a lit plane, shapes, sky, clouds, haze and a spinning box; the browser tier checks it loads, settles, draws while the box moves and stops after |
+
+A new scene builds its geometry with `makeLitMaterial()`, adds `addSky`, `addClouds` and `addSun`, creates the engine with a camera and `hooks`, and calls `engine.resize(w, h)`. See `render/demo.js` for the smallest working example. The canyon's own `canyon/scene.js` is untouched and still deploys at `/canyon/`.
 
 ## Pipeline
 
@@ -111,7 +127,7 @@ Most constants can be overridden with a query parameter (`num('name', default)`)
 | `window.__canyonView(pos, target)` | Put the camera somewhere and redraw |
 | `window.__canyonFly(seconds, keep)` | Advance in fixed 1/60 s steps (a slow test machine sees the same result) |
 
-Ordnance's versions are `window.__ord*`. Any action a check needs must have a fixed-step hook, never a real-time wait.
+Ordnance's versions are `window.__ord*`: `__ordDebug()`, `__ordStep(n)`, `__ordSpin(on)`, `__ordView(pos, target)` in the demo. Any action a check needs must have a fixed-step hook, never a real-time wait.
 
 **Headless runs (browser tier, `docs/strategy.md` §6):**
 - Chromium with SwiftShader (`--use-angle=swiftshader --enable-unsafe-swiftshader`). There is no GPU, so starting the canyon takes about 12.7 s (launch 0.5 s, load, build and first frame 12.2 s, light bake 1.1 s). Budget for that.

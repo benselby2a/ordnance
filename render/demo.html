@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ordnance render demo</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1c1a17; overflow: hidden; }
+  canvas#gl { display: block; position: fixed; inset: 0; touch-action: none; }
+  #msg { position: fixed; left: 12px; bottom: 10px; color: #e8dcc0; font: 12px ui-monospace, Menlo, monospace; pointer-events: none; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "../vendor/three/three.module.min.js",
+  "three/addons/": "../vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="msg">render demo: drag to look, S spins the box</div>
+<script type="module" src="demo.js"></script>
+</body>
+</html>
