@@ -1,0 +1,74 @@
+// The desert range's height function and its mesh grid. Pure maths (no three.js), so
+// Node tests can compare the height function with the rendered triangles (task 1.L2).
+// Render frame: x right, y up, -z downrange, origin on the ground at the firing point.
+//
+//   - a flat, level pad around the firing point
+//   - gentle dunes, a few tens of cm high, over the plain
+//   - low ridges (long swells) across the far end, 2.3 to 3.3 km downrange
+//   - everything blends to height 0 at the edges, so the ground beyond is a flat plane at 0
+import { mulberry32 } from '../render/params.js';
+
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+export const EXTENT = { xMin: -500, xMax: 500, zMax: 350, zMin: -3400 };   // grid bounds, m
+
+// Lattice value noise: a fixed table of random values, wrapped, smoothly interpolated.
+function makeNoise(seed) {
+  const rnd = mulberry32(seed), N = 256, tab = new Float64Array(N * N);
+  for (let i = 0; i < tab.length; i++) tab[i] = rnd();
+  const at = (i, j) => tab[((j & 255) << 8) | (i & 255)];
+  return (x, y) => {
+    const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;   // 0..1
+  };
+}
+
+/** @returns {(x:number, z:number)=>number} ground height in metres for any point; 0 beyond the edge. */
+export function makeHeight(seed = 1) {
+  const n1 = makeNoise(seed ^ 0x1234567), n2 = makeNoise(seed ^ 0x2345678), n3 = makeNoise(seed ^ 0x3456789);
+  return (x, z) => {
+    const d = -z;                                       // distance downrange
+    const pad = smooth(30, 90, Math.hypot(x, z));       // flat pad around the firing point
+    const dunes = 0.35 * (n1(x / 80 + 11, z / 80 + 5) - 0.5) * 2 + 0.12 * (n2(x / 25 + 3, z / 25 + 9) - 0.5) * 2;
+    const ridgeMask = smooth(2300, 2900, d);
+    const ridge = ridgeMask * (8 + 26 * n3(x / 800 + 2, z / 800 + 7));   // long, low swells
+    const edge = (1 - smooth(330, 480, Math.abs(x))) * (1 - smooth(3000, 3300, d)) * (1 - smooth(150, 300, z));
+    return edge * (pad * dunes + ridge);
+  };
+}
+
+// Vertex lines: spacing grows with distance so the near ground is fine and the far ground cheap.
+function lines(from, to, stepAt) {
+  const out = [from], dir = Math.sign(to - from);
+  let p = from;
+  while ((to - p) * dir > 1e-9) { p += dir * stepAt(p); out.push(dir > 0 ? Math.min(p, to) : Math.max(p, to)); if (out[out.length - 1] === to) break; }
+  return out;
+}
+
+/** Grid lines (xs ascending, zs from +z to -z) and the height at every vertex, row by row over z. */
+export function makeGrid(seed = 1) {
+  const height = makeHeight(seed);
+  const xs = lines(EXTENT.xMin, EXTENT.xMax, (x) => Math.min(9, 2.5 + 0.015 * Math.abs(x)));
+  const zs = lines(EXTENT.zMax, EXTENT.zMin, (z) => Math.min(8, 2 + 0.004 * Math.max(0, -z)));
+  const h = new Float32Array(xs.length * zs.length);
+  for (let j = 0; j < zs.length; j++) for (let i = 0; i < xs.length; i++) h[j * xs.length + i] = height(xs[i], zs[j]);
+  return { xs, zs, h, height };
+}
+
+/** Height of the rendered mesh (triangle interpolation) at x, z: what the eye sees. */
+export function meshHeight(grid, x, z) {
+  const { xs, zs, h } = grid, W = xs.length;
+  if (x < xs[0] || x > xs[W - 1] || z > zs[0] || z < zs[zs.length - 1]) return 0;
+  let i = 0, lo = 0, hi = W - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; }
+  i = lo;
+  lo = 0; hi = zs.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (zs[m] >= z) lo = m; else hi = m; }
+  const j = lo;
+  const fx = (x - xs[i]) / (xs[i + 1] - xs[i]), fz = (zs[j] - z) / (zs[j] - zs[j + 1]);
+  const h00 = h[j * W + i], h10 = h[j * W + i + 1], h01 = h[(j + 1) * W + i], h11 = h[(j + 1) * W + i + 1];
+  // each cell is split along the diagonal (i, j) - (i+1, j+1): the same split the index buffer uses
+  return fx >= fz ? h00 + (h10 - h00) * fx + (h11 - h10) * fz : h00 + (h11 - h01) * fx + (h01 - h00) * fz;
+}
