@@ -111,7 +111,7 @@ Order: flight-critical data first, so the lead can start fitting drag.
 | 1.L3 | `core/dmath.js`: deterministic sin, cos, exp, log, pow, atan2 (fdlibm-style port) | 1.0 | M | done 2026-12-08 |
 | 1.L4 | `core/exterior.js`: point mass, RK4, golden tests | 1.B4, 1.L3 | M | done 2026-12-08 (2,000 yd flight about 6 ms warm in Node, goal was 5) |
 | 1.L5 | Drag from shape, and the form-factor fit to the range table | 1.L4, 1.A2, 1.A3 | M | todo |
-| 1.L6 | `sim/`: frames, events, the shot glue between core, data and the page | 1.L4, 1.B3 | M | todo |
+| 1.L6 | `sim/`: frames, events, the shot glue between core, data and the page | 1.L4, 1.B3 | M | done 2026-12-08 |
 | 1.L7 | **Data gate:** settle conflicts, choose values, write `data/required.js` | 1.A1–1.A7 | M | todo |
 | 1.L8 | Phase end: tiers 2 and 3, `/code-review high` from `phase-1-start`, try-out note | all | M | todo |
 
