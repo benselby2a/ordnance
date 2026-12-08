@@ -95,7 +95,7 @@ function hintFor(st) {
 }
 function refresh() {
   const st = drill.state;
-  panel.setState(st); panel.setHint(hintFor(st));
+  panel.setState(st, (id) => drill.can(id)); panel.setHint(hintFor(st));
   gun.setCartridge(st.chamber, st.breech === 'open');
   cams.setRound(ROUNDS[st.selected] ?? ROUNDS.ap);
   engine.invalidate();
@@ -147,6 +147,7 @@ const panel = buildPanel($('controls'), {
 });
 panel.setView('crew');
 
+const focus = new THREE.Vector3(0, 1, -40), fwd = new THREE.Vector3(), toGun = new THREE.Vector3();
 const hooks = {
   update(dtMs) {
     const now = performance.now();
@@ -158,9 +159,16 @@ const hooks = {
     const late = drill.tick(now / 1000);
     if (late.length) { late.forEach(handle); refresh(); }
     const camMoving = cams.update();
+    // depth of field: keep the gun sharp when it is in front of the camera, the far range in the sight, else 60 m ahead
+    camera.updateMatrixWorld();
+    camera.getWorldDirection(fwd);
+    toGun.set(trunnion.x, trunnion.y, trunnion.z).sub(camera.position);
+    if (cams.view === 'sight') focus.copy(camera.position).addScaledVector(fwd, 400);
+    else if (toGun.length() < 25 && toGun.normalize().dot(fwd) > 0.6) focus.set(trunnion.x, trunnion.y, trunnion.z);
+    else focus.copy(camera.position).addScaledVector(fwd, 60);
     return fx.update(dtMs, camera.position) || anims.length > 0 || camMoving || drill.state.pending !== null;
   },
-  focusPoint: new THREE.Vector3(0, 1, -40),
+  focusPoint: focus,
   layoutCamera(W, H) { camera.aspect = W / H; cams.resize(W, H); },
 };
 let engine;
@@ -263,4 +271,5 @@ dome.position.copy(camera.position);
 placeCard();
 engine.resize(innerWidth, innerHeight);
 refresh();
+{ const ld = document.getElementById('loading'); if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 500); } }
 window.__ready = true;

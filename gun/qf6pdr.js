@@ -84,6 +84,9 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   const sw = gun.shield.width, sh = gun.shield.height, sb = gun.shield.bottomHeight, st = gun.shield.thickness;
   const shape = new THREE.Shape(); shape.moveTo(-sw / 2, 0); shape.lineTo(sw / 2, 0); shape.lineTo(sw / 2, sh); shape.lineTo(-sw / 2, sh); shape.closePath();
   const slot = new THREE.Path(), sc = H - sb - 0.03; slot.moveTo(-0.11, sc - 0.18); slot.lineTo(0.11, sc - 0.18); slot.lineTo(0.11, sc + 0.18); slot.lineTo(-0.11, sc + 0.18); slot.closePath(); shape.holes.push(slot);
+  // a sight window to the left of the barrel slot, tall enough for the telescope's line at any elevation
+  const wx = -0.2, wy = H + 0.13 - sb, win = new THREE.Path();
+  win.moveTo(wx - 0.08, wy - 0.1); win.lineTo(wx + 0.08, wy - 0.1); win.lineTo(wx + 0.08, wy + 0.24); win.lineTo(wx - 0.08, wy + 0.24); win.closePath(); shape.holes.push(win);
   const shieldGeo = geo(new THREE.ExtrudeGeometry(shape, { depth: st, bevelEnabled: false }));
   add(top, shieldGeo, paint, 0, sb, -0.5, 'shield');
   const rivets = new THREE.InstancedMesh(geo(new THREE.SphereGeometry(0.01, 8, 6)), steel, 36); rivets.name = 'rivets'; rivets.castShadow = true;

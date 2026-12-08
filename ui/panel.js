@@ -95,7 +95,10 @@ export function buildPanel(root, { rounds, onStep, onAim, onView, onWeather, onF
     select,
     setHint(text) { hint.textContent = text; },
     /** Reflect the drill state: labels, which buttons make sense, the chosen round. */
-    setState(st) {
+    setState(st, can = () => ({ ok: true })) {
+      const set = (b, id) => { const c = can(id); b.disabled = !c.ok; if (c.ok) b.removeAttribute('title'); else b.title = c.reason.charAt(0).toUpperCase() + c.reason.slice(1); };
+      set(open, st.breech === 'open' ? 'closeBreech' : 'openBreech'); set(load, 'load'); set(unload, 'unload'); set(recock, 'recock'); set(fire, 'fire');
+      chipBtns.forEach((b) => set(b, 'chooseRound'));
       open.textContent = st.breech === 'open' ? 'Close breech' : 'Open breech'; open.dataset.step = st.breech === 'open' ? 'closeBreech' : 'openBreech';
       chipBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.round === st.selected)));
     },

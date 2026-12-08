@@ -105,13 +105,15 @@ const checks = [
     const st = () => page.evaluate(() => window.__ordDrill());
     const msg = () => page.textContent('#msg');
     const step = async (name) => { await page.click(`#controls [data-step="${name}"]`); await page.waitForTimeout(1700); };
-    await page.click('#controls .ctl-fire');
-    if (!/not closed|no live round|not cocked/.test(await msg())) bad.push('firing an empty gun gave: ' + (await msg()));
+    // buttons that cannot work now are disabled, with the reason as a tooltip
+    const dis = (sel) => page.$eval(sel, (b) => b.disabled);
+    if (!(await dis('#controls .ctl-fire'))) bad.push('FIRE should be disabled on an empty gun');
+    if (!(await dis('#controls [data-step="unload"]'))) bad.push('Unload should be disabled on an empty gun');
+    if (await dis('#controls [data-step="openBreech"]')) bad.push('Open breech should be enabled');
     await step('openBreech');
     if ((await st()).breech !== 'open') bad.push('breech did not open');
-    await page.click('#controls .ctl-fire');
-    await page.click('#controls [data-step="load"]');
-    if (!/no round has been chosen/i.test(await msg())) bad.push('loading with no round chosen: ' + (await msg()));
+    if (!(await dis('#controls .ctl-fire'))) bad.push('FIRE should be disabled with the breech open');
+    if (!(await dis('#controls [data-step="load"]'))) bad.push('Load should be disabled with no round chosen');
     await page.click('#controls [data-round="ap"]');
     await step('load');
     let s = await st();
