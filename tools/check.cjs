@@ -69,6 +69,30 @@ const checks = [
     if (page.errors.length) bad.push(page.errors.join('; '));
     return bad.length === 0 || bad.join('; ');
   }],
+  // The app shell (index.html): loads, settles, draws while dragging, settles again.
+  ['app-loads', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { timeout: 60000 });
+    const bad = [];
+    await B.waitSettled(page, 60000);
+    let d = await page.evaluate(() => window.__ordDebug());
+    if (d.looping) bad.push('still looping after settling');
+    const before = d.renders;
+    await page.mouse.move(240, 135);
+    await page.mouse.down();
+    await page.mouse.move(300, 120, { steps: 4 });
+    await page.evaluate(() => window.__ordStep(3));
+    d = await page.evaluate(() => window.__ordDebug());
+    if (!d.looping) bad.push('not drawing while dragging');
+    if (d.renders <= before) bad.push('no draws while dragging');
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    await B.waitSettled(page, 30000);
+    d = await page.evaluate(() => window.__ordDebug());
+    if (d.looping) bad.push('looping after the drag ended');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
 ];
 
 (async () => {

@@ -6,5 +6,6 @@ export default [
   { name: 'kit-portrait', path: '/ui/kit.html', size: [390, 844] },
   { name: 'kit-landscape', path: '/ui/kit.html', size: [844, 390] },
   { name: 'engine-demo', path: '/render/demo.html', hero: [1280, 720] },
+  { name: 'app-small', path: '/index.html', hero: [1280, 720] },
   { name: 'kit-desktop', path: '/ui/kit.html', size: [1440, 900] },
 ];
