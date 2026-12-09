@@ -19,7 +19,7 @@ Live page: https://benselby2a.github.io/ordnance/ (check the build number top ri
 
 ## What is NOT real yet
 - **Estimates (confidence E):** recoiling mass, gas factor, buffer and spring values (the two buffer coefficients are fitted so the recoil length and run-out time come out right), the cordite gas constants, heat per shot, wear rate. The British powder grade, pressure in tons per square inch and barrel life were not found; US M1 values (2.25 lb charge, 100 cu in chamber, 46,000 psi) stand in.
-- **Muzzle brake:** the research says the British Mk IV had one; this gun is the Mk II without. Decide at the try-out whether you want the Mk IV.
+- **Muzzle brake:** the British Mk IV had one; this gun is the Mk II without (owner's decision).
 - **APCBC:** the model gives 822 m/s from the same charge, the data say 792, so the data value stays and the model only applies temperature and wear changes.
 - **Not built:** screen-space ambient occlusion and smoothing of moving parts (the engine's existing sharpening only helps still scenes; moving parts look grainy), and a real loading-error beyond the short push already in the drill. The impact (shell landing) has no sound yet.
 - Sound is a simple synthesis, not a recording.
@@ -28,5 +28,5 @@ Live page: https://benselby2a.github.io/ordnance/ (check the build number top ri
 `npm test` (new tests for interior ballistics, recoil, realism levels and the report), `node tools/check.cjs`, `node tools/shots.cjs`. I did not run the phase-end code review; ask for it if you want one before Phase 4.
 
 ## Decisions for you
-- Mk II or Mk IV (muzzle brake)? If you want a brake, the recoil and blast change.
+- **Decided by the owner: Mk II, no muzzle brake** (the build already is). Mk IV can be added later as a variant.
 - Keep the failure odds as they are, or tune them?
