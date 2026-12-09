@@ -14,14 +14,14 @@ export function addDetail(c) {
   const m4 = new T.Matrix4(), q = new T.Quaternion(), one = new T.Vector3(1, 1, 1), v = new T.Vector3();
 
   // ---- wheels: tread blocks around the tyre, hub cap, wheel nuts, valve
-  const tread = geo(new T.BoxGeometry(0.1, 0.022, 0.034));
+  const tread = geo(new T.BoxGeometry(0.09, 0.016, 0.03));
   for (const sx of [-1, 1]) {
     const w = parts[sx < 0 ? 'wheelL' : 'wheelR'];
     const N = 34, blocks = new T.InstancedMesh(tread, rubber, N * 2); blocks.castShadow = true;
     const r = wr - 0.03;   // lugs end at the tyre's own outer radius, so the wheel keeps the data's diameter
     for (let i = 0; i < N; i++) for (const side of [-1, 1]) {
       const a = ((i + (side > 0 ? 0.5 : 0)) / N) * Math.PI * 2;
-      q.setFromEuler(new T.Euler(-a, 0, 0)); const qy = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), side * 0.7); q.multiply(qy);
+      q.setFromEuler(new T.Euler(-a, 0, 0)); const qy = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), side * 0.35); q.multiply(qy);
       v.set(side * 0.05, Math.cos(a) * r, Math.sin(a) * r); m4.compose(v, q, one); blocks.setMatrixAt(i * 2 + (side > 0 ? 1 : 0), m4);
     }
     w.add(blocks);

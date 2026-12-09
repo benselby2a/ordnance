@@ -76,7 +76,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   const trailEnd = (sx) => new THREE.Vector3(sx * gun.carriage.trailSpread / 2, 0.05, axleZ + gun.carriage.trailLength);
   for (const sx of [-1, 1]) {
     const a = new THREE.Vector3(sx * 0.12, wr - 0.02, axleZ + 0.05), b = trailEnd(sx);
-    const len = a.distanceTo(b), beamGeo = geo(new THREE.CylinderGeometry(0.035, 0.065, len, 4, 1)); beamGeo.rotateY(Math.PI / 4); beamGeo.rotateX(Math.PI / 2);
+    const len = a.distanceTo(b), beamGeo = geo(new THREE.CylinderGeometry(0.035, 0.065, len, 4, 1)); beamGeo.rotateY(Math.PI / 4); beamGeo.scale(1.7, 1, 0.9); beamGeo.rotateX(Math.PI / 2);   // a flat box beam, wider than it is deep
     const beam = add(lower, beamGeo, paint, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, sx < 0 ? 'trailL' : 'trailR'); beam.lookAt(b);   // a box beam deeper at the axle than at the spade
     const spade = add(lower, geo(rbox(0.3, 0.014, 0.3)), steel, b.x, 0.03, b.z + 0.02, sx < 0 ? 'spadeL' : 'spadeR');
     spade.rotation.x = -0.35;
@@ -89,7 +89,15 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   add(top, geo(new THREE.CylinderGeometry(0.4, 0.43, 0.05, 36)), paint, 0, wr + 0.08, axleZ - 0.05, 'pivot');   // the broad pivot platform
   add(top, geo(new THREE.TorusGeometry(0.42, 0.014, 6, 36)), steel, 0, wr + 0.105, axleZ - 0.05).rotation.x = Math.PI / 2;
   add(top, geo(new THREE.TorusGeometry(0.03, 0.007, 6, 12)), steel, 0.2, wr + 0.115, axleZ + 0.2).rotation.x = Math.PI / 2;   // lifting ring
-  for (const sx of [-1, 1]) add(top, geo(rbox(0.03, H - wr - 0.04, 0.5)), paint, sx * 0.25, (H + wr) / 2 + 0.02, 0, sx < 0 ? 'sideL' : 'sideR');
+  // the cheeks the cradle swings between: shaped plates, tall at the back and rounded over the trunnion, with a bearing hole
+  { const y0 = wr + 0.1, sh2 = new THREE.Shape();
+    sh2.moveTo(-0.3, y0); sh2.lineTo(0.3, y0); sh2.lineTo(0.3, H - 0.1); sh2.quadraticCurveTo(0.28, H + 0.14, 0.1, H + 0.14); sh2.lineTo(-0.1, H + 0.14); sh2.quadraticCurveTo(-0.27, H + 0.12, -0.3, H - 0.1); sh2.closePath();
+    const hole = new THREE.Path(); hole.absarc(0, H, 0.045, 0, Math.PI * 2, true); sh2.holes.push(hole);
+    for (const sx of [-1, 1]) {
+      const g = geo(new THREE.ExtrudeGeometry(sh2, { depth: 0.03, bevelEnabled: true, bevelSize: 0.004, bevelOffset: -0.004, bevelThickness: 0.003, bevelSegments: 1 })); g.rotateY(Math.PI / 2); g.translate(sx * 0.25 - 0.015, 0, 0);
+      add(top, g, paint, 0, 0, 0, sx < 0 ? 'sideL' : 'sideR');
+      add(top, geo(new THREE.TorusGeometry(0.06, 0.012, 8, 20)), steel, sx * 0.265, H, 0).rotation.y = Math.PI / 2;   // bearing ring around the trunnion
+    } }
   // shield: a plate with a slot for the barrel, rivets along its edge
   const sw = gun.shield.width, sh = gun.shield.height, sb = gun.shield.bottomHeight, st = gun.shield.thickness;
   // the real shield is not a rectangle (museum and wartime photographs): a tall right-hand wing, a lower pointed left wing, and a rounded
