@@ -62,7 +62,7 @@ export function buildProps(scene, { range, groundAt }) {
     const c = new THREE.Mesh(clothGeo, cloth); c.position.set(x + 0.7, y0 + 5.5, z); c.castShadow = true; group.add(c);
   });
 
-  // firing point: a ground mark under the trunnion, a half ring of sandbags behind and an ammunition box
+  // firing point: a half ring of sandbags behind and an ammunition box
   const bagGeo = geo(rbox(0.5, 0.22, 0.28, 0.07)), bagMat = mat({ color: new THREE.Color(0.55, 0.47, 0.33), roughness: 1 });
   const bags = new THREE.InstancedMesh(bagGeo, bagMat, 3 * 14);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
@@ -79,8 +79,6 @@ export function buildProps(scene, { range, groundAt }) {
 
   const box = new THREE.Mesh(geo(rbox(0.9, 0.45, 0.4, 0.02)), mat({ color: new THREE.Color(0.22, 0.26, 0.16), roughness: 0.75, metalness: 0.1 }));
   box.position.set(2.2, groundAt(2.2, tr.z + 1.5) + 0.225, tr.z + 1.5); box.rotation.y = 0.35; box.castShadow = box.receiveShadow = true; group.add(box);
-  const mark = new THREE.Mesh(geo(new THREE.CircleGeometry(0.35, 24)), mat({ color: 0x2b2b2b, roughness: 1 }));
-  mark.rotation.x = -Math.PI / 2; mark.position.set(0, groundAt(0, tr.z) + 0.01, tr.z); mark.receiveShadow = true; group.add(mark);
 
   // gun position detail: a scuffed, oil-darkened pad, ammunition crates with rounds, spent cases, a rammer staff, a jerrycan, a tarpaulin
   {
