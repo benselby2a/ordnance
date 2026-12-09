@@ -258,3 +258,5 @@ Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the tar
 ## Setup on the start menu, gun trails (built, awaiting try-out)
 - Target and weather moved from tabs in the panel to a Target and weather section on the start menu (ui/setup.js), defaulted from the scenario and reset when another scenario is picked; remembered per scenario in `ord-ui` (`setup`). The tutorial and challenges have a fixed set-up and hide it. Tests set targets through `window.__setTarget` / `__setWeather`.
 - Trail legs now hinge on a block under the pivot platform (they started 0.4 m behind the body and floated).
+
+- Start menu restructured into three screens: main (Start with a one-line summary, Scenario…, Difficulty and gun…), the scenario list with Target and weather, and difficulty and gun. The sticky Start bar that covered the list on a phone is gone.

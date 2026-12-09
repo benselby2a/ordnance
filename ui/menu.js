@@ -1,4 +1,4 @@
-// The start menu: pick a scenario, a difficulty and the gun, then Start. Built from plain data (ui/scenarios.js, sim/realism.js LEVELS),
+// The start menu: a main screen (Start, Scenario, Difficulty and gun) with a scenario screen and a difficulty-and-gun screen behind it. Built from plain data (ui/scenarios.js, sim/realism.js LEVELS),
 // so the app decides what happens on Start. Radio groups with big touch targets; the lists scroll inside the box on a small phone.
 
 import { buildSetup } from './setup.js';
@@ -27,14 +27,28 @@ export function buildMenu(box, { scenarios, levels, guns, choice, onStart, setup
   let setup = null;
   const rebuild = () => { const d = setupFor(c.scenario); details.hidden = !!d.fixed; setup = buildSetup(host, { target: d.target, weather: d.weather }); };
   rebuild();
-  const start = el('button', 'pw-btn', 'Start', { type: 'button', id: 'mn-start' });
-  start.addEventListener('click', () => onStart({ ...c, target: setup.target(), weather: setup.weather() }));
-  box.replaceChildren(
-    el('div', 'mn-title', 'ORDNANCE'), el('div', 'mn-sub', 'QF 6-pounder 7 cwt'),
-    group('Scenario', scenarios, 'scenario', (s) => s.id, (b, s) => two(b, s, s.title, s.note), true, rebuild),
-    group('Difficulty', levels, 'level', (l) => l.id, (b, l) => two(b, l, l.label)),
-    group('Gun', guns, 'year', (g) => g.year, (b, g) => two(b, g, String(g.year), 'Mk II')),
-    details,
-    start,
-  );
+  // three screens: the main menu (Start, Scenario, Difficulty and gun), the scenario list with its target and weather, and the difficulty and gun
+  const views = {}, go = (name) => { for (const k in views) views[k].hidden = k !== name; summary(); box.scrollTop = 0; };
+  const btn = (text, id, cls = '') => el('button', 'pw-btn ' + cls, text, { type: 'button', id });
+  const summaryEl = el('p', 'mn-summary'), startBtn = btn('Start', 'mn-start');
+  const title = (list, id, key) => (list.find((x) => x[key] === id) ?? list[0]);
+  function summary() {
+    const sc = title(scenarios, c.scenario, 'id'), lv = title(levels, c.level, 'id');
+    summaryEl.textContent = `${sc.title.replace(/\s+★.*$/, '')} · ${lv.label} · ${c.year} gun`;
+    startBtn.textContent = 'Start';
+  }
+  startBtn.addEventListener('click', () => onStart({ ...c, target: setup.target(), weather: setup.weather() }));
+  const nav = (text, id, to) => { const b = btn(text, id, 'mn-nav'); b.addEventListener('click', () => go(to)); return b; };
+  const back = (id) => { const b = btn('‹ Back to the menu', id, 'mn-back'); b.addEventListener('click', () => go('main')); return b; };
+  views.main = el('div', 'mn-view', null, { 'data-view': 'main' });
+  views.main.append(el('div', 'mn-title', 'ORDNANCE'), el('div', 'mn-sub', 'QF 6-pounder 7 cwt'), summaryEl, startBtn,
+    nav('Scenario…', 'mn-scenarios', 'scenario'), nav('Difficulty and gun…', 'mn-settings', 'settings'));
+  views.scenario = el('div', 'mn-view', null, { 'data-view': 'scenario' });
+  views.scenario.append(back('mn-back-s'), group('Scenario', scenarios, 'scenario', (x) => x.id, (b, x) => two(b, x, x.title, x.note), true, rebuild), details, btn('Done', 'mn-done', 'mn-nav'));
+  views.scenario.lastChild.addEventListener('click', () => go('main'));
+  views.settings = el('div', 'mn-view', null, { 'data-view': 'settings' });
+  views.settings.append(back('mn-back-g'), group('Difficulty', levels, 'level', (l) => l.id, (b, l) => two(b, l, l.label)), group('Gun', guns, 'year', (g) => g.year, (b, g) => two(b, g, String(g.year), 'Mk II')), btn('Done', 'mn-done-g', 'mn-nav'));
+  views.settings.lastChild.addEventListener('click', () => go('main'));
+  box.replaceChildren(views.main, views.scenario, views.settings);
+  go('main');
 }

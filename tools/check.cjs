@@ -170,11 +170,14 @@ const checks = [
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
     const bad = [];
     if (await page.$eval('#menu', (e) => e.hidden)) bad.push('the menu did not show');
-    const groups = await page.$$eval('#mn-box > .mn-group [role=radiogroup]', (g) => g.map((x) => x.getAttribute('aria-label')));
+    const groups = await page.$$eval('#mn-box .mn-group [role=radiogroup]', (g) => g.map((x) => x.getAttribute('aria-label')));
     if (groups.join() !== 'Scenario,Difficulty,Gun') bad.push('menu groups: ' + groups.join());
     const box = await page.$eval('#mn-box', (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, h: innerHeight }; });
     if (box.l < 0 || box.r > box.w + 1 || box.t < -1 || box.b > box.h + 1) bad.push('menu box off screen ' + JSON.stringify(box));
-    await page.click('#menu [aria-label="Scenario"] [data-id="soft"]'); await page.click('#menu [aria-label="Difficulty"] [data-id="expert"]'); await page.click('#menu [aria-label="Gun"] [data-id="1942"]');
+    for (const id of ['#mn-start', '#mn-scenarios', '#mn-settings']) if (!(await page.isVisible(id))) bad.push('the main menu lacks ' + id);
+    if (await page.isVisible('[aria-label="Scenario"]')) bad.push('the scenario list should be behind the Scenario button');
+    await page.click('#mn-settings'); await page.click('#menu [aria-label="Difficulty"] [data-id="expert"]'); await page.click('#menu [aria-label="Gun"] [data-id="1942"]'); await page.click('#mn-done-g');
+    await page.click('#mn-scenarios'); await page.click('#menu [aria-label="Scenario"] [data-id="soft"]');
     await page.click('#menu summary');   // the target and weather are on the menu, defaulted from the scenario
     if ((await page.$eval('#t-rangeYd', (i) => i.value)) !== '300') bad.push('the soft-targets scenario should start at 300 yd');
     if ((await page.$eval('.mn-setup .chip:text-is("3-ton truck")', (b) => b.getAttribute('aria-checked'))) !== 'true') bad.push('the scenario target (truck) is not selected');
@@ -183,6 +186,7 @@ const checks = [
     if ((await page.$eval('#t-rangeYd', (i) => i.value)) !== '1000' || (await page.$eval('#w-windMph', (i) => i.value)) !== '10') bad.push('picking another scenario should reset the target and weather to its defaults');
     await page.click('#menu [aria-label="Scenario"] [data-id="soft"]');
     await page.fill('#t-rangeYd', '250'); await page.dispatchEvent('#t-rangeYd', 'change');
+    await page.click('#mn-done'); if (!/Soft targets/i.test(await page.textContent('.mn-summary'))) bad.push('the main menu does not summarise the choice: ' + await page.textContent('.mn-summary'));
     await page.click('#mn-start');
     await page.waitForFunction(() => window.__ready === true && document.getElementById('menu').hidden, null, { timeout: 60000 });
     if (!(await page.$eval('[data-round="apds"]', (b) => b.hidden))) bad.push('APDS should not be offered in 1942');
@@ -439,7 +443,7 @@ const checks = [
     const bad = [], noBreak = 'button,.pw-btn,summary{overflow-wrap:normal!important;word-break:normal!important}';   // a word wider than its button now shows as overflow
     for (const [w, h] of [[320, 568], [390, 780], [780, 390]]) {
       let page = await B.openPage(c.browser, c.base, '/index.html?scenario=duel', { width: w, height: h, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
-      await page.addStyleTag({ content: noBreak }); await page.evaluate(() => document.querySelector('#menu summary').click());
+      await page.addStyleTag({ content: noBreak }); await page.evaluate(() => { document.querySelector('#mn-scenarios').click(); document.querySelector('#menu summary').click(); });
       for (const k of ['Test plate', 'Panzer III', '3-ton truck', 'Brick wall', 'Sandbags']) { await page.evaluate((k) => [...document.querySelectorAll('.mn-setup .chip')].find((b) => b.textContent === k).click(), k); for (const x of await page.evaluate(probe)) bad.push(`${w}x${h} menu/${k}: ${x}`); }
       await page.context().close();
       page = await B.openPage(c.browser, c.base, '/index.html', { width: w, height: h, query: B.STD_QUERY, timeout: 60000 });
