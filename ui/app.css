@@ -118,3 +118,8 @@ body[data-mode="portrait-phone"] .app-units .pw-btn { margin-top: 3px; }
 #card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; width: min(360px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; box-shadow: 0 8px 30px rgba(0,0,0,.55); }
 #card[hidden] { display: none; }
 #card-close { width: 100%; margin-top: 6px; }
+#card .app-units { display: flex; gap: 6px; }
+#card .app-units .pw-btn { margin-top: 6px; flex: 1; width: auto; }
+#card:not(.more) #report, #card:not(.more) #section, #card:not(.more) #units { display: none; }
+#card[hidden] { display: none; }
+#card [hidden] { display: none !important; }

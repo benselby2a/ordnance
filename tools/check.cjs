@@ -93,7 +93,7 @@ const checks = [
     if ((await card()) !== first) bad.push('same aim gave different numbers');
     if (!/Range.*yd/.test(first)) bad.push('card: ' + first);
     if (await page.$('#card.collapsed')) await page.click('#card .collapse');   // short screens start with the card folded
-    await page.click('#units');
+    await page.click('#card-more'); await page.click('#units');
     if (!(await card()).includes('m/s')) bad.push('metric toggle did not change the card');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();

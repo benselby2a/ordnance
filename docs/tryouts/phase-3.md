@@ -3,7 +3,7 @@
 Live page: https://benselby2a.github.io/ordnance/ (check the build number top right; tap it if it says a newer build is out)
 
 ## What to try
-1. **Fire.** (The shot report now opens as a pop up when the shell lands; close it with Close or Escape.) You get a flash, a puff of smoke, blast dust ahead of the gun, a short camera shake, a procedural bang with an echo, and (on a phone that allows it) a buzz. In the Weather tab set a **tail wind** and the smoke drifts downrange; a **head wind** blows it back over you.
+1. **Fire.** (The shot report opens as a short pop up when the shell lands: range, time, drift, plate verdict, area hit, effect and tank. More shows the rest; close it with Close or Escape.) You get a flash, a puff of smoke, blast dust ahead of the gun, a short camera shake, a procedural bang with an echo, and (on a phone that allows it) a buzz. In the Weather tab set a **tail wind** and the smoke drifts downrange; a **head wind** blows it back over you.
 2. **Ears.** After a shot (Gunner and Expert levels) sound goes dull for a moment and a faint whistle follows. Recruit has none of it. The View tab has a Sound on/off button.
 3. **Recoil.** The gun now goes back by the physics: about 29.75 in on level ground, further when the barrel is raised, then runs out in about 0.8 s. The numbers come from the recoil model (`core/recoil.js`), not a fixed slide.
 4. **The gun report** (under the range numbers): muzzle velocity, peak pressure, time in the barrel, recoil length, barrel heat and rounds fired.

@@ -287,7 +287,15 @@ cams.setView('crew', true);
 // ---- HUD placement
 const card = $('card');
 // the shot report is a pop up: it opens when the shell lands and closes with its button, Escape, or the next shot
-const showReport = () => { card.hidden = false; engine.invalidate(); };
+const KEEP = ['range', 'time of flight', 'drift', 'plate', 'area hit', 'effect', 'tank'];   // the short report; More shows the rest
+const fitReport = () => {
+  const more = card.classList.contains('more');
+  for (const tr of $('numbers').rows) tr.hidden = !more && !KEEP.includes(tr.cells[0].textContent.trim().toLowerCase());
+};
+new MutationObserver(fitReport).observe($('numbers'), { childList: true });
+const setMore = (on) => { card.classList.toggle('more', on); $('card-more').textContent = on ? 'Less' : 'More'; $('card-more').setAttribute('aria-expanded', String(on)); fitReport(); engine.invalidate(); };
+$('card-more').addEventListener('click', () => setMore(!card.classList.contains('more')));
+const showReport = () => { setMore(false); card.hidden = false; engine.invalidate(); };
 const hideReport = () => { if (!card.hidden) { card.hidden = true; engine.invalidate(); } };
 $('card-close').addEventListener('click', hideReport);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') hideReport(); });
