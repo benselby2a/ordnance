@@ -87,8 +87,8 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     wisps.forEach((s, i) => {
       s.position.x += windX * dt * 0.3; s.position.z += windZ * dt * 0.3;
       s.position.addScaledVector(wv[i], dt); wv[i].multiplyScalar(Math.max(0, 1 - 0.8 * dt)); wv[i].y += 0.12 * dt;
-      s.scale.setScalar(0.45 + 1.6 * k * (0.7 + rng(i + 640)));
-      s.material.opacity = Math.max(0, 0.75 * wAmt * (1 - k) * Math.min(1, wAge * 5));
+      s.scale.setScalar(0.35 + 1.2 * k * (0.7 + rng(i + 640)));
+      s.material.opacity = Math.max(0, 0.4 * wAmt * (1 - k) * Math.min(1, wAge * 5));
       s.visible = k < 1;
     });
     if (k >= 1) { wAge = -1; wisps.forEach((s) => { s.visible = false; }); return false; }

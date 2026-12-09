@@ -18,7 +18,7 @@ export function createPanzer3d(scene, origin) {
   const group = new THREE.Group(); scene.add(group);
   const own = [], tex = softTexture(); own.push(tex);
   const dark = new THREE.MeshStandardMaterial({ color: 0x3b3b34, roughness: 0.8, metalness: 0.5 }), rubber = new THREE.MeshStandardMaterial({ color: 0x25231f, roughness: 0.95 });
-  own.push(dark, rubber);
+  const canvas = new THREE.MeshStandardMaterial({ color: 0x7a6a4c, roughness: 1 }); own.push(dark, rubber, canvas);
   let body = null, smoke = [], flame = null, burn = 0, tankPos = new THREE.Vector3();
 
   function clear() {
@@ -39,10 +39,17 @@ export function createPanzer3d(scene, origin) {
     const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(f.x, f.y, f.z), new THREE.Vector3(0, 1, 0), new THREE.Vector3(r.x, r.y, r.z)); m.setPosition(b.x, b.y, b.z);
     body.matrix.copy(m); body.matrixWorldNeedsUpdate = true;
     const add = (geo, mat, x, y, z, rot) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); if (rot) o.rotation.set(...rot); o.castShadow = o.receiveShadow = true; body.add(o); return o; };
-    add(new THREE.CylinderGeometry(0.045, 0.045, 2.3, 10), dark, 2.25, 1.95, 0, [0, 0, Math.PI / 2]);      // gun barrel
-    add(new THREE.BoxGeometry(0.3, 0.5, 0.7), dark, 1.15, 1.95, 0);                                        // mantlet
-    add(new THREE.CylinderGeometry(0.26, 0.28, 0.28, 14), dark, -0.35, 2.3, -0.35);                         // cupola
+    const tur = new THREE.Group(); tur.position.set(tank.turretCentre[0], 0, tank.turretCentre[1]); tur.rotation.y = -(tank.turretYaw || 0) * Math.PI / 180; body.add(tur);
+    const addT = (geo, mat, x, y, z, rot) => { const o = new THREE.Mesh(geo, mat); o.position.set(x - tank.turretCentre[0], y, z - tank.turretCentre[1]); if (rot) o.rotation.set(...rot); o.castShadow = o.receiveShadow = true; tur.add(o); return o; };
+    addT(new THREE.CylinderGeometry(0.045, 0.045, 2.3, 10), dark, 2.25, 1.95, 0, [0, 0, Math.PI / 2]);      // gun barrel
+    addT(new THREE.BoxGeometry(0.3, 0.5, 0.7), dark, 1.15, 1.95, 0);                                        // mantlet
+    addT(new THREE.CylinderGeometry(0.26, 0.28, 0.28, 14), dark, -0.35, 2.3, -0.35);                         // cupola
+    addT(new THREE.BoxGeometry(0.5, 0.4, 1.7), canvas, -1.15, 1.95, 0);                                       // the stowage bin on the turret rear
+    addT(new THREE.BoxGeometry(0.5, 0.06, 0.5), dark, 0.0, 2.2, 0.45);                                        // hatch
     for (let i = 0; i < 8; i++) for (const sz of [-1, 1]) add(new THREE.CylinderGeometry(0.31, 0.31, 0.08, 14), rubber, -1.9 + i * 0.55, 0.38, sz * 1.42, [Math.PI / 2, 0, 0]);   // road wheels
+    for (const sz of [-1, 1]) { add(new THREE.BoxGeometry(5.0, 0.04, 0.35), dark, -0.05, 0.78, sz * 1.22); add(new THREE.BoxGeometry(0.9, 0.22, 0.28), dark, -0.8, 0.92, sz * 1.22); }   // fenders and a toolbox on each
+    add(new THREE.BoxGeometry(0.9, 0.1, 0.4), dark, 2.0, 1.55, -0.6);                                           // spare track links on the glacis
+    add(new THREE.BoxGeometry(0.08, 0.14, 0.3), rubber, 2.55, 1.25, -0.5);                                      // the driver's visor
     group.add(body);
     tankPos.set(b.x, b.y + 1.6, b.z);
     for (let i = 0; i < 14; i++) {

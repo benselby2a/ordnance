@@ -56,3 +56,15 @@ test('a track hit immobilises without perforating the hull', () => {
   const d = applyDamage(freshState(), h.plate, a, null, 1);
   assert.match(statusOf(d.state), /mmobilised/);
 });
+
+test('turning the turret moves its plates and parts', () => {
+  const a = buildPanzer(pz, { version: 'J', range: 200, yaw: 0, turretYaw: 0 }), b = buildPanzer(pz, { version: 'J', range: 200, yaw: 0, turretYaw: 90 });
+  const ta = a.plates.find((p) => p.id === 'turret-front'), tb = b.plates.find((p) => p.id === 'turret-front');
+  assert.ok(Math.abs(ta.n[0] + 1) < 0.2, 'front faces the gun at 0');
+  assert.ok(Math.abs(tb.n[0]) < 0.2, 'turned 90 degrees it no longer faces the gun');
+  assert.equal(a.plates.find((p) => p.id === 'hull-roof').n[1], b.plates.find((p) => p.id === 'hull-roof').n[1]);
+  // a shot into the turret side still finds turret crew with the turret turned
+  const t = buildPanzer(pz, { version: 'E', range: 200, yaw: 90, turretYaw: 90 });
+  const fl = { t: Float64Array.from([0, 1]), r: Float64Array.from([0, 1.8, 0.0, 400, 1.8, 0.0]), v: Float64Array.from([700, 0, 0, 700, 0, 0]) };
+  const h = firstPlateHit(fl, t.plates); assert.ok(h && h.plate.turret);
+});

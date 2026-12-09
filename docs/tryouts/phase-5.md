@@ -3,7 +3,7 @@
 Live page: https://benselby2a.github.io/ordnance/ (check the build number top right)
 
 ## What to try
-1. **Target tab, then Panzer.** A Panzer III stands at the range you set (default 100 yd). Pick the **version** (E, G, H, J, L) and **Tank turn** (0 = nose on, 90 = side on, 180 = rear).
+1. **Target tab, then Panzer.** A Panzer III stands at the range you set (default 100 yd). Pick the **version** (E, G, H, J, L), **Tank turn** (0 = nose on, 90 = side on, 180 = rear) and **Turret** (0 = forward, 90 = to the tank's right). The turret's plates, gun and crew turn together, so a turned turret changes what a shot hits inside.
 2. **Fire at it** (use the Sight view). The card shows the plate verdict plus **Area hit**, **Effect** and **Tank** (its state).
 3. **Damage follows the physics.** A shot that gets through carries on inside for a distance set by its leftover speed and throws a fan of fragments. Crew, gun, ammunition, engine and fuel are boxes inside; what they intercept decides the effect (crew killed, gun disabled, engine or transmission disabled, fuel fire, ammunition explodes). A track hit immobilises the tank without needing to get through the hull.
 4. **Fire.** A fuel fire or an ammunition explosion puts smoke and flame on the tank.
@@ -18,7 +18,7 @@ Live page: https://benselby2a.github.io/ordnance/ (check the build number top ri
 ## What is NOT real yet
 - **Estimates (E):** all slopes, plate sizes, hull and turret dimensions, and where the crew, ammunition, engine and fuel sit. Thicknesses are from a tertiary source and a 1945 handbook (confidence C); Panzer Tracts and the Tank Museum were not reachable. A spaced or bolt-on layer is treated as one plate of the summed thickness.
 - The crew, ammunition and fuel chances (how likely a fragment kills or ignites) are my numbers.
-- The tank is made of boxes and cylinders; no hatches, tools, stowage or weathering yet, and the turret does not turn.
+- The tank is made of boxes and cylinders, with fenders, tool boxes, a stowage bin, a hatch and spare tracks added; no weathering.
 - Holes are marks painted on the plate, not cuts through it.
 - Not yet: a damage drawing of the inside (the section drawing shows the plate only).
 

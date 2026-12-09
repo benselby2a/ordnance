@@ -43,7 +43,12 @@ import { layout } from './ui/layout.js';
 import BUILD from './version.js';
 
 const $ = (id) => document.getElementById(id);
-const say = (t) => { $('msg').textContent = t || ''; };
+let sayTimer = 0;
+const say = (t) => {   // a small toast at the top right; it fades after a few seconds
+  const m = $('msg'); clearTimeout(sayTimer);
+  if (!t) { m.classList.remove('show'); return; }
+  m.textContent = t; m.classList.add('show'); sayTimer = setTimeout(() => m.classList.remove('show'), 5000);
+};
 const canvas = $('gl');
 let renderer;
 try { renderer = createRenderer(canvas); } catch (e) { say('This browser could not start WebGL.'); throw e; }
@@ -96,7 +101,7 @@ function placePlates(spec) {
   const mk = (i, z, slope, thick) => makePlate({ id: 'p' + i, range: D, z, width: 2.0, height: 1.5, e: thick, slope, faceHardened: spec.faceHardened }, ground(D, z));
   tankNow = null; tankState = null; panzer3d.set(null);
   if (spec.layout === 'panzer') {
-    tankNow = buildPanzer(panzerSI, { version: spec.version, range: D, yaw: spec.yawDeg, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
+    tankNow = buildPanzer(panzerSI, { version: spec.version, range: D, yaw: spec.yawDeg, turretYaw: spec.turretDeg || 0, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
   } else
   platesNow = spec.layout === 'one' ? [mk(1, 0, spec.slopeDeg, e)]
     : spec.layout === 'slopes' ? [mk(1, -2.4, 0, e), mk(2, 0, 30, e), mk(3, 2.4, 60, e)]

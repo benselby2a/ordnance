@@ -12,13 +12,13 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 export const PARTS = [
   { id: 'driver', kind: 'crew', box: [1.3, 2.0, 0.6, 1.4, -0.9, -0.2] },
   { id: 'radio operator', kind: 'crew', box: [1.3, 2.0, 0.6, 1.4, 0.2, 0.9] },
-  { id: 'gunner', kind: 'crew', box: [0.2, 0.7, 1.5, 2.0, -0.7, -0.2] },
-  { id: 'loader', kind: 'crew', box: [0.2, 0.7, 1.5, 2.0, 0.2, 0.7] },
-  { id: 'commander', kind: 'crew', box: [-0.6, -0.1, 1.5, 2.15, -0.6, -0.1] },
-  { id: 'gun and mount', kind: 'gun', box: [0.2, 1.0, 1.55, 2.0, -0.15, 0.15] },
+  { id: 'gunner', turret: true, kind: 'crew', box: [0.2, 0.7, 1.5, 2.0, -0.7, -0.2] },
+  { id: 'loader', turret: true, kind: 'crew', box: [0.2, 0.7, 1.5, 2.0, 0.2, 0.7] },
+  { id: 'commander', turret: true, kind: 'crew', box: [-0.6, -0.1, 1.5, 2.15, -0.6, -0.1] },
+  { id: 'gun and mount', turret: true, kind: 'gun', box: [0.2, 1.0, 1.55, 2.0, -0.15, 0.15] },
   { id: 'hull ammunition (left)', kind: 'ammo', box: [0.0, 1.0, 0.5, 0.9, -1.1, -0.6] },
   { id: 'hull ammunition (right)', kind: 'ammo', box: [0.0, 1.0, 0.5, 0.9, 0.6, 1.1] },
-  { id: 'turret ammunition', kind: 'ammo', box: [-0.8, -0.3, 1.5, 1.9, 0.3, 0.9] },
+  { id: 'turret ammunition', turret: true, kind: 'ammo', box: [-0.8, -0.3, 1.5, 1.9, 0.3, 0.9] },
   { id: 'transmission', kind: 'drive', box: [1.9, 2.5, 0.55, 1.1, -0.5, 0.5] },
   { id: 'engine', kind: 'engine', box: [-2.6, -1.2, 0.6, 1.4, -0.8, 0.8] },
   { id: 'fuel tank (left)', kind: 'fuel', box: [-1.2, -0.4, 0.55, 1.0, -1.1, -0.6] },
@@ -29,7 +29,7 @@ export const PARTS = [
  * @param {object} data  loaded data/panzer3.js (SI: thicknesses in metres)
  * @param {{version:string, range:number, z?:number, yaw?:number, groundY?:number}} o  range in metres, yaw in degrees
  */
-export function buildPanzer(data, { version, range, z = 0, yaw = 0, groundY = 0 }) {
+export function buildPanzer(data, { version, range, z = 0, yaw = 0, groundY = 0, turretYaw = 0 }) {
   const V = data.versions[version]; if (!V) throw new Error('unknown Panzer III version ' + version);
   const ya = yaw * DEG;
   const fwd = [-cos(ya), 0, -sin(ya)], right = [sin(ya), 0, -cos(ya)], up = [0, 1, 0];
@@ -37,10 +37,14 @@ export function buildPanzer(data, { version, range, z = 0, yaw = 0, groundY = 0 
   const vec = (l) => [l[0] * fwd[0] + l[1] * up[0] + l[2] * right[0], l[0] * fwd[1] + l[1] * up[1] + l[2] * right[1], l[0] * fwd[2] + l[1] * up[2] + l[2] * right[2]];
   const pos = (l) => { const v = vec(l); return [base[0] + v[0], base[1] + v[1], base[2] + v[2]]; };
   const hardFront = V.boltOnFaceHardened === 1;
+  const tau = turretYaw * DEG, TC = [0.1, 0];   // the turret turns about its ring (local x, z)
+  const rotP = (l) => { const dx = l[0] - TC[0], dz = l[2] - TC[1]; return [TC[0] + dx * cos(tau) - dz * sin(tau), l[1], TC[1] + dx * sin(tau) + dz * cos(tau)]; };
+  const rotV = (v) => [v[0] * cos(tau) - v[2] * sin(tau), v[1], v[0] * sin(tau) + v[2] * cos(tau)];
   const plates = [];
-  const add = (id, areaName, c, n, upL, width, height, e, extra = {}) => {
+  const add = (id, areaName, c0, n0, up0, width, height, e, extra = {}) => {
+    const tur = id.startsWith('turret-'), c = tur ? rotP(c0) : c0, n = tur ? rotV(n0) : n0, upL = tur ? rotV(up0) : up0;
     const nb = vec(n), ub = vec(upL), t1 = cross(ub, nb);
-    plates.push({ id, area: areaName, tankId: 'pz3', c: pos(c), n: nb, up: ub, t1, width, height, e, faceHardened: false, slope: 0, yaw, groundY, ...extra });
+    plates.push({ id, area: areaName, tankId: 'pz3', c: pos(c), n: nb, up: ub, t1, width, height, e, faceHardened: false, slope: 0, yaw, groundY, turret: tur, ...extra });
   };
   const sNU = data.slopes.noseUpper * DEG, sNL = data.slopes.noseLower * DEG, sTF = data.slopes.turretFront * DEG;
   add('nose-lower', 'lower nose plate', [2.45, 0.78, 0], [cos(sNL), sin(sNL), 0], [-sin(sNL), cos(sNL), 0], 2.4, 0.5 / cos(sNL), V.noseLower, { faceHardened: hardFront });
@@ -57,7 +61,7 @@ export function buildPanzer(data, { version, range, z = 0, yaw = 0, groundY = 0 
   add('turret-roof', 'turret roof', [0.1, 2.15, 0], [0, 1, 0], [1, 0, 0], 1.8, 2.0, V.turretRoof);
   add('track-left', 'running gear (left)', [-0.05, 0.42, -1.35], [0, 0, -1], up, 4.9, 0.55, data.trackThickness, { running: true });
   add('track-right', 'running gear (right)', [-0.05, 0.42, 1.35], [0, 0, 1], up, 4.9, 0.55, data.trackThickness, { running: true });
-  return { id: 'pz3', version, label: V.label, base, fwd, right, yaw, plates, parts: PARTS, localVec: (d) => [dot(d, fwd), dot(d, up), dot(d, right)], localPos: (p) => { const r = [p[0] - base[0], p[1] - base[1], p[2] - base[2]]; return [dot(r, fwd), dot(r, up), dot(r, right)]; }, worldPos: pos, worldVec: vec };
+  return { id: 'pz3', version, label: V.label, base, fwd, right, yaw, turretYaw, turretCentre: TC, plates, parts: PARTS, localVec: (d) => [dot(d, fwd), dot(d, up), dot(d, right)], localPos: (p) => { const r = [p[0] - base[0], p[1] - base[1], p[2] - base[2]]; return [dot(r, fwd), dot(r, up), dot(r, right)]; }, worldPos: pos, worldVec: vec };
 }
 
 function hash32(a, b) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; }
@@ -83,11 +87,15 @@ export function traceInside(tank, h, armour, seed) {
   const sp = sqrt(dot(armour.out, armour.out)), dir = [armour.out[0] / sp, armour.out[1] / sp, armour.out[2] / sp];
   const depth = Math.min(4, Math.max(0.3, sp / 300));   // metres the shot carries on inside (estimate)
   const o = tank.localPos(h.pos), dl = tank.localVec(dir);
+  // turret parts are boxes in the turret's own frame: bring the ray there (turn it back by the turret angle about the ring)
+  const ta = -tank.turretYaw * DEG, tc = tank.turretCentre, ct = cos(ta), st = sin(ta);
+  const oT = [tc[0] + (o[0] - tc[0]) * ct - (o[2] - tc[1]) * st, o[1], tc[1] + (o[0] - tc[0]) * st + (o[2] - tc[1]) * ct], dT = (d) => [d[0] * ct - d[2] * st, d[1], d[0] * st + d[2] * ct];
+  const ray = (p, d) => (p.turret ? rayBox(oT, dT(d), p.box) : rayBox(o, d, p.box));
   const tally = new Map(); const bump = (p, by) => { const k = p.id + '|' + by; tally.set(k, { part: p.id, kind: p.kind, by, n: (tally.get(k)?.n ?? 0) + 1 }); };
   let best = null;   // the shot line
-  for (const p of tank.parts) { const t = rayBox(o, dl, p.box); if (t !== null && t <= depth && (!best || t < best.t)) best = { t, p }; }
+  for (const p of tank.parts) { const t = ray(p, dl); if (t !== null && t <= depth && (!best || t < best.t)) best = { t, p }; }
   const first = [];
-  for (const p of tank.parts) { const t = rayBox(o, dl, p.box); if (t !== null && t <= depth) first.push({ t, p }); }
+  for (const p of tank.parts) { const t = ray(p, dl); if (t !== null && t <= depth) first.push({ t, p }); }
   first.sort((a, b) => a.t - b.t);
   for (const f of first.slice(0, 2)) bump(f.p, 'shot');   // the round can strike up to two parts in line
   // fragments: a cone about the shot line, more of them for a thicker plate and a harder hit
@@ -99,7 +107,7 @@ export function traceInside(tank, h, armour, seed) {
     const d = [dl[0] + r * (cos(a) * uu[0] + sin(a) * vv[0]), dl[1] + r * (cos(a) * uu[1] + sin(a) * vv[1]), dl[2] + r * (cos(a) * uu[2] + sin(a) * vv[2])];
     const dn = sqrt(dot(d, d)); const dd = [d[0] / dn, d[1] / dn, d[2] / dn];
     let hit = null;
-    for (const p of tank.parts) { const t = rayBox(o, dd, p.box); if (t !== null && t <= depth * 0.8 + 0.5 && (!hit || t < hit.t)) hit = { t, p }; }
+    for (const p of tank.parts) { const t = ray(p, dd); if (t !== null && t <= depth * 0.8 + 0.5 && (!hit || t < hit.t)) hit = { t, p }; }
     if (hit) bump(hit.p, 'fragments');
   }
   return { hits: [...tally.values()], depth };
