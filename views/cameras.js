@@ -77,6 +77,14 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); }
   }
 
+  // the target view stands back far enough that the whole target (a sphere of `radius` round `at`) fits the picture, whatever the screen shape
+  function refit() {
+    const P = impactPose; if (!P) return;
+    const v = 40 * Math.PI / 180, aspect = size[0] / Math.max(1, size[1]), h = 2 * Math.atan(Math.tan(v / 2) * aspect);
+    P.fit = Math.max(2.5, P.radius * 0.95 / Math.sin(Math.min(v, h) / 2));
+    P.pos.copy(P.at).addScaledVector(P.along, P.fit); P.pos.y += 0.9;
+    Object.assign(P, lookAngles(P.pos, P.at));
+  }
   // Orbit: in the crew view the camera circles the gun, in the impact view it circles the hole, and it always looks at that point.
   const crewCentre = new THREE.Vector3(T.x, 0.85, T.z + 0.3);
   const orbitCentre = () => (view === 'impact' && impactPose ? impactPose.at : crewCentre);
@@ -117,6 +125,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
       }
       if (name === 'impact') {   // close in on the last armour hit, if there was one
         if (!impactPose) { view = was; return; }
+        refit();
         s.fov = 40; userFov = null; const from = { pos: s.pos.clone(), yaw: s.yaw, pitch: s.pitch, fov: camera.fov };
         tween = { from, to: { pos: impactPose.pos.clone(), yaw: impactPose.yaw, pitch: impactPose.pitch, fov: 40 }, t0: performance.now(), dur: 900 };
         if (instant) { Object.assign(s, { pos: impactPose.pos.clone(), yaw: impactPose.yaw, pitch: impactPose.pitch }); tween = null; apply(); }
@@ -131,7 +140,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
       engine.invalidate();
     },
     /** Where the close-up camera stands after an armour hit: `at` the hit point, `along` the plate normal (render frame). */
-    setImpact(at, along, dist = 4.5) { const pos = at.clone().addScaledVector(along, dist); pos.y += 0.9; /* far back enough to see the whole target around the hole */ impactPose = { pos, at: at.clone(), ...lookAngles(pos, at) }; },
+    setImpact(at, along, radius = 2) { impactPose = { at: at.clone(), along: along.clone(), radius, pos: new THREE.Vector3(), yaw: 0, pitch: 0, fit: 1 }; refit(); },
     /** What the depth of field should keep sharp in the views that look at something: the hit, or the shell. */
     get focusTarget() { return view === 'impact' && impactPose ? impactPose.at : view === 'shell' ? shellT : null; },
     clearImpact() { impactPose = null; },
@@ -145,7 +154,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     zoom(factor) {
       if (view === 'sight' || api.locked) return;
       if (view === 'crew' || (view === 'impact' && impactPose)) {   // orbit views: zooming moves the camera in and out
-        const C = orbitCentre(), off = s.pos.clone().sub(C), r = Math.max(view === 'crew' ? 1.5 : 0.8, Math.min(view === 'crew' ? 25 : 15, off.length() * factor));
+        const C = orbitCentre(), off = s.pos.clone().sub(C), r = view === 'crew' ? Math.max(1.5, Math.min(25, off.length() * factor)) : Math.max(impactPose.fit * 0.55, Math.min(impactPose.fit * 1.6, off.length() * factor));
         s.pos.copy(C).addScaledVector(off.normalize(), r); apply(); engine.invalidate(); changed(); return;
       } userFov = Math.max(8, Math.min(60, camera.fov * factor)); s.fov = userFov; apply(); engine.invalidate(); changed(); },
     /** In the sight the camera sits at the eyepiece and looks along the telescope. */

@@ -151,7 +151,8 @@ function aimAtTarget(hit) {
   let along;
   if (pl.tankId) along = new THREE.Vector3(trunnion.x - A.x, 0, trunnion.z - A.z).normalize();   // a vehicle or wall: seen from the gun's side
   else { const n = toRender({ x: pl.n[0], y: pl.n[1], z: pl.n[2] }, trunnion, true); along = new THREE.Vector3(n.x, n.y, n.z); }
-  cams.setImpact(A, along, pl.tankId ? 9 : 4.5);
+  const R = whole.reduce((m, q) => Math.max(m, Math.hypot(q.c[0] - c[0], q.c[1] - c[1], q.c[2] - c[2]) + 0.5 * Math.hypot(q.width ?? 1, q.height ?? 1)), 0.8);
+  cams.setImpact(A, along, R);   // the target view stands back far enough to show all of it
 }
 function placePlates(spec) {
   targetSpec = spec;
