@@ -21,6 +21,13 @@ function heRows(h, metric) {
   ];
 }
 function armourRows(a, metric) {
+  if (a.material) return [
+    ['Wall', VERDICT[a.outcome] ?? a.outcome],
+    ['Speed at wall', speed(a.speed, metric)],
+    ['Reaches', height(a.depth, metric) + ' deep'],
+    ...(a.outcome === 'perforated' ? [['Speed through', speed(a.vResidual, metric)]] : []),
+    ...(a.tank ? [['Effect', a.tank.effects.join(', ')], ['Tank', a.tank.status]] : []),
+  ];
   if (a.outcome === 'burst') return a.tank ? [['Area hit', a.tank.area], ['Effect', a.tank.effects.join(', ')], ['Tank', a.tank.status]] : [];
   return [
     ['Plate', VERDICT[a.outcome] + (a.shattered ? ', shot shattered' : '')],

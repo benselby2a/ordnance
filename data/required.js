@@ -13,5 +13,6 @@ export default {
   panzer: [],
   he: [],
   soft: [],
+  structure: [],
   'test-required': ['mass'],
 };

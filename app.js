@@ -22,6 +22,8 @@ import { shotRecoil } from './sim/recoilsys.js';
 import { createPlates } from './range/plates3d.js';
 import softData from './data/soft.js';
 import { buildSoft } from './sim/soft.js';
+import structureData from './data/structures.js';
+import { buildStructure } from './sim/structure.js';
 import { createPanzer3d } from './range/panzer3d.js';
 import { buildPanzer, freshState } from './sim/tank.js';
 import panzerData from './data/panzer3.js';
@@ -99,7 +101,7 @@ const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
 const plates3d = createPlates(scene, trunnion);
 const panzer3d = createPanzer3d(scene, trunnion);
-const panzerSI = load(panzerData, 'panzer'), softSI = load(softData, 'soft');
+const panzerSI = load(panzerData, 'panzer'), softSI = load(softData, 'soft'), structSI = load(structureData, 'structure');
 let tankNow = null, tankState = null;
 let platesNow = [];
 function placePlates(spec) {
@@ -110,6 +112,8 @@ function placePlates(spec) {
     tankNow = buildPanzer(panzerSI, { version: spec.version, range: D, yaw: spec.yawDeg, turretYaw: spec.turretDeg || 0, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
   } else if (spec.layout === 'truck' || spec.layout === 'halftrack') {
     tankNow = buildSoft(spec.layout, softSI, { range: D, yaw: spec.yawDeg, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
+  } else if (spec.layout === 'brick' || spec.layout === 'sandbags') {
+    tankNow = buildStructure(spec.layout, structSI, { range: D, yaw: spec.yawDeg, layers: spec.layers || 1, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
   } else
   platesNow = spec.layout === 'one' ? [mk(1, 0, spec.slopeDeg, e)]
     : spec.layout === 'slopes' ? [mk(1, -2.4, 0, e), mk(2, 0, 30, e), mk(3, 2.4, 60, e)]
@@ -118,7 +122,7 @@ function placePlates(spec) {
 }
 const sim = createSim({ range });
 let lastHe = false;
-sim.bus.on(EVENTS.shotResult, (r) => { lastHe = !!r.he; fx.setBurst(r.he ? { craterRadius: r.he.craterRadius } : null); });
+sim.bus.on(EVENTS.shotResult, (r) => { lastHe = !!r.he; fx.setBurst(r.he || r.armour?.material ? { craterRadius: r.he ? r.he.craterRadius : 0, big: !!r.he, debris: r.armour?.material === 'brick' ? 0x9a4a35 : r.armour?.material === 'sandbags' ? 0xa89868 : 0 } : null); });
 display.on(EVENTS.shotResult, (r) => {
   if (r.armour) {
     if (r.armour.outcome !== 'burst') plates3d.mark(r.armour);

@@ -46,14 +46,30 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   }
 
   function clear() {
-    flying = false; traj = null; tracer.visible = false; ring.visible = false; puff.visible = false; puffAge = -1;
+    flying = false; traj = null; tracer.visible = false; ring.visible = false; puff.visible = false; puffAge = -1; debAge = -1; deb.visible = false;
     if (path) { group.remove(path); path.geometry.dispose(); path = null; }
   }
 
+  // debris from a wall or parapet: small chunks thrown out and falling, brick-red or sand-coloured
+  const DEB_N = 40, debPos = new Float32Array(DEB_N * 3), debVel = new Float32Array(DEB_N * 3), debGeo = new THREE.BufferGeometry(); own.push(debGeo);
+  debGeo.setAttribute('position', new THREE.BufferAttribute(debPos, 3));
+  const debMat = new THREE.PointsMaterial({ color: 0x9a4a35, size: 0.14, sizeAttenuation: true, transparent: true, opacity: 1, depthWrite: false }); own.push(debMat);
+  const deb = new THREE.Points(debGeo, debMat); deb.frustumCulled = false; deb.visible = false; group.add(deb);
+  let debAge = -1;
+  function throwDebris(p, colour) {
+    debMat.color.setHex(colour);
+    for (let i = 0; i < DEB_N; i++) {
+      debPos[3 * i] = p.x; debPos[3 * i + 1] = p.y; debPos[3 * i + 2] = p.z;
+      const a = (i * 2.399963) % (Math.PI * 2), r = 1.5 + (i % 7) * 0.9;
+      debVel[3 * i] = Math.cos(a) * r; debVel[3 * i + 1] = 1.5 + (i % 5) * 1.1; debVel[3 * i + 2] = Math.sin(a) * r;
+    }
+    debGeo.attributes.position.needsUpdate = true; debAge = 0; deb.visible = true;
+  }
   let burst = null;   // {craterRadius} for an HE round: a bigger, darker burst and a scorched crater disc
   const crater = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0x1b1612, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
   crater.rotation.x = -Math.PI / 2; crater.visible = false; group.add(crater);
   function impactAt(p) {
+    if (burst?.debris) throwDebris(p, burst.debris);
     if (burst && burst.craterRadius > 0) { crater.position.set(p.x, groundAt(p.x, p.z) + 0.03, p.z); crater.scale.setScalar(burst.craterRadius); crater.visible = true; } else crater.visible = false;
     const g = groundAt(p.x, p.z), d = Math.hypot(p.x - lastCam.x, p.z - lastCam.z);
     puffBase = Math.max(0.6, 0.012 * d);                          // scales so it reads from far away
@@ -61,7 +77,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     for (let i = 0; i < PUFF_N; i++) {
       puffPos[3 * i] = p.x; puffPos[3 * i + 1] = g + 0.2; puffPos[3 * i + 2] = p.z;
       const a = (i * 2.399963) % (Math.PI * 2), r = 0.3 + (i % 5) * 0.18;
-      const k = burst ? 3 : 1; puffVel[3 * i] = Math.cos(a) * r * k; puffVel[3 * i + 1] = (0.6 + (i % 7) * 0.25) * k; puffVel[3 * i + 2] = Math.sin(a) * r * k;
+      const k = burst?.big ? 3 : 1; puffVel[3 * i] = Math.cos(a) * r * k; puffVel[3 * i + 1] = (0.6 + (i % 7) * 0.25) * k; puffVel[3 * i + 2] = Math.sin(a) * r * k;
     }
     puffGeo.attributes.position.needsUpdate = true; puffAge = 0; puff.visible = true;
   }
@@ -101,6 +117,16 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
         const dist = Math.hypot(p.x - lastCam.x, p.y - lastCam.y, p.z - lastCam.z);
         tracer.scale.setScalar(0.04 + 0.0035 * dist);
         if (clock >= end) { flying = false; tracer.visible = false; impactAt(p); onLand?.(p, dist); } else moving = true;
+      }
+      if (debAge >= 0) {
+        const dt = dtMs / 1000; debAge += dt;
+        for (let i = 0; i < DEB_N; i++) {
+          debVel[3 * i + 1] -= 9.8 * dt;
+          for (let k = 0; k < 3; k++) debPos[3 * i + k] += debVel[3 * i + k] * dt;
+          const g = groundAt(debPos[3 * i], debPos[3 * i + 2]); if (debPos[3 * i + 1] < g) { debPos[3 * i + 1] = g; debVel[3 * i] = debVel[3 * i + 1] = debVel[3 * i + 2] = 0; }
+        }
+        debGeo.attributes.position.needsUpdate = true; debMat.opacity = Math.min(1, 2.5 - debAge);
+        if (debAge >= 2.5) { debAge = -1; deb.visible = false; } else moving = true;
       }
       if (puffAge >= 0) {
         puffAge += dtMs / 1000;

@@ -1,4 +1,4 @@
-# Phase 6 try-out (slices A and B: HE round, burst, crater, soft vehicles)
+# Phase 6 try-out (slices A, B and C: HE, crater, soft vehicles, walls and sandbags)
 
 Phase 6 is under way, not finished. Slice A is built: the HE round and its burst. Soft vehicles (slice B) and walls and sandbags (slice C) come next.
 
@@ -19,3 +19,11 @@ Open: lethal radius is about 6 m, which looks small. Tell me if it feels wrong; 
 
 Estimates: all sheet thicknesses except the Sd.Kfz. 251 front (14.5 mm) and sides (8 mm); all box sizes and places of people, engine and fuel; the fragment penetration rule (THOR-style) and the 80 J lethal energy.
 Open: a burst touching an 8 mm halftrack side kills everyone inside, which may be too harsh. Blast damage to vehicles is not modelled, only fragments.
+
+## Slice C: walls and sandbags
+1. Target tab: Brick wall or Sandbags; choose Single, Double or Triple thickness (brick 9 in a course, sandbags 12 in a layer), Turn and Range. Three men stand behind it.
+2. Fire AP: the report says whether the shot got through, how deep it reached and the speed left; chunks fly off the wall. If it perforates, the men in line may be killed.
+3. Fire HE: it bursts on the face; the fragments cannot get through brick or sand, so the men are safe (a burst beside the wall does the same).
+4. Try a Triple sandbag parapet at long range: a slow shot should stop in it.
+
+Estimates (all E, tuned, not sourced): density, crushing strength and nose factor in data/structures.js. They are set so one 6-pdr AP shot reaches about 0.7 m of brick or 1 m of sandbags at 800 m/s. The research found no real penetration data. No concrete, no earth bank yet, no wall collapse or holes left in the wall (Phase 8).

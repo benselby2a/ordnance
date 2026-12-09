@@ -89,8 +89,8 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   pages.weather.append(...(levels.length ? [lvRow] : []), grid, el('p', 'note', 'Wind direction: 0 tail wind, 90 from the left, 180 head wind, 270 from the right.'), reset);
 
   // ---- Target: nothing, a test plate, or a Panzer III. Only the controls for the chosen target show.
-  const tg = { kind: 'panzer', set: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false, version: 'J', yawDeg: 30, turretDeg: 0, ...target0 };
-  const emit = () => onTarget({ ...tg, layout: tg.kind === 'plate' ? tg.set : ['panzer', 'truck', 'halftrack'].includes(tg.kind) ? tg.kind : 'none' });
+  const tg = { kind: 'panzer', set: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false, version: 'J', yawDeg: 30, turretDeg: 0, layers: 1, ...target0 };
+  const emit = () => onTarget({ ...tg, layout: tg.kind === 'plate' ? tg.set : ['panzer', 'truck', 'halftrack', 'brick', 'sandbags'].includes(tg.kind) ? tg.kind : 'none' });
   const modeEls = [];   // [element, kinds it shows for]
   const tgChips = (items, key, label, kinds, { data } = {}) => {
     const row = el('div', 'row', null, { role: 'radiogroup', 'aria-label': label });
@@ -100,7 +100,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   };
   const showKind = () => { for (const [e, kinds] of modeEls) e.hidden = !kinds.includes(tg.kind); };
   const tgGrid = el('div', 'wgrid'), tgInputs = {};
-  for (const [k, label, lo, hi, step, kinds] of [['rangeYd', 'Range yd', 50, 2000, 50, ['plate', 'panzer', 'truck', 'halftrack']], ['thicknessMm', 'Thick mm', 10, 150, 5, ['plate']], ['slopeDeg', 'Slope °', 0, 70, 5, ['plate']], ['yawDeg', 'Turn °', 0, 180, 15, ['panzer', 'truck', 'halftrack']], ['turretDeg', 'Turret °', 0, 359, 15, ['panzer']]]) {
+  for (const [k, label, lo, hi, step, kinds] of [['rangeYd', 'Range yd', 50, 2000, 50, ['plate', 'panzer', 'truck', 'halftrack', 'brick', 'sandbags']], ['thicknessMm', 'Thick mm', 10, 150, 5, ['plate']], ['slopeDeg', 'Slope °', 0, 70, 5, ['plate']], ['yawDeg', 'Turn °', 0, 180, 15, ['panzer', 'truck', 'halftrack', 'brick', 'sandbags']], ['turretDeg', 'Turret °', 0, 359, 15, ['panzer']]]) {
     const id = 't-' + k, i = el('input', 'pw-field', null, { id, type: 'number', inputmode: 'numeric', step: String(step), min: String(lo), max: String(hi) });
     const lab = el('label', null, label, { for: id });
     i.value = String(tg[k]); i.addEventListener('change', () => { tg[k] = Math.max(lo, Math.min(hi, Number(i.value) || lo)); i.value = String(tg[k]); emit(); }); tgGrid.append(lab, i); tgInputs[k] = i;
@@ -108,15 +108,17 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   }
   const note = (text, kinds) => { const p = el('p', 'note', text); modeEls.push([p, kinds]); return p; };
   pages.target.append(
-    tgChips([['none', 'None'], ['plate', 'Test plate'], ['panzer', 'Panzer III'], ['truck', '3-ton truck'], ['halftrack', 'Halftrack']], 'kind', 'Target'),
+    tgChips([['none', 'None'], ['plate', 'Test plate'], ['panzer', 'Panzer III'], ['truck', '3-ton truck'], ['halftrack', 'Halftrack'], ['brick', 'Brick wall'], ['sandbags', 'Sandbags']], 'kind', 'Target'),
     tgChips([['one', 'One plate'], ['slopes', '3 angles'], ['ladder', '3 thicknesses']], 'set', 'Plates', ['plate']),
     tgChips([[false, 'Plain steel'], [true, 'Hard-faced']], 'faceHardened', 'Steel', ['plate']),
     tgChips([['E', 'E: 30 mm'], ['G', 'G: 30 mm'], ['H', 'H: 60 front'], ['J', 'J: 50 front'], ['L', 'L: 70 front']], 'version', 'Panzer III model', ['panzer'], { data: 'data-version' }),
+    tgChips([[1, 'Single'], [2, 'Double'], [3, 'Triple']], 'layers', 'Thickness', ['brick', 'sandbags']),
     tgGrid,
     note('Plain steel is tough all through. Hard-faced steel has a very hard skin: it can shatter an ordinary AP shot that hits it fast, so it is harder to beat.', ['plate']),
     note('Panzer III models by letter, with their front armour. Tank turn: 0 nose on, 90 side on. Turret: 0 forward, 90 to the tank right.', ['panzer']),
     note('Trucks and halftracks have thin skins: any shot goes through, and HE fragments get in. Turn: 0 nose on, 90 side on.', ['truck', 'halftrack']),
-    note('Aim with Lay, then fire.', ['plate', 'panzer', 'truck', 'halftrack']));
+    note('Three men stand behind the wall. Single brick is 9 in, one sandbag is 12 in. Turn 0 is face on.', ['brick', 'sandbags']),
+    note('Aim with Lay, then fire.', ['plate', 'panzer', 'truck', 'halftrack', 'brick', 'sandbags']));
   showKind();
 
   const fire = btn('Fire', 'ctl-fire'); fire.addEventListener('click', () => onFire());

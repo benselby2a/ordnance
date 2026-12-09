@@ -8,6 +8,7 @@ import { createBus, EVENTS } from './events.js';
 import { trunnionRender, toRender, ballisticGround } from './frames.js';
 import { firstPlateHit, resolveHit } from './plates.js';
 import { burstReport, burstOnVehicle } from './burst.js';
+import { resolveStructure } from './structure.js';
 
 const f64 = new Float64Array(1);
 const u32 = new Uint32Array(f64.buffer);
@@ -70,7 +71,7 @@ export function createSim({ range, bus = createBus() }) {
           }
         } else if (h) {
           const pen = round.penetrator ?? { d: round.diameter, m: round.mass, capped: !!round.capped };
-          armour = resolveHit(spec.armourModel, pen, h);
+          armour = h.plate.material && spec.tank ? resolveStructure(spec.tank, pen, h) : resolveHit(spec.armourModel, pen, h);
           const T = Array.from(flight.t.subarray(0, h.i + 1)), R = Array.from(flight.r.subarray(0, 3 * (h.i + 1))), V = Array.from(flight.v.subarray(0, 3 * (h.i + 1)));
           T.push(h.t); R.push(...h.pos); V.push(...h.vel);
           let impact = { t: h.t, pos: h.pos, vel: [0, 0, 0] };
@@ -112,7 +113,7 @@ export function createSim({ range, bus = createBus() }) {
       });
       const result = {
         elevation, traverse, timeOfFlight: hit.t, rangeFlat, remainingVelocity: speed, apex,
-        armour: armour && { plateId: armour.plateId, outcome: armour.outcome, vLimit: armour.vLimit, vResidual: armour.vResidual, theta: armour.theta, u: armour.u, w: armour.w, eEff: armour.eEff, shattered: armour.shattered, spall: armour.spall, energyFraction: armour.energyFraction, speed: armour.speed, pos: { x: armour.pos[0], y: armour.pos[1], z: armour.pos[2] }, t: armour.t, tank: armour.tank ?? null },
+        armour: armour && { plateId: armour.plateId, outcome: armour.outcome, vLimit: armour.vLimit, vResidual: armour.vResidual, theta: armour.theta, u: armour.u, w: armour.w, eEff: armour.eEff, shattered: armour.shattered, spall: armour.spall, energyFraction: armour.energyFraction, material: armour.material ?? null, depth: armour.depth ?? null, speed: armour.speed, pos: { x: armour.pos[0], y: armour.pos[1], z: armour.pos[2] }, t: armour.t, tank: armour.tank ?? null },
         he: round.he ? burstReport(round, hit.pos, hit.vel, burstOn) : null,
         hash: hashNumbers([elevation, traverse, round.muzzleVelocity, hit.t, ...hit.pos, ...hit.vel, ...(armour ? [armour.vLimit, armour.vResidual, armour.theta] : [])]),
       };

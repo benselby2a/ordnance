@@ -54,6 +54,9 @@ export function createPanzer3d(scene, origin) {
     } else if (tank.id === 'truck') {   // wheels on three axles and a bumper
       for (const x of [2.3, -1.2, -2.5]) for (const sz of [-1, 1]) add(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 16), rubber, x, 0.5, sz * 1.0, [Math.PI / 2, 0, 0]);
       add(new THREE.BoxGeometry(0.2, 0.2, 2.1), dark, 3.1, 0.45, 0);
+    } else if (tank.id === 'wall') {   // three men behind the wall: a body and a head each
+      const skin = new THREE.MeshStandardMaterial({ color: 0x8c6a4a, roughness: 0.9 }), cloth = new THREE.MeshStandardMaterial({ color: 0x5b5a3e, roughness: 1 }); own.push(skin, cloth);
+      for (const m of tank.parts) { const zz = (m.box[4] + m.box[5]) / 2, xx = (m.box[0] + m.box[1]) / 2; add(new THREE.CylinderGeometry(0.22, 0.2, 1.4, 10), cloth, xx, 0.7, zz); add(new THREE.SphereGeometry(0.14, 10, 8), skin, xx, 1.55, zz); }
     } else {   // halftrack: front wheels and the rear tracks
       for (const sz of [-1, 1]) { add(new THREE.CylinderGeometry(0.45, 0.45, 0.25, 16), rubber, 2.1, 0.45, sz * 0.95, [Math.PI / 2, 0, 0]); add(new THREE.BoxGeometry(2.8, 0.7, 0.3), dark, -1.0, 0.4, sz * 1.1); }
     }
