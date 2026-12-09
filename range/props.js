@@ -79,6 +79,46 @@ export function buildProps(scene, { range, groundAt }) {
   const mark = new THREE.Mesh(geo(new THREE.CircleGeometry(0.35, 24)), mat({ color: 0x2b2b2b, roughness: 1 }));
   mark.rotation.x = -Math.PI / 2; mark.position.set(0, groundAt(0, tr.z) + 0.01, tr.z); mark.receiveShadow = true; group.add(mark);
 
+  // gun position detail: a scuffed, oil-darkened pad, ammunition crates with rounds, spent cases, a rammer staff, a jerrycan, a tarpaulin
+  {
+    const gx = 0, gz = tr.z, gy = (x, z) => groundAt(x, z);
+    if (typeof document !== 'undefined') {
+      const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+      const gr = g.createRadialGradient(128, 128, 10, 128, 128, 126); gr.addColorStop(0, 'rgba(30,26,20,0.55)'); gr.addColorStop(0.6, 'rgba(60,50,38,0.3)'); gr.addColorStop(1, 'rgba(60,50,38,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+      let seed = 11; const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+      for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(${40 + rnd() * 40},${34 + rnd() * 30},26,${0.05 + rnd() * 0.12})`; g.beginPath(); g.ellipse(128 + (rnd() - 0.5) * 220, 128 + (rnd() - 0.5) * 220, 3 + rnd() * 14, 2 + rnd() * 6, rnd() * 3, 0, 7); g.fill(); }
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; disposables.push(t);
+      const pad = new THREE.Mesh(geo(new THREE.PlaneGeometry(6.5, 6.5)), mat({ map: t, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      pad.rotation.x = -Math.PI / 2; pad.position.set(gx, gy(gx, gz + 1.5) + 0.012, gz + 1.5); pad.receiveShadow = true; group.add(pad);
+    }
+    const brassM = mat({ color: new THREE.Color(0.62, 0.45, 0.18), roughness: 0.4, metalness: 0.85 });
+    const steelM = mat({ color: new THREE.Color(0.36, 0.36, 0.37), roughness: 0.4, metalness: 0.85 });
+    const caseG = geo(new THREE.CylinderGeometry(0.031, 0.026, 0.3, 14)), noseG = geo(new THREE.ConeGeometry(0.0285, 0.12, 14)).translate(0, 0.21, 0);
+    const woodM = mat({ color: new THREE.Color(0.32, 0.25, 0.15), roughness: 0.9 }), olive = mat({ color: new THREE.Color(0.22, 0.26, 0.16), roughness: 0.7, metalness: 0.2 });
+    const place = (o, x, z, ry = 0, lift = 0) => { o.position.set(x, gy(x, z) + lift, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; group.add(o); return o; };
+    const round = (live) => { const r = new THREE.Group(); const c = new THREE.Mesh(caseG, brassM); r.add(c); if (live) r.add(new THREE.Mesh(noseG, steelM)); return r; };
+    // open ready-use crate with four rounds standing in it, a closed one stacked beside it
+    const crate = (x, z, ry, open) => {
+      const g = new THREE.Group(); const b = new THREE.Mesh(geo(new THREE.BoxGeometry(0.9, 0.3, 0.4)), olive); b.position.y = 0.15; g.add(b);
+      if (open) { const lid = new THREE.Mesh(geo(new THREE.BoxGeometry(0.9, 0.02, 0.4)), olive); lid.position.set(0, 0.5, -0.28); lid.rotation.x = -1.2; g.add(lid);
+        for (let i = 0; i < 4; i++) { const r = round(true); r.position.set(-0.3 + i * 0.2, 0.45, 0); g.add(r); } }
+      else { const lid = new THREE.Mesh(geo(new THREE.BoxGeometry(0.92, 0.03, 0.42)), olive); lid.position.y = 0.315; g.add(lid); }
+      for (const hx of [-0.43, 0.43]) { const h = new THREE.Mesh(geo(new THREE.TorusGeometry(0.04, 0.005, 5, 10)), steelM); h.position.set(hx, 0.2, 0); h.rotation.y = Math.PI / 2; g.add(h); }
+      g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); return place(g, x, z, ry);
+    };
+    crate(2.2, gz + 1.5, 0.35, true); crate(2.5, gz + 2.3, 0.1, false); crate(2.45, gz + 2.3, 0.1, false).position.y += 0.31;
+    crate(-2.4, gz + 2.0, -0.4, false);
+    // spent cases on the ground beside the breech, lying at random angles
+    let sd = 5; const rr = () => (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296;
+    for (let i = 0; i < 6; i++) { const c = round(false); const x = -1.3 + rr() * 0.9, z = gz + 0.6 + rr() * 1.2; c.rotation.set(Math.PI / 2, 0, rr() * 6.28); c.position.set(x, gy(x, z) + 0.03, z); c.castShadow = true; group.add(c); }
+    // rammer / cleaning staff and a jerrycan
+    const staff = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.014, 0.014, 2.2, 8)), woodM); staff.rotation.set(Math.PI / 2, 0, 0.2); staff.position.set(-2.0, gy(-2.0, gz + 1.4) + 0.03, gz + 1.4); staff.castShadow = true; group.add(staff);
+    const can = new THREE.Mesh(geo(new THREE.BoxGeometry(0.34, 0.45, 0.16)), olive); place(can, -2.9, gz + 1.2, 0.6, 0.225);
+    // a tarpaulin folded over the rear sandbags
+    const tarp = new THREE.Mesh(geo(new THREE.BoxGeometry(1.4, 0.04, 1.0)), mat({ color: new THREE.Color(0.20, 0.23, 0.16), roughness: 1 })); place(tarp, 3.1, gz + 3.2, 0.5, 0.02);
+  }
+
   scene.add(group);
   return { boards, group, dispose() { scene.remove(group); disposables.forEach((d) => d.dispose()); } };
 }

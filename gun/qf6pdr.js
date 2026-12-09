@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { wornPaintTexture, brushedTexture } from './wear.js';
 import { makeLitMaterial } from '../render/materials.js';
+import { addDetail } from './detail.js';
 
 const BREECH_BACK = 0.45;   // m, trunnion axis to the breech face (placeholder until measured)
 
@@ -169,6 +170,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
 
   hit(elevWheel.parent, 0.2, 'elevHit', 'elev'); hit(travWheel.parent, 0.2, 'travHit', 'trav');
   hit(lever, 0.14, 'leverHit', 'lever', 0, -0.25, 0.02);
+  addDetail({ add, geo, group, bar, lower, top, cradle, rec, blockG, parts, gun, H, wr, axleZ, Lbarrel, BREECH_BACK, trailEnd, M: { paint, steel, gunmetal, rubber, brass } });
   scene.add(root);
   const limits = gun.limits;
   const recoilNormal = gun.recoil.normalLength;
