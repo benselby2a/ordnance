@@ -221,3 +221,12 @@ Slice A done: core/he.js (blast, Gurney, Mott, lethal radius), data/he.js, sim/b
 
 ### Settings menu (built)
 A cog at the top left opens a Settings dialog: Realism level, Sound, Slow-mo, Follow, Shot report, Units (yards or metres) and Change gun date (back to the start screen). The View and Weather tabs no longer hold these. Add future options in buildPanel's settings block in ui/panel.js.
+
+### TODO: recorded sounds
+The synthesized sounds (audio/foley.js, audio/modal.js, audio/blast.js) are not realistic enough, so real recordings are wanted. Decided by the owner; to come back to. Points to settle first:
+- Relax the no-asset-files rule for audio only (docs/strategy.md and CLAUDE.md say none): where the files live, a size budget, and a loading step that does not delay start-up (load after the first tap, since audio starts on a gesture anyway).
+- Source: record, or licensed/CC0 clips. Record the licence and source of every clip in data/sources.js, like any other data.
+- Which sounds first: gun report (with muzzle blast and distant echo), breech open and close, loading and ramming, case ejection, shell crack, impacts on steel, sand, brick and vehicle skin.
+- Keep the synthesized versions as the fallback, and keep the modal layer to blend with or vary the clips (pitch and level variation, the room, strike strength by speed).
+- Format and mobile limits: short mono clips, compressed (Ogg or AAC; check iPhone Safari), decoded once.
+- The sound lab (audio/lab.html) can audition the clips against the synthesized ones.
