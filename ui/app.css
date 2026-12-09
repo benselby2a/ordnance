@@ -159,15 +159,15 @@ body[data-mode="portrait-phone"] .app-units .pw-btn { margin-top: 3px; }
 .app-cog { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); z-index: 8; width: 44px; height: 44px; padding: 0; font-size: 24px; line-height: 1; }
 body[data-view="sight"] .app-cog { display: none; }
 #settings { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30; width: min(380px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; box-shadow: 0 8px 30px rgba(0,0,0,.55); }
-#settings[hidden], #shotlog[hidden] { display: none; }
-#shotlog { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 31; width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
-#shotlog-close, #shotlog .row .pw-btn { width: 100%; margin-top: 8px; }
+#settings[hidden], #shotlog[hidden], #help[hidden] { display: none; }
+#shotlog, #help { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 31; width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+#shotlog-close, #help-close, #shotlog .row .pw-btn { width: 100%; margin-top: 8px; }
 #shotlog .row { display: flex; gap: 6px; }
 .log-list { list-style: none; margin: 0; padding: 0; }
 .log-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--ink); font-size: 13px; }
 .log-row span { flex: 1 1 60%; }
 .log-btn { width: auto; margin: 0; padding: 4px 8px; font-size: 13px; }
-#settings .set-h { margin: 12px 0 4px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+#settings .set-h, #help .set-h { margin: 12px 0 4px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
 #settings .row { display: flex; gap: 6px; flex-wrap: wrap; }
 #settings .row .pw-btn { flex: 1; width: auto; margin-top: 0; }
 #settings .sound { width: auto; margin-top: 0; }

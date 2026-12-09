@@ -1,0 +1,23 @@
+// A target's route across the range: it drives to and fro along the line across the field of fire (ballistic z, to the right), turning
+// round at each end. Pure and deterministic. `speed` in m/s (>= 0), `dir` +1 starts moving right, -1 starts moving left.
+
+export const ROUTE_HALF = 30;   // m each side of the middle
+
+/** Lateral offset (m) at time t seconds after the target set off from the middle. */
+export function routeZ(t, speed, dir = 1, half = ROUTE_HALF) {
+  if (!(speed > 0)) return 0;
+  const P = 4 * half, x = (((dir >= 0 ? 1 : -1) * speed * t + half) % P + P) % P;   // phase along the triangle wave, zero offset at x = half
+  return x <= 2 * half ? x - half : 3 * half - x;
+}
+
+/** Lateral speed (m/s, signed) at time t: for the lead, and to know which way it faces. */
+export function routeVz(t, speed, dir = 1, half = ROUTE_HALF) {
+  if (!(speed > 0)) return 0;
+  const P = 4 * half, x = (((dir >= 0 ? 1 : -1) * speed * t + half) % P + P) % P;
+  return (x <= 2 * half ? 1 : -1) * (dir >= 0 ? 1 : -1) * speed;
+}
+
+/** The lead a gunner must lay off: the angle (rad) the target moves across during the flight, at this range. */
+export const leadAngle = (dz, rangeM) => Math.atan2(dz, rangeM);
+
+export const MPH = 0.44704;

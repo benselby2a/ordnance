@@ -90,6 +90,7 @@ export function createSim({ range, bus = createBus() }) {
         }
       }
       if (!flight.impact) throw new Error('the shot never reached the ground (bad aim, or it started below the surface)');   // before any event
+      if (spec.dry) return { result: { timeOfFlight: flight.impact.t, rangeFlat: Math.hypot(flight.impact.pos[0], flight.impact.pos[2]) } };   // a trial for the target's lead: no events, no clock
       bus.emit(EVENTS.fired, { t: t0, seed, round: round.id });
       bus.emit(EVENTS.shotExit, { t: t0, pos: { x: 0, y: 0, z: 0 }, vel: { x: vel[0], y: vel[1], z: vel[2] }, muzzleSpeed: round.muzzleVelocity });
       const hit = flight.impact;

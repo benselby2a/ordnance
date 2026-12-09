@@ -412,6 +412,26 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // Moving targets: the vehicle drives across, a shot aimed with the right lead hits it where it will be, the replay matches, and the help opens.
+  ['moving-target', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=moving', { width: 640, height: 360, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
+    const bad = [];
+    const x0 = await page.evaluate(() => window.__mover.position.x); await page.waitForTimeout(2500);
+    const x1 = await page.evaluate(() => window.__mover.position.x);
+    if (!(Math.abs(x1 - x0) > 1)) bad.push('the target did not move: ' + x0 + ' to ' + x1);
+    await page.evaluate(async () => { const m = await import('/sim/route.js'), rt = window.__route(), z = m.routeZ(rt.wclock + 0.5 - rt.t0, rt.speed, rt.dir); window.__ordFire(8.5, Math.atan(z / 365.76) * 180 / Math.PI * 60); });
+    await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 30000 });
+    const rec = await page.evaluate(() => window.__shotLog()[0]);
+    if (!rec.dz || Math.abs(rec.dz) < 0.5) bad.push('no lateral offset recorded: ' + rec.dz);
+    if (rec.out.outcome === 'ground') bad.push('a shot led for the target missed it: ' + JSON.stringify(rec.out));
+    await page.evaluate(() => window.__replay(window.__shotLog()[0]));
+    await page.waitForFunction(() => /Replay matches/.test(document.querySelector('#msg').textContent), null, { timeout: 15000 }).catch(() => bad.push('replay of a moving-target shot did not match'));
+    await page.evaluate(() => document.querySelector('#cog').click()); await page.evaluate(() => document.querySelector('#open-help').click());
+    if (await page.evaluate(() => document.querySelector('#help').hidden)) bad.push('help did not open');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // An HE round bursts, reports its radii and leaves a crater; no armour rows for it.
   ['he-shot', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });

@@ -13,6 +13,8 @@ export const SCENARIOS = [
     target: { kind: 'panzer', version: 'H', rangeYd: 500, yawDeg: 60, turretDeg: 0 }, weather: { windMph: 8, windDeg: 90 } },
   { id: 'long', title: 'Long shot', note: 'A Panzer III L at 1,000 yd in a head wind. Bring your range tables.',
     target: { kind: 'panzer', version: 'L', rangeYd: 1000, yawDeg: 20, turretDeg: 0 }, weather: { windMph: 10, windDeg: 170, tempC: 28 } },
+  { id: 'moving', title: 'Crossing target', note: 'A Panzer III J driving across at 10 mph, 400 yd away. The shell takes time to arrive: lead it.',
+    target: { kind: 'panzer', version: 'J', rangeYd: 400, yawDeg: 90, speedMph: 10, dir: 1 }, weather: {} },
   { id: 'soft', title: 'Soft targets', note: 'A 3-ton truck at 300 yd. Armour-piercing goes straight through: HE (1944 gun) does the damage.',
     target: { kind: 'truck', rangeYd: 300, yawDeg: 45 }, weather: {} },
   { id: 'wall', title: 'Behind the wall', note: 'A double brick wall at 200 yd with three men behind it.',
@@ -26,6 +28,8 @@ export const SCENARIOS = [
     target: { kind: 'panzer', version: 'J', rangeYd: 600, yawDeg: 90, turretDeg: 0 }, weather: {} },
   { id: 'c-long', title: 'Challenge: the long shot', note: 'Challenge: perforate a Panzer III L at 1,000 yd in 4 shots, into a head wind.', challenge: { goal: 'perforate', shots: 4, par: 2 },
     target: { kind: 'panzer', version: 'L', rangeYd: 1000, yawDeg: 20, turretDeg: 0 }, weather: { windMph: 10, windDeg: 170, tempC: 28 } },
+  { id: 'c-lead', title: 'Challenge: lead the target', note: 'Challenge: perforate a Panzer III driving across at 8 mph, 500 yd away, in 4 shots.', challenge: { goal: 'perforate', shots: 4, par: 2 },
+    target: { kind: 'panzer', version: 'J', rangeYd: 500, yawDeg: 90, speedMph: 8, dir: -1 }, weather: {} },
   { id: 'c-wall', title: 'Challenge: through the wall', note: 'Challenge: put a round through a double brick wall at 200 yd in 2 shots.', challenge: { goal: 'perforate', shots: 2, par: 1 },
     target: { kind: 'brick', rangeYd: 200, layers: 2, yawDeg: 0 }, weather: {} },
 ];

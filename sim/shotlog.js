@@ -18,7 +18,7 @@ export function makeRecord(s) {
     v: LOG_VERSION, n: s.n ?? 0, year: s.year === 1942 ? 1942 : 1944, round: String(s.round),
     mv: num(s.muzzleVelocity), elev: num(s.elev), trav: num(s.trav),
     weather: Object.fromEntries(WEATHER_KEYS.map((k) => [k, num(s.weather?.[k])])),
-    seed: num(s.seed), target: s.target ?? null, tank: s.tank ?? null,
+    seed: num(s.seed), dz: num(s.dz), target: s.target ?? null, tank: s.tank ?? null,
     out: {
       range: num(r.rangeFlat), tof: num(r.timeOfFlight), vr: num(r.remainingVelocity),
       outcome: r.armour?.outcome ?? (r.he ? 'burst' : 'ground'), plate: r.armour?.plateId ?? null, hash: r.hash ?? '',
@@ -39,13 +39,13 @@ export function parseLog(text) {
   try { const a = JSON.parse(text); return Array.isArray(a) ? a.filter((r) => r && r.v === LOG_VERSION && r.out) : []; } catch { return []; }
 }
 
-const CSV_COLS = ['n', 'year', 'round', 'mv_ms', 'elev_arcmin', 'trav_arcmin', 'temp_c', 'pressure_mb', 'humidity_pct', 'wind_mph', 'wind_toward_deg', 'seed', 'target', 'range_m', 'tof_s', 'remaining_ms', 'outcome', 'plate', 'hash'];
+const CSV_COLS = ['n', 'year', 'round', 'mv_ms', 'elev_arcmin', 'trav_arcmin', 'temp_c', 'pressure_mb', 'humidity_pct', 'wind_mph', 'wind_toward_deg', 'seed', 'target', 'lateral_m', 'range_m', 'tof_s', 'remaining_ms', 'outcome', 'plate', 'hash'];
 const q = (x) => { const s = String(x ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const f = (x, d) => (Number.isFinite(x) ? x.toFixed(d) : '');
 
 export function toCsv(log) {
   const rows = log.map((r) => [r.n, r.year, r.round, f(r.mv, 2), f(r.elev, 1), f(r.trav, 1), r.weather.tempC, r.weather.pressureMb, r.weather.humidityPct, r.weather.windMph, r.weather.windDeg, r.seed,
-    r.target ? `${r.target.kind}${r.target.rangeYd ? ' ' + r.target.rangeYd + 'yd' : ''}` : '', f(r.out.range, 2), f(r.out.tof, 3), f(r.out.vr, 2), r.out.outcome, r.out.plate ?? '', r.out.hash]);
+    r.target ? `${r.target.kind}${r.target.rangeYd ? ' ' + r.target.rangeYd + 'yd' : ''}` : '', f(r.dz, 2), f(r.out.range, 2), f(r.out.tof, 3), f(r.out.vr, 2), r.out.outcome, r.out.plate ?? '', r.out.hash]);
   return [CSV_COLS, ...rows].map((row) => row.map(q).join(',')).join('\n') + '\n';
 }
 

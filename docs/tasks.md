@@ -249,3 +249,8 @@ Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the tar
 ## Tutorial and challenges (built, awaiting try-out; completes Phase 7)
 - Start menu now lists a Tutorial scenario (coach banner follows the drill: open, load, lay, fire, read the report) and five Challenges (perforate or knock out within a shot limit; 3 stars at par, 2 within one shot, else 1). Best stars kept in localStorage `ord-best`. Pure logic in ui/tutorial.js and ui/challenges.js.
 - Gaps: the tutorial is not offered automatically on first launch (it is the first menu entry); challenge par values are guesses until tried; no per-challenge stars on the menu.
+
+## Phase 8: moving targets and polish (built, awaiting try-out)
+- Moving vehicles (Target tab: Speed mph, Drives right or left; scenarios Crossing target and the challenge Lead the target). The vehicle drives to and fro over a 60 m route (sim/route.js). At fire time the app finds where the target will be when the shell arrives (three trial flights, `sim.fire` with `dry`), builds the plates there and fires. The model, plates and hit marks ride in one group (`mover`). A knocked-out vehicle stops. The record and share link carry the lateral offset `dz`, so replays hit the same place. After the shot, a toast gives how far it moved and the lead in minutes.
+- Help: Settings, How to play. Accessibility: prefers-reduced-motion turns off camera shake and smear.
+- Not done: lead marks on the graticule, routes other than to-and-fro, approaching/receding targets, a final visual review against reference photos, recorded sounds (still TODO above).
