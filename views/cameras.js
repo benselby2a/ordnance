@@ -80,18 +80,24 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
   // Orbit: in the crew view the camera circles the gun, in the impact view it circles the hole, and it always looks at that point.
   const crewCentre = new THREE.Vector3(T.x, 0.85, T.z + 0.3);
   const orbitCentre = () => (view === 'impact' && impactPose ? impactPose.at : crewCentre);
+  let onChange = null; const changed = () => { if (onChange) onChange(); };
   function orbit(dyaw, dpitch) {
     const C = orbitCentre(), off = s.pos.clone().sub(C), r = off.length() || 1;
     let az = Math.atan2(off.x, off.z) - dyaw * 1.5, el = Math.asin(Math.max(-1, Math.min(1, off.y / r))) + dpitch * 1.5;
     const minY = 0.35, elMin = Math.asin(Math.max(-1, Math.min(1, (minY - C.y) / r)));
     el = Math.max(Math.min(elMin, 0), Math.min(1.45, el)); if (C.y + r * Math.sin(el) < minY) el = elMin;   // never under the ground
     s.pos.set(C.x + r * Math.sin(az) * Math.cos(el), C.y + r * Math.sin(el), C.z + r * Math.cos(az) * Math.cos(el));
-    const a = lookAngles(s.pos, C); s.yaw = a.yaw; s.pitch = a.pitch; tween = null; apply(); engine.invalidate();
+    const a = lookAngles(s.pos, C); s.yaw = a.yaw; s.pitch = a.pitch; tween = null; apply(); engine.invalidate(); changed();
   }
 
   const api = {
     get view() { return view; },
     get fov() { return camera.fov; },
+    /** Called after the person moves the camera (drag, wheel, pinch, keys): to remember where it is. */
+    set onChange(fn) { onChange = fn; },
+    /** Where the camera stands in the crew or breech view (null in the others), to be remembered. */
+    getPose() { return view === 'crew' || view === 'breech' ? { view, pos: s.pos.toArray(), yaw: s.yaw, pitch: s.pitch, fov: userFov } : null; },
+    setPose(p) { if (!p || p.view !== view || !Array.isArray(p.pos) || !p.pos.every(Number.isFinite) || !Number.isFinite(p.yaw) || !Number.isFinite(p.pitch)) return; tween = null; s.pos.fromArray(p.pos); s.yaw = p.yaw; s.pitch = p.pitch; if (Number.isFinite(p.fov)) { userFov = p.fov; s.fov = p.fov; } apply(); engine.invalidate(); },
     resize(W, H) { size = [W, H]; apply(); if (view === 'sight') drawReticle(); },
     /** Move to a view. */
     setView(name, instant = false) {
@@ -135,8 +141,8 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
       if (view === 'sight') return;
       if (view === 'crew' || (view === 'impact' && impactPose)) {   // orbit views: zooming moves the camera in and out
         const C = orbitCentre(), off = s.pos.clone().sub(C), r = Math.max(view === 'crew' ? 1.5 : 0.8, Math.min(view === 'crew' ? 25 : 15, off.length() * factor));
-        s.pos.copy(C).addScaledVector(off.normalize(), r); apply(); engine.invalidate(); return;
-      } userFov = Math.max(8, Math.min(60, camera.fov * factor)); s.fov = userFov; apply(); engine.invalidate(); },
+        s.pos.copy(C).addScaledVector(off.normalize(), r); apply(); engine.invalidate(); changed(); return;
+      } userFov = Math.max(8, Math.min(60, camera.fov * factor)); s.fov = userFov; apply(); engine.invalidate(); changed(); },
     /** In the sight the camera sits at the eyepiece and looks along the telescope. */
     followSight() {
       gun.group.updateMatrixWorld(true);

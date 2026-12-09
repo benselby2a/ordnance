@@ -205,6 +205,12 @@ const checks = [
     const q = B.STD_QUERY + '&year=1944';
     let page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 960, height: 540, query: q, timeout: 60000 });
     const bad = [];
+    for (let k = 0; k < 5; k++) await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(500);
+    const p0 = await page.evaluate(() => window.__camera.position.toArray());
+    await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+    const p1 = await page.evaluate(() => window.__camera.position.toArray());
+    if (Math.hypot(p0[0] - p1[0], p0[1] - p1[1], p0[2] - p1[2]) > 0.01 || Math.abs(p0[0]) < 0.3) bad.push('where the camera was left is not remembered: ' + p0.map((v) => v.toFixed(2)) + ' then ' + p1.map((v) => v.toFixed(2)));
     await page.click('[data-tab="view"]');
     for (const w of ['Slow-mo', 'Trace', 'Follow shell']) await page.evaluate((w) => [...document.querySelectorAll('#controls button')].find((b) => b.textContent.startsWith(w)).click(), w);
     await page.click('button.view[data-view=breech]');

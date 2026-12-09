@@ -669,7 +669,10 @@ window.__setTarget = (o) => { const t = { ...targetFor(scn), ...(targetSpec || {
 window.__setWeather = (o) => { Object.assign(weather, o); };
 window.__mover = mover; window.__route = () => ({ ...route, wclock });
 if (prefs.trace === true) fx.setTrace(true);
-if (['breech', 'sight', 'impact'].includes(prefs.view) && !sharedShot) applyView(prefs.view);   // the camera view and the switches (slow-mo, follow, trace) are remembered
+{ let t = 0; cams.onChange = () => { clearTimeout(t); t = setTimeout(() => { const p = cams.getPose(); if (p) savePref('pose', p); }, 250); }; }   // where you left the camera is remembered too
+
+if (['breech', 'sight', 'impact'].includes(prefs.view) && !sharedShot) applyView(prefs.view);
+if (!sharedShot && prefs.pose) cams.setPose(prefs.pose);   // the camera view and the switches (slow-mo, follow, trace) are remembered
 window.__ready = true;
 if (sharedShot) { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => replayShot(sharedShot), 600); }
 window.__replay = replayShot; window.__shotLog = () => shotLog;
