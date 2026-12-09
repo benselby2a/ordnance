@@ -179,7 +179,8 @@ body[data-view="sight"] .app-cog { display: none; }
 #settings .sound[aria-pressed="true"] { background: var(--ink); color: var(--paper-light); opacity: 1; }
 
 /* the update bar: a new build is downloaded and waiting */
-#update-bar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--paper-light); color: var(--ink); border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(0,0,0,.35); font: 13px var(--type); max-width: 94vw; }
+#update-bar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--paper-light); color: var(--ink); border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(0,0,0,.35); font: 13px var(--type); width: min(340px, calc(100vw - 20px)); box-sizing: border-box; flex-wrap: wrap; }
+#update-bar span { flex: 1 1 100%; }
 #update-bar[hidden] { display: none; }
-#update-bar .pw-btn { min-height: 34px; padding: 4px 12px; }
+#update-bar .pw-btn { flex: 1 1 0; width: auto; margin: 0; min-height: 40px; padding: 4px 12px; }
 #update-go { background: var(--stamp); color: var(--paper-light); }
