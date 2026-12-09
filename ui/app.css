@@ -232,7 +232,7 @@ body .pw-panel { box-shadow: 0 6px 14px rgba(0,0,0,.45); }
 #shotlog { z-index: 45; }
 
 #menu ~ #help, #menu ~ #shotlog { z-index: 46; }
-.round-desc { margin: 4px 0 0; padding: 3px 8px; font-size: 11px; line-height: 1.25; border-left: 3px solid #b89b5e; background: rgba(0,0,0,.25); }
+.round-desc { margin: 4px 0 0; padding: 3px 8px; font-size: 11px; line-height: 1.25; border-left: 3px solid var(--ink-soft); background: transparent; color: var(--ink-soft); }
 #card { left: 50%; top: calc(8px + env(safe-area-inset-top, 0px)); transform: translate(-50%, -140%); transition: transform .35s ease; max-height: calc(100dvh - 24px); }
 #card.in { transform: translate(-50%, 0); }
 @media (hover: hover) and (pointer: fine) and (min-width: 900px) { #card { left: auto; right: 12px; top: 64px; transform: translateY(-160%); max-height: calc(100dvh - 80px); } #card.in { transform: none; } }

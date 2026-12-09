@@ -1,6 +1,5 @@
 // The gunner's panel (tasks 2.L6, 2.L7): one panel with three tabs and a FIRE bar. (Target and weather are chosen on the start menu: ui/setup.js.)
 //   Drill: open and close the breech, choose and load a round
-//   Lay:   elevation and traverse in minutes of arc, with exact steps
 //   View:  crew, sight and target cameras
 // It only builds the DOM and reports what the player did through callbacks; app.js decides what happens.
 import { stepAim, newAim } from './aim.js';
@@ -18,7 +17,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   let aim = newAim();
   const tabs = el('div', 'tabs', null, { role: 'tablist' }), body = el('div', 'tab-body');
   const pages = {};
-  const names = [['lay', 'Lay'], ['ammo', 'Ammo'], ['view', 'View']];
+  const names = [['ammo', 'Ammo'], ['view', 'View']];
   const select = (name) => {
     for (const [n] of names) { pages[n].hidden = n !== name; tabs.querySelector(`[data-tab="${n}"]`).setAttribute('aria-selected', String(n === name)); }
     root.dataset.tab = name; if (typeof desc !== 'undefined') desc.hidden = name !== 'ammo' || !desc.textContent;
@@ -43,14 +42,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const visibleRounds = () => chipBtns.forEach((b, i) => { b.hidden = (rounds[i].from ?? 0) > year; });
   pages.ammo.append(el('p', 'note', 'Choose the round, then use the buttons by FIRE to load it.'), chips);
 
-  // ---- Lay
-  const readout = {};
-  const axisRow = (axis, label) => {
-    const row = el('div', 'ctl-row'); row.append(el('span', 'ctl-label', label));
-    const mk = (d) => { const b = btn((d > 0 ? '+' : '−') + Math.abs(d) + '′', 'ctl-step', { 'aria-label': `${label} ${d > 0 ? 'up' : 'down'} ${Math.abs(d)} minutes` }); b.addEventListener('click', () => nudge(axis, d)); return b; };
-    row.append(mk(-10), mk(-1)); readout[axis] = el('output', 'ctl-out'); row.append(readout[axis], mk(1), mk(10)); return row;
-  };
-  pages.lay.append(axisRow('elev', 'Elev'), axisRow('trav', 'Trav'));
+  const readout = { elev: { textContent: '' }, trav: { textContent: '' } };   // the figures shown on the sight pad
   // the sight pad: while looking through the sight, fine elevation and traverse buttons (hold to repeat) and the zoom, at the screen edge
   const pad = el('div', 'sight-pad', null, { id: 'sight-pad', 'aria-label': 'Sight controls' });
   const padOut = { elev: el('output', 'sp-out'), trav: el('output', 'sp-out'), zoom: el('output', 'sp-out') };
@@ -122,7 +114,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   };
   const desc = el('p', 'round-desc', ''); desc.hidden = true;
   root.replaceChildren(tabs, body, desc, bar, replayBar);   // the one-line drill hints are gone (the tutorial coaches instead)
-  select('lay'); visibleRounds(); show();
+  select('ammo'); visibleRounds(); show();
 
   addEventListener('keydown', (e) => {
     if (e.target.closest?.('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey || root.dataset.replay) return;

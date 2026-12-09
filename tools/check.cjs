@@ -77,10 +77,11 @@ const checks = [
     const card = () => page.evaluate(() => [...document.querySelectorAll('#numbers tr')].map((r) => r.textContent).join('|'));
     if (!(await card()).includes('--')) bad.push('card should start empty');
     await page.evaluate(() => window.__setTarget({ kind: 'none' })); 
-    await page.click('[data-tab="lay"]');
-    await page.click('button[aria-label="Elev up 10 minutes"]');
-    const elev = await page.textContent('#controls .ctl-out');
-    if (!elev.startsWith('0')) bad.push('elevation readout ' + elev);
+    if (await page.locator('[data-tab="lay"]').count()) bad.push('the Lay tab should be gone');
+    await page.click('[data-tab="view"]'); await page.click('button.view[data-view=sight]');
+    await page.click('#sight-pad [aria-label="Elevation up one minute"]');
+    if (Math.abs((await page.evaluate(() => window.__ordAim())).elev - 1) > 1e-6 || !(await page.textContent('#sight-pad .sp-out')).startsWith('0')) bad.push('the sight pad did not lay one minute');
+    await page.click('button.view[data-view=crew]');
     await page.evaluate(() => window.__ordFire(30, 0));
     await page.waitForFunction(() => !document.querySelector('#numbers').textContent.includes('--'), null, { timeout: 30000 });
     const first = await card();
@@ -135,7 +136,7 @@ const checks = [
     const e1 = (await page.evaluate(() => window.__ordAim())).elev;
     if (!(e1 > e0)) bad.push(`handwheel drag did not raise the elevation (${e0} -> ${e1})`);
     // the lever: a long downward drag opens the breech
-    await page.click('[data-tab="lay"]');   // the shorter tab keeps the panel off the lever
+    await page.click('[data-tab="ammo"]');
     await B.waitSettled(page, 20000); await page.waitForTimeout(800);
     const [lx, ly] = await page.evaluate(() => window.__ordScreenOf('leverHit'));
     await page.mouse.move(lx, ly); await page.mouse.down(); await page.mouse.move(lx, ly + 40, { steps: 4 }); await page.mouse.move(lx, ly + 110, { steps: 4 }); await page.mouse.up();
@@ -571,7 +572,7 @@ const checks = [
         await page.evaluate((combo) => { document.querySelectorAll('.ctl-bar button').forEach((e) => { e.hidden = true; }); for (const k of combo) { const e = k[0] === '.' ? document.querySelector(k) : document.querySelector(`[data-step="${k}"]`); e.hidden = false; } }, combo);
         for (const x of await page.evaluate(probe)) bad.push(`${w}x${h} drill ${combo}: ${x}`);
       }
-      for (const t of ['lay', 'ammo', 'view']) { await page.evaluate((t) => document.querySelector(`button[data-tab="${t}"]`).click(), t); for (const x of await page.evaluate(probe)) bad.push(`${w}x${h} tab ${t}: ${x}`); }
+      for (const t of ['ammo', 'view']) { await page.evaluate((t) => document.querySelector(`button[data-tab="${t}"]`).click(), t); for (const x of await page.evaluate(probe)) bad.push(`${w}x${h} tab ${t}: ${x}`); }
       for (const open of ['#cog']) {
         await page.evaluate((open) => { document.querySelectorAll('#settings,#shotlog,#help').forEach((e) => { e.hidden = true; }); if (open !== '#cog') document.querySelector('#settings').hidden = false; document.querySelector(open).click(); }, open);
         for (const x of await page.evaluate(probe)) bad.push(`${w}x${h} ${open}: ${x}`);
@@ -601,7 +602,7 @@ const checks = [
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(150);
       const r = [];
-      for (const tab of ['lay', 'ammo', 'view']) {
+      for (const tab of ['ammo', 'view']) {
         await page.click(`[data-tab="${tab}"]`);
         r.push(...(await page.evaluate(() => {
         const els = ['#card', '#controls'].map((q) => document.querySelector(q));
