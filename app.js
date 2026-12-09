@@ -249,7 +249,7 @@ function hintFor(st) {
   if (st.breech === 'closed') {
     if (!st.chamber) return 'Open the breech to begin.';
     if (st.chamber.kind === 'case') return 'Spent case in the chamber: open the breech.';
-    return st.cocked ? 'Ready. Lay the gun, then FIRE.' : 'Not cocked: recock, or open the breech.';
+    return st.cocked ? '' : 'Not cocked: recock, or open the breech.';
   }
   if (st.chamber) return st.chamber.home ? 'Round home: close the breech.' : 'Round not home: take it out and load again.';
   return st.selected ? 'Load the round.' : 'Choose a round.';

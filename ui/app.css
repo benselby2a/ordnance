@@ -242,3 +242,8 @@ body .pw-panel { box-shadow: 0 6px 14px rgba(0,0,0,.45); }
 #settings .pw-title { padding-right: 52px; }
 #settings .row { margin-top: 8px; }
 #settings #set-date { display: block; width: 100%; margin-top: 16px; }
+.app-controls .hint:empty { display: none; }
+/* keep the controls clear of the rounded corners and the home bar on an iPhone */
+.app-controls { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+body[data-mode="portrait-phone"] .app-controls, body[data-mode="landscape-phone"] .app-controls { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
+body[data-mode="portrait-phone"] .app-controls, body[data-mode="landscape-phone"] .app-controls { max-height: calc(100dvh - 80px - env(safe-area-inset-bottom, 0px)); }
