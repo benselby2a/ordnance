@@ -114,7 +114,7 @@ const checks = [
     await step('openBreech');
     if ((await st()).breech !== 'open') bad.push('breech did not open');
     if (!(await dis('#controls .ctl-fire'))) bad.push('FIRE should be hidden with the breech open');
-    if (!(await dis('#controls [data-step="load"]'))) bad.push('Load should be hidden with no round chosen');
+    if (await dis('#controls [data-step="load"]')) bad.push('Load should be shown: the first round is chosen by default');
     await page.click('[data-tab="ammo"]'); await page.click('#controls [data-round="ap"]');
     await step('load');
     let s = await st();

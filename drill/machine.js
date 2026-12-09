@@ -28,10 +28,10 @@ const WHY = {
  * @param {object} gun  the loaded gun data (SI), with `drill` and `firing`
  * @param {{seed:number, rounds:string[]}} cfg  the shot seed and the round ids available (by date)
  */
-export function createDrill(gun, { seed, rounds }) {
+export function createDrill(gun, { seed, rounds, selected }) {
   const steps = new Map(gun.drill.map((s) => [s.id, s]));
   const rng = stream(seed, 'drill');
-  const s = { breech: 'closed', chamber: null, selected: null, cocked: false, pending: null, failedAt: null, shots: 0 };
+  const s = { breech: 'closed', chamber: null, selected: selected ?? null, cocked: false, pending: null, failedAt: null, shots: 0 };
 
   const check = (id) => {
     const st = steps.get(id);

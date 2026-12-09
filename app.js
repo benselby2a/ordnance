@@ -125,7 +125,7 @@ $('units').addEventListener('click', () => {
 });
 
 // ---- the drill, the animations and the weather
-const drill = createDrill(gunSI, { seed: shotSeed, rounds: Object.keys(ROUNDS) });
+const drill = createDrill(gunSI, { seed: shotSeed, rounds: Object.keys(ROUNDS), selected: Object.keys(ROUNDS)[0] });
 let weather = { ...DEFAULT_FORM }, busyUntil = 0, breechK = 0;
 const anims = [];
 const tween = (dur, fn, done) => { anims.push({ t0: performance.now(), dur, fn, done }); engine.kick(); };
