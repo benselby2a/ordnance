@@ -156,7 +156,7 @@ Order: flight-critical data first, so the lead can start fitting drag.
 - **2.L5 done when:** every dimension in the geometry equals its data-file value (Node, three.js geometry without WebGL); closeup views of the breech, sight and shield are looked at (marked `review`).
 - **2.L6 done when:** synthetic pointer events complete the whole drill in a browser check.
 
-## Phase 3: Firing for real (built, awaiting try-out: `docs/tryouts/phase-3.md`)
+## Phase 3: Firing for real (approved by the user 2026-12-09; notes: `docs/tryouts/phase-3.md`)
 
 **Try-out:** the full shot, with fire, blast and recoil, failures and realism levels.
 
@@ -172,7 +172,7 @@ Research (done, `data/research.md` "Phase 3 research"): mostly US 57 mm M1 value
 | 3.C1 | Shell camera (View tab) and gun report under the range card | done |
 | 3.L3 | Procedural paint and metal wear on the gun (`gun/wear.js`). Close-up shadow map already in the engine. Ambient occlusion added in the still refinement frames (`?ao=0` off); the smoothing pass now covers the recoiling barrel | done |
 
-## Phase 4: Armour plates (in progress)
+## Phase 4: Armour plates (approved by the user 2026-12-09)
 
 **Try-out:** fire at plates, see the result, and pick the date.
 
@@ -187,7 +187,7 @@ Research (done, `data/research.md` "Phase 4 research"): the NDRC text (archive.o
 | 4.C1 | Gun sounds with distance delay; impact sound | done (impact only; the gun report is local) |
 | 4.R | Refit the armour constants to the research (ricochet angles, K) | done |
 
-## Phase 5: Panzer III (built, awaiting try-out)
+## Phase 5: Panzer III (approved by the user 2026-12-09)
 
 | ID | Task | Status |
 |----|------|--------|
@@ -200,7 +200,7 @@ Research (done, `data/research.md` "Phase 4 research"): the NDRC text (archive.o
 | 5.G | Real slopes, plate layout and crew places (Panzer Tracts not found online) | blocked on sources; ask the owner for a scan |
 | 5.H | Camera: Follow toggle in the View tab (rides the shell, then returns to the previous view); simpler Target tab | done |
 
-## Phase 6: HE, soft targets, structures (slices A, B and C built, awaiting try-out)
+## Phase 6: HE, soft targets, structures (slices A, B and C approved by the user 2026-12-09)
 
 Slice A done: core/he.js (blast, Gurney, Mott, lethal radius), data/he.js, sim/burst.js, HE round (1944), report rows, burst puff and crater disc, boom. Try-out notes: docs/tryouts/phase-6.md. Slice B done: data/soft.js, sim/soft.js (3-ton truck, Sd.Kfz. 251 halftrack as thin plates plus crew, engine and fuel parts), HE fragments through a vehicle's skin (core/he.js fragmentHits, sim/burst.js burstOnVehicle), burst on the plate or on the ground beside it, Target tab chips. Slice C done: core/poncelet.js (depth, residual and limit speed), data/structures.js (brick, sandbags; all E), sim/structure.js (wall plus three men behind, Poncelet resolve), debris chunks, Target tab chips and Thickness.
 
