@@ -19,6 +19,11 @@ import { createSim } from './sim/sim.js';
 import { createBus, EVENTS } from './sim/events.js';
 import { createBore, scaledOdds, LEVELS } from './sim/realism.js';
 import { shotRecoil } from './sim/recoilsys.js';
+import { createPlates } from './range/plates3d.js';
+import { makePlate } from './sim/plates.js';
+import armourData from './data/armour.js';
+import { ballisticGround, toRender } from './sim/frames.js';
+import { createSection } from './ui/section.js';
 import { createBlast } from './audio/blast.js';
 import { bindReport } from './ui/report.js';
 import { muzzleVelocity, interiorShot } from './sim/muzzle.js';
@@ -62,6 +67,7 @@ function setLevel(id) {
 setLevel(level);
 const bore = createBore();
 const blast = createBlast();
+
 const soundOn = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}').sound !== false; } catch { return true; } })();
 blast.setEnabled(soundOn);
 const trunnion = trunnionRender(range);
@@ -74,10 +80,33 @@ const muzzleFx = createMuzzleFx(scene, terrain.groundAt);
 const display = createBus();
 let held = [];
 const fx = createShotFx(scene, terrain.groundAt, { onLand() { for (const [n, e] of held) display.emit(n, e); held = []; engine.invalidate(); } });
+// ---- armour plates
+const armourSI = load(armourData, 'armour');
+const armourModel = { K: armourSI.K, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
+const plates3d = createPlates(scene, trunnion);
+let platesNow = [];
+function placePlates(spec) {
+  const D = spec.rangeYd * 0.9144, e = spec.thicknessMm / 1000, ground = () => -trunnion.y;   // plates stand on a levelled pad at the firing point's ground level (the posts reach down to the dunes)
+  const mk = (i, z, slope, thick) => makePlate({ id: 'p' + i, range: D, z, width: 2.0, height: 1.5, e: thick, slope, faceHardened: spec.faceHardened }, ground(D, z));
+  platesNow = spec.layout === 'one' ? [mk(1, 0, spec.slopeDeg, e)]
+    : spec.layout === 'slopes' ? [mk(1, -2.4, 0, e), mk(2, 0, 30, e), mk(3, 2.4, 60, e)]
+    : spec.layout === 'ladder' ? [mk(1, -2.4, spec.slopeDeg, e * 0.6), mk(2, 0, spec.slopeDeg, e), mk(3, 2.4, spec.slopeDeg, e * 1.5)] : [];
+  plates3d.set(platesNow); engine.invalidate();
+}
 const sim = createSim({ range });
+display.on(EVENTS.shotResult, (r) => {
+  if (r.armour) {
+    plates3d.mark(r.armour);
+    const pl = platesNow.find((q) => q.id === r.armour.plateId);
+    if (pl) { const at = toRender(r.armour.pos, trunnion), n = toRender({ x: pl.n[0], y: pl.n[1], z: pl.n[2] }, trunnion, true); cams.setImpact(new THREE.Vector3(at.x, at.y, at.z), new THREE.Vector3(n.x, n.y, n.z)); }
+    section.draw(r.armour, pl);
+  }
+  engine.invalidate();
+});
 for (const n of [EVENTS.impact, EVENTS.shotResult]) sim.bus.on(n, (e) => held.push([n, e]));
 const numbers = bindNumbers(display, $('numbers'));
 const report = bindReport($('report'));
+const section = createSection($('section'));
 let metric = false, shotSeed = num('seed', 1);
 $('units').addEventListener('click', () => {
   metric = !metric; numbers.setMetric(metric); report.setMetric(metric);
@@ -140,13 +169,13 @@ function handle(ev) {
 }
 function shoot(roundId) {
   const round = ROUNDS[roundId] ?? ROUNDS.ap;
-  held = []; numbers.clear();
+  held = []; numbers.clear(); plates3d.clearMarks(); section.clear();
   let trajectory, shotRound;
   try {
     // the powder: a cold charge burns slower and the shot leaves slower (core/interior.js)
     bore.advance(performance.now() / 1000);
     shotRound = { ...round, muzzleVelocity: muzzleVelocity(gunSI, round.mass, round.muzzleVelocity, { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() }) };
-    ({ trajectory } = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: shotSeed++, groundAtRender: terrain.groundAt }));
+    ({ trajectory } = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: shotSeed++, plates: platesNow, armourModel, groundAtRender: terrain.groundAt }));
   } catch (err) { say(err.message); return; }
   say(''); fx.launch(trajectory, camera.position);
   const powder = { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() };
@@ -178,6 +207,7 @@ function runStep(id, args = {}) {
 
 const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() }, shellPose: (a, b) => fx.pose(a, b) });
 const panel = buildPanel($('controls'), {
+  onTarget: placePlates,
   levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
   onLevel: (id) => { setLevel(id); refresh(); },
   sound: soundOn, onSound: (on) => { blast.setEnabled(on); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), sound: on })); } catch { /* ignore */ } },
@@ -207,7 +237,8 @@ const hooks = {
     camera.updateMatrixWorld();
     camera.getWorldDirection(fwd);
     toGun.set(trunnion.x, trunnion.y, trunnion.z).sub(camera.position);
-    if (cams.view === 'sight') focus.copy(camera.position).addScaledVector(fwd, 400);
+    if (cams.focusTarget) focus.copy(cams.focusTarget);
+    else if (cams.view === 'sight') focus.copy(camera.position).addScaledVector(fwd, 400);
     else if (toGun.length() < 25 && toGun.normalize().dot(fwd) > 0.6) focus.set(trunnion.x, trunnion.y, trunnion.z);
     else focus.copy(camera.position).addScaledVector(fwd, 60);
     const blast = muzzleFx.update(dtMs);
@@ -352,5 +383,5 @@ fetch('version.js', { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   const v = document.getElementById('version');
   if (n > BUILD.build && v) { v.textContent += ` · build ${n} is out: tap to reload`; v.style.pointerEvents = 'auto'; v.style.cursor = 'pointer'; v.addEventListener('click', () => location.reload(), { once: true }); }
 }).catch(() => {});
-window.__muzzleFx = muzzleFx; window.__bore = bore;
+window.__plates3d = plates3d; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
 window.__ready = true;

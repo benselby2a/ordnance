@@ -85,3 +85,9 @@ body[data-view="sight"] .collapse.float { display: none; }
 
 .app-controls .sound { width: 100%; margin-top: 6px; padding: 4px 2px; font-size: 12px; letter-spacing: .02em; }
 .app-controls .sound[aria-pressed="false"] { opacity: .65; }
+
+/* on a wide screen the controls sit at the right, clear of the tall range card */
+body[data-mode="desktop"] .app-controls { left: auto; right: 12px; transform: none; }
+
+.app-section { display: block; width: 100%; height: auto; margin: 6px 0 2px; border: 1px solid var(--ink-soft, #6b6650); }
+.app-section[hidden] { display: none; }

@@ -27,6 +27,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     breech: (() => { const pos = new THREE.Vector3(T.x - 0.95, T.y + 0.5, T.z + 1.55); return { pos, ...lookAngles(pos, new THREE.Vector3(T.x + 0.1, T.y - 0.5, T.z + 0.25)) }; })(),
   };
   let view = 'crew', s = { pos: presets.crew.pos.clone(), yaw: presets.crew.yaw, pitch: presets.crew.pitch, fov: null };   // fov null = the default for the window
+  let impactPose = null;
   const shellP = new THREE.Vector3(), shellT = new THREE.Vector3();
   let tween = null, size = [innerWidth, innerHeight], userFov = null;
   const sightFovDeg = gunData.sight.fieldOfView * 180 / Math.PI;
@@ -85,6 +86,13 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
         tween = null; ensureOverlay(); overlay.style.display = 'block'; s.fov = sightFovDeg; userFov = null; api.followSight(); drawReticle();
         engine.invalidate(); return;
       }
+      if (name === 'impact') {   // close in on the last armour hit, if there was one
+        if (!impactPose) { view = was; return; }
+        s.fov = 35; userFov = null; const from = { pos: s.pos.clone(), yaw: s.yaw, pitch: s.pitch, fov: camera.fov };
+        tween = { from, to: { pos: impactPose.pos.clone(), yaw: impactPose.yaw, pitch: impactPose.pitch, fov: 35 }, t0: performance.now(), dur: 900 };
+        if (instant) { Object.assign(s, { pos: impactPose.pos.clone(), yaw: impactPose.yaw, pitch: impactPose.pitch }); tween = null; apply(); }
+        engine.invalidate(); return;
+      }
       if (name === 'shell') { tween = null; s.fov = 45; apply(); engine.invalidate(); return; }   // stays where it is until a shell flies
       const p = presets[name], from = { pos: s.pos.clone(), yaw: s.yaw, pitch: s.pitch, fov: camera.fov };
       s.fov = null; userFov = null;
@@ -93,6 +101,11 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
       else tween = { from, to: target, t0: performance.now(), dur: 650 };
       engine.invalidate();
     },
+    /** Where the close-up camera stands after an armour hit: `at` the hit point, `along` the plate normal (render frame). */
+    setImpact(at, along) { const pos = at.clone().addScaledVector(along, 1.5); pos.y += 0.15; impactPose = { pos, at: at.clone(), ...lookAngles(pos, at) }; },
+    /** What the depth of field should keep sharp in the views that look at something: the hit, or the shell. */
+    get focusTarget() { return view === 'impact' && impactPose ? impactPose.at : view === 'shell' ? shellT : null; },
+    get hasImpact() { return !!impactPose; },
     /** Free look (not in the sight). */
     look(dyaw, dpitch) {
       if (view === 'sight') return;

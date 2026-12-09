@@ -172,12 +172,20 @@ Research (done, `data/research.md` "Phase 3 research"): mostly US 57 mm M1 value
 | 3.C1 | Shell camera (View tab) and gun report under the range card | done |
 | 3.L3 | Procedural paint and metal wear on the gun (`gun/wear.js`). Close-up shadow map already in the engine. TAA for moving parts and GTAO: not done | partly done |
 
-## Phase 4: Armour plates (outline)
+## Phase 4: Armour plates (in progress)
 
 **Try-out:** fire at plates, see the result, and pick the date.
 
-- **Lead:** penetration, ricochet, sabot discard (`docs/physics.md` §7); the sound synthesis core.
-- **Lane A:** plates, hit marks, bulge, trial layouts. **Lane B:** impact close-up and cutaway; the date selector. **Lane C:** gun sounds with distance delay.
+Research (done, `data/research.md` "Phase 4 research"): the NDRC text (archive.org) for the perforation laws, shatter and the cap; no published de Marre constants (K is fitted to the 89 mm at 1,000 m figure); no British trial tables at 100/500/1000/1500 yd; APDS velocities 1,151 m/s (L/43) and 1,219-1,234 m/s (L/50); Panzer III thicknesses by version.
+
+| ID | Task | Status |
+|---|---|---|
+| 4.L1 | Penetration, `core/penetration.js`: de Marre limit speed, obliquity, ricochet, shatter, residual speed | done |
+| 4.A1 | Plates in the sim and the range (`sim/plates.js`, `range/plates3d.js`); Target tab with layouts (One, Slopes, Ladder), thickness, slope, soft or face-hardened; hit marks | done |
+| 4.B1 | Impact close-up camera (View > Hit) and a section drawing under the report | done |
+| 4.B2 | Date selector (1942 or 1944) and the APDS round with sabot discard | todo |
+| 4.C1 | Gun sounds with distance delay; impact sound | todo |
+| 4.R | Refit the armour constants to the research (ricochet angles, K) | todo |
 
 ## Phase 5: Panzer III (outline)
 

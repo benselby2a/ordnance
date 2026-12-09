@@ -321,3 +321,57 @@ Reachable: archive.org and en.wikipedia.org only. Re-read S13, S14, S15, S12 ful
 - Barrel EFC and velocity droop: no source found; model barrel life as 1 EFC per full round with a configurable limit (suggest 1,000-1,500 EFC, E) and an end-of-life velocity loss of about 5-10% (E); say clearly in the datasheet that these are estimates.
 - Hearing dB, flash size and dust radius: use the qualitative US test findings (6-13 s of obscured view, blast worst at low elevation) as the display behaviour; dB values E.
 - Unread leads: TM 9-303, British handbook, Hogg 'Allied artillery of World War Two' (alliedartilleryo0000hogg, borrow-only), NDRC erosion volume (DTIC_AD0221585).
+
+## Phase 4 research (armour penetration, ammunition by date, plates, proofing, sabot; Lane R4, 2026-12-09)
+
+Reachable: archive.org and en.wikipedia.org only. Main find: NDRC Div. 2 vol. 1 (S18) full OCR text. OCR is noisy; numbers marked "OCR" should be re-read from the scan before use. Confidence: A best .. E estimate.
+
+| # | Item | Value | Units | Source | Conf. | Notes |
+|---|---|---|---|---|---|---|
+| 1a | Dimensional form of perforation law | limit energy: (W Vl^2 / (2g)) / (d^3 * sigma) = f(t/d, theta); equivalent: specific limit energy W Vl^2 / d^3 plotted against t/d, one narrow band per angle (NDRC Data Sheet 2C3, homogeneous plate) | | S18 eq. 10 | B | Basis for any model; band data themselves not in the text |
+| 1b | Plug (shear) failure | f(t/d) = (t/d)^2 | | S18 | B | Thick-plate, hard plate regime |
+| 1c | NPL formula with hardness | limit energy depends on BHN with a broad maximum; optimum BHN grows with t/d and falls with calibre; coefficient form garbled in OCR (54,000 and 747 appear) | | S18 (NPL, 6-pdr AP models, nose 1.4 cal radius, BHN 240-450, t 0.5-2.0 cal) | C | Not usable as a formula without the scan |
+| 1d | Scale effect | specific limit energy falls slightly as calibre rises (larger shot, slightly lower limit velocity); a 2x change in calibre changes specific limit energy about 6% for 1-cal plate | | S18 | B | Ignore for a 57 mm model |
+| 1e | Two limit definitions | "Navy limit" (US) = British "critical velocity / W/R limit": lowest velocity for complete perforation, zero remaining velocity. "Army limit" (US) = British "ballistic limit": lowest velocity giving a hole that light shows through, projectile removed if needed | | S18 footnote | A | Brief's British 'A/B' and US 'protection limit' wording NOT found; map as: protection limit = Army limit |
+| 1f | Ballistic limit definition | velocity at which penetration is at least 50% likely | | S20 | B | Probit scatter: sigma about 23-27 ft/s for .30 AP on 1/2 in BHN 415 plate (DTIC ADA618542) |
+| 1g | TM5-855-1 small-calibre limit velocity | V1 = 19.72 * [ 7800 d^3 ((e/d) sec theta)^1.6 / W ]^0.5, V1 ft/s, d and e in inches, W lb; valid for BHN 360-440 homogeneous | | S20 | C | Small calibre only; shows sec^1.6 in thickness, so limit velocity grows as sec^0.8 theta |
+| 1h | Jacob de Marre | V = K * d^0.75 * e^0.7 / m^0.5 ... with K about 1,900-2,200 (m kg, d and e in dm) for soft-faced homogeneous plate; thickness exponent 1.4 in energy form; British "de Marre terminal ballistic coefficient" is named as the British Ordnance standard | | S22 (constants), S18 (name only, nomenclature list) | D | Constants unverified; the NDRC text only names it |
+| 1i | Thompson | named as the US Navy terminal ballistic coefficient; constants not found | | S18 (name only) | E | Gap |
+| 1j | Krupp, BRL | BRL: Killian 1957 BRL MR 1083 compiles 37-155 mm AP perforation by calibres per obliquity, homologous projectiles (not read). Krupp formula constants not found | | S18/ADA035460 refs | E | Gap |
+| 1k | Obliquity: penetration | perpendicular depth s_theta / s_0 is below cos(theta) and rises toward cos(theta) as striking velocity rises; no general empirical formula exists | | S18 sec. 7 | A | Table in OCR garbled (values 1.00, 0.96, 0.88, ... 0.47 at eight angles) |
+| 1l | Obliquity: line-of-sight rule | LOS thickness = t / cos(theta); sloped plate also deflects, shatters, ricochets | | S21 | B | |
+| 1m | Obliquity exponent for AP limit velocity | typical wartime fit: limit thickness or energy scales cos^1.4 theta (and sec^1.4 on thickness); not found as a stated value in S18 | | S22 | D | Use as default; S20 implies sec^0.8 on velocity for small bullets |
+| 1n | Ricochet | ricochet limit velocity rises sharply with obliquity; ricochet is a front-face phenomenon; angle for onset depends on velocity, nose, cap; no number given for 6-pdr class | | S18 | A / no value | Critical angle 65-70 deg is not in S18 or S21; use as fallback (D) |
+| 1o | Shatter vs obliquity | monobloc steel AP cannot stay intact above about 2,500 ft/s (762 m/s) at angles near 40 deg, even on soft homogeneous plate; shatter and rupture velocities both fall as obliquity rises | | S18 | A | Matters: 6-pdr AP at 853-892 m/s is above this |
+| 1p | Cap effect on shatter | cap (27% of core weight) raised shatter velocity from under 2,400 to about 4,100 ft/s at 0-60 deg; at an intermediate velocity monobloc beats capped at small and large angles, capped wins at middle angles (crossover 56 deg in the quoted case) | | S18 | A | Supports APC/APCBC > AP at 30 deg and above |
+| 2a | AP shot (Shot AP Mks 1-7) | 2.86 kg; MV 853 m/s (L/43), 892 m/s (L/50) | | S7, S10 | B | See Ammunition table; conflicts remain |
+| 2b | APC Mk 8T (Sep 1942) | 2.86 kg; 846 / 884 m/s | | S7 | C | The brief wrote APCBC Mk 8T; S7 lists APC Mk 8T and APCBC Mk 9T (3.23 kg, Jan 1943, 792 / 831 m/s). Keep S7 designations |
+| 2c | APDS Mk 1T (Mar 1944) | 1.42 kg (S7), 3.2 lb = 1.45 kg (S9); MV 1,219 m/s (L/50, S7), 1,234 m/s (S9), 1,151 m/s (L/43, S7) | | S7, S9 | B | Brief's 1,175 m/s not found; lies between the L/43 and L/50 figures. S18: model tests used 4,050-4,110 ft/s (1,234-1,253 m/s) for the 37 mm model, 6-pdr 4,160 ft/s (1,268 m/s) in NDRC tests |
+| 2d | 6-pdr sabot test velocity | "4,160 fps, the muzzle velocity of the gun" (tungsten carbide sub-projectile, Mark I sabot) | ft/s | S18 | B | Prototype, not necessarily service round |
+| 2e | Penetration at 0 deg (Bird & Livingston via S7) | AP 135/112/89/70/55; APCBC 115/103/90/78/68; APDS 177/160/140/123/108 mm at 100/500/1000/1500/2000 m (L/50) | mm | S7 (S3) | C | Already in Penetration data; no 30 deg table in S3 via S7. Yard-based figures not found (convert m to yd) |
+| 2f | Penetration at 30 deg, 1000 m, homogeneous | AP 74, APCBC 88, APCR 90, APDS 146 | mm | S9 | C | Odd: APCBC 88 vs 0 deg 90 (little loss at 30 deg, cap effect) |
+| 2g | Penetration at 30 deg, 500 yd, tank gun AP | 81 (Mk 3), 83 (Mk 5) | mm | S7 (Chamberlain & Ellis) | C | |
+| 2h | British trial tables 100/500/1000/1500 yd at 0 and 30 deg | not found | | | - | Gap |
+| 3a | Plate classes (US) | Class A = face-hardened, Class B = homogeneous (test firings against "Class B homogeneous armor") | | S15 | B | 3 in and 4 in Class B plate defeated by a 37 mm tungsten core at 4,400 ft/s, 20 deg, 100 yd |
+| 3b | Homogeneous plate BHN | NDRC trials used BHN 250 +/- 20 (soft) for sabot work; .30 AP test plate BHN 415; MIL-12560 classes: Class 1 BHN 260-310 to Class 4 BHN 420-470 | BHN | S18, ADA618542, S21 | B | German wartime homogeneous 28-35 mm plate typically BHN 350-420 (E; not found) |
+| 3c | Face-hardened vs homogeneous | face-hardened is better than homogeneous only if the hard face shatters the projectile; a cap often prevents this; by 1945 only heavy naval plate was face-hardened | | S18 | A | Krupp cemented armour: brittle face poorer against glancing impact (S21) |
+| 3d | German AP shot steel | Si-Mn-Cr replacement alloy, more brittle, shatters on highly sloped armour | | S21 | C | Applies to German shot, not British |
+| 3e | Panzer III Ausf. J / M (1945 US handbook) | front nose plate 50 mm; glacis 25 mm; driver's front 50 + 20 mm spaced; hull sides 30 mm; rear 50 mm; turret front 57 mm; turret sides 10 mm (OCR, likely 30) | mm | S19 | C | Angles not given |
+| 3f | Panzer III by mark (S11, Caruthers) | A-C 15 mm; D-G 30 mm all round (E: 30 mm all-round except rear); H: 30 + 30 mm bolt-on on front and rear hull; J: solid 50 mm hull and turret front; L: 50 + 20 mm spaced; M and N as J/L | mm | S11, S19 | C | Panzer Tracts not reachable |
+| 3g | Slope angles of Panzer III | not found. Fallback: hull and turret front plates near-vertical (about 9-12 deg from vertical on the glacis, about 21-25 deg on upper nose, E) | deg | | E | See gaps |
+| 4a | Proofing layout | NDRC and DTIC give a 1/2 x 30 x 30 in plate for .30 AP; 2 ft square to 3 in thick for explosive tests; velocity by two screens 50 ft apart, the second 2 ft from the plate; no yaw card for plate trials; 2 bracketing shots 25 ft/s apart give the limit to about 17 ft/s probable error | | ADA618542, S18 | B | British proofing standards (plate sizes, ranges for 6-pdr) not found |
+| 4b | Range of firing | NDRC 6-pdr and 37 mm trials at 100 yd and muzzle, obliquities 0-60 deg | | S18, S15 | B | |
+| 5a | Sabot discard | NDRC: danger of the discarding pieces striking friendly troops; sabot sub-projectile less accurate than composite rigid at the stage of development (1945) | | S18 | A | Qualitative only |
+| 5b | Sabot construction | 3-4 petals with a centring band, rear pot with obturator and driving band, pot removed by drag, petals by spin | | S23 | C | Modern large-calibre description |
+| 5c | Petal behaviour and drop distances | no published figures found (distance, petal mass, speed) | | | - | Gap |
+| 5d | Sub-projectile ballistic behaviour | sub-projectile has a much higher ballistic coefficient (low drag) than a full-calibre APCR, so keeps velocity better; performance fell with range in early non-discarding designs | | S18, S23 | B | |
+| 5e | 57 mm sub-projectile | jacketed (not capped) tungsten carbide core; core weight and diameter for the 6-pdr not found (37 mm model: 0.88 lb total, core 0.23 lb) | | S18 | C | |
+
+### Gaps and recommended fallbacks
+- de Marre and Thompson constants: not verifiable online. Fallback: de Marre form V = K * d^0.75 * e^0.7 / m^0.5 with K calibrated so the sim reproduces the S3/S7 table at 0 deg (AP 135 mm at 100 m, 89 mm at 1,000 m); mark E. Obliquity: thickness divided by cos^1.4 (theta), D.
+- Ricochet: no source number. Fallback: AP ricochet above 65 deg, capped rounds 70 deg, APDS 68 deg (E), plus the NDRC statement that ricochet limit velocity rises sharply with angle.
+- 30 deg penetration by British trial at 100/500/1000/1500 yd: not found. Fallback: S9 30 deg at 1,000 m (AP 74, APCBC 88, APDS 146 mm) and the S10 table, scaled with the cos-based model; mark C/E.
+- Panzer III slopes, BHN and per-area data for Ausf. E-N: only thickness found (S11, S19). Fallback: use thickness plus vertical for the front, 9-25 deg on the glacis, BHN 350-420, mark E. Possible fix: the borrow-only book archive.org pzkpfwiiiausfton0000gand and Jentz and Doyle Panzer Tracts (not reachable).
+- British A/B standards: the brief's wording not found. Use S18's definitions: Navy limit (complete perforation, W/R) and Army limit (protection limit, light through the hole).
+- Sabot discard: no petal or distance figures. Fallback: model petals leaving within about 1 m of the muzzle and landing 20-80 m ahead and to the sides (E), as a visual effect only.
+- APDS muzzle velocity: brief says 1,175 m/s; sources give 1,151 (L/43) and 1,219-1,234 (L/50). Use per-barrel values from S7 with confidence B.

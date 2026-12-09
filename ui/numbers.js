@@ -10,6 +10,17 @@ function driftText(impact, result, metric) {
   return `${d >= -0.005 ? 'R ' : 'L '}${height(Math.abs(d), metric)}`;   // a miss under half a centimetre is not called left
 }
 
+const VERDICT = { perforated: 'Perforated', stopped: 'Stopped', ricochet: 'Ricochet' };
+function armourRows(a, metric) {
+  return [
+    ['Plate', VERDICT[a.outcome] + (a.shattered ? ', shot shattered' : '')],
+    ['Speed at plate', speed(a.speed, metric)],
+    ['Limit speed', speed(a.vLimit, metric)],
+    ...(a.outcome === 'perforated' ? [['Speed through', speed(a.vResidual, metric)]] : []),
+    ['Angle to normal', angleDeg(a.theta)],
+  ];
+}
+
 /** Pure: the rows for a shot, from the two events. */
 export function rows(impact, result, metric) {
   if (!impact) return [['Range', '--'], ['Time of flight', '--'], ['Drop', '--'], ['Remaining velocity', '--'], ['Angle of fall', '--']];
@@ -23,6 +34,7 @@ export function rows(impact, result, metric) {
     ['Angle of fall', angleDeg(impact.angle)],
     ...(result ? [['Drift', driftText(impact, result, metric)]] : []),
     ...(result ? [['Fired at', arc(toMinutes(result.elevation))]] : []),
+    ...(result?.armour ? armourRows(result.armour, metric) : []),
   ];
 }
 

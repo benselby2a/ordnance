@@ -17,6 +17,6 @@ export function standardConditions() {
 
 /** The rounds the drill offers for now: placeholders, until the data gate fixes real values (task 1.L7). */
 export const ROUNDS = Object.freeze({
-  ap: { ...PLACEHOLDER_ROUND, label: 'AP' },
-  apcbc: { ...PLACEHOLDER_ROUND, id: 'placeholder-apcbc', label: 'APCBC', mass: 3.23, muzzleVelocity: 792, spin: { ...PLACEHOLDER_ROUND.spin, Ix: PLACEHOLDER_ROUND.spin.Ix * 3.23 / 2.86, Iy: PLACEHOLDER_ROUND.spin.Iy * 3.23 / 2.86 } },
+  ap: { ...PLACEHOLDER_ROUND, label: 'AP', capped: false },
+  apcbc: { ...PLACEHOLDER_ROUND, id: 'placeholder-apcbc', label: 'APCBC', capped: true, mass: 3.23, muzzleVelocity: 792, spin: { ...PLACEHOLDER_ROUND.spin, Ix: PLACEHOLDER_ROUND.spin.Ix * 3.23 / 2.86, Iy: PLACEHOLDER_ROUND.spin.Iy * 3.23 / 2.86 } },
 });

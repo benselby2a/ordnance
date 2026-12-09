@@ -16,11 +16,11 @@ const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { typ
  * @param {{rounds:{id:string,label:string}[], onStep:(id:string,args?:object)=>void, onAim:(aim:{elev:number,trav:number})=>void,
  *          onView:(name:string)=>void, onWeather:(form:object)=>void, onFire:()=>void}} cb
  */
-export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onWeather, onFire, onLevel, sound = true, onSound }) {
+export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onWeather, onFire, onLevel, sound = true, onSound, onTarget = () => {}, target: target0 = {} }) {
   let aim = newAim();
   const tabs = el('div', 'tabs', null, { role: 'tablist' }), body = el('div', 'tab-body');
   const pages = {};
-  const names = [['drill', 'Drill'], ['lay', 'Lay'], ['view', 'View'], ['weather', 'Weather']];
+  const names = [['drill', 'Drill'], ['lay', 'Lay'], ['view', 'View'], ['weather', 'Weather'], ['target', 'Target']];
   const select = (name) => {
     for (const [n] of names) { pages[n].hidden = n !== name; tabs.querySelector(`[data-tab="${n}"]`).setAttribute('aria-selected', String(n === name)); }
     root.dataset.tab = name;
@@ -59,7 +59,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   // ---- View
   const viewBtns = {};
   const vrow = el('div', 'row');
-  for (const [n, label] of [['crew', 'Crew'], ['breech', 'Breech'], ['sight', 'Sight'], ['shell', 'Shell']]) { const b = btn(label, 'view', { 'data-view': n, 'aria-pressed': 'false' }); b.addEventListener('click', () => onView(n)); viewBtns[n] = b; vrow.append(b); }
+  for (const [n, label] of [['crew', 'Crew'], ['breech', 'Breech'], ['sight', 'Sight'], ['shell', 'Shell'], ['impact', 'Hit']]) { const b = btn(label, 'view', { 'data-view': n, 'aria-pressed': 'false' }); b.addEventListener('click', () => onView(n)); viewBtns[n] = b; vrow.append(b); }
   const snd = btn('Sound: ' + (sound ? 'on' : 'off'), 'sound', { 'aria-pressed': String(sound) });
   snd.addEventListener('click', () => { const on = snd.getAttribute('aria-pressed') !== 'true'; snd.setAttribute('aria-pressed', String(on)); snd.textContent = 'Sound: ' + (on ? 'on' : 'off'); onSound?.(on); });
   pages.view.append(vrow, snd, el('p', 'note', 'Drag to look around. In the sight, drag to lay finely. Shell: fire, and ride behind the round.'));
@@ -79,6 +79,23 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     b.addEventListener('click', () => { lvBtns.forEach((x) => x.setAttribute('aria-checked', String(x === b))); onLevel(l.id); }); lvRow.append(b); return b;
   });
   pages.weather.append(...(levels.length ? [lvRow] : []), grid, el('p', 'note', 'Wind direction: 0 tail wind, 90 from the left, 180 head wind, 270 from the right.'), reset);
+
+  // ---- Target: armour plates to shoot at
+  const tg = { layout: 'none', rangeYd: 500, thicknessMm: 50, slopeDeg: 0, faceHardened: false, ...target0 };
+  const tgChips = (cls, items, key, label) => {
+    const row = el('div', 'row', null, { role: 'radiogroup', 'aria-label': label });
+    const bs = items.map(([v, text]) => { const b = btn(text, 'chip', { role: 'radio', 'aria-checked': String(tg[key] === v) }); b.addEventListener('click', () => { tg[key] = v; bs.forEach((x, i) => x.setAttribute('aria-checked', String(items[i][0] === v))); onTarget({ ...tg }); }); row.append(b); return b; });
+    return row;
+  };
+  const tgGrid = el('div', 'wgrid'), tgInputs = {};
+  for (const [k, label, lo, hi, step] of [['rangeYd', 'Range yd', 50, 2000, 50], ['thicknessMm', 'Thick mm', 10, 150, 5], ['slopeDeg', 'Slope °', 0, 70, 5]]) {
+    const id = 't-' + k, i = el('input', 'pw-field', null, { id, type: 'number', inputmode: 'numeric', step: String(step), min: String(lo), max: String(hi) });
+    i.value = String(tg[k]); i.addEventListener('change', () => { tg[k] = Math.max(lo, Math.min(hi, Number(i.value) || lo)); i.value = String(tg[k]); onTarget({ ...tg }); }); tgGrid.append(el('label', null, label, { for: id }), i); tgInputs[k] = i;
+  }
+  pages.target.append(
+    tgChips('layout', [['none', 'None'], ['one', 'One'], ['slopes', 'Slopes'], ['ladder', 'Ladder']], 'layout', 'Layout'),
+    tgChips('type', [[false, 'Soft'], [true, 'Face-hard']], 'faceHardened', 'Plate type'), tgGrid,
+    el('p', 'note', 'One plate; Slopes: three plates at 0, 30 and 60 degrees; Ladder: thin, middle and thick. Aim with Lay, then fire.'));
 
   const fire = btn('Fire', 'ctl-fire'); fire.addEventListener('click', () => onFire());
   root.replaceChildren(tabs, body, fire);

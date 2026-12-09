@@ -144,6 +144,25 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // Armour: a plate in the way gives a verdict on the card, a hit mark on the plate and a section drawing.
+  ['armour-shot', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
+    const bad = [];
+    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("One")');
+    await page.fill('#t-rangeYd', '100'); await page.dispatchEvent('#t-rangeYd', 'change');
+    await page.fill('#t-thicknessMm', '30'); await page.dispatchEvent('#t-thicknessMm', 'change');
+    await page.click('[data-tab="view"]');
+    await page.evaluate(() => window.__ordFire(4, 0));
+    await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Plate'), null, { timeout: 30000 });
+    const txt = await page.textContent('#numbers');
+    if (!/Perforated|Stopped|Ricochet/.test(txt)) bad.push('no verdict on the card: ' + txt.slice(0, 120));
+    if ((await page.evaluate(() => window.__plates3d.group.children[0].children.filter((c) => c.userData.mat).length)) !== 1) bad.push('no hit mark on the plate');
+    if (await page.$eval('#section', (e) => e.hidden)) bad.push('no section drawing');
+    await page.click('[data-view="impact"]'); await page.waitForTimeout(1200);
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // The app's panels and link never overlap, and stay inside the viewport, at the three sizes.
   ['app-layout', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { timeout: 60000 });
@@ -152,7 +171,7 @@ const checks = [
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(150);
       const r = [];
-      for (const tab of ['drill', 'lay', 'view', 'weather']) {
+      for (const tab of ['drill', 'lay', 'view', 'weather', 'target']) {
         await page.click(`[data-tab="${tab}"]`);
         r.push(...(await page.evaluate(() => {
         const els = ['#card', '#controls'].map((q) => document.querySelector(q));
