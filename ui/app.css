@@ -96,3 +96,19 @@ body[data-mode="desktop"] .app-controls { left: auto; right: 12px; transform: no
 
 .app-section { display: block; width: 100%; height: auto; margin: 6px 0 2px; border: 1px solid var(--ink-soft, #6b6650); }
 .app-section[hidden] { display: none; }
+
+/* A fixed screen: no page zoom, no rubber-band scroll. Panels scroll inside themselves. */
+html, body.app { overflow: hidden; overscroll-behavior: none; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
+.app-controls, .app-card { touch-action: pan-y; overscroll-behavior: contain; }
+/* Tighter menus on a phone held upright */
+body[data-mode="portrait-phone"] .app-controls { padding: 5px 7px 7px; bottom: 6px; max-height: calc(100vh - 62px); }
+body[data-mode="portrait-phone"] .app-controls .tabs { margin-bottom: 4px; gap: 3px; }
+body[data-mode="portrait-phone"] .app-controls .page { min-height: 0; }
+body[data-mode="portrait-phone"] .app-controls .hint { min-height: 18px; margin: 4px 0; font-size: 12px; }
+body[data-mode="portrait-phone"] .app-controls .row, body[data-mode="portrait-phone"] .ctl-row { margin-top: 4px; margin-bottom: 4px; gap: 4px; }
+body[data-mode="portrait-phone"] .app-controls .note { display: none; }
+body[data-mode="portrait-phone"] .ctl-bar { margin-top: 4px; min-height: 44px; gap: 4px; }
+body[data-mode="portrait-phone"] .app-card { padding: 5px 10px 6px; }
+body[data-mode="portrait-phone"] .app-card .app-numbers { margin-top: 2px; font-size: 11px; }
+body[data-mode="portrait-phone"] .app-card .app-numbers th, body[data-mode="portrait-phone"] .app-card .app-numbers td { padding: 1px 2px; }
+body[data-mode="portrait-phone"] .app-units .pw-btn { margin-top: 3px; }

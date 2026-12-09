@@ -122,9 +122,11 @@ const ease = (k) => k * k * (3 - 2 * k);
 function setBreech(k) { breechK = k; gun.setBreech(k); }
 function moveBreech(to, dur) { const from = breechK; tween(dur * 1000, (k) => setBreech(from + (to - from) * ease(k))); }
 // Recoil plays back the physics history (core/recoil.js): the gun goes out, is caught by the buffer, and runs out.
+let slowMo = false;
+const slowK = () => (slowMo ? 0.2 : 1);   // slow motion: the shot, smoke and recoil run at a fifth of the speed
 function recoilAnim(rc) {
   const T = rc.t, X = rc.x, normal = gunSI.recoil.normalLength;
-  anims.push({ t0: performance.now(), dur: Math.max(60, 1000 * T[T.length - 1]), fn(k) {
+  anims.push({ t0: performance.now(), dur: Math.max(60, 1000 * T[T.length - 1]) / slowK(), fn(k) {
     const t = k * T[T.length - 1]; let i = 1; while (i < T.length - 1 && T[i] < t) i++;
     const f = (t - T[i - 1]) / ((T[i] - T[i - 1]) || 1), x = X[i - 1] + f * (X[i] - X[i - 1]);
     gun.setRecoil(Math.min(1.2, x / normal)); engine.invalidate();
@@ -196,7 +198,13 @@ function runStep(id, args = {}) {
   if (!res.ok) { for (const ev of res.events) handle(ev); say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1) + '.'); if (res.events.length) refresh(); return false; }
   say(''); if (id !== 'chooseRound') busyUntil = now + res.duration;   // choosing a round does not tie up the gun
   const st = drill.state;
-  if (id === 'openBreech') moveBreech(1, res.duration);
+  if (id === 'openBreech') {
+    moveBreech(1, res.duration);
+    if (st.chamber && st.chamber.kind === 'case') {   // opened on a fired case: the gas that is left curls out
+      const b = gun.breechFace(), m = gun.muzzle(), back = new THREE.Vector3().subVectors(b, m).normalize();
+      muzzleFx.breechSmoke(b, back, { amount: 1 }); engine.kick();
+    }
+  }
   else if (id === 'closeBreech') moveBreech(0, res.duration);
   else if (id === 'load' && st.breech === 'closed') moveBreech(0, res.duration);   // a round fully home closes the breech
   else if (id === 'unload') { /* nothing to move */ }
@@ -208,6 +216,7 @@ function runStep(id, args = {}) {
 const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() }, shellPose: (a, b) => fx.pose(a, b) });
 const panel = buildPanel($('controls'), {
   onTarget: placePlates,
+  onSlow: (on) => { slowMo = on; },
   levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
   onLevel: (id) => { setLevel(id); refresh(); },
   sound: soundOn, onSound: (on) => { blast.setEnabled(on); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), sound: on })); } catch { /* ignore */ } },
@@ -241,9 +250,10 @@ const hooks = {
     else if (cams.view === 'sight') focus.copy(camera.position).addScaledVector(fwd, 400);
     else if (toGun.length() < 25 && toGun.normalize().dot(fwd) > 0.6) focus.set(trunnion.x, trunnion.y, trunnion.z);
     else focus.copy(camera.position).addScaledVector(fwd, 60);
-    const blast = muzzleFx.update(dtMs);
+    const sdt = dtMs * slowK();
+    const blast = muzzleFx.update(sdt);
     if (blast || muzzleFx.shake.x !== lastShake) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
-    const flying = fx.update(dtMs, camera.position);   // both always update: no short-circuit
+    const flying = fx.update(sdt, camera.position);   // both always update: no short-circuit
     return blast || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
   },
   focusPoint: focus,
@@ -386,3 +396,7 @@ fetch('version.js', { cache: 'no-store' }).then((r) => r.text()).then((t) => {
 window.__plates3d = plates3d; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
 placePlates({ layout: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false });   // the default target, same as the Target tab shows
 window.__ready = true;
+
+// A fixed screen on a phone: no pinch zoom, no double-tap zoom, no page scroll (Safari ignores the viewport lock).
+for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, (e) => e.preventDefault());
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || !e.target.closest?.('.app-controls, .app-card')) e.preventDefault(); }, { passive: false });

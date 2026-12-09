@@ -36,6 +36,10 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   const petals = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.14), new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.7 })); own.push(m.geometry, m.material); m.visible = false; group.add(m); return m; });
   const pv = petals.map(() => new THREE.Vector3());
 
+  // Smoke curling out of the breech when it is opened on a fired case: a few wisps that drift back and rise.
+  const WISPS = 12, wisps = Array.from({ length: WISPS }, () => sprite(0xa9a498, false)), wv = wisps.map(() => new THREE.Vector3());
+  let wAge = -1, wAmt = 1; const WISP_S = 3.2;
+
   let age = -1, shot = 0, base = 1, windX = 0, windZ = 0;
   const shake = { x: 0, y: 0, rot: 0 };
   const rng = (n) => { const x = (Math.imul(n | 0, 1103515245) + 12345 + Math.imul(shot, 2654435761)) >>> 0; return ((x ^ (x >>> 15)) % 10000) / 10000; };
@@ -67,9 +71,34 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     });
   }
 
+  /** Smoke from the open breech at `p`, drifting along unit direction `back` (away from the muzzle). */
+  function breechSmoke(p, back, { amount = 1 } = {}) {
+    wAge = 0; wAmt = amount; shot++;
+    wisps.forEach((s, i) => {
+      s.position.copy(p).add(new THREE.Vector3((rng(i + 500) - 0.5) * 0.12, (rng(i + 520) - 0.5) * 0.12, (rng(i + 540) - 0.5) * 0.12));
+      wv[i].copy(back).multiplyScalar(0.25 + rng(i + 560) * 0.5).add(new THREE.Vector3((rng(i + 580) - 0.5) * 0.3, 0.35 + rng(i + 600) * 0.4, (rng(i + 620) - 0.5) * 0.3));
+      s.visible = true;
+    });
+  }
+  function updateWisps(dtMs) {
+    if (wAge < 0) return false;
+    const dt = Math.min(0.05, dtMs / 1000); wAge += dt;
+    const k = wAge / WISP_S;
+    wisps.forEach((s, i) => {
+      s.position.x += windX * dt * 0.3; s.position.z += windZ * dt * 0.3;
+      s.position.addScaledVector(wv[i], dt); wv[i].multiplyScalar(Math.max(0, 1 - 0.8 * dt)); wv[i].y += 0.12 * dt;
+      s.scale.setScalar(0.2 + 0.9 * k * (0.7 + rng(i + 640)));
+      s.material.opacity = Math.max(0, 0.5 * wAmt * (1 - k) * Math.min(1, wAge * 5));
+      s.visible = k < 1;
+    });
+    if (k >= 1) { wAge = -1; wisps.forEach((s) => { s.visible = false; }); return false; }
+    return true;
+  }
+
   /** Advance by dtMs. True while anything is still moving. */
   function update(dtMs) {
-    if (age < 0) return false;
+    const w = updateWisps(dtMs);
+    if (age < 0) return w;
     const dt = Math.min(0.05, dtMs / 1000); age += dt;
     const fk = age / FLASH_S;
     for (const [s, sz] of [[flash, 0.9], [flash2, 0.5]]) { s.visible = fk < 1; s.material.opacity = Math.max(0, 1 - fk); s.scale.setScalar(sz * base * (0.6 + fk)); }
@@ -93,9 +122,9 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     });
     const sh = Math.max(0, 1 - age / SHAKE_S), env = sh * sh * shakeScale * base;
     shake.x = Math.sin(age * 71 + shot) * 0.012 * env; shake.y = Math.sin(age * 53 + 2 * shot) * 0.01 * env; shake.rot = Math.sin(age * 63 + 3 * shot) * 0.006 * env;
-    if (age >= SMOKE_S) { age = -1; shake.x = shake.y = shake.rot = 0; group.children.forEach((c) => { if (c.isSprite || petals.includes(c)) c.visible = false; }); light.intensity = 0; return false; }
+    if (age >= SMOKE_S) { age = -1; shake.x = shake.y = shake.rot = 0; group.children.forEach((c) => { if ((c.isSprite && !wisps.includes(c)) || petals.includes(c)) c.visible = false; }); light.intensity = 0; return wAge >= 0; }
     return true;
   }
 
-  return { group, fire, update, shake, get active() { return age >= 0; }, dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } };
+  return { group, fire, breechSmoke, update, shake, get active() { return age >= 0; }, dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } };
 }

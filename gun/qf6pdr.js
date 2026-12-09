@@ -194,6 +194,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
       if (chamber) { cart.position.z = BREECH_BACK + (chamber.home ? -0.05 : 0.12); noseM.visible = chamber.kind === 'live'; }
     },
     /** Muzzle centre in world (render) coordinates. */
+    breechFace(out = new THREE.Vector3()) { out.set(0, 0, BREECH_BACK); rec.updateWorldMatrix(true, false); return rec.localToWorld(out); },
     muzzle(out = new THREE.Vector3()) { out.set(0, 0, muzzleZ); rec.updateWorldMatrix(true, false); return rec.localToWorld(out); },
     /** The sight's eye position and aim direction, world frame. */
     sightPose(pos = new THREE.Vector3(), dir = new THREE.Vector3()) {
