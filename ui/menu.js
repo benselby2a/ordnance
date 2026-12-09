@@ -11,7 +11,7 @@ const el = (tag, cls, text, attrs = {}) => { const e = document.createElement(ta
  *          setupFor:(id:string)=>{fixed:boolean, target:object, weather:object},
  *          onStart:(choice:object)=>void, onLog:()=>void}} cfg
  */
-export function buildMenu(box, { scenarios, levels, guns, choice, onStart, setupFor, onLog = () => {}, onHelp = () => {}, onCheckUpdate = null, buildLabel = '' }) {
+export function buildMenu(box, { scenarios, levels, guns, choice, onStart, setupFor, onLog = () => {}, onHelp = () => {} }) {
   const c = { ...choice };
   const btn = (text, id, cls = '') => el('button', 'pw-btn ' + cls, text, { type: 'button', id });
   const views = {};
@@ -67,14 +67,11 @@ export function buildMenu(box, { scenarios, levels, guns, choice, onStart, setup
   // ---- settings: difficulty and units
   views.settings = el('div', 'mn-view', null, { 'data-view': 'settings' });
   const helpBtn = btn('How to play…', 'mn-help', 'mn-nav'); helpBtn.addEventListener('click', () => onHelp());
-  const upd = btn('Check for updates', 'mn-update', 'mn-nav'), updMsg = el('p', 'note', buildLabel + ' The game checks by itself every half hour. On an iPhone, use Share, then Add to Home Screen, to install it.');
-  upd.hidden = !onCheckUpdate; updMsg.hidden = !onCheckUpdate;
-  upd.addEventListener('click', async () => { upd.disabled = true; updMsg.textContent = 'Checking…'; const r = await onCheckUpdate(); upd.disabled = false; updMsg.textContent = { ready: 'A new version is ready: tap Restart on the bar at the top.', current: 'You have the latest version.', offline: 'No connection: the game works offline, and will check when you are back online.', unsupported: 'This browser cannot install the game or check for updates.', error: 'Could not check just now.' }[r] || ''; });
   const done = btn('Done', 'mn-done-g', 'mn-nav'); done.addEventListener('click', () => go('main'));
   views.settings.append(back('mn-back-g', 'main', '‹ Back to the menu'), radio('Difficulty', levels.map((l) => ({ id: l.id, label: l.label, note: l.note })), 'level', (b, l) => two(b, l.label)),
     radio('Units', [{ id: false, label: 'Yards, ft/s' }, { id: true, label: 'Metres, m/s' }], 'metric', (b, u) => two(b, u.label)),
     radio('Graphics quality', [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }], 'quality', (b, q) => two(b, q.label)),
-    el('p', 'note', 'Low and Medium are lighter on a phone. A change reloads the game when you start.'), helpBtn, upd, updMsg, done);
+    el('p', 'note', 'Low and Medium are lighter on a phone. A change reloads the game when you start.'), helpBtn, done);
 
   box.replaceChildren(views.main, views.weapon, views.list, views.brief, views.settings);
   brief(scenarios.find((s) => s.id === c.scenario) ?? scenarios[0]);

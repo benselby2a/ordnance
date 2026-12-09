@@ -275,3 +275,8 @@ Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the tar
 - The shot report is a toast that slides down from the top and back up after 5 s (touch or hover holds it). Ammo notes only on the Ammo tab. In-game settings are four switches, End scenario, and an X.
 - Spent cases stay on the ground in a pile; distance boards moved off the firing lane; the lane down the range is level (wheels no longer sink or float).
 - Scenery: cacti, boulders and stones, a mesa/butte skyline (range/backdrop.js). Cacti, stones, boards, flags and brick/sandbag columns are breakable (shell path, strike or burst).
+
+## Faster browser checks
+- `node tools/check.cjs` now runs the checks in 3 worker processes (CPUs - 1, up to 3), each with its own Chromium and its own lock file, under one suite-wide `.browser.lock`: about 3.3 minutes instead of 8. `--jobs N` changes the count (`--jobs 1` runs one after another in one browser); `--only name` runs one check.
+- Trace: starts 50 yd from the gun; its width is set in the shader from the distance to the camera, so it stays thin up close.
+- Removed: drill hint line, Check for updates button (the update bar still shows when a build is ready), Follow and Slow-mo from the in-game settings (they are in the View tab).

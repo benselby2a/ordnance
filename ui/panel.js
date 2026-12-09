@@ -79,8 +79,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   vfollow.append(followToggle(), slowToggle(), toggle('Trace', trace0, (v) => onTrace(v)));
   const dateBtn = btn('End scenario', 'chip', { id: 'set-date' }); dateBtn.addEventListener('click', () => onGunDate());
   if (settingsRoot) settingsRoot.append(
-    (() => { const r = el('div', 'row'); r.append(toggle('Sound', sound, (v) => onSound?.(v)), slowToggle()); return r; })(),
-    (() => { const r = el('div', 'row'); r.append(followToggle(), toggle('Shot report', report, onReport)); return r; })(),
+    (() => { const r = el('div', 'row'); r.append(toggle('Sound', sound, (v) => onSound?.(v)), toggle('Shot report', report, onReport)); return r; })(),
     dateBtn);
 
   const fire = btn('Fire', 'ctl-fire'); fire.addEventListener('click', () => onFire());
@@ -98,7 +97,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     apds: 'APDS: light tungsten dart in a discarding sabot. Fastest and best penetration, but fades at long range.',
   };
   const desc = el('p', 'round-desc', ''); desc.hidden = true;
-  root.replaceChildren(tabs, body, desc, hint, bar, replayBar);
+  root.replaceChildren(tabs, body, desc, bar, replayBar);   // the one-line drill hints are gone (the tutorial coaches instead)
   select('lay'); visibleRounds(); show();
 
   addEventListener('keydown', (e) => {

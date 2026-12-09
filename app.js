@@ -633,7 +633,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   const menu = $('menu');
   buildMenu($('mn-box'), {
     scenarios: SCENARIOS.map((s) => ({ ...s, star: s.challenge ? starText(best[s.id] || 0) : (best[s.id] ? '★' : '☆') })), guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
-    onLog: () => openShotLog(), onHelp: () => { $('help').hidden = false; engine.invalidate(); }, onCheckUpdate: () => updates.check(), buildLabel: `Version ${BUILD.version}, build ${BUILD.build}.`,
+    onLog: () => openShotLog(), onHelp: () => { $('help').hidden = false; engine.invalidate(); },
     choice: (() => { const c = { ...menuChoices(prefs, LEVELS), metric, quality: qualityName() }; return prefs.scenario ? c : { ...c, scenario: 'tutorial' }; })(),   // a first visit starts on the tutorial
     setupFor: (id) => { const sc = scenarioById(id), fixed = !!(sc.challenge || sc.tutorial), r = !fixed && prefs.setup && prefs.setup.scenario === sc.id ? prefs.setup : {}; return { fixed, target: targetFor(sc, r.target), weather: weatherFor(sc, r.weather) }; },
     onStart(c) {
@@ -662,7 +662,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   addEventListener('keydown', (e) => { if (e.key === 'Escape') dlg.hidden = true; });
 }
 // (updates: ui/update.js asks the service worker for a new build and shows the Restart bar; with no service worker the page just stays as it is)
-window.__cases = caseGroup; window.__breakAll = () => breakers().reduce((n, f) => n + f(0, 0, 500).length, 0); window.__setMetric = setMetric; window.__openLog = () => openShotLog(); window.__plates3d = plates3d; window.__panzer3d = panzer3d; window.__fx = fx; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
+window.__cases = caseGroup; window.__breakAll = () => breakers().reduce((n, f) => n + f(0, 0, 500).length, 0); window.__checkUpdate = () => updates.check(); window.__setMetric = setMetric; window.__openLog = () => openShotLog(); window.__plates3d = plates3d; window.__panzer3d = panzer3d; window.__fx = fx; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
 { const t = targetFor(scn, remembered.target); placePlates({ ...t, layout: layoutOf(t) }); }
 // test hooks: set the target or weather without the start menu
 window.__setTarget = (o) => { const t = { ...targetFor(scn), ...(targetSpec || {}), ...o }; placePlates({ ...t, layout: layoutOf(t) }); };

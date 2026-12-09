@@ -36,27 +36,37 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
 
   // trace: every earlier shot stays as a ribbon, the latest vivid and thick, older ones thinner and fainter
   let trace = false; const history = [];
-  const ribbonGeo = (pts, cam, k) => {   // a four-sided tube whose width grows with distance from the camera, so it reads at a kilometre
-    const n = pts.length / 3, SEG = 4, pos = new Float32Array(n * SEG * 3), idx = [];
-    for (let i = 0; i < n; i++) {
-      const x = pts[3 * i], y = pts[3 * i + 1], z = pts[3 * i + 2], r = (0.012 + 0.0009 * Math.hypot(x - cam.x, y - cam.y, z - cam.z)) * k;
-      for (let s = 0; s < SEG; s++) { const a = s * Math.PI / 2; pos[(i * SEG + s) * 3] = x + Math.cos(a) * r; pos[(i * SEG + s) * 3 + 1] = y + Math.sin(a) * r; pos[(i * SEG + s) * 3 + 2] = z + Math.cos(a) * r * 0.5; }
+  const START = 45.72;   // the trace begins 50 yd from the gun
+  const startOf = (P) => { const n = P.length / 3; for (let i = 1; i < n; i++) if (Math.hypot(P[3 * i] - P[0], P[3 * i + 1] - P[1], P[3 * i + 2] - P[2]) >= START) return i; return n; };
+  const ribbonGeo = (pts) => {   // a four-sided tube along the path; its width is set in the vertex shader from the distance to the camera, so it stays a thin line however near or far you are
+    const n = pts.length / 3, SEG = 4, pos = new Float32Array(n * SEG * 3), off = new Float32Array(n * SEG * 3), idx = [];
+    for (let i = 0; i < n; i++) for (let s = 0; s < SEG; s++) {
+      const a = s * Math.PI / 2, o = (i * SEG + s) * 3; pos[o] = pts[3 * i]; pos[o + 1] = pts[3 * i + 1]; pos[o + 2] = pts[3 * i + 2];
+      off[o] = Math.cos(a); off[o + 1] = Math.sin(a); off[o + 2] = Math.cos(a) * 0.5;
     }
     for (let i = 0; i < n - 1; i++) for (let s = 0; s < SEG; s++) { const a = i * SEG + s, b = i * SEG + (s + 1) % SEG, c = a + SEG, d = b + SEG; idx.push(a, b, c, b, d, c); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); return g;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('off', new THREE.BufferAttribute(off, 3)); g.setIndex(idx); return g;
   };
-  const decim = (P, Tt) => { const n = P.length / 3, step = Math.max(1, Math.floor(n / 90)), out = [], ts = []; for (let i = 0; i < n; i += step) { out.push(P[3 * i], P[3 * i + 1], P[3 * i + 2]); ts.push(Tt[i]); } out.push(P[3 * n - 3], P[3 * n - 2], P[3 * n - 1]); ts.push(Tt[n - 1]); return { out, ts }; };
+  const ribbonMat = (colour, opacity, k) => {
+    const m = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), uK = { value: k }; m.userData.k = uK;
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uK = uK;
+      sh.vertexShader = 'attribute vec3 off;\nuniform float uK;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3(position);\n{ float d = length((modelViewMatrix * vec4(position, 1.0)).xyz); transformed += off * uK * (0.002 + 0.0012 * d); }');
+    };
+    return m;
+  };
+  const decim = (P, Tt) => { const n = P.length / 3, step = Math.max(1, Math.floor(n / 90)), out = [], ts = []; for (let i = startOf(P); i < n; i += step) { out.push(P[3 * i], P[3 * i + 1], P[3 * i + 2]); ts.push(Tt[i]); } if (startOf(P) < n) { out.push(P[3 * n - 3], P[3 * n - 2], P[3 * n - 1]); ts.push(Tt[n - 1]); } return { out, ts }; };
   const clearHistory = () => { for (const h of history) { group.remove(h.mesh); h.mesh.geometry.dispose(); h.mesh.material.dispose(); } history.length = 0; };
-  const restyle = () => history.forEach((h, i) => { const newest = i === history.length - 1, age = history.length - 1 - i; h.mesh.geometry.dispose(); h.mesh.geometry = ribbonGeo(h.pts, h.cam, newest ? 1 : 0.6); h.mesh.material.opacity = newest ? 0.95 : Math.max(0.1, 0.35 - 0.05 * age); h.mesh.material.color.setHex(newest ? 0xffe14a : 0xffb866); });
+  const restyle = () => history.forEach((h, i) => { const newest = i === history.length - 1, age = history.length - 1 - i; h.mesh.material.userData.k.value = newest ? 1 : 0.6; h.mesh.material.opacity = newest ? 0.95 : Math.max(0.1, 0.35 - 0.05 * age); h.mesh.material.color.setHex(newest ? 0xffe14a : 0xffb866); });
   const addTrace = (P, cam) => {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), d = decim(P, traj.t), pts = d.out;
-    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); mesh.frustumCulled = false; group.add(mesh); history.push({ mesh, pts, ts: d.ts, cam: cam.clone() });
+    const d = decim(P, traj.t), pts = d.out; if (pts.length < 6) return;
+    const mesh = new THREE.Mesh(ribbonGeo(pts), ribbonMat(0xffe14a, 0.95, 1)); mesh.frustumCulled = false; group.add(mesh); history.push({ mesh, pts, ts: d.ts, cam: cam.clone() });
     while (history.length > 10) { const h = history.shift(); group.remove(h.mesh); h.mesh.geometry.dispose(); h.mesh.material.dispose(); }
     restyle();
   };
   // the path is drawn only as far as the shell has flown, so it trails the shell and never runs ahead of it
   const reveal = (t, whole) => {
-    if (path && traj) { const T = traj.t; let k = T.length; if (!whole) { k = 0; while (k < T.length && T[k] <= t) k++; k = Math.max(2, k); } path.geometry.setDrawRange(0, k); }
+    if (path && traj) { const T = traj.t; let k = T.length; if (!whole) { k = 0; while (k < T.length && T[k] <= t) k++; k = Math.max(2, k); } const a = Math.min(startOf(traj.pos), k); path.geometry.setDrawRange(a, Math.max(0, k - a)); }
     const h = history[history.length - 1];
     if (h && traj && h.live) { let k = h.ts.length; if (!whole) { k = 0; while (k < h.ts.length && h.ts[k] <= t) k++; } h.mesh.geometry.setDrawRange(0, Math.max(0, k - 1) * 24); }
   };

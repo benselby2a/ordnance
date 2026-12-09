@@ -267,8 +267,7 @@ const checks = [
       await page.context().setOffline(false);
       // a newer build is published: Check for updates finds it, the bar appears, and the build changes only after Restart
       bump = true;
-      await page.click('#mn-settings'); await page.click('#mn-update');
-      await page.waitForFunction(() => /new version is ready/.test(document.querySelector('#mn-box').textContent), null, { timeout: 40000 });
+      if ((await page.evaluate(() => window.__checkUpdate())) !== 'ready') bad.push('the update check did not find the newer build');
       await page.evaluate(() => { document.getElementById('menu').hidden = true; });
       if (await page.$eval('#update-bar', (e) => e.hidden)) bad.push('the update bar did not show');
       const before = await page.evaluate(() => caches.keys());
@@ -288,7 +287,7 @@ const checks = [
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
     const bad = [];
     await page.evaluate(() => window.__setTarget({ kind: 'none' })); 
-    await page.click('#cog'); await page.click('#settings button:text-is("Follow shell: off")'); await page.click('#settings-close');
+    await page.click('[data-tab="view"]'); await page.click('#controls button:text-is("Follow shell: off")');
     await page.evaluate(() => window.__ordFire(30, 0));
     await page.waitForTimeout(300);
     if ((await page.evaluate(() => document.body.dataset.view)) !== 'shell') bad.push('did not ride the shell');
@@ -374,8 +373,8 @@ const checks = [
     const r = await page.evaluate(() => { const d = document.querySelector('#settings').getBoundingClientRect(); return { l: d.left, r: d.right, t: d.top, b: d.bottom, w: innerWidth, h: innerHeight, small: [...document.querySelectorAll('#settings button')].filter((b) => { const q = b.getBoundingClientRect(); return q.height < 43.5; }).map((b) => b.textContent) }; });
     if (r.l < 0 || r.r > r.w + 1 || r.t < 0 || r.b > r.h + 1) bad.push('settings outside the screen ' + JSON.stringify(r));
     if (r.small.length) bad.push('small buttons: ' + r.small.join(', '));
-    for (const need of ['Sound: on', 'Slow-mo: off', 'Follow shell: off', 'Shot report: on', 'End scenario']) if (!(await page.locator('#settings button', { hasText: need }).count())) bad.push('missing ' + need);
-    if (await page.locator('#settings button', { hasText: /Metres|Low|Updates|Sound lab|How to play|Shot log/ }).count()) bad.push('units, quality, updates, help and the shot log belong on the start menu');
+    for (const need of ['Sound: on', 'Shot report: on', 'End scenario']) if (!(await page.locator('#settings button', { hasText: need }).count())) bad.push('missing ' + need);
+    if (await page.locator('#settings button', { hasText: /Metres|Low|Updates|Sound lab|How to play|Shot log|Slow-mo|Follow/ }).count()) bad.push('units, quality, updates, help and the shot log belong on the start menu');
     await page.click('#settings-close');
     if (!(await page.evaluate(() => document.querySelector('#settings').hidden))) bad.push('Close did not close');
     if (await page.evaluate(() => [...document.querySelectorAll('#controls button')].some((b) => /Sound:|Follow:|Shot report:/.test(b.textContent)))) bad.push('toggles still in the panel');
@@ -594,6 +593,34 @@ const checks = [
   const only = i > 0 ? process.argv[i + 1] : null;
   if (only && !checks.some(([n]) => n === only)) { console.log(`FAIL  unknown check "${only}" (have: ${checks.map(([n]) => n).join(', ')})`); process.exit(1); }
   let failed = 0;
+  // Without --only the checks run in worker processes, each with its own Chromium (jobs = CPUs - 1 up to 3; --jobs N to change, --jobs 1 for one after another).
+  const ji = process.argv.indexOf('--jobs'), jobs = ji > 0 ? Math.max(1, Number(process.argv[ji + 1]) || 1) : Math.min(3, Math.max(1, require('os').cpus().length - 1));
+  if (!only && jobs > 1) {
+    const { spawn } = require('child_process'), os = require('os'), path = require('path');
+    const release = await B.acquireLock();   // one suite at a time on this machine; the workers use locks of their own
+    const names = checks.map(([n]) => n).filter((n) => n !== 'kit-loads' && n !== 'layout');
+    const slow = ['shot-log', 'no-truncation', 'drill-flow', 'coach', 'fire-shot', 'offline-update', 'report-popup', 'remembered', 'follow-shell', 'start-menu'];   // longest first, so the end of the run is not one long straggler
+    const queue = [...slow.filter((n) => names.includes(n)), ...names.filter((n) => !slow.includes(n)), 'kit-loads', 'layout'];
+    let running = 0, next = 0, bad = 0;
+    await new Promise((done) => {
+      const pump = () => {
+        while (running < jobs && next < queue.length) {
+          const name = queue[next++], k = next; running++;
+          const ch = spawn(process.execPath, [__filename, '--only', name], { env: { ...process.env, ORDNANCE_LOCK: path.join(os.tmpdir(), `ordnance-check-${process.pid}-${k}.lock`) } });
+          let out = ''; ch.stdout.on('data', (d) => { out += d; }); ch.stderr.on('data', (d) => { out += d; });
+          ch.on('close', (code) => {
+            for (const line of out.split('\n')) if (/^(pass|FAIL)  /.test(line)) { console.log(line); if (line.startsWith('FAIL')) bad++; }
+            if (code && !/^(FAIL)  /m.test(out)) { console.log(`FAIL  ${name}  worker exited ${code}: ${out.trim().slice(-300)}`); bad++; }
+            running--; if (next >= queue.length && !running) done(); else pump();
+          });
+        }
+      };
+      pump();
+    });
+    release();
+    console.log(`${bad ? 'FAILED ' + bad : 'all passed'} in ${((Date.now() - t0) / 1000).toFixed(1)} s (${jobs} workers)`);
+    process.exit(bad ? 1 : 0);
+  }
   const { browser, close } = await B.launch();
   const srv = await B.serve();
   const ctx = { browser, base: srv.base, page: null };
