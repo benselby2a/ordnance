@@ -28,11 +28,11 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   const wearTex = wornPaintTexture(7), brushTex = brushedTexture(3), mm = metalMaps(5), mm2 = metalMaps(9); own.push(wearTex, brushTex, mm.bump, mm.rough, mm2.bump, mm2.rough);
   mm.bump.repeat.set(3, 3); mm.rough.repeat.set(3, 3); mm2.bump.repeat.set(4, 4); mm2.rough.repeat.set(4, 4);
   wearTex.repeat.set(2, 2); brushTex.repeat.set(2, 2);
-  const paint = mat([0.20, 0.23, 0.14], { roughness: 0.85, metalness: 0.05, map: wearTex, env: 0.06, bumpMap: mm.bump, bumpScale: 0.6 });
-  const steel = mat([0.42, 0.43, 0.45], { roughness: 0.45, metalness: 0.9, env: 0.3, map: brushTex, bumpMap: mm2.bump, bumpScale: 0.5, roughnessMap: mm2.rough });
-  const gunmetal = mat([0.11, 0.115, 0.12], { roughness: 0.6, metalness: 0.8, env: 0.22, bumpMap: mm2.bump, bumpScale: 0.4, roughnessMap: mm2.rough });
+  const paint = mat([0.20, 0.23, 0.14], { roughness: 0.6, metalness: 0.25, map: wearTex, env: 0.22, bumpMap: mm.bump, bumpScale: 0.6 });
+  const steel = mat([0.5, 0.52, 0.55], { roughness: 0.3, metalness: 1, env: 0.7, map: brushTex, bumpMap: mm2.bump, bumpScale: 0.5, roughnessMap: mm2.rough });
+  const gunmetal = mat([0.2, 0.21, 0.23], { roughness: 0.34, metalness: 1, env: 0.8, bumpMap: mm2.bump, bumpScale: 0.4, roughnessMap: mm2.rough });
   const rubber = mat([0.035, 0.035, 0.035], { roughness: 0.95, metalness: 0 });
-  const brass = mat([0.62, 0.45, 0.18], { roughness: 0.4, metalness: 0.85 });
+  const brass = mat([0.72, 0.52, 0.2], { roughness: 0.28, metalness: 1, env: 0.8 });
   const lens = mat([0.05, 0.08, 0.12], { roughness: 0.1, metalness: 0.2 });
 
   const H = trunnion.y, cal = gun.calibre;
