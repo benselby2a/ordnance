@@ -37,8 +37,8 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   const pv = petals.map(() => new THREE.Vector3());
 
   // Smoke curling out of the breech when it is opened on a fired case: a few wisps that drift back and rise.
-  const WISPS = 12, wisps = Array.from({ length: WISPS }, () => sprite(0xa9a498, false)), wv = wisps.map(() => new THREE.Vector3());
-  let wAge = -1, wAmt = 1; const WISP_S = 3.2;
+  const WISPS = 20, wisps = Array.from({ length: WISPS }, () => sprite(0xd6d2c6, false)), wv = wisps.map(() => new THREE.Vector3());
+  let wAge = -1, wAmt = 1; const WISP_S = 5;
 
   let age = -1, shot = 0, base = 1, windX = 0, windZ = 0;
   const shake = { x: 0, y: 0, rot: 0 };
@@ -75,7 +75,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   function breechSmoke(p, back, { amount = 1 } = {}) {
     wAge = 0; wAmt = amount; shot++;
     wisps.forEach((s, i) => {
-      s.position.copy(p).add(new THREE.Vector3((rng(i + 500) - 0.5) * 0.12, (rng(i + 520) - 0.5) * 0.12, (rng(i + 540) - 0.5) * 0.12));
+      s.position.copy(p).addScaledVector(back, 0.3).add(new THREE.Vector3(0, 0.12, 0)).add(new THREE.Vector3((rng(i + 500) - 0.5) * 0.25, (rng(i + 520) - 0.5) * 0.12, (rng(i + 540) - 0.5) * 0.12));
       wv[i].copy(back).multiplyScalar(0.25 + rng(i + 560) * 0.5).add(new THREE.Vector3((rng(i + 580) - 0.5) * 0.3, 0.35 + rng(i + 600) * 0.4, (rng(i + 620) - 0.5) * 0.3));
       s.visible = true;
     });
@@ -87,8 +87,8 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     wisps.forEach((s, i) => {
       s.position.x += windX * dt * 0.3; s.position.z += windZ * dt * 0.3;
       s.position.addScaledVector(wv[i], dt); wv[i].multiplyScalar(Math.max(0, 1 - 0.8 * dt)); wv[i].y += 0.12 * dt;
-      s.scale.setScalar(0.2 + 0.9 * k * (0.7 + rng(i + 640)));
-      s.material.opacity = Math.max(0, 0.5 * wAmt * (1 - k) * Math.min(1, wAge * 5));
+      s.scale.setScalar(0.45 + 1.6 * k * (0.7 + rng(i + 640)));
+      s.material.opacity = Math.max(0, 0.75 * wAmt * (1 - k) * Math.min(1, wAge * 5));
       s.visible = k < 1;
     });
     if (k >= 1) { wAge = -1; wisps.forEach((s) => { s.visible = false; }); return false; }

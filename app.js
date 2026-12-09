@@ -205,13 +205,14 @@ function shoot(roundId) {
 function runStep(id, args = {}) {
   const now = performance.now() / 1000;
   if (now < busyUntil) { say('Wait: the gun is still moving.'); return false; }
+  const hadCase = drill.state.chamber?.kind === 'case';
   const res = drill.do(id, args, now);
   if (!res.ok) { for (const ev of res.events) handle(ev); say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1) + '.'); if (res.events.length) refresh(); return false; }
   say(''); if (id !== 'chooseRound') busyUntil = now + res.duration;   // choosing a round does not tie up the gun
   const st = drill.state;
   if (id === 'openBreech') {
     moveBreech(1, res.duration);
-    if (st.chamber && st.chamber.kind === 'case') {   // opened on a fired case: the gas that is left curls out
+    if (hadCase || res.events.some((e) => e.type === 'caseEjected')) {   // opened on a fired case: the gas that is left curls out
       const b = gun.breechFace(), m = gun.muzzle(), back = new THREE.Vector3().subVectors(b, m).normalize();
       muzzleFx.breechSmoke(b, back, { amount: 1 }); engine.kick();
     }
