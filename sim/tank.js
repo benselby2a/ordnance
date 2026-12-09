@@ -44,7 +44,7 @@ export function buildPanzer(data, { version, range, z = 0, yaw = 0, groundY = 0,
   const add = (id, areaName, c0, n0, up0, width, height, e, extra = {}) => {
     const tur = id.startsWith('turret-'), c = tur ? rotP(c0) : c0, n = tur ? rotV(n0) : n0, upL = tur ? rotV(up0) : up0;
     const nb = vec(n), ub = vec(upL), t1 = cross(ub, nb);
-    plates.push({ id, area: areaName, tankId: 'pz3', c: pos(c), n: nb, up: ub, t1, width, height, e, faceHardened: false, slope: 0, yaw, groundY, turret: tur, ...extra });
+    plates.push({ id, area: areaName, tankId: 'pz3', c: pos(c), n: nb, up: ub, t1, width, height, e, faceHardened: false, slope: 0, yaw, groundY, turret: tur, hideSlab: true, ...extra });
   };
   const sNU = data.slopes.noseUpper * DEG, sNL = data.slopes.noseLower * DEG, sTF = data.slopes.turretFront * DEG;
   add('nose-lower', 'lower nose plate', [2.45, 0.78, 0], [cos(sNL), sin(sNL), 0], [-sin(sNL), cos(sNL), 0], 2.4, 0.5 / cos(sNL), V.noseLower, { faceHardened: hardFront });

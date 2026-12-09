@@ -54,7 +54,7 @@ export function createPlates(scene, origin) {
       const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3(t1.x, t1.y, t1.z), new THREE.Vector3(up.x, up.y, up.z), new THREE.Vector3(n.x, n.y, n.z));
       const q = new THREE.Quaternion().setFromRotationMatrix(basis);
       const node = new THREE.Group(); node.position.set(c.x - n.x * p.e / 2, c.y - n.y * p.e / 2, c.z - n.z * p.e / 2); node.quaternion.copy(q);
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(p.width, p.height, p.e), p.tankId ? (p.running ? mats.track : p.color ? colour(p.color) : mats.tank) : p.faceHardened ? mats.hard : mats.plain); slab.castShadow = slab.receiveShadow = true; node.add(slab);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(p.width, p.height, p.e), p.tankId ? (p.running ? mats.track : p.color ? colour(p.color) : mats.tank) : p.faceHardened ? mats.hard : mats.plain); slab.castShadow = slab.receiveShadow = true; slab.visible = !p.hideSlab; node.add(slab);
       // a bright painted border so the target reads against the dunes at range
       if (!p.tankId) for (const [w, h, x, y] of [[p.width + 0.3, 0.12, 0, p.height / 2 + 0.06], [p.width + 0.3, 0.12, 0, -p.height / 2 - 0.06], [0.12, p.height, -p.width / 2 - 0.06, 0], [0.12, p.height, p.width / 2 + 0.06, 0]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, p.e + 0.02), mats.frame); f.position.set(x, y, 0); node.add(f); }
       // a stand: two posts behind the plate
