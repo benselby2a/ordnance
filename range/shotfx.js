@@ -36,6 +36,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
 
   // trace: every earlier shot stays as a ribbon, the latest vivid and thick, older ones thinner and fainter
   let trace = false; const history = [];
+  const KEEP = 5, recent = [];   // the last few flights are remembered even with trace off, so switching it on shows them
   const START = 45.72;   // the trace begins 50 yd from the gun
   const startOf = (P) => { const n = P.length / 3; for (let i = 1; i < n; i++) if (Math.hypot(P[3 * i] - P[0], P[3 * i + 1] - P[1], P[3 * i + 2] - P[2]) >= START) return i; return n; };
   const ribbonGeo = (pts) => {   // a four-sided tube along the path; its width is set in the vertex shader from the distance to the camera, so it stays a thin line however near or far you are
@@ -58,10 +59,10 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   const decim = (P, Tt) => { const n = P.length / 3, step = Math.max(1, Math.floor(n / 90)), out = [], ts = []; for (let i = startOf(P); i < n; i += step) { out.push(P[3 * i], P[3 * i + 1], P[3 * i + 2]); ts.push(Tt[i]); } if (startOf(P) < n) { out.push(P[3 * n - 3], P[3 * n - 2], P[3 * n - 1]); ts.push(Tt[n - 1]); } return { out, ts }; };
   const clearHistory = () => { for (const h of history) { group.remove(h.mesh); h.mesh.geometry.dispose(); h.mesh.material.dispose(); } history.length = 0; };
   const restyle = () => history.forEach((h, i) => { const newest = i === history.length - 1, age = history.length - 1 - i; h.mesh.material.userData.k.value = newest ? 1 : 0.6; h.mesh.material.opacity = newest ? 0.95 : Math.max(0.1, 0.35 - 0.05 * age); h.mesh.material.color.setHex(newest ? 0xffe14a : 0xffb866); });
-  const addTrace = (P, cam) => {
-    const d = decim(P, traj.t), pts = d.out; if (pts.length < 6) return;
+  const addTrace = (P, Tt, cam) => {
+    const d = decim(P, Tt), pts = d.out; if (pts.length < 6) return;
     const mesh = new THREE.Mesh(ribbonGeo(pts), ribbonMat(0xffe14a, 0.95, 1)); mesh.frustumCulled = false; group.add(mesh); history.push({ mesh, pts, ts: d.ts, cam: cam.clone() });
-    while (history.length > 10) { const h = history.shift(); group.remove(h.mesh); h.mesh.geometry.dispose(); h.mesh.material.dispose(); }
+    while (history.length > KEEP) { const h = history.shift(); group.remove(h.mesh); h.mesh.geometry.dispose(); h.mesh.material.dispose(); }
     restyle();
   };
   // the path is drawn only as far as the shell has flown, so it trails the shell and never runs ahead of it
@@ -160,13 +161,19 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       const n = traj.t.length, line = new THREE.BufferGeometry();
       line.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(traj.pos), 3));
       path = new THREE.Line(line, pathMat); path.frustumCulled = false; group.add(path);
-      tracer.visible = true; if (trace) { addTrace(traj.pos, lastCam); history[history.length - 1].live = true; } reveal(0, false);
+      tracer.visible = true; recent.push({ P: traj.pos, T: traj.t, cam: lastCam.clone() }); while (recent.length > KEEP) recent.shift();
+      if (trace) { addTrace(traj.pos, traj.t, lastCam); const h = history[history.length - 1]; if (h) h.live = true; } reveal(0, false);
     },
     clear,
     /** A shower of chips at p, in colour (hex): for something knocked down. */
     debris(p, colour) { throwDebris(p, colour); },
     /** Show earlier shots' paths as ribbons (the latest vivid and thick, older ones fainter and thinner), or not. */
-    setTrace(on) { trace = !!on; if (!trace) clearHistory(); else if (traj) { addTrace(traj.pos, lastCam); history[history.length - 1].live = true; reveal(clock, !flying); } },
+    setTrace(on) {
+      trace = !!on; clearHistory(); if (!trace) return;
+      for (const r of recent) addTrace(r.P, r.T, r.cam);
+      const h = history[history.length - 1]; if (h && flying && traj && recent[recent.length - 1].P === traj.pos) h.live = true;
+      reveal(clock, !flying);
+    },
     get trace() { return trace; },
     /** Remove the craters left by earlier shots. */
     clearCraters() { for (const c of craters) c.visible = false; nextCrater = 0; },
