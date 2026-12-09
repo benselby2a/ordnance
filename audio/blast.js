@@ -1,11 +1,11 @@
 // The report of the gun (task 3.A2): a procedural bang, an echo off the range, and the gunner's ears: a brief muffling
 // of everything and a faint ringing afterwards. No sound files: noise from a seeded generator, shaped by filters and
 // envelopes. The audio context starts on the first shot (a button press, which browsers require).
-import { foleyPlan, playFoley } from './foley.js';
+import { foleyPlan, playFoley, roomImpulse, TUNING } from './foley.js';
 const SR_NOISE = 2.4;   // seconds of noise in the buffer
 
 export function createBlast() {
-  let ctx = null, master = null, ears = null, noise = null, on = true, shots = 0;
+  let ctx = null, master = null, bus = null, wet = null, actions = 0, ears = null, noise = null, on = true, shots = 0;
   function ensure() {
     if (!on) return null;
     if (!ctx) {
@@ -18,6 +18,10 @@ export function createBlast() {
       const n = Math.floor(ctx.sampleRate * SR_NOISE), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
       let s = 12345; for (let i = 0; i < n; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; d[i] = (s / 2147483648) - 1; }   // a fixed noise, the same every run
       noise = buf;
+      // the sounds of working the gun go through a bus: dry, plus a send to a short synthetic room
+      bus = ctx.createGain(); bus.connect(master);
+      const room = ctx.createConvolver(), ir = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.45), ctx.sampleRate); ir.copyToChannel(roomImpulse(ctx.sampleRate), 0); room.buffer = ir;
+      wet = ctx.createGain(); wet.gain.value = TUNING.wet; bus.connect(wet); wet.connect(room); room.connect(master);
     }
     if (ctx.state !== 'running') ctx.resume().catch(() => {});   // suspended, or 'interrupted' after the app was in the background
     return ctx;
@@ -29,7 +33,9 @@ export function createBlast() {
     /** Call from a tap or click: starts or resumes the audio context where the browser requires a gesture. */
     unlock() { ensure(); },
     /** The sound of a drill step (breech, loading), lasting about `dur` seconds. */
-    foley(kind, dur, o = {}) { const c = ensure(); if (!c) return; const plan = foleyPlan(kind, dur, o); if (plan.length) playFoley(c, master, noise, plan, c.currentTime + 0.01); },
+    foley(kind, dur, o = {}) { const c = ensure(); if (!c) return; const plan = foleyPlan(kind, dur, o); if (plan.length) { wet.gain.value = TUNING.wet; playFoley(c, bus, noise, plan, c.currentTime + 0.01, ++actions); } },
+    /** Play any foley plan (events as in audio/foley.js): used by the sound lab. */
+    playPlan(plan) { const c = ensure(); if (!c) return; wet.gain.value = TUNING.wet; playFoley(c, bus, noise, plan, c.currentTime + 0.01, ++actions); },
     setEnabled(v) { on = !!v; if (!on && ctx) ctx.suspend().catch(() => {}); },
     /**
      * @param {{power?:number, ears?:boolean, delay?:number}} o  power: 1 for the AP round; ears: muffle and ring (not for a Recruit);

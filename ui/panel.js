@@ -97,6 +97,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     (() => { const r = el('div', 'row'); r.append(toggle('Follow', false, onFollow), toggle('Shot report', report, onReport)); return r; })(),
     el('p', 'note', 'Follow: when you fire, the camera rides behind the shell, then returns to the view you had. Shot report: the pop up that opens after each shot.'),
     h('Units'), unitRow,
+    h('Sound lab'), (() => { const a = el('a', 'pw-btn', 'Open the sound lab', { href: 'audio/lab.html', target: '_blank', rel: 'noopener' }); a.style.cssText = 'display:block;text-align:center;line-height:30px;'; return a; })(), el('p', 'note', 'Audition and tune the drill sounds.'),
     h('Gun'), dateBtn, el('p', 'note', 'The gun date is chosen on the start screen: this takes you back to it.'));
   pages.weather.append(grid, el('p', 'note', 'Wind direction: 0 tail wind, 90 from the left, 180 head wind, 270 from the right.'), reset);
 

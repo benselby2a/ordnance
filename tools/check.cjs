@@ -283,6 +283,18 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // The sound lab loads, and playing every action and part makes no errors.
+  ['sound-lab', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/audio/lab.html', { width: 480, height: 800, query: '', timeout: 30000 });
+    const bad = [];
+    const n = await page.evaluate(() => document.querySelectorAll('#actions button, #parts button').length);
+    if (n !== 11) bad.push('expected 11 buttons, got ' + n);
+    for (const b of await page.locator('#actions button, #parts button').all()) await b.click();
+    await page.waitForTimeout(300);
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // Walls and sandbags: a shot is resolved by depth in the wall; people behind may be hit; HE bursts on the face.
   ['wall-shot', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
