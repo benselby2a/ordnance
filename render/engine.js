@@ -30,7 +30,7 @@ import { NEAR_R } from './lights.js';
 
 const ACC_N = Math.max(0, Math.round(num('accum', 32)));            // frames averaged when still (0 = off)
 const PENUMBRA = THREE.MathUtils.degToRad(num('penumbra', 0.5));    // sun disc radius for soft shadows
-const APERTURE = Math.max(0, num('dof', 0.05));                     // lens size in metres for depth of field
+const APERTURE = Math.max(0, num('dof', 0.012));                     // lens size in metres for depth of field
 const DAMP_MS = 1000 / 60;
 
 /** WebGL renderer in the engine's look: AgX tone mapping, soft shadows drawn only on request. */

@@ -384,4 +384,5 @@ fetch('version.js', { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   if (n > BUILD.build && v) { v.textContent += ` · build ${n} is out: tap to reload`; v.style.pointerEvents = 'auto'; v.style.cursor = 'pointer'; v.addEventListener('click', () => location.reload(), { once: true }); }
 }).catch(() => {});
 window.__plates3d = plates3d; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
+placePlates({ layout: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false });   // the default target, same as the Target tab shows
 window.__ready = true;

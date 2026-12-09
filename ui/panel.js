@@ -86,7 +86,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   pages.weather.append(...(levels.length ? [lvRow] : []), grid, el('p', 'note', 'Wind direction: 0 tail wind, 90 from the left, 180 head wind, 270 from the right.'), reset);
 
   // ---- Target: armour plates to shoot at
-  const tg = { layout: 'none', rangeYd: 500, thicknessMm: 50, slopeDeg: 0, faceHardened: false, ...target0 };
+  const tg = { layout: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false, ...target0 };
   const tgChips = (cls, items, key, label) => {
     const row = el('div', 'row', null, { role: 'radiogroup', 'aria-label': label });
     const bs = items.map(([v, text]) => { const b = btn(text, 'chip', { role: 'radio', 'aria-checked': String(tg[key] === v) }); b.addEventListener('click', () => { tg[key] = v; bs.forEach((x, i) => x.setAttribute('aria-checked', String(items[i][0] === v))); onTarget({ ...tg }); }); row.append(b); return b; });
