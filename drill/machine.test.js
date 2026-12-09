@@ -11,7 +11,7 @@ const types = (r) => r.events.map((e) => e.type);
 test('the gun data loads with sources and SI units', () => {
   assert.ok(Math.abs(gun.calibre - 0.057) < 1e-12);
   assert.ok(Math.abs(gun.limits.elevationMax - 15 * Math.PI / 180) < 1e-12);
-  assert.equal(gun.drill.length, 7);
+  assert.equal(gun.drill.length, 8);
 });
 
 test('the full drill: open, choose, load, fire, open, load, fire', () => {
@@ -104,4 +104,23 @@ test('opening the breech before the safe wait after a misfire is reported as dan
   const d = mk({ misfireProbability: 1, hangfireProbability: 0, safeWait: 60 });
   d.do('openBreech', {}, 0); d.do('chooseRound', { round: 'ap' }, 1); d.do('load', {}, 2); d.do('fire', {}, 3);
   assert.ok(d.do('openBreech', {}, 10).events.some((e) => e.type === 'danger'));
+});
+
+test('a round can stick short on its own at the harder levels; ramming it home closes the breech', async () => {
+  const { load } = await import('../data/load.js');
+  const gunData = (await import('../data/guns/qf6pdr.js')).default;
+  const gun = load(gunData, 'gun');
+  gun.firing.stickProbability = 1;   // always, for the test
+  const d = createDrill(gun, { seed: 1, rounds: ['ap'], selected: 'ap' });
+  d.do('openBreech', {}, 1);
+  const r = d.do('load', { stickScale: 1 }, 2);
+  assert.ok(r.events.some((e) => e.type === 'stuck'));
+  assert.equal(d.do('closeBreech', {}, 3).ok, false);
+  assert.equal(d.can('ram').ok, true);
+  d.do('ram', {}, 4);
+  assert.equal(d.state.breech, 'closed'); assert.equal(d.state.chamber.home, true); assert.equal(d.state.cocked, true);
+  // at the Recruit level (scale 0) it never sticks
+  const d2 = createDrill(gun, { seed: 1, rounds: ['ap'], selected: 'ap' });
+  d2.do('openBreech', {}, 1); const r2 = d2.do('load', { stickScale: 0 }, 2);
+  assert.ok(!r2.events.some((e) => e.type === 'stuck'));
 });

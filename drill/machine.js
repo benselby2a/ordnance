@@ -14,6 +14,7 @@ const CONDITIONS = {
   chamberHasLive: (s) => s.chamber !== null && s.chamber.kind === 'live',
   chamberHasCase: (s) => s.chamber !== null && s.chamber.kind === 'case',
   roundSelected: (s) => s.selected !== null,
+  roundShort: (s) => s.chamber !== null && s.chamber.kind === 'live' && !s.chamber.home,
   roundHome: (s) => s.chamber !== null && s.chamber.home,
   cocked: (s) => s.cocked,
   noPending: (s) => s.pending === null,
@@ -21,7 +22,7 @@ const CONDITIONS = {
 const WHY = {
   breechOpen: 'the breech is not open', breechClosed: 'the breech is not closed', chamberEmpty: 'the chamber is not empty',
   chamberHasLive: 'there is no live round in the chamber', chamberHasCase: 'there is no case in the chamber',
-  roundSelected: 'no round has been chosen', roundHome: 'the round is not home', cocked: 'the gun is not cocked', noPending: 'a hangfire is still burning',
+  roundSelected: 'no round has been chosen', roundHome: 'the round is not home', roundShort: 'the round is already home', cocked: 'the gun is not cocked', noPending: 'a hangfire is still burning',
 };
 
 /**
@@ -82,10 +83,18 @@ export function createDrill(gun, { seed, rounds, selected }) {
           events.push({ type: 'breechOpened', t });
           break;
         }
-        case 'load':
-          s.chamber = { kind: 'live', round: s.selected, home: !args.short };
-          events.push({ type: 'loaded', t, round: s.selected, home: !args.short });
+        case 'load': {
+          // a round can stick short on its own (fouled chamber, a bent rim): the chance is scaled by the realism level
+          const stuck = !!args.short || ((args.stickScale ?? 0) > 0 && gun.firing.stickProbability > 0 && rng() < gun.firing.stickProbability * args.stickScale);
+          s.chamber = { kind: 'live', round: s.selected, home: !stuck };
+          events.push({ type: 'loaded', t, round: s.selected, home: !stuck });
+          if (stuck && !args.short) events.push({ type: 'stuck', t });
           if (s.chamber.home) { s.breech = 'closed'; s.cocked = true; events.push({ type: 'breechClosed', t: t + dur, auto: true }); }   // a round fully home closes the breech
+          break;
+        }
+        case 'ram':
+          s.chamber = { ...s.chamber, home: true }; s.breech = 'closed'; s.cocked = true;
+          events.push({ type: 'rammed', t }, { type: 'breechClosed', t: t + dur, auto: true });
           break;
         case 'closeBreech':
           if (s.chamber && !s.chamber.home) return { ok: false, reason: WHY.roundHome + ': the breech will not close', events, duration: 0 };

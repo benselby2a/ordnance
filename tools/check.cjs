@@ -167,6 +167,18 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // The start menu: the gun's date is chosen outside the game; 1942 has no APDS round.
+  ['start-menu', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
+    const bad = [];
+    if (await page.$eval('#menu', (e) => e.hidden)) bad.push('the menu did not show');
+    await page.click('[data-year="1942"]'); await page.click('#mn-start');
+    await page.waitForFunction(() => window.__ready === true && document.getElementById('menu').hidden, null, { timeout: 30000 });
+    if (!(await page.$eval('[data-round="apds"]', (b) => b.hidden))) bad.push('APDS should not be offered in 1942');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // Follow: the camera rides the shell while it flies, then goes back to the view it had.
   ['follow-shell', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });

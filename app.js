@@ -43,6 +43,9 @@ import { layout } from './ui/layout.js';
 import BUILD from './version.js';
 
 const $ = (id) => document.getElementById(id);
+// the gun's date is chosen on the start menu (or remembered from last time); ?menu=0 skips the menu
+const prefs = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}'); } catch { return {}; } })();
+const gunYear = new URLSearchParams(location.search).get('year') ? Number(new URLSearchParams(location.search).get('year')) : (prefs.year === 1942 ? 1942 : 1944);
 let sayTimer = 0;
 const say = (t) => {   // a small toast at the top right; it fades after a few seconds
   const m = $('msg'); clearTimeout(sayTimer);
@@ -181,6 +184,8 @@ function handle(ev) {
     case 'hangfire': say('No bang. A hangfire? Stand clear and wait.'); break;
     case 'danger': say('The breech was opened on a hangfire. That is dangerous.'); break;
     case 'caseEjected': say('Empty case ejected.'); break;
+    case 'stuck': say('The round stuck short of home. Ram it home, or take it out.'); break;
+    case 'rammed': say('Rammed home.'); break;
     case 'roundUnloaded': say('Round taken out.'); break;
     default: break;
   }
@@ -212,6 +217,7 @@ function runStep(id, args = {}) {
   const now = performance.now() / 1000;
   if (now < busyUntil) { say('Wait: the gun is still moving.'); return false; }
   const hadCase = drill.state.chamber?.kind === 'case';
+  if (id === 'load') args = { ...args, stickScale: LEVELS[level].failScale };   // a round can stick short: more often at the harder levels
   const res = drill.do(id, args, now);
   if (!res.ok) { for (const ev of res.events) handle(ev); say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1) + '.'); if (res.events.length) refresh(); return false; }
   say(''); if (id !== 'chooseRound') busyUntil = now + res.duration;   // choosing a round does not tie up the gun
@@ -223,7 +229,7 @@ function runStep(id, args = {}) {
       muzzleFx.breechSmoke(b, back, { amount: 1 }); engine.kick();
     }
   }
-  else if (id === 'closeBreech') moveBreech(0, res.duration);
+  else if (id === 'closeBreech' || id === 'ram') moveBreech(0, res.duration);
   else if (id === 'load' && st.breech === 'closed') moveBreech(0, res.duration);   // a round fully home closes the breech
   else if (id === 'unload') { /* nothing to move */ }
   for (const ev of res.events) handle(ev);
@@ -235,6 +241,7 @@ const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trun
 let followShell = false, viewBeforeShell = 'crew';
 function applyView(n) { cams.setView(n); panel.setView(n); document.body.dataset.view = n; engine.kick(); }
 const panel = buildPanel($('controls'), {
+  year: gunYear,
   onTarget: placePlates,
   onSlow: (on) => { slowMo = on; },
   levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
@@ -412,6 +419,18 @@ engine.resize(innerWidth, innerHeight);
 refresh();
 { const v = document.getElementById('version'); if (v) v.textContent = `v${BUILD.version} · build ${BUILD.build} · ${BUILD.time.replace('T', ' ').replace(/:\d\dZ$/, ' UTC')}`; }
 { const ld = document.getElementById('loading'); if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 500); } }
+if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.getItem('ord-started')) {   // the start menu: the gun's date, then start; the date applies on the next load
+  const menu = $('menu'), notes = { 1942: 'AP and APCBC rounds.', 1944: 'AP, APCBC and the APDS round.' };
+  let y = gunYear; const note = $('mn-note');
+  const sel = () => { menu.querySelectorAll('[data-year]').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.year) === y))); note.textContent = notes[y]; };
+  menu.querySelectorAll('[data-year]').forEach((b) => b.addEventListener('click', () => { y = Number(b.dataset.year); sel(); }));
+  $('mn-start').addEventListener('click', () => {
+    try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), year: y })); } catch { /* ignore */ }
+    try { sessionStorage.setItem('ord-started', '1'); } catch { /* ignore */ }
+    if (y !== gunYear) { const u = new URL(location.href); u.searchParams.delete('year'); location.replace(u); } else menu.hidden = true;
+  });
+  sel(); menu.hidden = false;
+}
 // If a newer build has been published, say so (the host may serve cached files for a few minutes).
 fetch('version.js', { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   const n = Number((t.match(/build:\s*(\d+)/) || [])[1]);

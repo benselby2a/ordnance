@@ -17,6 +17,13 @@
 <body class="paperwork app">
 <div id="loading" role="status" aria-live="polite"><div class="ld-box"><div class="ld-title">ORDNANCE</div><div class="ld-bar"><i></i></div><div class="ld-txt">Loading the gun and the range…</div></div></div>
 <canvas id="gl"></canvas>
+<div id="menu" role="dialog" aria-label="Start menu" hidden><div class="mn-box">
+  <div class="mn-title">ORDNANCE</div><div class="mn-sub">QF 6-pounder 7 cwt, Mk II</div>
+  <div class="mn-label">Date</div>
+  <div class="mn-row" role="radiogroup" aria-label="Date"><button type="button" class="pw-btn chip" role="radio" data-year="1942">1942</button><button type="button" class="pw-btn chip" role="radio" data-year="1944">1944</button></div>
+  <p class="mn-note" id="mn-note"></p>
+  <button type="button" class="pw-btn" id="mn-start">Start</button>
+</div></div>
 <div id="version" aria-label="Version"></div>
 <section class="pw-panel app-card" id="card" aria-label="Shot report" role="dialog" hidden>
   <h1 class="pw-title">Shot report</h1>

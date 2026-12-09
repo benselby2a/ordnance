@@ -16,7 +16,7 @@ const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { typ
  * @param {{rounds:{id:string,label:string}[], onStep:(id:string,args?:object)=>void, onAim:(aim:{elev:number,trav:number})=>void,
  *          onView:(name:string)=>void, onWeather:(form:object)=>void, onFire:()=>void}} cb
  */
-export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onWeather, onFire, onLevel, sound = true, onSound, onSlow = () => {}, onFollow = () => {}, onTarget = () => {}, target: target0 = {} }) {
+export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onWeather, onFire, onLevel, sound = true, onSound, year = 1944, onSlow = () => {}, onFollow = () => {}, onTarget = () => {}, target: target0 = {} }) {
   let aim = newAim();
   const tabs = el('div', 'tabs', null, { role: 'tablist' }), body = el('div', 'tab-body');
   const pages = {};
@@ -33,7 +33,8 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   // ---- Drill
   const hint = el('output', 'hint', ''); hint.setAttribute('aria-live', 'polite');
   const open = btn('Open breech', 'step', { 'data-step': 'openBreech' }), load = btn('Load', 'step', { 'data-step': 'load' }), unload = btn('Unload', 'step', { 'data-step': 'unload' });
-  const recock = btn('Recock', 'step', { 'data-step': 'recock' });
+  const recock = btn('Recock', 'step', { 'data-step': 'recock' }), ram = btn('Ram home', 'step', { 'data-step': 'ram' });
+  ram.addEventListener('click', () => onStep('ram'));
   open.addEventListener('click', () => onStep(open.dataset.step));
   load.addEventListener('click', () => onStep('load'));
   unload.addEventListener('click', () => onStep('unload'));
@@ -41,7 +42,6 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const chips = el('div', 'chips', null, { role: 'radiogroup', 'aria-label': 'Round' });
   const chipBtns = rounds.map((r) => { const b = btn(r.label, 'chip', { role: 'radio', 'aria-checked': 'false', 'data-round': r.id }); b.addEventListener('click', () => onStep('chooseRound', { round: r.id })); chips.append(b); return b; });
   // The gun's date (1942 or 1944) is chosen outside the game, on a menu to be built later: for now the 1944 set.
-  const year = 1944;
   const visibleRounds = () => chipBtns.forEach((b, i) => { b.hidden = (rounds[i].from ?? 0) > year; });
   pages.ammo.append(el('p', 'note', 'Choose the round, then use the buttons by FIRE to load it.'), chips);
 
@@ -120,7 +120,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
 
   const fire = btn('Fire', 'ctl-fire'); fire.addEventListener('click', () => onFire());
   // the drill bar: only the buttons that make sense now, in line, FIRE last
-  const bar = el('div', 'ctl-bar'); bar.append(open, load, unload, recock, fire);
+  const bar = el('div', 'ctl-bar'); bar.append(open, load, ram, unload, recock, fire);
   root.replaceChildren(tabs, body, hint, bar);
   select('lay'); visibleRounds(); show();
 
@@ -144,7 +144,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     /** Reflect the drill state: labels, which buttons make sense, the chosen round. */
     setState(st, can = () => ({ ok: true })) {
       const set = (b, id) => { const c = can(id); b.hidden = !c.ok; b.disabled = false; };
-      set(open, st.breech === 'open' ? 'closeBreech' : 'openBreech'); set(load, 'load'); set(unload, 'unload'); set(recock, 'recock'); set(fire, 'fire');
+      set(open, st.breech === 'open' ? 'closeBreech' : 'openBreech'); set(load, 'load'); set(unload, 'unload'); set(recock, 'recock'); set(ram, 'ram'); set(fire, 'fire');
       chipBtns.forEach((b) => { b.disabled = !can('chooseRound').ok; });
       visibleRounds();
       open.textContent = st.breech === 'open' ? 'Close breech' : 'Open breech'; open.dataset.step = st.breech === 'open' ? 'closeBreech' : 'openBreech';

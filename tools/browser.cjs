@@ -82,7 +82,7 @@ async function openPage(browser, base, urlPath, { width = 480, height = 270, que
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push('console: ' + m.text()); });
-  await page.goto(`${base}${urlPath}${urlPath.includes('?') ? '&' : '?'}${query}`);
+  await page.goto(`${base}${urlPath}${urlPath.includes('?') ? '&' : '?'}${query}${/[?&]menu=/.test(query) || urlPath.includes('menu=') ? '' : '&menu=0'}`);
   await page.waitForFunction(() => window.__ready === true, null, { timeout });
   return page;
 }

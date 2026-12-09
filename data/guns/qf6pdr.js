@@ -63,7 +63,7 @@ export default {
     springPreload: E(4000, 'N'), springRate: E(30000, 'N/m'),
     bufferOut: { v: 165.322, u: '', src: 'EST', conf: 'E', note: 'N s2/m2, fitted' }, bufferReturn: { v: 9357.28, u: '', src: 'EST', conf: 'E', note: 'N s2/m2, fitted' },
   },
-  firing: { misfireProbability: E(0.004, ''), hangfireProbability: E(0.002, ''), hangfireDelay: E(2.0, 's', 'a hangfire fires up to this long late'), safeWait: E(60, 's', 'wait after a failure before opening the breech') },
+  firing: { stickProbability: E(0.015, '', 'a round sticks short in the chamber, per load'), misfireProbability: E(0.004, ''), hangfireProbability: E(0.002, ''), hangfireDelay: E(2.0, 's', 'a hangfire fires up to this long late'), safeWait: E(60, 's', 'wait after a failure before opening the breech') },
   // The drill. Each step: the conditions that must hold, how long it takes, the gestures that
   // trigger it (touch, key), and how it can go wrong. The state machine (drill/machine.js)
   // evaluates `requires` from a fixed vocabulary; effects live in code, keyed by `id`.
@@ -73,6 +73,7 @@ export default {
     { id: 'chooseRound', label: 'Choose round', requires: [], duration: E(0.4, 's'), touch: 'tap a round in the ready box', key: '1-6' },
     { id: 'load', label: 'Load', requires: ['breechOpen', 'chamberEmpty', 'roundSelected'], duration: E(1.5, 's'), touch: 'drag the round to the chamber, then flick it forward', key: 'l',
       failures: ['pushed short: the round is not home'] },
+    { id: 'ram', label: 'Ram it home', requires: ['breechOpen', 'chamberHasLive', 'roundShort'], duration: E(1.2, 's'), touch: 'drag the round forward again', key: 'm' },
     { id: 'closeBreech', label: 'Close breech', requires: ['breechOpen'], duration: E(0.7, 's'), touch: 'swipe the lever up', key: 'c',
       failures: ['will not close on a round that is not home'] },
     { id: 'fire', label: 'Fire', requires: ['breechClosed', 'chamberHasLive', 'cocked', 'noPending'], duration: E(0.2, 's'), touch: 'press and hold the firing lever', key: ' ',

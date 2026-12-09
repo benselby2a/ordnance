@@ -123,3 +123,16 @@ body[data-mode="portrait-phone"] .app-units .pw-btn { margin-top: 3px; }
 #card:not(.more) #report, #card:not(.more) #section, #card:not(.more) #units { display: none; }
 #card[hidden] { display: none; }
 #card [hidden] { display: none !important; }
+
+/* Start menu: the gun's date is chosen here, outside the game */
+#menu { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(28,26,23,.92); }
+#menu[hidden] { display: none; }
+#menu .mn-box { width: min(340px, 86vw); padding: 18px 16px 16px; background: var(--paper-light); color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 10px 40px rgba(0,0,0,.6); text-align: center; }
+#menu .mn-title { letter-spacing: .3em; font-weight: 700; font-size: 22px; }
+#menu .mn-sub { margin: 4px 0 14px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }
+#menu .mn-label { font: bold 12px var(--type); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); text-align: left; }
+#menu .mn-row { display: flex; gap: 8px; margin: 6px 0; }
+#menu .chip { flex: 1; }
+#menu .chip[aria-checked="true"] { background: var(--ink); color: var(--paper-light); }
+#menu .mn-note { min-height: 48px; margin: 6px 0 10px; font-size: 12px; color: var(--ink-soft); text-align: left; }
+#mn-start { width: 100%; background: var(--stamp); color: var(--paper-light); letter-spacing: .3em; }
