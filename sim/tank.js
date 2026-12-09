@@ -140,13 +140,14 @@ export function applyDamage(state, plate, armour, report, seed) {
       else if (h.kind === 'fuel' && !s.fire && (h.by === 'shot' ? roll < 0.8 : roll < 0.12 * h.n)) { s.fire = true; effects.push('fuel fire'); }
       else if (h.kind === 'ammo' && !s.ammoBlown && (h.by === 'shot' ? roll < 0.7 : roll < 0.1 * h.n)) { s.ammoBlown = true; effects.push('ammunition explodes'); }
     }
-    if (!effects.length) effects.push('penetrated: nothing vital hit');
-  } else if (!effects.length) effects.push(armour.outcome === 'ricochet' ? 'ricochet' : 'stopped by the armour');
+    if (!effects.length) effects.push(armour.outcome === 'burst' ? 'burst: nothing vital reached' : 'penetrated: nothing vital hit');
+  } else if (!effects.length) effects.push(armour.outcome === 'burst' ? 'burst: nothing vital reached' : armour.outcome === 'ricochet' ? 'ricochet' : 'stopped by the armour');
   return { state: s, effects };
 }
 
 /** One line for the tank as a whole. */
-export function statusOf(s) {
+export function statusOf(s, tank) {
+  if (tank && tank.id !== 'pz3') return softStatus(s, tank);
   if (s.ammoBlown) return 'Destroyed (ammunition)';
   if (s.fire) return 'Burning';
   const turretCrew = ['gunner', 'loader', 'commander'].filter((n) => s.dead.includes(n)).length;
@@ -156,5 +157,16 @@ export function statusOf(s) {
   if (s.gunOut || s.dead.includes('gunner') || s.dead.includes('loader')) bits.push('gun out');
   if (s.dead.length) bits.push(s.dead.length + ' crew killed');
   if (!bits.length) return s.hits ? 'Fighting fit' : 'Undamaged';
+  const t = bits.join(', '); return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** One line for a soft vehicle: how many of its people are down, and whether it can still move. */
+function softStatus(s, tank) {
+  if (s.fire) return 'Burning';
+  const people = tank.parts.filter((p) => p.kind === 'crew').length, down = s.dead.length;
+  const bits = [];
+  if (s.engineOut || s.dead.includes('driver')) bits.push('immobilised');
+  if (down) bits.push(down + ' of ' + people + ' killed');
+  if (!bits.length) return s.hits ? 'Still running' : 'Undamaged';
   const t = bits.join(', '); return t.charAt(0).toUpperCase() + t.slice(1);
 }

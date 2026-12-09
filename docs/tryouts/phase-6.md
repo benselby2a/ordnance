@@ -1,4 +1,4 @@
-# Phase 6 try-out (slice A: HE round, burst, crater)
+# Phase 6 try-out (slices A and B: HE round, burst, crater, soft vehicles)
 
 Phase 6 is under way, not finished. Slice A is built: the HE round and its burst. Soft vehicles (slice B) and walls and sandbags (slice C) come next.
 
@@ -11,3 +11,11 @@ Phase 6 is under way, not finished. Slice A is built: the HE round and its burst
 Estimates (E): filling 0.45 kg TNT-equivalent (S10's own calculation), instant fuze, Gurney sqrt(2E) 2.4 km/s, Mott fragment size, 80 J lethal fragment, crater 0.6 m per cube-root kg. Real Ammunition Notes figures are not found; see data/research.md Phase 6 research.
 
 Open: lethal radius is about 6 m, which looks small. Tell me if it feels wrong; the fragment model is the likely cause.
+
+## Slice B: soft vehicles
+1. Target tab: pick 3-ton truck or Halftrack; set Turn and Range. Lay the gun a little high (the vehicle sits above the sight line at short range) and fire AP: it goes straight through, the report lists who was killed and what was disabled.
+2. Fire HE at it, or just beside it on the ground: fragments go through the thin skin and kill people inside; the Effect row lists them and the vehicle status says how many are down.
+3. A burst against a 50 mm Panzer plate does nothing to the crew (fragments cannot get through).
+
+Estimates: all sheet thicknesses except the Sd.Kfz. 251 front (14.5 mm) and sides (8 mm); all box sizes and places of people, engine and fuel; the fragment penetration rule (THOR-style) and the 80 J lethal energy.
+Open: a burst touching an 8 mm halftrack side kills everyone inside, which may be too harsh. Blast damage to vehicles is not modelled, only fragments.

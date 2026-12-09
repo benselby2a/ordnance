@@ -12,5 +12,6 @@ export default {
   armour: [],
   panzer: [],
   he: [],
+  soft: [],
   'test-required': ['mass'],
 };

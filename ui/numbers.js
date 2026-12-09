@@ -21,6 +21,7 @@ function heRows(h, metric) {
   ];
 }
 function armourRows(a, metric) {
+  if (a.outcome === 'burst') return a.tank ? [['Area hit', a.tank.area], ['Effect', a.tank.effects.join(', ')], ['Tank', a.tank.status]] : [];
   return [
     ['Plate', VERDICT[a.outcome] + (a.shattered ? ', shot shattered' : '')],
     ['Speed at plate', speed(a.speed, metric)],

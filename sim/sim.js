@@ -7,7 +7,7 @@ import { sin, cos, atan2 } from '../core/dmath.js';
 import { createBus, EVENTS } from './events.js';
 import { trunnionRender, toRender, ballisticGround } from './frames.js';
 import { firstPlateHit, resolveHit } from './plates.js';
-import { burstReport } from './burst.js';
+import { burstReport, burstOnVehicle } from './burst.js';
 
 const f64 = new Float64Array(1);
 const u32 = new Uint32Array(f64.buffer);
@@ -64,6 +64,10 @@ export function createSim({ range, bus = createBus() }) {
           const n = h.i + 1;
           flight = { ...flight, t: Float64Array.from([...flight.t.subarray(0, n), h.t]), r: Float64Array.from([...flight.r.subarray(0, 3 * n), ...h.pos]), v: Float64Array.from([...flight.v.subarray(0, 3 * n), ...h.vel]), impact: { t: h.t, pos: h.pos, vel: h.vel } };
           burstOn = h.plate.id;
+          if (h.plate.tankId && spec.tank) {   // fragments of a burst on a vehicle's skin: what gets in through that skin
+            const d = applyDamage(spec.tankState ?? freshState(), h.plate, { outcome: 'burst' }, burstOnVehicle(round, spec.tank, h.pos, h.plate.e), seed);
+            armour = { plateId: h.plate.id, outcome: 'burst', vLimit: 0, vResidual: 0, theta: 0, u: 0, w: 0, eEff: h.plate.e, shattered: false, spall: false, energyFraction: 0, speed: Math.sqrt(h.vel[0] ** 2 + h.vel[1] ** 2 + h.vel[2] ** 2), pos: h.pos, t: h.t, out: null, tank: { area: h.plate.area, effects: d.effects, state: d.state, status: statusOf(d.state, spec.tank), hits: [] } };
+          }
         } else if (h) {
           const pen = round.penetrator ?? { d: round.diameter, m: round.mass, capped: !!round.capped };
           armour = resolveHit(spec.armourModel, pen, h);
@@ -73,7 +77,7 @@ export function createSim({ range, bus = createBus() }) {
           if (h.plate.tankId && spec.tank) {   // a tank: what the shot and its fragments do inside, folded into the tank's state
             const rep = armour.outcome === 'perforated' ? traceInside(spec.tank, h, armour, seed) : null;
             const d = applyDamage(spec.tankState ?? freshState(), h.plate, armour, rep, seed);
-            armour.tank = { area: h.plate.area, effects: d.effects, state: d.state, status: statusOf(d.state), hits: rep ? rep.hits : [] };
+            armour.tank = { area: h.plate.area, effects: d.effects, state: d.state, status: statusOf(d.state, spec.tank), hits: rep ? rep.hits : [] };
             if (rep) { const L = Math.min(rep.depth, 3), sp = Math.sqrt(armour.out[0] ** 2 + armour.out[1] ** 2 + armour.out[2] ** 2); impact = { t: h.t + L / sp, pos: h.pos.map((q, k) => q + armour.out[k] / sp * L), vel: [0, 0, 0] }; T.push(impact.t); R.push(...impact.pos); V.push(0, 0, 0); armour.out = null; }
           }
           if (armour.out) {   // through it or off it: fly on from the hit with what is left
@@ -88,6 +92,14 @@ export function createSim({ range, bus = createBus() }) {
       bus.emit(EVENTS.fired, { t: t0, seed, round: round.id });
       bus.emit(EVENTS.shotExit, { t: t0, pos: { x: 0, y: 0, z: 0 }, vel: { x: vel[0], y: vel[1], z: vel[2] }, muzzleSpeed: round.muzzleVelocity });
       const hit = flight.impact;
+      if (round.he && spec.tank && !burstOn) {   // a burst on the ground beside a vehicle: the nearest plate is its skin
+        let near = null, nd = Infinity;
+        for (const p of spec.plates) { const dd = Math.hypot(p.c[0] - hit.pos[0], p.c[1] - hit.pos[1], p.c[2] - hit.pos[2]); if (dd < nd) { nd = dd; near = p; } }
+        if (near && nd < 12) {
+          const d = applyDamage(spec.tankState ?? freshState(), near, { outcome: 'burst' }, burstOnVehicle(round, spec.tank, hit.pos, near.e), seed);
+          armour = { plateId: 'ground', outcome: 'burst', vLimit: 0, vResidual: 0, theta: 0, u: 0, w: 0, eEff: near.e, shattered: false, spall: false, energyFraction: 0, speed: 0, pos: hit.pos, t: hit.t, out: [0, 0, 0], tank: { area: 'ground burst ' + nd.toFixed(1) + ' m away', effects: d.effects, state: d.state, status: statusOf(d.state, spec.tank), hits: [] } };
+        }
+      }
       let apex = 0;
       for (let i = 1; i < flight.r.length; i += 3) apex = Math.max(apex, flight.r[i]);
       const speed = Math.sqrt(hit.vel[0] * hit.vel[0] + hit.vel[1] * hit.vel[1] + hit.vel[2] * hit.vel[2]);

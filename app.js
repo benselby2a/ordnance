@@ -20,6 +20,8 @@ import { createBus, EVENTS } from './sim/events.js';
 import { createBore, scaledOdds, LEVELS } from './sim/realism.js';
 import { shotRecoil } from './sim/recoilsys.js';
 import { createPlates } from './range/plates3d.js';
+import softData from './data/soft.js';
+import { buildSoft } from './sim/soft.js';
 import { createPanzer3d } from './range/panzer3d.js';
 import { buildPanzer, freshState } from './sim/tank.js';
 import panzerData from './data/panzer3.js';
@@ -97,7 +99,7 @@ const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
 const plates3d = createPlates(scene, trunnion);
 const panzer3d = createPanzer3d(scene, trunnion);
-const panzerSI = load(panzerData, 'panzer');
+const panzerSI = load(panzerData, 'panzer'), softSI = load(softData, 'soft');
 let tankNow = null, tankState = null;
 let platesNow = [];
 function placePlates(spec) {
@@ -106,6 +108,8 @@ function placePlates(spec) {
   tankNow = null; tankState = null; panzer3d.set(null); cams.clearImpact();
   if (spec.layout === 'panzer') {
     tankNow = buildPanzer(panzerSI, { version: spec.version, range: D, yaw: spec.yawDeg, turretYaw: spec.turretDeg || 0, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
+  } else if (spec.layout === 'truck' || spec.layout === 'halftrack') {
+    tankNow = buildSoft(spec.layout, softSI, { range: D, yaw: spec.yawDeg, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
   } else
   platesNow = spec.layout === 'one' ? [mk(1, 0, spec.slopeDeg, e)]
     : spec.layout === 'slopes' ? [mk(1, -2.4, 0, e), mk(2, 0, 30, e), mk(3, 2.4, 60, e)]
@@ -117,11 +121,11 @@ let lastHe = false;
 sim.bus.on(EVENTS.shotResult, (r) => { lastHe = !!r.he; fx.setBurst(r.he ? { craterRadius: r.he.craterRadius } : null); });
 display.on(EVENTS.shotResult, (r) => {
   if (r.armour) {
-    plates3d.mark(r.armour);
+    if (r.armour.outcome !== 'burst') plates3d.mark(r.armour);
     if (r.armour.tank) { tankState = r.armour.tank.state; panzer3d.setFire(tankState.fire || tankState.ammoBlown); }
     const pl = platesNow.find((q) => q.id === r.armour.plateId);
-    if (pl) { const at = toRender(r.armour.pos, trunnion), n = toRender({ x: pl.n[0], y: pl.n[1], z: pl.n[2] }, trunnion, true); cams.setImpact(new THREE.Vector3(at.x, at.y, at.z), new THREE.Vector3(n.x, n.y, n.z)); }
-    section.draw(r.armour, pl);
+    if (pl && r.armour.outcome !== 'burst') { const at = toRender(r.armour.pos, trunnion), n = toRender({ x: pl.n[0], y: pl.n[1], z: pl.n[2] }, trunnion, true); cams.setImpact(new THREE.Vector3(at.x, at.y, at.z), new THREE.Vector3(n.x, n.y, n.z)); }
+    if (r.armour.outcome !== 'burst') section.draw(r.armour, pl);
   }
   engine.invalidate();
 });

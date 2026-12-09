@@ -59,3 +59,19 @@ export function lethalRadius(set, { lethalEnergy, casualtyArea, dragArea }, hits
 
 /** Apparent crater radius (m) of a buried burst. */
 export const craterRadius = (w, kPerCbrt) => kPerCbrt * pow(w, 1 / 3);
+
+/** Steel (mild) a fragment of mass m (kg) at speed v (m/s) can pass, in metres: a THOR-style rule of thumb, an estimate (E). */
+export const fragmentPenetration = (m, v) => 0.007 * pow(m / 0.0024, 1 / 3) * pow(v / 1000, 1.4);
+
+/**
+ * Expected number of fragments that get through a skin of thickness `skinE` (m) and still carry `minEnergy` J, onto a target of
+ * presented area `area` (m2) at distance r (m); the spray is taken as even over a hemisphere.
+ */
+export function fragmentHits(set, { dragArea }, r, area, skinE, minEnergy) {
+  let n = 0;
+  for (const f of set.frags) {
+    const v = fragmentSpeed(f, set.v0, r, dragArea);
+    if (0.5 * f.m * v * v >= minEnergy && fragmentPenetration(f.m, v) > skinE) n += f.count;
+  }
+  return n * area / (2 * Math.PI * r * r);
+}

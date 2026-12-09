@@ -212,6 +212,27 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // Soft vehicles: an AP shot goes through a truck; an HE round bursts on a halftrack and reports what the fragments did.
+  ['soft-shot', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
+    const bad = [];
+    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("3-ton truck")');
+    await page.fill('#t-yawDeg', '90'); await page.dispatchEvent('#t-yawDeg', 'change');
+    if ((await page.evaluate(() => window.__plates().length)) < 8) bad.push('the truck has too few plates');
+    await page.evaluate(() => window.__ordFire(20, 0));
+    await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Area hit'), null, { timeout: 30000 });
+    let txt = await page.textContent('#numbers');
+    if (!/Perforated/.test(txt) || !/Tank/.test(txt)) bad.push('truck shot rows: ' + txt.slice(0, 250));
+    await page.click('#card-close').catch(() => {});
+    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("Halftrack")');
+    await page.evaluate(() => window.__ordFire(20, 0, 'he'));
+    await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Lethal radius'), null, { timeout: 30000 });
+    txt = await page.textContent('#numbers');
+    if (!/Effect/.test(txt)) bad.push('HE on halftrack: no Effect row: ' + txt.slice(0, 300));
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // An HE round bursts, reports its radii and leaves a crater; no armour rows for it.
   ['he-shot', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });

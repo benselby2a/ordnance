@@ -41,6 +41,7 @@ export function createPlates(scene, origin) {
     frame: new THREE.MeshStandardMaterial({ color: 0xe8561c, roughness: 0.6, emissive: 0x8a2a08, emissiveIntensity: 0.6 }),
     stand: new THREE.MeshStandardMaterial({ color: 0x5a4a38, roughness: 0.9, metalness: 0 }),
   }; own.push(...Object.values(mats));
+  const colours = new Map(), colour = (c) => { if (!colours.has(c)) { const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, metalness: 0.35 }); colours.set(c, m); own.push(m); } return colours.get(c); };
   const byId = new Map(); let items = [];
 
   function clear() { for (const it of items) { group.remove(it.node); it.node.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.userData.mat) o.userData.mat.dispose(); }); } items = []; byId.clear(); }
@@ -53,7 +54,7 @@ export function createPlates(scene, origin) {
       const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3(t1.x, t1.y, t1.z), new THREE.Vector3(up.x, up.y, up.z), new THREE.Vector3(n.x, n.y, n.z));
       const q = new THREE.Quaternion().setFromRotationMatrix(basis);
       const node = new THREE.Group(); node.position.set(c.x - n.x * p.e / 2, c.y - n.y * p.e / 2, c.z - n.z * p.e / 2); node.quaternion.copy(q);
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(p.width, p.height, p.e), p.tankId ? (p.running ? mats.track : mats.tank) : p.faceHardened ? mats.hard : mats.plain); slab.castShadow = slab.receiveShadow = true; node.add(slab);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(p.width, p.height, p.e), p.tankId ? (p.running ? mats.track : p.color ? colour(p.color) : mats.tank) : p.faceHardened ? mats.hard : mats.plain); slab.castShadow = slab.receiveShadow = true; node.add(slab);
       // a bright painted border so the target reads against the dunes at range
       if (!p.tankId) for (const [w, h, x, y] of [[p.width + 0.3, 0.12, 0, p.height / 2 + 0.06], [p.width + 0.3, 0.12, 0, -p.height / 2 - 0.06], [0.12, p.height, -p.width / 2 - 0.06, 0], [0.12, p.height, p.width / 2 + 0.06, 0]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, p.e + 0.02), mats.frame); f.position.set(x, y, 0); node.add(f); }
       // a stand: two posts behind the plate
