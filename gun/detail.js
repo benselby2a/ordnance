@@ -42,7 +42,7 @@ export function addDetail(c) {
     const e = trailEnd(sx);
     const h = add(lower, geo(new T.TorusGeometry(0.06, 0.008, 6, 14, Math.PI)), steel, e.x - sx * 0.03, 0.14, e.z - 0.28); h.rotation.set(0, Math.PI / 2, 0);
     for (let i = -2; i <= 2; i++) add(lower, geo(rbox(0.02, 0.03, 0.03)), steel, e.x + i * 0.04, 0.02, e.z + 0.14).rotation.x = -0.35;
-    const a = new T.Vector3(sx * 0.12, wr + 0.05, axleZ + 0.05), b = new T.Vector3(e.x * 0.98, 0.12, e.z - 0.05);
+    const a = new T.Vector3(sx * 0.3, wr + 0.06, axleZ + 0.4), b = new T.Vector3(e.x * 0.98, 0.12, e.z - 0.05);
     bar(lower, a, b, 0.02, 0.04, steel);   // upper stiffening web along the leg
   }
   const lun = add(lower, geo(new T.TorusGeometry(0.05, 0.012, 8, 20)), steel, 0, 0.08, axleZ + gun.carriage.trailLength + 0.05, 'lunette'); lun.rotation.x = Math.PI / 2;
@@ -51,6 +51,8 @@ export function addDetail(c) {
   // ---- shield: folded top lip, vertical angle-iron stiffeners, a lower flap, bolts
   const sw = gun.shield.width, sh = gun.shield.height, sb = gun.shield.bottomHeight;
   for (const x of [-sw * 0.33, sw * 0.33]) add(top, geo(rbox(0.03, sh * 0.6, 0.02)), steel, x, sb + sh * 0.4, -0.5 + 0.015 + sweep(x));
+  // the lower apron: the sloping front face of the carriage body under the shield, down toward the axle
+  add(top, rbox(sw * 0.78, 0.14, 0.018), paint, 0, sb - 0.07, -0.5 + 0.045, 'apron').rotation.x = -0.3;
   // data plate and a stencilled panel on the shield's left
   add(top, geo(rbox(0.1, 0.06, 0.003)), brass, sw * 0.38, sb + sh * 0.2, -0.5 - 0.003 + sweep(sw * 0.38), 'dataPlate');
   // gunner's seat: a bracket and pad on the left side plate
@@ -77,7 +79,8 @@ export function addDetail(c) {
     const b = add(rec, geo(new T.TorusGeometry(r + 0.002, 0.004, 6, 28)), steel, 0, 0, bz); b.name = 'band' + f;
   }
   add(rec, geo(new T.TorusGeometry(0.048, 0.006, 8, 28)), gunmetal, 0, 0, BREECH_BACK - Lbarrel + 0.03, 'muzzleLip');
-  add(rec, geo(new T.CylinderGeometry(0.054, 0.054, 0.07, 24, 1, true)), gunmetal, 0, 0, BREECH_BACK - Lbarrel + 0.035, 'muzzleCollar').rotation.x = Math.PI / 2;
+  { const prof = [[0.05, 0], [0.058, 0.02], [0.062, 0.06], [0.056, 0.088], [0.046, 0.1]].map(([r, y]) => new T.Vector2(r, y));   // the muzzle's rounded bulb seen in the drawings
+    add(rec, geo(new T.LatheGeometry(prof, 24)), gunmetal, 0, 0, BREECH_BACK - Lbarrel, 'muzzleCollar').rotation.x = Math.PI / 2; }
   // a dark bore at the muzzle with a rifling hint: a ring of small lands
   const lands = new T.InstancedMesh(geo(rbox(0.003, 0.003, 0.025)), gunmetal, 24);
   for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; q.setFromAxisAngle(new T.Vector3(0, 0, 1), a + 0.3); v.set(Math.cos(a) * (gun.calibre / 2 - 0.0015), Math.sin(a) * (gun.calibre / 2 - 0.0015), BREECH_BACK - Lbarrel + 0.0125); m4.compose(v, q, one); lands.setMatrixAt(i, m4); }

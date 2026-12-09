@@ -23,7 +23,7 @@ export default {
   },
   carriage: {
     wheelDiameter: E(800, 'mm', 'about 32 in over a 8.00-16 tyre (S15 gives the tyre size)'), wheelWidth: E(200, 'mm', 'tyre section 8 in, S15'), track: { v: 57.7, u: 'in', src: 'S14', conf: 'B', note: 'US M1A3 carriage' },
-    trailLength: E(2800, 'mm'), trailSpread: E(1500, 'mm', 'split trail, distance between the spades'),
+    trailLength: E(2800, 'mm'), trailSpread: E(2200, 'mm', 'split trail, distance between the spades: about 1.5 times the track in the overhead drawing'),
     axleHeight: E(380, 'mm'),
   },
   shield: { width: E(1300, 'mm'), height: E(800, 'mm'), thickness: E(4, 'mm'), bottomHeight: E(520, 'mm', 'above the ground') },

@@ -75,7 +75,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   // split trails: from the axle back to the spades, with a spade plate on the end
   const trailEnd = (sx) => new THREE.Vector3(sx * gun.carriage.trailSpread / 2, 0.05, axleZ + gun.carriage.trailLength);
   for (const sx of [-1, 1]) {
-    const a = new THREE.Vector3(sx * 0.12, wr - 0.02, axleZ + 0.05), b = trailEnd(sx);
+    const a = new THREE.Vector3(sx * 0.3, wr, axleZ + 0.4), b = trailEnd(sx);   // the legs hinge at the rear corners of the carriage, behind the axle
     const len = a.distanceTo(b), beamGeo = geo(new THREE.CylinderGeometry(0.035, 0.065, len, 4, 1)); beamGeo.rotateY(Math.PI / 4); beamGeo.scale(1.7, 1, 0.9); beamGeo.rotateX(Math.PI / 2);   // a flat box beam, wider than it is deep
     const beam = add(lower, beamGeo, paint, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, sx < 0 ? 'trailL' : 'trailR'); beam.lookAt(b);   // a box beam deeper at the axle than at the spade
     const spade = add(lower, geo(rbox(0.3, 0.014, 0.3)), steel, b.x, 0.03, b.z + 0.02, sx < 0 ? 'spadeL' : 'spadeR');
@@ -100,13 +100,14 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
     } }
   // shield: a plate with a slot for the barrel, rivets along its edge
   const sw = gun.shield.width, sh = gun.shield.height, sb = gun.shield.bottomHeight, st = gun.shield.thickness;
-  // the real shield is not a rectangle (museum and wartime photographs): a tall right-hand wing, a lower pointed left wing, and a rounded
-  // notch open at the top for the barrel and cradle. The wings sweep back. Its bounding box still equals the data's width and height.
+  // the real shield is not a rectangle (wartime drawings and photographs): stepped top edge, a closed slot for the barrel, and wings that
+  // sweep back. Its bounding box still equals the data's width and height.
   const sc = H - sb - 0.03;   // barrel axis height within the shield
   const shape = new THREE.Shape();
-  shape.moveTo(-sw / 2, 0); shape.lineTo(sw / 2, 0); shape.lineTo(sw / 2, sh); shape.lineTo(0.15, sh);
-  shape.lineTo(0.15, sc - 0.04); shape.quadraticCurveTo(0.15, sc - 0.17, 0, sc - 0.17); shape.quadraticCurveTo(-0.15, sc - 0.17, -0.15, sc - 0.04);
-  shape.lineTo(-0.15, sh * 0.8); shape.lineTo(-sw / 2 + 0.1, sh * 0.93); shape.lineTo(-sw / 2, sh * 0.72); shape.closePath();
+  // outline from the drawings of the Mk I carriage: a tall leaf on the left, a lower step on the right, and a closed slot for the barrel
+  shape.moveTo(-sw / 2, 0); shape.lineTo(sw / 2, 0); shape.lineTo(sw / 2 - 0.05, sh * 0.84); shape.lineTo(0.12, sh * 0.84); shape.lineTo(0.0, sh);
+  shape.lineTo(-sw / 2 + 0.14, sh); shape.lineTo(-sw / 2 + 0.02, sh * 0.8); shape.closePath();
+  { const slot = new THREE.Path(); slot.moveTo(-0.11, sc - 0.17); slot.lineTo(0.11, sc - 0.17); slot.lineTo(0.11, sc + 0.2); slot.lineTo(-0.11, sc + 0.2); slot.closePath(); shape.holes.push(slot); }
   // a sight window to the left of the notch, tall enough for the telescope's line at any elevation
   const wx = -0.235, wy = H + 0.13 - sb, win = new THREE.Path();
   win.moveTo(wx - 0.065, wy - 0.1); win.lineTo(wx + 0.065, wy - 0.1); win.lineTo(wx + 0.065, wy + 0.2); win.lineTo(wx - 0.065, wy + 0.2); win.closePath(); shape.holes.push(win);
@@ -119,9 +120,9 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   const rivet = (x, y) => { m4.makeTranslation(x, y, -0.5 - 0.002 + sweep(x)); rivets.setMatrixAt(n++, m4); };
   for (let i = 0; i < 12; i++) {
     const x = -sw / 2 + 0.04 + (i / 11) * (sw - 0.08);
-    rivet(x, sb + 0.035); if (x > 0.22) rivet(x, sb + sh - 0.035);
+    rivet(x, sb + 0.035);
   }
-  for (let i = 0; i < 6; i++) { rivet(sw / 2 - 0.035, sb + 0.1 + (i / 5) * (sh - 0.2)); if (i < 4) rivet(-sw / 2 + 0.035, sb + 0.1 + (i / 5) * (sh * 0.6)); }
+  for (let i = 0; i < 6; i++) { rivet(sw / 2 - 0.035, sb + 0.1 + (i / 5) * (sh * 0.65)); rivet(-sw / 2 + 0.035, sb + 0.1 + (i / 5) * (sh * 0.7)); }
   rivets.count = n; top.add(rivets); parts.rivets = rivets;
 
   // ---------------------------------------------------------------- cradle: trough, trunnions, recoil cylinders, sight
