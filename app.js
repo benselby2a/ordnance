@@ -513,9 +513,9 @@ const fitReport = () => {
 new MutationObserver(fitReport).observe($('numbers'), { childList: true });
 const setMore = (on) => { card.classList.toggle('more', on); if (on) clearTimeout(toastTimer); else toastStart(); $('card-more').textContent = on ? 'Less' : 'More'; $('card-more').setAttribute('aria-expanded', String(on)); fitReport(); engine.invalidate(); };
 $('card-more').addEventListener('click', () => setMore(!card.classList.contains('more')));
-// the report is a toast: it slides down from the top after a shot, waits 5 seconds (touching or hovering over it, or opening More, keeps it), then slides back up
+// the report is a toast: it slides down from the top after a shot, waits 3 seconds (touching or hovering over it, or opening More, keeps it), then slides back up
 let toastTimer = 0, toastHeld = false, toastHide = 0;
-const toastStart = () => { clearTimeout(toastTimer); if (!card.hidden && !toastHeld && !card.classList.contains('more')) toastTimer = setTimeout(hideReport, 5000); };
+const toastStart = () => { clearTimeout(toastTimer); if (!card.hidden && !toastHeld && !card.classList.contains('more')) toastTimer = setTimeout(hideReport, 3000); };
 card.addEventListener('pointerenter', () => { toastHeld = true; clearTimeout(toastTimer); }); card.addEventListener('pointerleave', () => { toastHeld = false; toastStart(); });
 card.addEventListener('pointerdown', () => { toastHeld = true; clearTimeout(toastTimer); });
 const showReport = () => { clearTimeout(toastHide); setMore(false); $('card-replay').hidden = inReplay || !lastRec; toastHeld = false; card.classList.remove('in'); card.hidden = false; void card.offsetWidth; card.classList.add('in'); toastStart(); engine.invalidate(); };
