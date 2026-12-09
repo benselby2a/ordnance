@@ -260,3 +260,5 @@ Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the tar
 - Trail legs now hinge on a block under the pivot platform (they started 0.4 m behind the body and floated).
 
 - Start menu restructured into three screens: main (Start with a one-line summary, Scenario…, Difficulty and gun…), the scenario list with Target and weather, and difficulty and gun. The sticky Start bar that covered the list on a phone is gone.
+
+- Tutorial gains a choose-ammunition step (opens the AMMO tab); the tutorial tip and the cog now show in the sight view, above the reticle. Units live in Settings and on the start menu (the card button is gone; the choice is remembered). Follow shell is also a switch in the View tab. Shot log replays enter a replay mode: only the View tab, Play again and Exit replay (Exit reloads).

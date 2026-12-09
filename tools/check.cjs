@@ -93,7 +93,7 @@ const checks = [
     if ((await card()) !== first) bad.push('same aim gave different numbers');
     if (!/Range.*yd/.test(first)) bad.push('card: ' + first);
     if (await page.$('#card.collapsed')) await page.click('#card .collapse');   // short screens start with the card folded
-    await page.click('#card-more'); await page.click('#units');
+    await page.click('#cog'); await page.click('#settings button:has-text("Metres, m/s")'); await page.click('#settings-close');
     if (!(await card()).includes('m/s')) bad.push('metric toggle did not change the card');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
@@ -171,7 +171,7 @@ const checks = [
     const bad = [];
     if (await page.$eval('#menu', (e) => e.hidden)) bad.push('the menu did not show');
     const groups = await page.$$eval('#mn-box .mn-group [role=radiogroup]', (g) => g.map((x) => x.getAttribute('aria-label')));
-    if (groups.join() !== 'Scenario,Difficulty,Gun') bad.push('menu groups: ' + groups.join());
+    if (groups.join() !== 'Scenario,Difficulty,Gun,Units') bad.push('menu groups: ' + groups.join());
     const box = await page.$eval('#mn-box', (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, h: innerHeight }; });
     if (box.l < 0 || box.r > box.w + 1 || box.t < -1 || box.b > box.h + 1) bad.push('menu box off screen ' + JSON.stringify(box));
     for (const id of ['#mn-start', '#mn-scenarios', '#mn-settings']) if (!(await page.isVisible(id))) bad.push('the main menu lacks ' + id);
@@ -246,7 +246,7 @@ const checks = [
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
     const bad = [];
     await page.evaluate(() => window.__setTarget({ kind: 'none' })); 
-    await page.click('#cog'); await page.click('button:text-is("Follow: off")'); await page.click('#settings-close');
+    await page.click('#cog'); await page.click('#settings button:text-is("Follow shell: off")'); await page.click('#settings-close');
     await page.evaluate(() => window.__ordFire(30, 0));
     await page.waitForTimeout(300);
     if ((await page.evaluate(() => document.body.dataset.view)) !== 'shell') bad.push('did not ride the shell');
@@ -332,9 +332,9 @@ const checks = [
     const r = await page.evaluate(() => { const d = document.querySelector('#settings').getBoundingClientRect(); return { l: d.left, r: d.right, t: d.top, b: d.bottom, w: innerWidth, h: innerHeight, small: [...document.querySelectorAll('#settings button')].filter((b) => { const q = b.getBoundingClientRect(); return q.height < 43.5; }).map((b) => b.textContent) }; });
     if (r.l < 0 || r.r > r.w + 1 || r.t < 0 || r.b > r.h + 1) bad.push('settings outside the screen ' + JSON.stringify(r));
     if (r.small.length) bad.push('small buttons: ' + r.small.join(', '));
-    for (const need of ['Sound: on', 'Slow-mo: off', 'Follow: off', 'Shot report: on', 'Back to the start menu', 'Metres, m/s']) if (!(await page.locator('#settings button', { hasText: need }).count())) bad.push('missing ' + need);
+    for (const need of ['Sound: on', 'Slow-mo: off', 'Follow shell: off', 'Shot report: on', 'Back to the start menu', 'Metres, m/s']) if (!(await page.locator('#settings button', { hasText: need }).count())) bad.push('missing ' + need);
     await page.click('#settings button:has-text("Metres, m/s")');
-    if ((await page.textContent('#units')) !== 'Units: m, m/s') bad.push('units did not change');
+    if (!(await page.evaluate(() => JSON.parse(localStorage.getItem('ord-ui') || '{}').metric === true))) bad.push('units did not change');
     await page.click('#settings-close');
     if (!(await page.evaluate(() => document.querySelector('#settings').hidden))) bad.push('Close did not close');
     if (await page.evaluate(() => [...document.querySelectorAll('#controls button')].some((b) => /Sound:|Follow:|Shot report:/.test(b.textContent)))) bad.push('toggles still in the panel');
@@ -382,6 +382,11 @@ const checks = [
     await page.evaluate(() => { window.__ordStep(200); });
     await page.evaluate(() => window.__replay(window.__shotLog()[0]));
     await page.waitForFunction(() => /Replay matches/.test(document.querySelector('#msg').textContent), null, { timeout: 15000 }).catch(() => bad.push('replay did not match: ' + '' ));
+    if (await page.evaluate(() => document.querySelector('#controls').dataset.replay !== '1')) bad.push('replay did not switch the controls to replay mode');
+    if (await page.evaluate(() => !!document.querySelector('.ctl-bar').offsetParent || !!document.querySelector('.tabs').offsetParent)) bad.push('the gun controls are still visible in replay mode');
+    if (!(await page.isVisible('#replay-again')) || !(await page.isVisible('[data-view=crew]')) && !(await page.isVisible('[data-view=sight]'))) bad.push('replay mode lacks Play again or the View controls');
+    await page.evaluate(() => { document.querySelector('#msg').textContent = ''; }); await page.click('#replay-again');
+    await page.waitForFunction(() => /Replay matches/.test(document.querySelector('#msg').textContent), null, { timeout: 15000 }).catch(() => bad.push('Play again did not replay the shot'));
     const link = await page.evaluate(async () => { const m = await import('/sim/shotlog.js'); return { code: m.encodeLink(window.__shotLog()[0]), csv: m.toCsv(window.__shotLog()) }; });
     if (link.csv.trim().split('\n').length !== 2) bad.push('csv rows: ' + link.csv);
     await page.click('#cog'); await page.click('#open-log');
@@ -402,8 +407,15 @@ const checks = [
     if (!/Step 1 of 5/.test(await text(page))) bad.push('tutorial does not start at step 1: ' + await text(page));
     await page.evaluate(() => document.querySelector('[data-step=openBreech]').click()); await page.waitForTimeout(1500);
     if (!/Step 2 of 5/.test(await text(page))) bad.push('tutorial step 2: ' + await text(page));
+    if ((await page.evaluate(() => document.querySelector('#controls').dataset.tab)) !== 'ammo') bad.push('the tutorial did not open the AMMO tab for the ammunition step');
+    await page.evaluate(() => document.querySelector('[data-round="ap"]').click()); await page.waitForTimeout(500);
+    if (!/Step 3 of 5/.test(await text(page))) bad.push('tutorial step 3 (load) after choosing ammunition: ' + await text(page));
     await page.evaluate(() => document.querySelector('[data-step=load]').click()); await page.waitForTimeout(1500);
     if (!/Step 4 of 5/.test(await text(page))) bad.push('tutorial step 4: ' + await text(page));
+    await page.evaluate(() => document.querySelector('[data-view=sight]').click()); await page.waitForTimeout(800);   // the tips and the cog stay on top of the sight
+    if (!(await page.isVisible('#coach')) || !(await page.isVisible('#cog'))) bad.push('the tutorial tip or the cog is hidden in the sight view');
+    if (await page.evaluate(() => { const r = document.querySelector('#coach').getBoundingClientRect(), e = document.elementFromPoint(r.left + 10, r.top + 10); return !e.closest('#coach'); })) bad.push('the tutorial tip is under the sight');
+    await page.evaluate(() => document.querySelector('[data-view=crew]').click());
     await page.evaluate(() => window.__ordFire(10, 0));
     await page.waitForFunction(() => /first shot/.test(document.querySelector('#coach-text').textContent), null, { timeout: 30000 }).catch(() => bad.push('tutorial did not finish'));
     await page.context().close();
@@ -492,7 +504,7 @@ const checks = [
           if (a.left < -0.5 || a.top < -0.5 || a.right > innerWidth + 0.5 || a.bottom > innerHeight + 0.5) out.push(els[i].id + els[i].className + ' outside');
           for (let j = i + 1; j < rs.length; j++) { const b = rs[j]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(`${els[i].id || els[i].className}/${els[j].id || els[j].className}`); }
         }
-        for (const b of document.querySelectorAll('#controls button, #controls input, #units')) { if (!b.offsetParent) continue; const q = b.getBoundingClientRect(); if (q.width < 43.5 || q.height < 43.5) out.push('small ' + b.textContent + ' ' + Math.round(q.width) + 'x' + Math.round(q.height)); }
+        for (const b of document.querySelectorAll('#controls button, #controls input')) { if (!b.offsetParent) continue; const q = b.getBoundingClientRect(); if (q.width < 43.5 || q.height < 43.5) out.push('small ' + b.textContent + ' ' + Math.round(q.width) + 'x' + Math.round(q.height)); }
         return out;
         })));
       }

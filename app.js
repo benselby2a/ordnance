@@ -178,13 +178,12 @@ for (const n of [EVENTS.impact, EVENTS.shotResult]) sim.bus.on(n, (e) => held.pu
 const numbers = bindNumbers(display, $('numbers'));
 const report = bindReport($('report'));
 const section = createSection($('section'));
-let metric = false, shotSeed = num('seed', 1);
+let metric = prefs.metric === true, shotSeed = num('seed', 1);   // units are chosen in Settings (and on the start menu) and remembered
 const setMetric = (m) => {
-  metric = m; numbers.setMetric(metric); report.setMetric(metric);
-  $('units').textContent = metric ? 'Units: m, m/s' : 'Units: yd, ft/s'; $('units').setAttribute('aria-pressed', String(metric));
+  metric = m; numbers.setMetric(metric); report.setMetric(metric); savePref('metric', metric);
   panel?.setUnits(metric);
 };
-$('units').addEventListener('click', () => setMetric(!metric));
+numbers.setMetric(metric); report.setMetric(metric);
 
 // ---- the drill, the animations and the weather
 const drill = createDrill(gunSI, { seed: shotSeed, rounds: Object.keys(ROUNDS), selected: Object.keys(ROUNDS)[0] });
@@ -237,14 +236,17 @@ function hintFor(st) {
 // ---- the coach banner: the tutorial's next instruction, or a challenge's goal, shots used and result
 const ch = scn.challenge ?? null;
 let chUsed = 0, chMet = false, chBusy = false, tutorDone = false, coachNote = '';
-const tutorCtx = { laid: false, fired: false };
+const tutorCtx = { chosen: false, laid: false, fired: false };
+let inReplay = false, lastTutorStep = 0;
 let best = (() => { try { return parseBest(localStorage.getItem('ord-best') || '{}'); } catch { return {}; } })();
 const GOALS = { perforate: 'Get a round through the armour.', knockout: 'Set it on fire or kill two of its crew.' };
 function coach() {
   const box = $('coach'), txt = $('coach-text'), btn = $('coach-btn');
   let text = '', action = null;
+  if (inReplay) { box.hidden = true; return; }
   if (scn.tutorial && !tutorDone) {
     const step = tutorialStep(drill.state, tutorCtx); text = step.text;
+    if (step.i !== lastTutorStep) { lastTutorStep = step.i; if (step.tab && panel) panel.select(step.tab); }   // open the tab that holds this step's controls
     if (step.done) action = ['Got it', () => { tutorDone = true; coach(); }];
   } else if (ch) {
     const st = chStatus(ch, chUsed, chMet);
@@ -292,6 +294,7 @@ let logChanged = () => {};
 function replayShot(rec) {
   if (!ROUNDS[rec.round]) { say('This gun does not have that round.'); return false; }
   if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
+  inReplay = true; coach(); panel.setReplay(true, { onAgain: () => replayShot(rec), onExit: () => location.reload() });
   Object.assign(weather, rec.weather);
   if (rec.target) placePlates(rec.target);
   if (rec.tank && tankNow) tankState = JSON.parse(JSON.stringify(rec.tank));
@@ -349,6 +352,7 @@ function runStep(id, args = {}) {
   if (id === 'load') args = { ...args, stickScale: LEVELS[level].failScale };   // a round can stick short: more often at the harder levels
   const res = drill.do(id, args, now);
   if (!res.ok) { for (const ev of res.events) handle(ev); say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1) + '.'); if (res.events.length) refresh(); return false; }
+  if (id === 'chooseRound') { tutorCtx.chosen = true; coach(); }
   say(''); if (id !== 'chooseRound') { busyUntil = now + res.duration; panel.setBusy(true); clearTimeout(busyTimer); busyTimer = setTimeout(() => panel.setBusy(false), res.duration * 1000 + 30); }   // choosing a round does not tie up the gun
   blast.foley(id, res.duration, { eject: id === 'openBreech' && (hadCase || res.events.some((e) => e.type === 'caseEjected')) });
   const st = drill.state;
@@ -583,10 +587,10 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   const menu = $('menu');
   buildMenu($('mn-box'), {
     scenarios: SCENARIOS.map((s) => (best[s.id] ? { ...s, title: s.title + '  ' + starText(best[s.id]) } : s)), guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
-    choice: (() => { const c = menuChoices(prefs, LEVELS); return prefs.scenario ? c : { ...c, scenario: 'tutorial' }; })(),   // a first visit starts on the tutorial
+    choice: (() => { const c = { ...menuChoices(prefs, LEVELS), metric }; return prefs.scenario ? c : { ...c, scenario: 'tutorial' }; })(),   // a first visit starts on the tutorial
     setupFor: (id) => { const sc = scenarioById(id), fixed = !!(sc.challenge || sc.tutorial), r = !fixed && prefs.setup && prefs.setup.scenario === sc.id ? prefs.setup : {}; return { fixed, target: targetFor(sc, r.target), weather: weatherFor(sc, r.weather) }; },
     onStart(c) {
-      savePref('scenario', c.scenario); savePref('level', c.level); savePref('year', c.year);
+      savePref('scenario', c.scenario); savePref('level', c.level); savePref('year', c.year); setMetric(!!c.metric);
       const fixed = !!(scenarioById(c.scenario).challenge || scenarioById(c.scenario).tutorial); savePref('setup', fixed ? null : { scenario: c.scenario, target: c.target, weather: c.weather });
       try { sessionStorage.setItem('ord-started', '1'); } catch { /* ignore */ }
       if (c.year !== gunYear || c.scenario !== scn.id) { const u = new URL(location.href); u.searchParams.delete('year'); u.searchParams.delete('scenario'); location.replace(u); }

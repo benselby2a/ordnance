@@ -1,4 +1,4 @@
-// The start menu: a main screen (Start, Scenario, Difficulty and gun) with a scenario screen and a difficulty-and-gun screen behind it. Built from plain data (ui/scenarios.js, sim/realism.js LEVELS),
+// The start menu: a main screen (Start, Scenario, Difficulty, gun and units) with a scenario screen and a settings screen behind it. Built from plain data (ui/scenarios.js, sim/realism.js LEVELS),
 // so the app decides what happens on Start. Radio groups with big touch targets; the lists scroll inside the box on a small phone.
 
 import { buildSetup } from './setup.js';
@@ -42,12 +42,13 @@ export function buildMenu(box, { scenarios, levels, guns, choice, onStart, setup
   const back = (id) => { const b = btn('‹ Back to the menu', id, 'mn-back'); b.addEventListener('click', () => go('main')); return b; };
   views.main = el('div', 'mn-view', null, { 'data-view': 'main' });
   views.main.append(el('div', 'mn-title', 'ORDNANCE'), el('div', 'mn-sub', 'QF 6-pounder 7 cwt'), summaryEl, startBtn,
-    nav('Scenario…', 'mn-scenarios', 'scenario'), nav('Difficulty and gun…', 'mn-settings', 'settings'));
+    nav('Scenario…', 'mn-scenarios', 'scenario'), nav('Difficulty, gun and units…', 'mn-settings', 'settings'));
   views.scenario = el('div', 'mn-view', null, { 'data-view': 'scenario' });
   views.scenario.append(back('mn-back-s'), group('Scenario', scenarios, 'scenario', (x) => x.id, (b, x) => two(b, x, x.title, x.note), true, rebuild), details, btn('Done', 'mn-done', 'mn-nav'));
   views.scenario.lastChild.addEventListener('click', () => go('main'));
   views.settings = el('div', 'mn-view', null, { 'data-view': 'settings' });
-  views.settings.append(back('mn-back-g'), group('Difficulty', levels, 'level', (l) => l.id, (b, l) => two(b, l, l.label)), group('Gun', guns, 'year', (g) => g.year, (b, g) => two(b, g, String(g.year), 'Mk II')), btn('Done', 'mn-done-g', 'mn-nav'));
+  views.settings.append(back('mn-back-g'), group('Difficulty', levels, 'level', (l) => l.id, (b, l) => two(b, l, l.label)), group('Gun', guns, 'year', (g) => g.year, (b, g) => two(b, g, String(g.year), 'Mk II')),
+    group('Units', [{ id: false, label: 'Yards, ft/s' }, { id: true, label: 'Metres, m/s' }], 'metric', (u) => u.id, (b, u) => two(b, u, u.label)), btn('Done', 'mn-done-g', 'mn-nav'));
   views.settings.lastChild.addEventListener('click', () => go('main'));
   box.replaceChildren(views.main, views.scenario, views.settings);
   go('main');

@@ -62,7 +62,8 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const viewBtns = {};
   const vrow = el('div', 'row');
   for (const [n, label] of [['crew', 'Crew'], ['breech', 'Breech'], ['sight', 'Sight'], ['impact', 'Hit']]) { const b = btn(label, 'view', { 'data-view': n, 'aria-pressed': 'false' }); b.addEventListener('click', () => onView(n)); viewBtns[n] = b; vrow.append(b); }
-  pages.view.append(vrow, el('p', 'note', 'Drag to circle the gun (or the hit, in the hit view); scroll or pinch to move in and out. In the sight, drag to lay finely. Sound, slow-motion, follow-the-shell and the shot report are in Settings (the cog).'));
+  const vfollow = el('div', 'row');
+  pages.view.append(vrow, vfollow, el('p', 'note', 'Drag to circle the gun (or the hit, in the hit view); scroll or pinch to move in and out. In the sight, drag to lay finely. Sound, slow-motion and the shot report are in Settings (the cog).'));
 
   // ---- Settings (the cog): options that are not part of firing the gun
   const toggle = (label, on, cb) => {
@@ -70,6 +71,10 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     b.addEventListener('click', () => { const v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(v)); b.textContent = label + ': ' + (v ? 'on' : 'off'); cb(v); });
     return b;
   };
+  // Follow shell is in the View tab and in Settings: one setting, two switches
+  const followSwitches = [];
+  const followToggle = () => { const b = toggle('Follow shell', false, (v) => { followSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); x.textContent = 'Follow shell: ' + (v ? 'on' : 'off'); }); onFollow(v); }); b.dataset.follow = '1'; followSwitches.push(b); return b; };
+  vfollow.append(followToggle());
   const unitBtns = [[false, 'Yards, ft/s'], [true, 'Metres, m/s']].map(([m, text]) => { const b = btn(text, 'chip', { role: 'radio', 'aria-checked': String(m === metric0), 'data-metric': String(m) }); b.addEventListener('click', () => { onUnits(m); }); return b; });
   const unitRow = el('div', 'row', null, { role: 'radiogroup', 'aria-label': 'Units' }); unitRow.append(...unitBtns);
   const dateBtn = btn('Back to the start menu…', 'chip', { id: 'set-date' }); dateBtn.addEventListener('click', () => onGunDate());
@@ -83,7 +88,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const h = (t) => el('h2', 'set-h', t);
   if (settingsRoot) settingsRoot.append(
     h('Sound and camera'), (() => { const r = el('div', 'row'); r.append(toggle('Sound', sound, (v) => onSound?.(v)), toggle('Slow-mo', false, onSlow)); return r; })(),
-    (() => { const r = el('div', 'row'); r.append(toggle('Follow', false, onFollow), toggle('Shot report', report, onReport)); return r; })(),
+    (() => { const r = el('div', 'row'); r.append(followToggle(), toggle('Shot report', report, onReport)); return r; })(),
     el('p', 'note', 'Follow: when you fire, the camera rides behind the shell, then returns to the view you had. Shot report: the pop up that opens after each shot.'),
     h('Units'), unitRow,
     h('Time of day'), todRow, el('p', 'note', 'Changing the time of day or the graphics quality reloads the game.'),
@@ -99,11 +104,15 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const fire = btn('Fire', 'ctl-fire'); fire.addEventListener('click', () => onFire());
   // the drill bar: only the buttons that make sense now, in line, FIRE last
   const bar = el('div', 'ctl-bar'); bar.append(open, load, ram, unload, recock, fire);
-  root.replaceChildren(tabs, body, hint, bar);
+  // replay mode (a shot played back from the log): only the View tab, and a bar with Play again and Exit
+  const replayBar = el('div', 'replay-bar'); replayBar.hidden = true;
+  const again = btn('Play again', 'ctl-again', { id: 'replay-again' }), exit = btn('Exit replay', '', { id: 'replay-exit' });
+  replayBar.append(again, exit);
+  root.replaceChildren(tabs, body, hint, bar, replayBar);
   select('lay'); visibleRounds(); show();
 
   addEventListener('keydown', (e) => {
-    if (e.target.closest?.('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest?.('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey || root.dataset.replay) return;
     const big = e.shiftKey ? 10 : 1;
     const k = e.key.toLowerCase();
     if (k === 'w') nudge('elev', big); else if (k === 's') nudge('elev', -big); else if (k === 'd') nudge('trav', big); else if (k === 'a') nudge('trav', -big);
@@ -130,6 +139,12 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
       visibleRounds();
       open.textContent = st.breech === 'open' ? 'Close breech' : 'Open breech'; open.dataset.step = st.breech === 'open' ? 'closeBreech' : 'openBreech';
       chipBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.round === st.selected)));
+    },
+    /** Replay mode: hide the gun's controls except View and show Play again / Exit replay. */
+    setReplay(on, { onAgain = () => {}, onExit = () => {} } = {}) {
+      root.dataset.replay = on ? '1' : ''; if (!on) delete root.dataset.replay; replayBar.hidden = !on;
+      again.onclick = onAgain; exit.onclick = onExit;
+      if (on) select('view');
     },
     setUnits(m) { unitBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.metric === String(m)))); },
     setView(name) { for (const n in viewBtns) viewBtns[n].setAttribute('aria-pressed', String(n === name)); },

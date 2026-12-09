@@ -22,7 +22,8 @@ test('best scores are read defensively', () => {
 test('the tutorial follows the drill through a first shot', () => {
   const st = (o) => ({ breech: 'closed', chamber: null, selected: 'ap', cocked: true, pending: false, ...o });
   assert.equal(tutorialStep(st({}), {}).i, 1);
-  assert.equal(tutorialStep(st({ breech: 'open' }), {}).i, 2);
+  assert.equal(tutorialStep(st({ breech: 'open' }), {}).i, 2); assert.equal(tutorialStep(st({ breech: 'open' }), {}).tab, 'ammo');
+  assert.equal(tutorialStep(st({ breech: 'open' }), { chosen: true }).i, 3);
   assert.equal(tutorialStep(st({ breech: 'open', chamber: { kind: 'round', home: false } }), {}).i, 3);
   assert.match(tutorialStep(st({ breech: 'open', chamber: { kind: 'round', home: true } }), {}).text, /CLOSE/);
   assert.equal(tutorialStep(st({ chamber: { kind: 'round', home: true } }), {}).i, 4);

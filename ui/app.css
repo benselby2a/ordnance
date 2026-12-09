@@ -120,7 +120,7 @@ body[data-mode="portrait-phone"] .app-units .pw-btn { margin-top: 3px; }
 #card-close { width: 100%; margin-top: 6px; }
 #card .app-units { display: flex; gap: 6px; }
 #card .app-units .pw-btn { margin-top: 6px; flex: 1; width: auto; }
-#card:not(.more) #report, #card:not(.more) #units { display: none; }
+#card:not(.more) #report { display: none; }
 #card[hidden] { display: none; }
 #card [hidden] { display: none !important; }
 
@@ -161,7 +161,6 @@ body[data-mode="portrait-phone"] .app-units .pw-btn { margin-top: 3px; }
 
 /* Settings: the cog, top left, and the dialog it opens */
 .app-cog { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); z-index: 8; width: 44px; height: 44px; padding: 0; font-size: 24px; line-height: 1; }
-body[data-view="sight"] .app-cog { display: none; }
 #settings { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30; width: min(380px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; box-shadow: 0 8px 30px rgba(0,0,0,.55); }
 #settings[hidden], #shotlog[hidden], #help[hidden] { display: none; }
 #shotlog, #help { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 31; width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
@@ -189,10 +188,9 @@ body[data-view="sight"] .app-cog { display: none; }
 #update-bar .pw-btn { flex: 1 1 0; width: auto; margin: 0; min-height: 40px; padding: 4px 12px; }
 #update-go { background: var(--stamp); color: var(--paper-light); }
 
-#coach { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: calc(60px + env(safe-area-inset-left, 0px)); max-width: min(300px, calc(100vw - 72px)); z-index: 7; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--paper-light); color: var(--ink); border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(0,0,0,.35); font: 13px/1.3 var(--type); }
+#coach { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: calc(60px + env(safe-area-inset-left, 0px)); max-width: min(300px, calc(100vw - 72px)); z-index: 26; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--paper-light); color: var(--ink); border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(0,0,0,.35); font: 13px/1.3 var(--type); }
 #coach[hidden] { display: none; }
 #coach .pw-btn { width: auto; margin: 0; min-height: 34px; padding: 4px 12px; align-self: flex-start; }
-body[data-view="sight"] #coach { display: none; }
 
 /* the target and weather on the start menu */
 .mn-setup { margin: 10px 0 0; border: 2px solid var(--ink); padding: 0 10px 10px; }
@@ -213,3 +211,10 @@ body[data-view="sight"] #coach { display: none; }
 
 /* no stacked second paper edge under the panels: on a phone it reads as something overlapping the bottom of the controls */
 body .pw-panel { box-shadow: 0 6px 14px rgba(0,0,0,.45); }
+
+/* replay mode: only the View tab and the replay bar */
+.app-controls[data-replay] .tabs, .app-controls[data-replay] .ctl-bar, .app-controls[data-replay] .hint { display: none; }
+.replay-bar { display: flex; gap: 6px; margin-top: 8px; }
+.replay-bar[hidden] { display: none; }
+.replay-bar .pw-btn { flex: 1 1 0; width: auto; margin: 0; min-height: 48px; }
+.replay-bar .ctl-again { background: var(--stamp); color: var(--paper-light); }
