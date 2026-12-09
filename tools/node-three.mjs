@@ -5,8 +5,8 @@
 //
 //   node --import ./tools/node-three.mjs --test some.test.js
 //
-// It resolves to the vendored copy at vendor/three/, or to canyon/vendor/three/
-// until Phase 1 copies three.js to the top level. Nothing here renders: WebGL
+// It resolves to the vendored copy at vendor/three/.
+// Nothing here renders: WebGL
 // is not available in Node, so only maths, geometry and scene-graph code can run.
 
 import { registerHooks } from 'node:module';
@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const candidates = [join(root, 'vendor', 'three'), join(root, 'canyon', 'vendor', 'three')];
+const candidates = [join(root, 'vendor', 'three')];
 const threeDir = candidates.find((d) => existsSync(join(d, 'three.module.min.js')));
 
 if (!registerHooks) {

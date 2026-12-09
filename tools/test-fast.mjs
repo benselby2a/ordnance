@@ -21,7 +21,7 @@ import { lint } from './lint.mjs';
 
 const BUDGET_S = 30;
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const EXCLUDE = new Set(['.git', '.claude', 'node_modules', 'shots', 'vendor', 'canyon']);
+const EXCLUDE = new Set(['.git', '.claude', 'node_modules', 'shots', 'vendor']);
 const t0 = Date.now();
 const rel = (f) => relative(root, f).split(sep).join('/');
 

@@ -3,7 +3,7 @@
 //
 //  1. No asset files (models, textures, audio, fonts) outside the allowed
 //     places: generated icons in icons/, and screenshot baselines in
-//     tools/baselines/. canyon/ is the untouched reference demo.
+//     tools/baselines/.
 //  2. core/ is pure and deterministic: no imports from outside core/, no
 //     clock, no Math.random, no DOM, and no engine-dependent maths. Functions
 //     such as Math.sin, Math.exp, Math.pow and the ** operator may differ in
@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs';
 import { relative, sep, dirname, resolve } from 'node:path';
 
 export const ASSET_EXT = /\.(png|jpe?g|gif|webp|avif|bmp|tga|ktx2?|dds|exr|hdr|glb|gltf|obj|fbx|stl|ply|usdz?|mp3|wav|ogg|oga|flac|m4a|aac|opus|ttf|otf|woff2?)$/i;
-export const ASSET_ALLOWED = [/^icons\//, /^tools\/baselines\//, /^canyon\//];
+export const ASSET_ALLOWED = [/^icons\//, /^tools\/baselines\//];
 
 // Math functions whose results are not guaranteed bit-identical across engines.
 const UNSAFE_MATH = /\bMath\.(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|exp|expm1|log|log1p|log2|log10|pow|cbrt|hypot|random)\b/;

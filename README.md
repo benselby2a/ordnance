@@ -11,4 +11,3 @@ Everything is procedural (no model, texture or audio files) and runs in the brow
 - `npm test`: the fast checks, under 30 seconds
 - [docs/conventions.md](docs/conventions.md), [docs/physics.md](docs/physics.md), [docs/engine.md](docs/engine.md): the reference for building it
 - [CLAUDE.md](CLAUDE.md): instructions Claude Code loads in every session
-- [canyon/](canyon/): Canyon Run, the procedural canyon demo whose engine and graphics Ordnance builds on

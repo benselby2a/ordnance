@@ -32,12 +32,11 @@ Read **only the sections your task's "Read" line names**. Don't load every docum
 npm test                       # fast tier, under 30 s: syntax, rules, unit tests, validation
 npm run check                  # browser tier, phase end (once it exists)
 npm run shots                  # picture tier, phase end (once it exists)
-node canyon/tools/check.cjs    # the canyon demo's own checks, only if canyon/ changed
 ```
 
 - Don't run `node --test core/`: on Node 22 a bare directory fails. `npm test` finds the test files.
 - Node 22 is required (`.nvmrc`). Playwright and Chromium are preinstalled in the cloud environment.
-- Headless Chromium has no GPU and is slow (about 13 s to start the canyon). Never run browser checks in parallel; they take `.browser.lock`.
+- Headless Chromium has no GPU and is slow (about 13 s to start the app). Never run browser checks in parallel; they take `.browser.lock`.
 - Push from the shallow clone with `git -c push.negotiate=true push origin main`.
 
 ## Hard rules
@@ -53,7 +52,6 @@ node canyon/tools/check.cjs    # the canyon demo's own checks, only if canyon/ c
   - Use `core/dmath.js` instead of `Math.sin`, `cos`, `exp`, `log`, `pow` and `**`, which can differ between browsers. `npm test` enforces this.
 - **SI units inside.** Period units appear only at the edges (data loading and the UI), through `core/units.js`.
 - **Stop after two failed fixes.** If the same check still fails after two attempts, stop and report what you tried. Don't keep guessing.
-- **Leave `canyon/` alone** unless asked. It is the reference demo and still deploys at `/canyon/`.
 - **Every rendered change must end drawing.** After any change, the page must stop drawing when nothing moves (`docs/engine.md` → render loop).
 - **Protected files:** `CLAUDE.md`, `PLAN.md`, `docs/conventions.md`, `docs/strategy.md`, `.claude/settings.json`, `tools/test-fast.mjs`, `tools/lint.mjs`, `tools/hooks/`, plus the test files above. Permission rules ask before they change. Shared files (`index.html`, `app.js`, `package.json`, `sim/events.js`, `docs/tasks.md`) belong to the lead.
 - **No model names in code, comments or commits.**
