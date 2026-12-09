@@ -5,6 +5,7 @@ import { fly } from '../core/exterior.js';
 import { sin, cos, atan2 } from '../core/dmath.js';
 import { createBus, EVENTS } from './events.js';
 import { trunnionRender, toRender, ballisticGround } from './frames.js';
+import { firstPlateHit, resolveHit } from './plates.js';
 
 const f64 = new Float64Array(1);
 const u32 = new Uint32Array(f64.buffer);
@@ -34,6 +35,8 @@ export function hashNumbers(nums) {
  * @property {import('../core/atmosphere.js').Conditions} conditions
  * @property {number} seed
  * @property {(x:number, z:number)=>number} [groundAtRender]  render-frame ground height; default flat
+ * @property {object[]} [plates]  armour plates in the ballistic frame (sim/plates.js makePlate)
+ * @property {object} [armourModel]  the constants of core/penetration.js; needed with plates
  */
 
 /**
@@ -50,10 +53,25 @@ export function createSim({ range, bus = createBus() }) {
       const ce = cos(elevation);
       const vel = [round.muzzleVelocity * ce * cos(traverse), round.muzzleVelocity * sin(elevation), round.muzzleVelocity * ce * sin(traverse)];
       const t0 = clock;
-      const flight = fly(round, { pos: [0, 0, 0], vel }, conditions, {
-        baseHeight: origin.y,
-        groundAt: spec.groundAtRender ? ballisticGround(spec.groundAtRender, origin) : undefined,
-      });
+      const groundAt = spec.groundAtRender ? ballisticGround(spec.groundAtRender, origin) : undefined;
+      let flight = fly(round, { pos: [0, 0, 0], vel }, conditions, { baseHeight: origin.y, groundAt });
+      let armour = null;
+      if (spec.plates?.length && spec.armourModel) {
+        const h = firstPlateHit(flight, spec.plates);
+        if (h) {
+          const pen = round.penetrator ?? { d: round.diameter, m: round.mass, capped: !!round.capped };
+          armour = resolveHit(spec.armourModel, pen, h);
+          const T = Array.from(flight.t.subarray(0, h.i + 1)), R = Array.from(flight.r.subarray(0, 3 * (h.i + 1))), V = Array.from(flight.v.subarray(0, 3 * (h.i + 1)));
+          T.push(h.t); R.push(...h.pos); V.push(...h.vel);
+          let impact = { t: h.t, pos: h.pos, vel: [0, 0, 0] };
+          if (armour.out) {   // through it or off it: fly on from the hit with what is left
+            const rest = fly(round, { pos: h.pos, vel: armour.out }, conditions, { baseHeight: origin.y, groundAt, spin: false });
+            for (let k = 1; k < rest.t.length; k++) { T.push(h.t + rest.t[k]); R.push(rest.r[3 * k], rest.r[3 * k + 1], rest.r[3 * k + 2]); V.push(rest.v[3 * k], rest.v[3 * k + 1], rest.v[3 * k + 2]); }
+            if (rest.impact) impact = { t: h.t + rest.impact.t, pos: rest.impact.pos, vel: rest.impact.vel };
+          }
+          flight = { t: Float64Array.from(T), r: Float64Array.from(R), v: Float64Array.from(V), impact };
+        }
+      }
       if (!flight.impact) throw new Error('the shot never reached the ground (bad aim, or it started below the surface)');   // before any event
       bus.emit(EVENTS.fired, { t: t0, seed, round: round.id });
       bus.emit(EVENTS.shotExit, { t: t0, pos: { x: 0, y: 0, z: 0 }, vel: { x: vel[0], y: vel[1], z: vel[2] }, muzzleSpeed: round.muzzleVelocity });
@@ -66,11 +84,12 @@ export function createSim({ range, bus = createBus() }) {
       clock = t0 + hit.t;
       bus.emit(EVENTS.impact, {
         t: clock, pos: { x: hit.pos[0], y: hit.pos[1], z: hit.pos[2] }, vel: { x: hit.vel[0], y: hit.vel[1], z: hit.vel[2] },
-        speed, angle, rangeFlat, timeOfFlight: hit.t, surface: 'ground',
+        speed, angle, rangeFlat, timeOfFlight: hit.t, surface: armour && !armour.out ? armour.plateId : 'ground',
       });
       const result = {
         elevation, traverse, timeOfFlight: hit.t, rangeFlat, remainingVelocity: speed, apex,
-        hash: hashNumbers([elevation, traverse, round.muzzleVelocity, hit.t, ...hit.pos, ...hit.vel]),
+        armour: armour && { plateId: armour.plateId, outcome: armour.outcome, vLimit: armour.vLimit, vResidual: armour.vResidual, theta: armour.theta, u: armour.u, w: armour.w, eEff: armour.eEff, shattered: armour.shattered, spall: armour.spall, energyFraction: armour.energyFraction, speed: armour.speed, pos: { x: armour.pos[0], y: armour.pos[1], z: armour.pos[2] }, t: armour.t },
+        hash: hashNumbers([elevation, traverse, round.muzzleVelocity, hit.t, ...hit.pos, ...hit.vel, ...(armour ? [armour.vLimit, armour.vResidual, armour.theta] : [])]),
       };
       bus.emit(EVENTS.shotResult, result);
       return {

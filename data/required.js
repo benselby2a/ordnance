@@ -9,5 +9,6 @@ export const SOURCE_IDS = Object.keys(sources);
 export default {
   test: [],
   gun: [],   // no field is validation-critical yet; add paths here as real values land
+  armour: [],
   'test-required': ['mass'],
 };
