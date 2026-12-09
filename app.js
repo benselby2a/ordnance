@@ -17,6 +17,7 @@ import { createShotFx } from './range/shotfx.js';
 import { createMuzzleFx } from './range/muzzlefx.js';
 import { createSim } from './sim/sim.js';
 import { createBus, EVENTS } from './sim/events.js';
+import { muzzleVelocity } from './sim/muzzle.js';
 import { trunnionRender } from './sim/frames.js';
 import { ROUNDS } from './sim/defaults.js';
 import { createDrill } from './drill/machine.js';
@@ -119,7 +120,9 @@ function shoot(roundId) {
   held = []; numbers.clear();
   let trajectory;
   try {
-    ({ trajectory } = sim.fire({ round, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: shotSeed++, groundAtRender: terrain.groundAt }));
+    // the powder: a cold charge burns slower and the shot leaves slower (core/interior.js)
+    const shotRound = { ...round, muzzleVelocity: muzzleVelocity(gunSI, round.mass, round.muzzleVelocity, { chargeTempC: weather.tempC }) };
+    ({ trajectory } = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: shotSeed++, groundAtRender: terrain.groundAt }));
   } catch (err) { say(err.message); return; }
   say(''); fx.launch(trajectory, camera.position); recoilAnim();
   { const e = toRad(aimNow.elev), t = toRad(aimNow.trav), c = Math.cos(e);

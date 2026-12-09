@@ -41,6 +41,20 @@ export default {
     graticuleRanges: { v: [200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800, 2000], u: '', src: 'EST', conf: 'E', note: 'yards; marks shown in the sight view' },
     leadMarks: { v: [5, 10, 15, 20], u: '', src: 'EST', conf: 'E', note: 'mph of target speed, in half-width steps' },
   },
+  // Inside the barrel (docs/physics.md section 4). Gas properties are generic cordite-like values (E); the burn
+  // constant and force constant are FITTED by core/interior.js calibrate() so 853 m/s and 46,000 psi come out.
+  interior: {
+    chargeMass: { v: 2.25, u: 'lb', src: 'S14', conf: 'B', note: 'US M1 spec; the British cordite grade is not found' },
+    chamberVolume: { v: 100, u: 'in3', src: 'S14', conf: 'B', note: 'US M1' },
+    boreArea: { v: 3.955, u: 'in2', src: 'S17', conf: 'C', note: 'derived from 57 mm' },
+    shotTravel: { v: 96, u: 'in', src: 'S14', conf: 'B', note: 'US M1' },
+    pressureLimit: { v: 46000, u: 'psi', src: 'S14', conf: 'B', note: 'US M1; the British figure in tons/sq in is not found' },
+    forceConstant: { v: 858814, u: '', src: 'EST', conf: 'E', note: 'J/kg, fitted' },
+    covolume: E(0.001, '', 'm3/kg'), propellantDensity: E(1600, '', 'kg/m3'), gamma: E(1.25, ''),
+    burnConstant: { v: 1.37906e-6, u: '', src: 'EST', conf: 'E', note: '1/(Pa s), fitted: dz/dt = k p' },
+    shotStartPressure: E(20e6, '', 'Pa'), energyLossFraction: E(0.1, '', 'heat, friction and engraving as a fraction of the shot energy'),
+    temperatureCoefficient: E(0.004, '', 'burn rate change per degree C of powder temperature'), referenceTemperature: { v: 15, u: '', src: 'EST', conf: 'E', note: 'deg C' },
+  },
   firing: { misfireProbability: E(0.004, ''), hangfireProbability: E(0.002, ''), hangfireDelay: E(2.0, 's', 'a hangfire fires up to this long late'), safeWait: E(60, 's', 'wait after a failure before opening the breech') },
   // The drill. Each step: the conditions that must hold, how long it takes, the gestures that
   // trigger it (touch, key), and how it can go wrong. The state machine (drill/machine.js)
