@@ -14,3 +14,6 @@ test('speed has the right sign', () => {
   assert.equal(routeVz(1, 5, 1), 5); assert.equal(routeVz(7, 5, 1), -5); assert.equal(routeVz(1, 5, -1), -5);
 });
 test('lead angle', () => { assert.ok(Math.abs(leadAngle(3, 457.2) - 0.00656) < 1e-4); });
+test('one pass stops at the end', () => {
+  assert.equal(routeZ(2, 5, 1, ROUTE_HALF, true), 10); assert.equal(routeZ(100, 5, 1, ROUTE_HALF, true), 30); assert.equal(routeZ(100, 5, -1, ROUTE_HALF, true), -30);
+});

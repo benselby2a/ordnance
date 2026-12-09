@@ -2,7 +2,7 @@
 // free look around the crew and breech views, and the sight's graticule drawn over the picture.
 // Render frame: x right, y up, -z downrange.
 import * as THREE from 'three';
-import { graticule, markPixels } from '../gun/sight.js';
+import { graticule, markPixels, leadMarks } from '../gun/sight.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
 const ease = (k) => k * k * (3 - 2 * k);
@@ -41,6 +41,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     document.body.insertBefore(overlay, document.getElementById('card'));
     if (!grat) grat = graticule(gunData, round);   // for the chosen round on a standard day, as a real sight is made
   }
+  let leadYd = 1000, leadDone = 1000;
   function drawReticle() {
     if (!overlay) return;
     const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
@@ -50,6 +51,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     // the tube: everything outside a circle is dark
     g.fillStyle = 'rgba(8,8,6,0.94)'; g.beginPath(); g.rect(0, 0, W, H); g.arc(cx, cy, R, 0, Math.PI * 2, true); g.fill('evenodd');
     g.strokeStyle = 'rgba(15,14,10,.9)'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+    if (leadYd !== leadDone) { grat.lead = leadMarks(gunData, round, leadYd); leadDone = leadYd; }   // the lead marks are for the range the gun is laid for
     const px = markPixels(grat, camera.fov * Math.PI / 180, H);
     g.strokeStyle = 'rgba(10,10,8,.92)'; g.fillStyle = 'rgba(10,10,8,.95)'; g.lineWidth = 1.4; g.font = '11px "Courier New", monospace'; g.textBaseline = 'middle';
     g.beginPath(); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke();   // crosshair
@@ -159,7 +161,9 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     setShake(x, y, rot) { shake.x = x; shake.y = y; shake.rot = rot; apply(); },
     sightActive: () => view === 'sight',
     /** The round in the chamber: the graticule is made for it. */
-    setRound(r) { if (r !== round) { round = r; grat = null; if (view === 'sight') { ensureOverlay(); drawReticle(); } } },
+    /** The range (yd) the gun is laid for: the sight's lead marks are drawn for it. */
+    setLeadRange(yd) { yd = Math.max(200, Math.min(2000, Math.round(yd / 25) * 25)); if (yd !== leadYd) { leadYd = yd; if (view === 'sight') drawReticle(); } },
+    setRound(r) { if (r !== round) { round = r; grat = null; leadDone = -1; if (view === 'sight') { ensureOverlay(); drawReticle(); } } },
     /** Redraw the graticule (after a resize). */
     redraw: drawReticle,
   };

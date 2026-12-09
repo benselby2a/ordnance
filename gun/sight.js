@@ -33,3 +33,12 @@ export function markPixels(grat, fovRad, heightPx) {
   };
 }
 
+
+/**
+ * Lead marks for the range the gun is laid for: the angle a crossing target moves during the flight is speed x time of flight / range,
+ * and that ratio changes with range (the shell is slower and later at long range), so the marks follow the laid elevation.
+ */
+export function leadMarks(gun, round, rangeYd) {
+  const tof = shoot(round, solveElevation(round, rangeYd * YD)).time;
+  return gun.sight.leadMarks.map((mph) => ({ mph, angle: Math.atan((mph * MPH * tof) / (rangeYd * YD)) }));
+}

@@ -52,6 +52,7 @@ import { buildMenu } from './ui/menu.js';
 import { setupUpdates } from './ui/update.js';
 import { makeRecord, append, parseLog, toCsv, encodeLink, decodeLink, verify } from './sim/shotlog.js';
 import { renderLog } from './ui/logview.js';
+import { shoot as shootRange0 } from './sim/solve.js';
 import { routeZ, leadAngle, MPH } from './sim/route.js';
 import { achieved, status as chStatus, starText, parseBest } from './ui/challenges.js';
 import { tutorialStep } from './ui/tutorial.js';
@@ -124,10 +125,11 @@ const panzer3d = createPanzer3d(scene, trunnion);
 const mover = new THREE.Group(); scene.add(mover); mover.add(plates3d.group, panzer3d.group);
 let wclock = 0;   // world seconds: advances with the shot's own (slow-motion) time, so a slow shot and a slow target stay together
 const MOVERS = ['panzer', 'truck', 'halftrack'];
-let route = { speed: 0, dir: 1, t0: 0, frozen: null };
-const targetZ = (t) => route.frozen ?? routeZ(t - route.t0, route.speed, route.dir);
-function buildVehicle(spec, z) {
-  const D = spec.rangeYd * 0.9144, groundY = -trunnion.y;
+let route = { speed: 0, dir: 1, t0: 0, frozen: null, course: 'across', once: false };
+/** Where the target is (metres across the range and along it from its starting place) at world time t. */
+const offAt = (t) => { if (route.frozen) return route.frozen; const s = routeZ(t - route.t0, route.speed, route.dir, undefined, route.once); return route.course === 'along' ? { dx: s, dz: 0 } : { dx: 0, dz: s }; };
+function buildVehicle(spec, off) {
+  const D = spec.rangeYd * 0.9144 + off.dx, z = off.dz, groundY = -trunnion.y;
   if (spec.layout === 'panzer') return buildPanzer(panzerSI, { version: spec.version, range: D, z, yaw: spec.yawDeg, turretYaw: spec.turretDeg || 0, groundY });
   if (spec.layout === 'truck' || spec.layout === 'halftrack') return buildSoft(spec.layout, softSI, { range: D, z, yaw: spec.yawDeg, groundY });
   return null;
@@ -137,7 +139,7 @@ let tankNow = null, tankState = null;
 let platesNow = [], targetSpec = null;
 function placePlates(spec) {
   targetSpec = spec;
-  route = { speed: MOVERS.includes(spec.layout) ? (spec.speedMph || 0) * MPH : 0, dir: spec.dir === -1 ? -1 : 1, t0: wclock, frozen: null }; mover.position.x = 0;
+  route = { speed: MOVERS.includes(spec.layout) ? (spec.speedMph || 0) * MPH : 0, dir: spec.dir === -1 ? -1 : 1, t0: wclock, frozen: null, course: spec.course === 'along' ? 'along' : 'across', once: spec.route === 'once' }; mover.position.set(0, 0, 0);
   const D = spec.rangeYd * 0.9144, e = spec.thicknessMm / 1000, ground = () => -trunnion.y;   // plates stand on a levelled pad at the firing point's ground level (the posts reach down to the dunes)
   const mk = (i, z, slope, thick) => makePlate({ id: 'p' + i, range: D, z, width: 2.0, height: 1.5, e: thick, slope, faceHardened: spec.faceHardened }, ground(D, z));
   tankNow = null; tankState = null; panzer3d.set(null); cams.clearImpact();
@@ -158,7 +160,10 @@ let lastHe = false;
 const hitNormal = (r) => { const pl = r.armour && platesNow.find((q) => q.id === r.armour.plateId); if (!pl) return null; const n = toRender({ x: pl.n[0], y: pl.n[1], z: pl.n[2] }, trunnion, true); return { x: n.x, y: n.y, z: n.z }; };
 sim.bus.on(EVENTS.shotResult, (r) => { lastHe = !!r.he; fx.setBurst(r.he || r.armour ? { craterRadius: r.he ? r.he.craterRadius : 0, big: !!r.he, hit: !!r.armour && !r.armour.material && r.armour.outcome !== 'burst', normal: hitNormal(r), at: r.armour && r.armour.outcome !== 'burst' ? toRender(r.armour.pos, trunnion) : null, debris: r.armour?.material === 'brick' ? 0x9a4a35 : r.armour?.material === 'sandbags' ? 0xa89868 : 0 } : null); });
 display.on(EVENTS.shotResult, (r) => {
-  if (lastLead && lastLead.travel > 0.05) { const a = leadAngle(lastLead.travel, lastLead.range) * 180 / Math.PI * 60; say(`The target moved ${metric ? lastLead.travel.toFixed(1) + ' m' : (lastLead.travel / 0.3048).toFixed(0) + ' ft'} while the shell flew: a lead of ${a.toFixed(0)}' at this range.`); }
+  if (lastLead && lastLead.travel > 0.05) {
+    const far = metric ? lastLead.travel.toFixed(1) + ' m' : (lastLead.travel / 0.3048).toFixed(0) + ' ft', a = leadAngle(lastLead.across, lastLead.range) * 180 / Math.PI * 60;
+    say(lastLead.across >= lastLead.travel * 0.7 ? `The target moved ${far} while the shell flew: a lead of ${a.toFixed(0)}' at this range.` : `The target moved ${far} along the range while the shell flew: allow for it in elevation.`);
+  }
   if (r.armour) {
     if (r.armour.outcome !== 'burst') plates3d.mark(r.armour);
     if (r.armour.tank) { tankState = r.armour.tank.state; panzer3d.setFire(tankState.fire || tankState.ammoBlown); }
@@ -206,10 +211,11 @@ function recoilAnim(rc) {
   }, done() { gun.setRecoil(0); } });
 }
 
+const shootRange = (r, e) => shootRange0(r, e).range;
 let aimNow = { elev: 0, trav: 0 };   // minutes of arc, may be fractional (handwheels)
 const clampAim = (a) => ({ elev: Math.max(LIMITS.elevMin, Math.min(LIMITS.elevMax, a.elev)), trav: Math.max(LIMITS.travMin, Math.min(LIMITS.travMax, a.trav)) });
 function layGun(a, fromPanel = true) {
-  aimNow = clampAim(a); if (aimNow.elev !== 0 || aimNow.trav !== 0) tutorCtx.laid = true; coach();
+  aimNow = clampAim(a); { const r = ROUNDS[drill.state.selected] ?? ROUNDS.ap; cams.setLeadRange(aimNow.elev > 5 ? shootRange(r, toRad(aimNow.elev)) / 0.9144 : 1000); } if (aimNow.elev !== 0 || aimNow.trav !== 0) tutorCtx.laid = true; coach();
   gun.setElevation(toRad(aimNow.elev)); gun.setTraverse(toRad(aimNow.trav));
   if (!fromPanel) panel.setAim(aimNow);
   engine.invalidate();
@@ -283,8 +289,8 @@ let logChanged = () => {};
 function replayShot(rec) {
   if (!ROUNDS[rec.round]) { say('This gun does not have that round.'); return false; }
   if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
-  Object.assign(weather, rec.weather);
-  if (rec.target) placePlates(rec.target);
+  Object.assign(weather, rec.weather); panel.setWeather(rec.weather);
+  if (rec.target) { placePlates(rec.target); panel.setTarget(rec.target); }
   if (rec.tank && tankNow) tankState = JSON.parse(JSON.stringify(rec.tank));
   layGun({ elev: rec.elev, trav: rec.trav }, false);
   shoot(rec.round, rec); return true;
@@ -293,32 +299,32 @@ function shoot(roundId, replay = null) {
   const round = ROUNDS[roundId] ?? ROUNDS.ap;
   for (const [n, e] of held) display.emit(n, e);   // a shot still in the air reports first, so its marks and the tank's damage are not lost
   held = []; numbers.clear(); plates3d.clearMarks(); section.clear(); cams.clearImpact();
-  let trajectory, shotRound, fired, seedUsed, tankBefore, dzUsed = 0, zAtFire = 0;
+  let trajectory, shotRound, fired, seedUsed, tankBefore, offUsed = { dx: 0, dz: 0 };
   try {
     // the powder: a cold charge burns slower and the shot leaves slower (core/interior.js)
     bore.advance(performance.now() / 1000);
     shotRound = { ...round, muzzleVelocity: replay ? replay.mv : muzzleVelocity(gunSI, round.mass, round.muzzleVelocity, { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() }) };
-    let dz = 0;   // how far across the range a moving target will be when the shell arrives
-    if (replay) { dz = replay.dz || 0; if (dz) route.frozen = dz; }
-    else if (route.frozen != null) dz = route.frozen;
+    let off = { dx: 0, dz: 0 };   // where a moving target will be, from its starting place, when the shell arrives
+    if (replay) { off = { dx: replay.dx || 0, dz: replay.dz || 0 }; if (off.dx || off.dz) route.frozen = off; }
+    else if (route.frozen) off = route.frozen;
     else if (route.speed > 0 && targetSpec) {
       const base = { round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: 0, armourModel, groundAtRender: terrain.groundAt, dry: true };
-      const trial = (z) => { const tk = buildVehicle(targetSpec, z); return sim.fire({ ...base, plates: tk.plates, tank: tk, tankState }).result.timeOfFlight; };
-      dz = targetZ(wclock); for (let k = 0; k < 3; k++) dz = targetZ(wclock + trial(dz));
+      const trial = (o) => { const tk = buildVehicle(targetSpec, o); return sim.fire({ ...base, plates: tk.plates, tank: tk, tankState }).result.timeOfFlight; };
+      off = offAt(wclock); for (let k = 0; k < 3; k++) off = offAt(wclock + trial(off));
     }
-    if (dz && targetSpec) { const tk = buildVehicle(targetSpec, dz); if (tk) { tankNow = tk; platesNow = tk.plates; } }
-    dzUsed = dz; zAtFire = route.speed > 0 ? targetZ(wclock) : 0;
-    lastLead = dz && targetSpec ? { travel: Math.abs(dz - zAtFire), range: targetSpec.rangeYd * 0.9144 } : null;
+    if ((off.dx || off.dz) && targetSpec) { const tk = buildVehicle(targetSpec, off); if (tk) { tankNow = tk; platesNow = tk.plates; } }
+    offUsed = off; const atFire = route.speed > 0 ? offAt(wclock) : { dx: 0, dz: 0 };
+    lastLead = (off.dx || off.dz) && targetSpec ? { travel: Math.hypot(off.dx - atFire.dx, off.dz - atFire.dz), across: Math.abs(off.dz - atFire.dz), range: targetSpec.rangeYd * 0.9144 } : null;
     tankBefore = tankState ? JSON.parse(JSON.stringify(tankState)) : null; seedUsed = replay ? replay.seed : shotSeed++;
     fired = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: seedUsed, plates: platesNow, tank: tankNow, tankState, armourModel, groundAtRender: terrain.groundAt });
     trajectory = fired.trajectory;
   } catch (err) { say(err.message); return; }
   say(''); clearTimeout(reportTimer); hideReport(); fx.launch(trajectory, camera.position);
-  { const rec = makeRecord({ year: gunYear, round: roundId, muzzleVelocity: shotRound.muzzleVelocity, elev: aimNow.elev, trav: aimNow.trav, weather, seed: seedUsed, target: targetSpec, tank: tankBefore, dz: dzUsed, result: fired.result });
+  { const rec = makeRecord({ year: gunYear, round: roundId, muzzleVelocity: shotRound.muzzleVelocity, elev: aimNow.elev, trav: aimNow.trav, weather, seed: seedUsed, target: targetSpec, tank: tankBefore, dx: offUsed.dx, dz: offUsed.dz, result: fired.result });
     if (!replay) { tutorCtx.fired = true; if (ch) challengeShot(rec, fired.result.timeOfFlight); }
     if (replay) say(verify(replay, fired.result) ? `Replay matches the log: same result, check ${fired.result.hash}.` : `Replay differs from the log (${replay.out.hash} then, ${fired.result.hash} now).`);
     else { shotLog = append(shotLog, rec); try { localStorage.setItem('ord-log', JSON.stringify(shotLog)); } catch { /* storage full or off: the log lives for this visit */ } logChanged(); } }
-  if (fired.result.armour?.tank) { const st = fired.result.armour.tank.state; if (route.speed > 0 && (st.engineOut || st.fire || st.ammoBlown || st.tracks.length || st.dead.includes('driver'))) route.frozen = dzUsed; }   // a vehicle that is knocked out stops where the shell found it
+  if (fired.result.armour?.tank) { const st = fired.result.armour.tank.state; if (route.speed > 0 && (st.engineOut || st.fire || st.ammoBlown || st.tracks.length || st.dead.includes('driver'))) route.frozen = offUsed; }   // a vehicle that is knocked out stops where the shell found it
   if (fired.result.armour?.tank) { tankState = fired.result.armour.tank.state; panzer3d.setFire(tankState.fire || tankState.ammoBlown); }   // damage counts from the moment of the hit, not when the shell is seen to land
   if (followShell) { if (cams.view !== 'shell') viewBeforeShell = cams.view; applyView('shell'); }   // ride the shell; it returns when the shell stops
   const powder = { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() };
@@ -415,7 +421,7 @@ const hooks = {
     const sdt = dtMs * slowK();
     wclock += sdt / 1000;
     const moving = route.speed > 0 && route.frozen == null;
-    if (route.speed > 0) { const x = targetZ(wclock); if (x !== mover.position.x) { mover.position.x = x; } }
+    if (route.speed > 0) { const o = offAt(wclock); mover.position.set(o.dz, 0, -o.dx); }   // render x is across (ballistic z), render -z is downrange (ballistic x)
     const blast = muzzleFx.update(sdt) | camFxUpdate(sdt);
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
     const flying = fx.update(sdt, camera.position) | panzer3d.update(dtMs);   // both always update: no short-circuit
@@ -576,8 +582,8 @@ const sharedShot = /^#s=/.test(location.hash) ? decodeLink(location.hash) : null
 if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.getItem('ord-started') && !sharedShot) {   // the start menu: scenario, difficulty, gun; scenario and gun apply on a reload
   const menu = $('menu');
   buildMenu($('mn-box'), {
-    scenarios: SCENARIOS, guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
-    choice: menuChoices(prefs, LEVELS),
+    scenarios: SCENARIOS.map((s) => (best[s.id] ? { ...s, title: s.title + '  ' + starText(best[s.id]) } : s)), guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
+    choice: (() => { const c = menuChoices(prefs, LEVELS); return prefs.scenario ? c : { ...c, scenario: 'tutorial' }; })(),   // a first visit starts on the tutorial
     onStart(c) {
       savePref('scenario', c.scenario); savePref('level', c.level); savePref('year', c.year);
       try { sessionStorage.setItem('ord-started', '1'); } catch { /* ignore */ }

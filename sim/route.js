@@ -1,11 +1,12 @@
 // A target's route across the range: it drives to and fro along the line across the field of fire (ballistic z, to the right), turning
-// round at each end. Pure and deterministic. `speed` in m/s (>= 0), `dir` +1 starts moving right, -1 starts moving left.
+// round at each end. Pure and deterministic. `once` drives one way and stops at the end of the route. `speed` in m/s (>= 0), `dir` +1 starts moving right, -1 starts moving left.
 
 export const ROUTE_HALF = 30;   // m each side of the middle
 
 /** Lateral offset (m) at time t seconds after the target set off from the middle. */
-export function routeZ(t, speed, dir = 1, half = ROUTE_HALF) {
+export function routeZ(t, speed, dir = 1, half = ROUTE_HALF, once = false) {
   if (!(speed > 0)) return 0;
+  if (once) return Math.max(-half, Math.min(half, (dir >= 0 ? 1 : -1) * speed * t));   // one pass: from the middle to the end of the route, then stops
   const P = 4 * half, x = (((dir >= 0 ? 1 : -1) * speed * t + half) % P + P) % P;   // phase along the triangle wave, zero offset at x = half
   return x <= 2 * half ? x - half : 3 * half - x;
 }

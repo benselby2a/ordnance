@@ -109,12 +109,14 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   pages.weather.append(grid, el('p', 'note', 'Wind direction: 0 tail wind, 90 from the left, 180 head wind, 270 from the right.'), reset);
 
   // ---- Target: nothing, a test plate, or a Panzer III. Only the controls for the chosen target show.
-  const tg = { kind: 'panzer', set: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false, version: 'J', yawDeg: 30, turretDeg: 0, layers: 1, speedMph: 0, dir: 1, ...target0 };
+  const tg = { kind: 'panzer', set: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false, version: 'J', yawDeg: 30, turretDeg: 0, layers: 1, speedMph: 0, dir: 1, course: 'across', route: 'fro', ...target0 };
   const emit = () => onTarget({ ...tg, layout: tg.kind === 'plate' ? tg.set : ['panzer', 'truck', 'halftrack', 'brick', 'sandbags'].includes(tg.kind) ? tg.kind : 'none' });
   const modeEls = [];   // [element, kinds it shows for]
+  const chipSyncs = [];
   const tgChips = (items, key, label, kinds, { data } = {}) => {
     const row = el('div', 'row', null, { role: 'radiogroup', 'aria-label': label });
     const bs = items.map(([v, text]) => { const b = btn(text, 'chip', { role: 'radio', 'aria-checked': String(tg[key] === v), ...(data ? { [data]: String(v) } : {}) }); b.addEventListener('click', () => { tg[key] = v; bs.forEach((x, i) => x.setAttribute('aria-checked', String(items[i][0] === v))); if (key === 'kind') showKind(); emit(); }); row.append(b); return b; });
+    chipSyncs.push(() => bs.forEach((x, i) => x.setAttribute('aria-checked', String(items[i][0] === tg[key]))));
     if (kinds) modeEls.push([row, kinds]);
     return row;
   };
@@ -133,9 +135,11 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     tgChips([[false, 'Plain steel'], [true, 'Hard-faced']], 'faceHardened', 'Steel', ['plate']),
     tgChips([['E', 'E: 30 mm'], ['G', 'G: 30 mm'], ['H', 'H: 60 front'], ['J', 'J: 50 front'], ['L', 'L: 70 front']], 'version', 'Panzer III model', ['panzer'], { data: 'data-version' }),
     tgChips([[1, 'Single'], [2, 'Double'], [3, 'Triple']], 'layers', 'Thickness', ['brick', 'sandbags']),
-    tgChips([[1, 'Drives right'], [-1, 'Drives left']], 'dir', 'Direction (when moving)', ['panzer', 'truck', 'halftrack'], { data: 'data-dir' }),
+    tgChips([['across', 'Across'], ['along', 'Toward or away']], 'course', 'Course (when moving)', ['panzer', 'truck', 'halftrack'], { data: 'data-course' }),
+    tgChips([[1, 'Right or away'], [-1, 'Left or toward']], 'dir', 'Direction', ['panzer', 'truck', 'halftrack'], { data: 'data-dir' }),
+    tgChips([['fro', 'Back and forth'], ['once', 'One pass']], 'route', 'Route', ['panzer', 'truck', 'halftrack'], { data: 'data-route' }),
     tgGrid,
-    note('A moving vehicle drives to and fro across the range (60 m, turning at each end), starting in the middle each time you change the target. Lay off a lead: the shell takes time to arrive. A knocked-out vehicle stops.', ['panzer', 'truck', 'halftrack']),
+    note('A moving vehicle drives along a 60 m route (to and fro, or one pass), across the range or toward and away from the gun, starting in the middle each time you change the target. Lay off a lead: the shell takes time to arrive. Set Turn to match (0 nose on, 90 side on). A knocked-out vehicle stops.', ['panzer', 'truck', 'halftrack']),
     note('Plain steel is tough all through. Hard-faced steel has a very hard skin: it can shatter an ordinary AP shot that hits it fast, so it is harder to beat.', ['plate']),
     note('Panzer III models by letter, with their front armour. Tank turn: 0 nose on, 90 side on. Turret: 0 forward, 90 to the tank right.', ['panzer']),
     note('Trucks and halftracks have thin skins: any shot goes through, and HE fragments get in. Turn: 0 nose on, 90 side on.', ['truck', 'halftrack']),
@@ -178,6 +182,9 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
       open.textContent = st.breech === 'open' ? 'Close breech' : 'Open breech'; open.dataset.step = st.breech === 'open' ? 'closeBreech' : 'openBreech';
       chipBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.round === st.selected)));
     },
+    /** Show another target's settings in the Target tab (a replayed shot): the chips and fields, not firing anything. */
+    setTarget(spec) { const { layout, ...rest } = spec; Object.assign(tg, rest); chipSyncs.forEach((f) => f()); for (const k in tgInputs) if (tg[k] != null) tgInputs[k].value = String(tg[k]); showKind(); },
+    setWeather(w) { Object.assign(form, w); for (const k in inputs) inputs[k].value = String(form[k]); },
     setUnits(m) { unitBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.metric === String(m)))); },
     setView(name) { for (const n in viewBtns) viewBtns[n].setAttribute('aria-pressed', String(n === name)); },
   };

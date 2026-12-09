@@ -15,6 +15,8 @@ export const SCENARIOS = [
     target: { kind: 'panzer', version: 'L', rangeYd: 1000, yawDeg: 20, turretDeg: 0 }, weather: { windMph: 10, windDeg: 170, tempC: 28 } },
   { id: 'moving', title: 'Crossing target', note: 'A Panzer III J driving across at 10 mph, 400 yd away. The shell takes time to arrive: lead it.',
     target: { kind: 'panzer', version: 'J', rangeYd: 400, yawDeg: 90, speedMph: 10, dir: 1 }, weather: {} },
+  { id: 'closing', title: 'Closing target', note: 'A Panzer III L coming straight at you from 700 yd at 12 mph: the range shrinks while the shell flies.',
+    target: { kind: 'panzer', version: 'L', rangeYd: 700, yawDeg: 0, speedMph: 12, dir: -1, course: 'along', route: 'once' }, weather: {} },
   { id: 'soft', title: 'Soft targets', note: 'A 3-ton truck at 300 yd. Armour-piercing goes straight through: HE (1944 gun) does the damage.',
     target: { kind: 'truck', rangeYd: 300, yawDeg: 45 }, weather: {} },
   { id: 'wall', title: 'Behind the wall', note: 'A double brick wall at 200 yd with three men behind it.',
