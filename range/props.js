@@ -4,6 +4,8 @@
 // so "1,000 yd" is the same number here as in the sim (the origin comes from data/range.js).
 import * as THREE from 'three';
 import { makeLitMaterial } from '../render/materials.js';
+import { contactBlob } from '../render/contact.js';
+import { rbox } from '../gun/rbox.js';
 import { trunnionRender } from '../sim/frames.js';
 
 const BOARD_W = 3.2, BOARD_H = 2.2, POST_H = 3.0;
@@ -61,7 +63,7 @@ export function buildProps(scene, { range, groundAt }) {
   });
 
   // firing point: a ground mark under the trunnion, a half ring of sandbags behind and an ammunition box
-  const bagGeo = geo(new THREE.BoxGeometry(0.5, 0.22, 0.28)), bagMat = mat({ color: new THREE.Color(0.55, 0.47, 0.33), roughness: 1 });
+  const bagGeo = geo(rbox(0.5, 0.22, 0.28, 0.07)), bagMat = mat({ color: new THREE.Color(0.55, 0.47, 0.33), roughness: 1 });
   const bags = new THREE.InstancedMesh(bagGeo, bagMat, 3 * 14);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
   let n = 0;
@@ -71,10 +73,11 @@ export function buildProps(scene, { range, groundAt }) {
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a + Math.PI / 2);
     v.set(x, groundAt(x, z) + 0.11 + (row === 2 ? 0.22 : 0), z);
     m4.compose(v, q, s); bags.setMatrixAt(n++, m4);
+    if (row === 0) { const cbk = contactBlob(0.9, 0.55, x, v.y - 0.11, z, a - Math.PI / 2 + Math.PI / 2, 0.45); group.add(cbk); }
   }
   bags.castShadow = bags.receiveShadow = true; group.add(bags);
 
-  const box = new THREE.Mesh(geo(new THREE.BoxGeometry(0.9, 0.45, 0.4)), mat({ color: new THREE.Color(0.22, 0.26, 0.16), roughness: 0.7, metalness: 0.2 }));
+  const box = new THREE.Mesh(geo(rbox(0.9, 0.45, 0.4, 0.02)), mat({ color: new THREE.Color(0.22, 0.26, 0.16), roughness: 0.75, metalness: 0.1 }));
   box.position.set(2.2, groundAt(2.2, tr.z + 1.5) + 0.225, tr.z + 1.5); box.rotation.y = 0.35; box.castShadow = box.receiveShadow = true; group.add(box);
   const mark = new THREE.Mesh(geo(new THREE.CircleGeometry(0.35, 24)), mat({ color: 0x2b2b2b, roughness: 1 }));
   mark.rotation.x = -Math.PI / 2; mark.position.set(0, groundAt(0, tr.z) + 0.01, tr.z); mark.receiveShadow = true; group.add(mark);
@@ -95,17 +98,17 @@ export function buildProps(scene, { range, groundAt }) {
     const brassM = mat({ color: new THREE.Color(0.62, 0.45, 0.18), roughness: 0.4, metalness: 0.85 });
     const steelM = mat({ color: new THREE.Color(0.36, 0.36, 0.37), roughness: 0.4, metalness: 0.85 });
     const caseG = geo(new THREE.CylinderGeometry(0.031, 0.026, 0.3, 14)), noseG = geo(new THREE.ConeGeometry(0.0285, 0.12, 14)).translate(0, 0.21, 0);
-    const woodM = mat({ color: new THREE.Color(0.32, 0.25, 0.15), roughness: 0.9 }), olive = mat({ color: new THREE.Color(0.22, 0.26, 0.16), roughness: 0.7, metalness: 0.2 });
+    const woodM = mat({ color: new THREE.Color(0.32, 0.25, 0.15), roughness: 0.9 }), olive = mat({ color: new THREE.Color(0.22, 0.26, 0.16), roughness: 0.75, metalness: 0.1 });
     const place = (o, x, z, ry = 0, lift = 0) => { o.position.set(x, gy(x, z) + lift, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; group.add(o); return o; };
     const round = (live) => { const r = new THREE.Group(); const c = new THREE.Mesh(caseG, brassM); r.add(c); if (live) r.add(new THREE.Mesh(noseG, steelM)); return r; };
     // open ready-use crate with four rounds standing in it, a closed one stacked beside it
     const crate = (x, z, ry, open) => {
-      const g = new THREE.Group(); const b = new THREE.Mesh(geo(new THREE.BoxGeometry(0.9, 0.3, 0.4)), olive); b.position.y = 0.15; g.add(b);
-      if (open) { const lid = new THREE.Mesh(geo(new THREE.BoxGeometry(0.9, 0.02, 0.4)), olive); lid.position.set(0, 0.5, -0.28); lid.rotation.x = -1.2; g.add(lid);
+      const g = new THREE.Group(); const b = new THREE.Mesh(geo(rbox(0.9, 0.3, 0.4, 0.015)), olive); b.position.y = 0.15; g.add(b);
+      if (open) { const lid = new THREE.Mesh(geo(rbox(0.9, 0.02, 0.4, 0.005)), olive); lid.position.set(0, 0.5, -0.28); lid.rotation.x = -1.2; g.add(lid);
         for (let i = 0; i < 4; i++) { const r = round(true); r.position.set(-0.3 + i * 0.2, 0.45, 0); g.add(r); } }
-      else { const lid = new THREE.Mesh(geo(new THREE.BoxGeometry(0.92, 0.03, 0.42)), olive); lid.position.y = 0.315; g.add(lid); }
+      else { const lid = new THREE.Mesh(geo(rbox(0.92, 0.03, 0.42, 0.008)), olive); lid.position.y = 0.315; g.add(lid); }
       for (const hx of [-0.43, 0.43]) { const h = new THREE.Mesh(geo(new THREE.TorusGeometry(0.04, 0.005, 5, 10)), steelM); h.position.set(hx, 0.2, 0); h.rotation.y = Math.PI / 2; g.add(h); }
-      g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); return place(g, x, z, ry);
+      g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); const cb = contactBlob(1.3, 0.8, 0, 0, 0, 0, 0.5); if (!ry && !open) cb.visible = true; g.add(cb); return place(g, x, z, ry);
     };
     crate(2.2, gz + 1.5, 0.35, true); crate(2.5, gz + 2.3, 0.1, false); crate(2.45, gz + 2.3, 0.1, false).position.y += 0.31;
     crate(-2.4, gz + 2.0, -0.4, false);
@@ -114,7 +117,7 @@ export function buildProps(scene, { range, groundAt }) {
     for (let i = 0; i < 6; i++) { const c = round(false); const x = -1.3 + rr() * 0.9, z = gz + 0.6 + rr() * 1.2; c.rotation.set(Math.PI / 2, 0, rr() * 6.28); c.position.set(x, gy(x, z) + 0.03, z); c.castShadow = true; group.add(c); }
     // rammer / cleaning staff and a jerrycan
     const staff = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.014, 0.014, 2.2, 8)), woodM); staff.rotation.set(Math.PI / 2, 0, 0.2); staff.position.set(-2.0, gy(-2.0, gz + 1.4) + 0.03, gz + 1.4); staff.castShadow = true; group.add(staff);
-    const can = new THREE.Mesh(geo(new THREE.BoxGeometry(0.34, 0.45, 0.16)), olive); place(can, -2.9, gz + 1.2, 0.6, 0.225);
+    const can = new THREE.Mesh(geo(rbox(0.34, 0.45, 0.16, 0.02)), olive); place(can, -2.9, gz + 1.2, 0.6, 0.225);
     // a tarpaulin folded over the rear sandbags
     const tarp = new THREE.Mesh(geo(new THREE.BoxGeometry(1.4, 0.04, 1.0)), mat({ color: new THREE.Color(0.20, 0.23, 0.16), roughness: 1 })); place(tarp, 3.1, gz + 3.2, 0.5, 0.02);
   }

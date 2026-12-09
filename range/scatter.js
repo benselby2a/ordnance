@@ -1,0 +1,52 @@
+// Ground clutter around the gun: pebbles and dry scrub. Pure decoration, placed deterministically from a seed, never on the
+// firing lane (|x| < 4 downrange) so the view to the target stays clear. Draw cost: two instanced meshes.
+import * as THREE from 'three';
+import { makeLitMaterial } from '../render/materials.js';
+import { mulberry32 } from '../render/params.js';
+
+function tuftTexture() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d');
+  const rnd = mulberry32(77);
+  for (let i = 0; i < 46; i++) {   // thin dry blades fanning out from the base
+    const x0 = 64 + (rnd() - 0.5) * 20, a = (rnd() - 0.5) * 1.5, len = 50 + rnd() * 70, v = 90 + rnd() * 80;
+    g.strokeStyle = `rgb(${v + 30},${v + 18},${v - 20})`; g.lineWidth = 1.2 + rnd() * 1.5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x0, 127); g.quadraticCurveTo(x0 + Math.sin(a) * len * 0.4, 127 - len * 0.6, x0 + Math.sin(a) * len, 127 - Math.cos(a) * len); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+/** @returns {{ dispose: () => void }} */
+export function buildScatter(scene, { groundAt, centre, seed = 3, pebbles = 700, scrub = 110, radius = 70 }) {
+  const group = new THREE.Group(), own = [], rnd = mulberry32(seed);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), e = new THREE.Euler();
+  const pos = () => {
+    for (let k = 0; k < 20; k++) {
+      const a = rnd() * 6.2832, r = 1.5 + Math.sqrt(rnd()) * radius, x = centre.x + Math.cos(a) * r, z = centre.z + Math.sin(a) * r;
+      if (!(Math.abs(x - centre.x) < 4 && z < centre.z)) return [x, z];
+    }
+    return [centre.x + 8, centre.z + 8];
+  };
+  const pg = new THREE.IcosahedronGeometry(1, 0), pm = makeLitMaterial({ color: new THREE.Color(0.55, 0.47, 0.36), roughness: 1 }); own.push(pg, pm);
+  const peb = new THREE.InstancedMesh(pg, pm, pebbles); peb.castShadow = peb.receiveShadow = true;
+  for (let i = 0; i < pebbles; i++) {
+    const [x, z] = pos(), r = 0.02 + rnd() * rnd() * 0.16;
+    e.set(rnd() * 6, rnd() * 6, rnd() * 6); q.setFromEuler(e); s.set(r * (0.8 + rnd() * 0.6), r * 0.6, r * (0.8 + rnd() * 0.6)); v.set(x, groundAt(x, z) + r * 0.15, z);
+    m4.compose(v, q, s); peb.setMatrixAt(i, m4); peb.setColorAt(i, new THREE.Color().setHSL(0.08 + rnd() * 0.03, 0.2, 0.3 + rnd() * 0.25));
+  }
+  group.add(peb);
+  const tex = tuftTexture();
+  if (tex) {
+    own.push(tex);
+    const tm = makeLitMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 }); own.push(tm);
+    const tg = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0); own.push(tg);
+    const tufts = new THREE.InstancedMesh(tg, tm, scrub * 2); tufts.receiveShadow = true;
+    for (let i = 0; i < scrub; i++) {
+      const [x, z] = pos(), h = 0.25 + rnd() * 0.5, yaw = rnd() * 3.14;
+      for (let k = 0; k < 2; k++) { e.set(0, yaw + k * 1.5708, 0); q.setFromEuler(e); s.set(h * 1.2, h, 1); v.set(x, groundAt(x, z) - 0.02, z); m4.compose(v, q, s); tufts.setMatrixAt(i * 2 + k, m4); }
+    }
+    group.add(tufts);
+  }
+  scene.add(group);
+  return { dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } };
+}

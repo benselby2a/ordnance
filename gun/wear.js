@@ -46,3 +46,24 @@ export function brushedTexture(seed = 3, size = 128) {
   const t = new THREE.DataTexture(d, size, size); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
   return t;
 }
+
+/**
+ * Fine surface detail for bare and painted metal: a bump map of cast-metal grain, pitting and weld-like seams, and a roughness map in
+ * which wear polishes some patches and leaves others dull. Grey values; the bump is read from the red channel, roughness from green.
+ */
+export function metalMaps(seed = 5, size = 128) {
+  const grids = [lattice(8, seed), lattice(16, seed + 1), lattice(32, seed + 2)], pits = lattice(size, seed + 4);
+  const b = new Uint8Array(size * size * 4), r = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = x / size, v = y / size, n = fbm(u, v, size, grids), i = 4 * (y * size + x);
+    let h = 0.5 + 0.35 * (n - 0.5) + 0.12 * (pits[(y * 7 + x * 13) % (size * size)] - 0.5);   // grain
+    if (pits[y * size + x] > 0.992) h -= 0.3;                                                   // a pit
+    const seam = Math.abs(((v * 2) % 1) - 0.5) < 0.012 ? 0.18 : 0;                              // a raised seam every half tile
+    h += seam;
+    const g = Math.max(0, Math.min(255, h * 255)); b[i] = b[i + 1] = b[i + 2] = g; b[i + 3] = 255;
+    const rough = Math.max(0.35, Math.min(1, 0.62 + 0.5 * (n - 0.5) + 0.1 * (pits[y * size + x] - 0.5)));
+    r[i] = 255; r[i + 1] = Math.round(rough * 255); r[i + 2] = 255; r[i + 3] = 255;
+  }
+  const mk = (d) => { const t = new THREE.DataTexture(d, size, size); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+  return { bump: mk(b), rough: mk(r) };
+}

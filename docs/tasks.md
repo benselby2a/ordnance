@@ -233,3 +233,6 @@ The synthesized sounds (audio/foley.js, audio/modal.js, audio/blast.js) are not 
 
 ## Graphics pass (built, awaiting try-out)
 Quality presets (low/medium/high in the cog menu; phones start on medium), time of day (morning/noon/evening), lens effects (chromatic aberration, dust specks), persistent craters, tyre/track ruts, scorch and fire light on burning vehicles, blackened hulls. Still to consider: footprints/scrub, recorded sounds.
+
+## Photorealism pass (built, awaiting try-out)
+Sky reflections on metal (render/env.js, the PMREM sky map now actually applied), cast-metal bump and roughness maps (gun/wear.js metalMaps), bevelled edges (gun/rbox.js) on the gun, crates and sandbags, sand texture with pebbles, ripples and cracks plus scattered pebbles and scrub (range/scatter.js), contact shadows (render/contact.js), camera response to a shot (exposure dip, radial smear, muzzle heat shimmer; app.js camFx), puffier lit smoke, a muzzle shock ring and a ground dust ring. Not done: crew figures; scanned textures (would need relaxing the no-asset rule).

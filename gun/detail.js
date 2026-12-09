@@ -3,6 +3,7 @@
 // gear boxes, lanyard. Nothing here changes a dimension the tests or the sim read: the wheel, shield, barrel and spade keep their
 // own bounding boxes, and every extra part is its own mesh.
 import * as THREE from 'three';
+import { rbox } from './rbox.js';
 
 /** @param {object} c  the builder's context: helpers and materials from buildQF6 */
 export function addDetail(c) {
@@ -40,24 +41,24 @@ export function addDetail(c) {
   for (const sx of [-1, 1]) {
     const e = trailEnd(sx);
     const h = add(lower, geo(new T.TorusGeometry(0.06, 0.008, 6, 14, Math.PI)), steel, e.x - sx * 0.03, 0.14, e.z - 0.28); h.rotation.set(0, Math.PI / 2, 0);
-    for (let i = -2; i <= 2; i++) add(lower, geo(new T.BoxGeometry(0.02, 0.03, 0.03)), steel, e.x + i * 0.04, 0.02, e.z + 0.14).rotation.x = -0.35;
+    for (let i = -2; i <= 2; i++) add(lower, geo(rbox(0.02, 0.03, 0.03)), steel, e.x + i * 0.04, 0.02, e.z + 0.14).rotation.x = -0.35;
     const a = new T.Vector3(sx * 0.12, wr + 0.05, axleZ + 0.05), b = new T.Vector3(e.x * 0.98, 0.12, e.z - 0.05);
     bar(lower, a, b, 0.02, 0.04, steel);   // upper stiffening web along the leg
   }
   const lun = add(lower, geo(new T.TorusGeometry(0.05, 0.012, 8, 20)), steel, 0, 0.08, axleZ + gun.carriage.trailLength + 0.05, 'lunette'); lun.rotation.x = Math.PI / 2;
-  add(lower, geo(new T.BoxGeometry(0.06, 0.04, 0.1)), steel, 0, 0.08, axleZ + gun.carriage.trailLength - 0.02);
+  add(lower, geo(rbox(0.06, 0.04, 0.1)), steel, 0, 0.08, axleZ + gun.carriage.trailLength - 0.02);
 
   // ---- shield: folded top lip, vertical angle-iron stiffeners, a lower flap, bolts
   const sw = gun.shield.width, sh = gun.shield.height, sb = gun.shield.bottomHeight;
-  for (const x of [-sw * 0.33, sw * 0.33]) add(top, geo(new T.BoxGeometry(0.03, sh * 0.6, 0.02)), steel, x, sb + sh * 0.4, -0.5 + 0.015 + sweep(x));
+  for (const x of [-sw * 0.33, sw * 0.33]) add(top, geo(rbox(0.03, sh * 0.6, 0.02)), steel, x, sb + sh * 0.4, -0.5 + 0.015 + sweep(x));
   // data plate and a stencilled panel on the shield's left
-  add(top, geo(new T.BoxGeometry(0.1, 0.06, 0.003)), brass, sw * 0.38, sb + sh * 0.2, -0.5 - 0.003 + sweep(sw * 0.38), 'dataPlate');
+  add(top, geo(rbox(0.1, 0.06, 0.003)), brass, sw * 0.38, sb + sh * 0.2, -0.5 - 0.003 + sweep(sw * 0.38), 'dataPlate');
   // gunner's seat: a bracket and pad on the left side plate
-  add(top, geo(new T.BoxGeometry(0.02, 0.02, 0.22)), steel, -0.32, H - 0.28, 0.02);
-  add(top, geo(new T.BoxGeometry(0.26, 0.04, 0.2)), rubber, -0.45, H - 0.3, 0.1, 'seat');
+  add(top, geo(rbox(0.02, 0.02, 0.22)), steel, -0.32, H - 0.28, 0.02);
+  add(top, geo(rbox(0.26, 0.04, 0.2)), rubber, -0.45, H - 0.3, 0.1, 'seat');
   // gear boxes on the carriage: elevating and traversing
-  add(top, geo(new T.BoxGeometry(0.1, 0.12, 0.14)), paint, -0.29, H - 0.2, 0.16, 'elevBox');
-  add(top, geo(new T.BoxGeometry(0.1, 0.12, 0.14)), paint, 0.29, H - 0.3, 0.1, 'travBox');
+  add(top, geo(rbox(0.1, 0.12, 0.14)), paint, -0.29, H - 0.2, 0.16, 'elevBox');
+  add(top, geo(rbox(0.1, 0.12, 0.14)), paint, 0.29, H - 0.3, 0.1, 'travBox');
 
   // ---- cradle: rings on the recoil cylinders, gland nuts, a range drum on the sight
   for (const sx of [-1, 1]) for (let i = 0; i < 8; i++) {
@@ -65,7 +66,7 @@ export function addDetail(c) {
   }
   const sight = parts.sight;
   const drum = add(sight, geo(new T.CylinderGeometry(0.04, 0.04, 0.045, 20)), gunmetal, -0.05, 0, 0.02, 'rangeDrum'); drum.rotation.z = Math.PI / 2;
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; add(sight, geo(new T.BoxGeometry(0.047, 0.003, 0.006)), brass, -0.05, Math.sin(a) * 0.04, 0.02 + Math.cos(a) * 0.04).rotation.x = -a; }
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; add(sight, geo(rbox(0.047, 0.003, 0.006)), brass, -0.05, Math.sin(a) * 0.04, 0.02 + Math.cos(a) * 0.04).rotation.x = -a; }
   add(sight, geo(new T.CylinderGeometry(0.012, 0.012, 0.06, 8)), steel, -0.085, 0, 0.02).rotation.z = Math.PI / 2;
   add(sight, geo(new T.CylinderGeometry(0.036, 0.036, 0.012, 16)), steel, 0, 0, -0.18).rotation.x = Math.PI / 2;   // objective hood ring
 
@@ -78,15 +79,15 @@ export function addDetail(c) {
   add(rec, geo(new T.TorusGeometry(0.048, 0.006, 8, 28)), gunmetal, 0, 0, BREECH_BACK - Lbarrel + 0.03, 'muzzleLip');
   add(rec, geo(new T.CylinderGeometry(0.054, 0.054, 0.07, 24, 1, true)), gunmetal, 0, 0, BREECH_BACK - Lbarrel + 0.035, 'muzzleCollar').rotation.x = Math.PI / 2;
   // a dark bore at the muzzle with a rifling hint: a ring of small lands
-  const lands = new T.InstancedMesh(geo(new T.BoxGeometry(0.003, 0.003, 0.025)), gunmetal, 24);
+  const lands = new T.InstancedMesh(geo(rbox(0.003, 0.003, 0.025)), gunmetal, 24);
   for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; q.setFromAxisAngle(new T.Vector3(0, 0, 1), a + 0.3); v.set(Math.cos(a) * (gun.calibre / 2 - 0.0015), Math.sin(a) * (gun.calibre / 2 - 0.0015), BREECH_BACK - Lbarrel + 0.0125); m4.compose(v, q, one); lands.setMatrixAt(i, m4); }
   rec.add(lands);
   // breech ring ears and the firing mechanism: a lanyard hanging from the firing lever
-  add(rec, geo(new T.BoxGeometry(0.03, 0.03, 0.06)), gunmetal, 0.07, 0.08, BREECH_BACK - 0.03);
-  add(rec, geo(new T.BoxGeometry(0.03, 0.03, 0.06)), gunmetal, -0.07, 0.08, BREECH_BACK - 0.03);
+  add(rec, geo(rbox(0.03, 0.03, 0.06)), gunmetal, 0.07, 0.08, BREECH_BACK - 0.03);
+  add(rec, geo(rbox(0.03, 0.03, 0.06)), gunmetal, -0.07, 0.08, BREECH_BACK - 0.03);
   const cord = add(rec, geo(new T.CylinderGeometry(0.003, 0.003, 0.5, 5)), rubber, -0.08, -0.25, BREECH_BACK - 0.1, 'lanyard'); cord.rotation.x = 0.05;
   add(rec, geo(new T.SphereGeometry(0.012, 8, 6)), brass, -0.08, -0.5, BREECH_BACK - 0.12);
   // block latch and handle details
-  add(blockG, geo(new T.BoxGeometry(0.04, 0.02, 0.02)), steel, 0, 0.07, 0.04);
+  add(blockG, geo(rbox(0.04, 0.02, 0.02)), steel, 0, 0.07, 0.04);
   add(blockG, geo(new T.CylinderGeometry(0.01, 0.01, 0.03, 8)), brass, -0.04, 0.0, 0.045).rotation.x = Math.PI / 2;
 }

@@ -15,6 +15,28 @@ function softTexture() {
   const t = new THREE.DataTexture(px, N, N); t.needsUpdate = true; return t;
 }
 
+/** A puff of smoke: several overlapping soft blobs, lit from the upper left, so it reads as a billowing cloud and not a round smudge. */
+function puffTexture(seed) {
+  if (typeof document === 'undefined') return null;
+  const N = 96, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+  let a = seed; const rnd = () => (a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < 22; i++) {
+    const r = 10 + rnd() * 20, ang = rnd() * 6.283, d = rnd() * 22, x = N / 2 + Math.cos(ang) * d, y = N / 2 + Math.sin(ang) * d;
+    const lit = 0.5 + 0.5 * (-(Math.cos(ang)) * 0.6 - Math.sin(ang) * 0.8), v = Math.round(150 + 105 * lit);
+    const gr = g.createRadialGradient(x - r * 0.25, y - r * 0.25, r * 0.1, x, y, r); gr.addColorStop(0, `rgba(${v},${v},${v},0.55)`); gr.addColorStop(1, `rgba(${v - 40},${v - 40},${v - 40},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  // soft round fade so the edge never shows
+  g.globalCompositeOperation = 'destination-in'; const m = g.createRadialGradient(N / 2, N / 2, N * 0.2, N / 2, N / 2, N / 2); m.addColorStop(0, '#fff'); m.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = m; g.fillRect(0, 0, N, N);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function ringTexture() {
+  if (typeof document === 'undefined') return null;
+  const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(N / 2, N / 2, N * 0.30, N / 2, N / 2, N / 2); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.7, 'rgba(255,255,255,0.8)'); gr.addColorStop(0.85, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, N, N); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
 /**
  * @param {THREE.Scene} scene @param {(x:number,z:number)=>number} groundAt
  * @param {{shakeScale?:number}} [opts]
@@ -22,14 +44,21 @@ function softTexture() {
 export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   const group = new THREE.Group(); scene.add(group);
   const own = [], tex = softTexture(); own.push(tex);
-  const sprite = (color, additive) => {
-    const m = new THREE.SpriteMaterial({ map: tex, color, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !additive, opacity: 0 });
+  const puffs = [puffTexture(3), puffTexture(8), puffTexture(21)].filter(Boolean); own.push(...puffs);
+  let pi = 0;
+  const sprite = (color, additive, puff) => {
+    const m = new THREE.SpriteMaterial({ map: puff && puffs.length ? puffs[pi++ % puffs.length] : tex, rotation: puff ? pi * 1.7 : 0, color, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !additive, opacity: 0 });
     own.push(m); const s = new THREE.Sprite(m); s.visible = false; group.add(s); return s;
   };
   const flash = sprite(0xffd890, true), flash2 = sprite(0xff9a40, true);
-  const smoke = Array.from({ length: SMOKE_N }, () => sprite(0xb9b4a8, false));
-  const dust = Array.from({ length: DUST_N }, () => sprite(0xcbb898, false));
+  const smoke = Array.from({ length: SMOKE_N }, () => sprite(0xb9b4a8, false, true));
+  const dust = Array.from({ length: DUST_N }, () => sprite(0xcbb898, false, true));
   const light = new THREE.PointLight(0xffb060, 0, 9, 2); group.add(light);
+  const rtex = ringTexture(); if (rtex) own.push(rtex);
+  const shockM = new THREE.SpriteMaterial({ map: rtex, color: 0xffe6c0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); own.push(shockM);
+  const shock = new THREE.Sprite(shockM); shock.visible = false; group.add(shock);   // the muzzle blast wave seen as a bright ring
+  const gringM = new THREE.MeshBasicMaterial({ map: rtex, color: 0xc9b08a, transparent: true, depthWrite: false, opacity: 0 }); own.push(gringM);
+  const gring = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), gringM); gring.rotation.x = -Math.PI / 2; gring.visible = false; group.add(gring); own.push(gring.geometry);   // the same wave sweeping dust across the ground
   const sv = smoke.map(() => new THREE.Vector3()), dv = dust.map(() => new THREE.Vector3());
 
   // Sabot petals (APDS only, visual): three dark scraps thrown off the shot just past the muzzle that fall and tumble.
@@ -37,7 +66,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   const pv = petals.map(() => new THREE.Vector3());
 
   // Smoke curling out of the breech when it is opened on a fired case: a few wisps that drift back and rise.
-  const WISPS = 20, wisps = Array.from({ length: WISPS }, () => sprite(0xd6d2c6, false)), wv = wisps.map(() => new THREE.Vector3());
+  const WISPS = 20, wisps = Array.from({ length: WISPS }, () => sprite(0xd6d2c6, false, true)), wv = wisps.map(() => new THREE.Vector3());
   let wAge = -1, wAmt = 1; const WISP_S = 5;
 
   let age = -1, shot = 0, base = 1, windX = 0, windZ = 0;
@@ -53,6 +82,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
       m.position.copy(p).addScaledVector(d, 1.5);
       pv[i].copy(d).multiplyScalar(60 + rng(i + 400) * 30).add(new THREE.Vector3(Math.cos(a) * 14, Math.sin(a) * 14 + 4, Math.sin(a) * 7));
     });
+    shock.position.copy(p).addScaledVector(d, 0.6); { const gx0 = p.x + d.x * 2, gz0 = p.z + d.z * 2; gring.position.set(gx0, groundAt(gx0, gz0) + 0.05, gz0); }
     age = 0; shot++; base = power; windX = wind ? wind.x : 0; windZ = wind ? wind.z : 0;   // m/s the air moves: it carries the smoke
     flash.position.copy(p).addScaledVector(d, 0.35); flash2.position.copy(p).addScaledVector(d, 0.9);
     light.position.copy(p).addScaledVector(d, 0.6);
@@ -103,13 +133,16 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     const fk = age / FLASH_S;
     for (const [s, sz] of [[flash, 0.9], [flash2, 0.5]]) { s.visible = fk < 1; s.material.opacity = Math.max(0, 1 - fk); s.scale.setScalar(sz * base * (0.6 + fk)); }
     light.intensity = fk < 1 ? 8 * base * (1 - fk) : 0;
+    { const sk2 = age / 0.22; shock.visible = sk2 < 1; shock.material.opacity = 0.5 * (1 - sk2) * base; shock.scale.setScalar((0.5 + 7 * Math.sqrt(sk2)) * base);
+      const gk = age / 0.7; gring.visible = gk < 1; gringM.opacity = 0.3 * (1 - gk) * (1 - gk) * base; gring.scale.setScalar((2 + 24 * Math.sqrt(gk)) * base); }
     petals.forEach((m, i) => { if (!m.visible) return; pv[i].multiplyScalar(Math.max(0, 1 - 0.5 * dt)); pv[i].y -= 9.81 * dt; m.position.addScaledVector(pv[i], dt); m.rotation.x += 9 * dt; m.rotation.y += 6 * dt; if (m.position.y < groundAt(m.position.x, m.position.z)) m.visible = false; });
     const sk = age / SMOKE_S;
     smoke.forEach((s, i) => {
       s.position.x += windX * dt * Math.min(1, age); s.position.z += windZ * dt * Math.min(1, age);   // a head wind blows it back over the crew
       s.position.addScaledVector(sv[i], dt); sv[i].multiplyScalar(Math.max(0, 1 - 1.6 * dt)); sv[i].y += 0.25 * dt;
       s.scale.setScalar((0.7 + 2.4 * sk * (0.6 + rng(i + 300))) * base);
-      s.material.opacity = Math.max(0, 0.4 * (1 - sk) * Math.min(1, age * 6));
+      s.material.opacity = Math.max(0, 0.45 * (1 - sk) * Math.min(1, age * 6));
+      s.material.color.setRGB(0.72 + 0.28 * Math.exp(-age * 5), 0.70 + 0.2 * Math.exp(-age * 5), 0.66 + 0.05 * Math.exp(-age * 5));   // sun-warmed and bright at first, then grey
       s.visible = sk < 1;
     });
     const dk = age / DUST_S;
@@ -122,7 +155,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     });
     const sh = Math.max(0, 1 - age / SHAKE_S), env = sh * sh * shakeScale * base;
     shake.x = Math.sin(age * 71 + shot) * 0.012 * env; shake.y = Math.sin(age * 53 + 2 * shot) * 0.01 * env; shake.rot = Math.sin(age * 63 + 3 * shot) * 0.006 * env;
-    if (age >= SMOKE_S) { age = -1; shake.x = shake.y = shake.rot = 0; group.children.forEach((c) => { if ((c.isSprite && !wisps.includes(c)) || petals.includes(c)) c.visible = false; }); light.intensity = 0; return wAge >= 0; }
+    if (age >= SMOKE_S) { age = -1; shake.x = shake.y = shake.rot = 0; group.children.forEach((c) => { if ((c.isSprite && !wisps.includes(c)) || petals.includes(c) || c === gring) c.visible = false; }); light.intensity = 0; return wAge >= 0; }
     return true;
   }
 

@@ -2,6 +2,7 @@
 // Extracted from canyon/scene.js (task 1.L1b). To match the canyon's look, every
 // material must be patched the same way (docs/engine.md, Pipeline).
 import * as THREE from 'three';
+import { ENV } from './env.js';
 import { getNoise } from './noise.js';
 import { num } from './params.js';
 
@@ -113,8 +114,10 @@ export function patchCommon(m, sh) {
  * A standard material in the engine's look. opts: any MeshStandardMaterial
  * parameters, plus baked: true if the geometry carries an aBake attribute.
  */
-export function makeLitMaterial({ baked = false, ...params } = {}) {
+export function makeLitMaterial({ baked = false, env, ...params } = {}) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, ...params });
+  // sky reflections on anything metallic (or on paint when `env` is given as an intensity)
+  if (ENV.tex && (env || (params.metalness || 0) >= 0.15)) { m.envMap = ENV.tex; m.envMapIntensity = typeof env === 'number' ? env : 0.32; }
   if (baked) bakedDefines(m);
   m.onBeforeCompile = (sh) => patchCommon(m, sh);
   return m;

@@ -8,9 +8,11 @@
 //      `- cradle (elevates about the trunnion axis): trough, recoil cylinders, sight
 //         `- recoiling (slides back along the bore axis): barrel, breech ring, block, lever
 import * as THREE from 'three';
-import { wornPaintTexture, brushedTexture } from './wear.js';
+import { wornPaintTexture, brushedTexture, metalMaps } from './wear.js';
 import { makeLitMaterial } from '../render/materials.js';
 import { addDetail } from './detail.js';
+import { rbox } from './rbox.js';
+import { contactBlob } from '../render/contact.js';
 
 const BREECH_BACK = 0.45;   // m, trunnion axis to the breech face (placeholder until measured)
 
@@ -23,11 +25,12 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   const own = [];
   const geo = (g) => { own.push(g); return g; };
   const mat = (c, p = {}) => { const m = makeLitMaterial({ color: new THREE.Color(...c), roughness: 0.7, metalness: 0.2, ...p }); own.push(m); return m; };
-  const wearTex = wornPaintTexture(7), brushTex = brushedTexture(3); own.push(wearTex, brushTex);
+  const wearTex = wornPaintTexture(7), brushTex = brushedTexture(3), mm = metalMaps(5), mm2 = metalMaps(9); own.push(wearTex, brushTex, mm.bump, mm.rough, mm2.bump, mm2.rough);
+  mm.bump.repeat.set(3, 3); mm.rough.repeat.set(3, 3); mm2.bump.repeat.set(4, 4); mm2.rough.repeat.set(4, 4);
   wearTex.repeat.set(2, 2); brushTex.repeat.set(2, 2);
-  const paint = mat([0.20, 0.23, 0.14], { roughness: 0.82, metalness: 0.05, map: wearTex });
-  const steel = mat([0.42, 0.43, 0.45], { roughness: 0.35, metalness: 0.9, map: brushTex });
-  const gunmetal = mat([0.11, 0.115, 0.12], { roughness: 0.45, metalness: 0.8 });
+  const paint = mat([0.20, 0.23, 0.14], { roughness: 0.85, metalness: 0.05, map: wearTex, env: 0.06, bumpMap: mm.bump, bumpScale: 0.6 });
+  const steel = mat([0.42, 0.43, 0.45], { roughness: 0.45, metalness: 0.9, env: 0.3, map: brushTex, bumpMap: mm2.bump, bumpScale: 0.5, roughnessMap: mm2.rough });
+  const gunmetal = mat([0.11, 0.115, 0.12], { roughness: 0.6, metalness: 0.8, env: 0.22, bumpMap: mm2.bump, bumpScale: 0.4, roughnessMap: mm2.rough });
   const rubber = mat([0.035, 0.035, 0.035], { roughness: 0.95, metalness: 0 });
   const brass = mat([0.62, 0.45, 0.18], { roughness: 0.4, metalness: 0.85 });
   const lens = mat([0.05, 0.08, 0.12], { roughness: 0.1, metalness: 0.2 });
@@ -44,7 +47,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   // a rectangular bar between two points (trail legs)
   const bar = (parent, a, b, w, h, m, name) => {
     const d = new THREE.Vector3().subVectors(b, a), len = d.length();
-    const o = new THREE.Mesh(geo(new THREE.BoxGeometry(w, h, len)), m);
+    const o = new THREE.Mesh(geo(rbox(w, h, len)), m);
     o.position.copy(a).addScaledVector(d, 0.5); o.lookAt(b); o.castShadow = o.receiveShadow = true; if (name) { o.name = name; parts[name] = o; } parent.add(o); return o;
   };
 
@@ -66,7 +69,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
     }
     for (let i = 0; i < 6; i++) {   // stiffening ribs on the disc
       const a = (i / 6) * Math.PI * 2, r = (wr - 0.1) * 0.55;
-      const rib = add(w, geo(new THREE.BoxGeometry(0.02, 0.06, wr - 0.2)), paint, sx * 0.02, Math.cos(a) * r, Math.sin(a) * r); rib.rotation.x = -a;
+      const rib = add(w, geo(rbox(0.02, 0.06, wr - 0.2)), paint, sx * 0.02, Math.cos(a) * r, Math.sin(a) * r); rib.rotation.x = -a;
     }
   }
   // split trails: from the axle back to the spades, with a spade plate on the end
@@ -75,7 +78,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
     const a = new THREE.Vector3(sx * 0.12, wr - 0.02, axleZ + 0.05), b = trailEnd(sx);
     const len = a.distanceTo(b), beamGeo = geo(new THREE.CylinderGeometry(0.035, 0.065, len, 4, 1)); beamGeo.rotateY(Math.PI / 4); beamGeo.rotateX(Math.PI / 2);
     const beam = add(lower, beamGeo, paint, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, sx < 0 ? 'trailL' : 'trailR'); beam.lookAt(b);   // a box beam deeper at the axle than at the spade
-    const spade = add(lower, geo(new THREE.BoxGeometry(0.3, 0.014, 0.3)), steel, b.x, 0.03, b.z + 0.02, sx < 0 ? 'spadeL' : 'spadeR');
+    const spade = add(lower, geo(rbox(0.3, 0.014, 0.3)), steel, b.x, 0.03, b.z + 0.02, sx < 0 ? 'spadeL' : 'spadeR');
     spade.rotation.x = -0.35;
     add(lower, geo(new THREE.CylinderGeometry(0.02, 0.02, 0.12, 8)), steel, b.x, 0.1, b.z - 0.05);
   }
@@ -86,7 +89,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   add(top, geo(new THREE.CylinderGeometry(0.4, 0.43, 0.05, 36)), paint, 0, wr + 0.08, axleZ - 0.05, 'pivot');   // the broad pivot platform
   add(top, geo(new THREE.TorusGeometry(0.42, 0.014, 6, 36)), steel, 0, wr + 0.105, axleZ - 0.05).rotation.x = Math.PI / 2;
   add(top, geo(new THREE.TorusGeometry(0.03, 0.007, 6, 12)), steel, 0.2, wr + 0.115, axleZ + 0.2).rotation.x = Math.PI / 2;   // lifting ring
-  for (const sx of [-1, 1]) add(top, geo(new THREE.BoxGeometry(0.03, H - wr - 0.04, 0.5)), paint, sx * 0.25, (H + wr) / 2 + 0.02, 0, sx < 0 ? 'sideL' : 'sideR');
+  for (const sx of [-1, 1]) add(top, geo(rbox(0.03, H - wr - 0.04, 0.5)), paint, sx * 0.25, (H + wr) / 2 + 0.02, 0, sx < 0 ? 'sideL' : 'sideR');
   // shield: a plate with a slot for the barrel, rivets along its edge
   const sw = gun.shield.width, sh = gun.shield.height, sb = gun.shield.bottomHeight, st = gun.shield.thickness;
   // the real shield is not a rectangle (museum and wartime photographs): a tall right-hand wing, a lower pointed left wing, and a rounded
@@ -100,7 +103,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   const wx = -0.235, wy = H + 0.13 - sb, win = new THREE.Path();
   win.moveTo(wx - 0.065, wy - 0.1); win.lineTo(wx + 0.065, wy - 0.1); win.lineTo(wx + 0.065, wy + 0.2); win.lineTo(wx - 0.065, wy + 0.2); win.closePath(); shape.holes.push(win);
   const sweep = (x) => 0.5 * Math.max(0, Math.abs(x) - 0.4);   // how far a point at x is swept back
-  const shieldGeo = geo(new THREE.ExtrudeGeometry(shape, { depth: st, bevelEnabled: false }));
+  const shieldGeo = geo(new THREE.ExtrudeGeometry(shape, { depth: st, bevelEnabled: true, bevelSize: 0.004, bevelOffset: -0.004, bevelThickness: 0.002, bevelSegments: 1 }));
   { const P = shieldGeo.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, P.getZ(i) + sweep(P.getX(i))); shieldGeo.computeVertexNormals(); }
   add(top, shieldGeo, paint, 0, sb, -0.5, 'shield');
   const rivets = new THREE.InstancedMesh(geo(new THREE.SphereGeometry(0.01, 8, 6)), steel, 48); rivets.name = 'rivets'; rivets.castShadow = true;
@@ -116,14 +119,14 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   // ---------------------------------------------------------------- cradle: trough, trunnions, recoil cylinders, sight
   const cradle = group(top, 'cradle', 0, H, 0);
   const cl = gun.cradle.length, cw = gun.cradle.width;
-  add(cradle, geo(new THREE.BoxGeometry(cw, 0.09, cl)), paint, 0, -0.1, -0.1 + 0.05, 'trough');
+  add(cradle, geo(rbox(cw, 0.09, cl)), paint, 0, -0.1, -0.1 + 0.05, 'trough');
   for (const sx of [-1, 1]) {
     const pin = add(cradle, geo(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 14)), steel, sx * 0.2, 0, 0); pin.rotation.z = Math.PI / 2;
     const cyl = add(cradle, geo(new THREE.CylinderGeometry(0.036, 0.036, cl * 0.8, 16)), steel, sx * 0.11, -0.065, -0.1 + 0.05, sx < 0 ? 'recoilL' : 'recoilR'); cyl.rotation.x = Math.PI / 2;
     add(cradle, geo(new THREE.CylinderGeometry(0.047, 0.047, 0.2, 16)), gunmetal, sx * 0.11, -0.065, 0.28).rotation.x = Math.PI / 2;
   }
   add(cradle, geo(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 24, 1, false, 0, Math.PI)), paint, 0, -0.2, 0.34).rotation.z = Math.PI / 2;   // elevating arc
-  for (const sx of [-1, 1]) add(cradle, geo(new THREE.BoxGeometry(0.02, 0.16, cl * 0.9)), paint, sx * (cw / 2 - 0.01), -0.03, -0.1 + 0.05, sx < 0 ? 'cradleSideL' : 'cradleSideR');
+  for (const sx of [-1, 1]) add(cradle, geo(rbox(0.02, 0.16, cl * 0.9)), paint, sx * (cw / 2 - 0.01), -0.03, -0.1 + 0.05, sx < 0 ? 'cradleSideL' : 'cradleSideR');
   const sleeve = add(cradle, geo(new THREE.CylinderGeometry(0.074, 0.074, 0.5, 24, 1, true)), gunmetal, 0, 0, -0.3, 'sleeve'); sleeve.rotation.x = Math.PI / 2;
   add(cradle, geo(new THREE.TorusGeometry(0.076, 0.009, 8, 24)), steel, 0, 0, -0.55);
 
@@ -137,18 +140,18 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   add(rec, geo(new THREE.CircleGeometry(cal / 2, 24)), mat([0.01, 0.01, 0.01], { roughness: 1 }), 0, 0, muzzleZ + 0.02).rotation.y = Math.PI;
   if (gun.marks[mark].muzzleBrake) {
     add(rec, geo(new THREE.CylinderGeometry(0.07, 0.07, 0.22, 20)), gunmetal, 0, 0, muzzleZ + 0.11, 'brake').rotation.x = Math.PI / 2;
-    for (const sx of [-1, 1]) add(rec, geo(new THREE.BoxGeometry(0.03, 0.045, 0.14)), mat([0.01, 0.01, 0.01], { roughness: 1 }), sx * 0.066, 0, muzzleZ + 0.11);
+    for (const sx of [-1, 1]) add(rec, geo(rbox(0.03, 0.045, 0.14)), mat([0.01, 0.01, 0.01], { roughness: 1 }), sx * 0.066, 0, muzzleZ + 0.11);
   }
   // breech ring and the vertical sliding block
   const rl = gun.breech.ringLength, rw = gun.breech.ringWidth;
-  add(rec, geo(new THREE.BoxGeometry(rw, rw * 1.15, rl)), gunmetal, 0, 0, BREECH_BACK - rl / 2 + 0.06, 'ring');
+  add(rec, geo(rbox(rw, rw * 1.15, rl)), gunmetal, 0, 0, BREECH_BACK - rl / 2 + 0.06, 'ring');
   const blockG = group(rec, 'block', 0, 0, BREECH_BACK + 0.03);
-  add(blockG, geo(new THREE.BoxGeometry(rw * 0.82, rw * 1.1, 0.07)), steel, 0, 0, 0, 'blockSlab');
+  add(blockG, geo(rbox(rw * 0.82, rw * 1.1, 0.07)), steel, 0, 0, 0, 'blockSlab');
   const lever = group(blockG, 'lever', rw * 0.5, 0.0, 0.0);
   const arm = add(lever, geo(new THREE.CylinderGeometry(0.012, 0.012, 0.3, 8)), steel, 0, -0.15, 0.02); arm.name = 'leverArm';
   add(lever, geo(new THREE.SphereGeometry(0.03, 12, 8)), rubber, 0, -0.31, 0.02);
   // firing lever on the right, a brass cartridge stop on the left
-  add(rec, geo(new THREE.BoxGeometry(0.02, 0.1, 0.03)), steel, -rw * 0.5 - 0.01, -0.02, BREECH_BACK - 0.1, 'firingLever');
+  add(rec, geo(rbox(0.02, 0.1, 0.03)), steel, -rw * 0.5 - 0.01, -0.02, BREECH_BACK - 0.1, 'firingLever');
   add(rec, geo(new THREE.CylinderGeometry(0.012, 0.012, 0.04, 8)), brass, rw * 0.5 + 0.01, 0.07, BREECH_BACK - 0.2).rotation.z = Math.PI / 2;
 
   // the cartridge, seen sticking out of the open breech: brass case, with the shot's nose on a live round
@@ -159,8 +162,8 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
 
   // sight: bracket and telescope on the left of the cradle (it elevates with the barrel but does not recoil)
   const sightG = group(cradle, 'sight', -0.2, 0.13, 0.12);
-  add(sightG, geo(new THREE.BoxGeometry(0.04, 0.1, 0.08)), paint, 0, -0.06, 0);
-  add(sightG, geo(new THREE.BoxGeometry(0.075, 0.07, 0.2)), paint, 0, 0.0, -0.02, 'sightBox');   // the telescope sits in a square housing
+  add(sightG, geo(rbox(0.04, 0.1, 0.08)), paint, 0, -0.06, 0);
+  add(sightG, geo(rbox(0.075, 0.07, 0.2)), paint, 0, 0.0, -0.02, 'sightBox');   // the telescope sits in a square housing
   const tube = add(sightG, geo(new THREE.CylinderGeometry(0.026, 0.026, 0.36, 16)), gunmetal, 0, 0, 0, 'telescope'); tube.rotation.x = Math.PI / 2;
   add(sightG, geo(new THREE.CylinderGeometry(0.032, 0.026, 0.05, 16)), gunmetal, 0, 0, 0.2).rotation.x = Math.PI / 2;
   add(sightG, geo(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 16)), rubber, 0, 0, 0.24, 'eyepiece').rotation.x = Math.PI / 2;
@@ -186,6 +189,11 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   hit(elevWheel.parent, 0.2, 'elevHit', 'elev'); hit(travWheel.parent, 0.2, 'travHit', 'trav');
   hit(lever, 0.14, 'leverHit', 'lever', 0, -0.25, 0.02);
   addDetail({ add, geo, group, bar, lower, top, cradle, rec, blockG, parts, gun, H, wr, axleZ, Lbarrel, BREECH_BACK, trailEnd, M: { paint, steel, gunmetal, rubber, brass } });
+  // contact shadows under the tyres and spades, so the gun sits on the ground
+  for (const sx of [-1, 1]) {
+    root.add(contactBlob(0.5, 0.9, sx * gun.carriage.track / 2, 0, axleZ, 0, 0.6));
+    const e = trailEnd(sx); root.add(contactBlob(0.5, 0.5, e.x, 0, e.z + 0.02, 0, 0.55));
+  }
   scene.add(root);
   const limits = gun.limits;
   const recoilNormal = gun.recoil.normalLength;

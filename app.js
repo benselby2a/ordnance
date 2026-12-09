@@ -6,9 +6,11 @@ import * as THREE from 'three';
 import { createRenderer, createEngine } from './render/engine.js';
 import { addSun } from './render/lights.js';
 import { addSky, addClouds, sunDirection } from './render/sky.js';
+import { setEnv } from './render/env.js';
 import { num, qualityName, Q } from './render/params.js';
 import { buildTerrain } from './range/terrain.js';
 import { buildProps } from './range/props.js';
+import { buildScatter } from './range/scatter.js';
 import range from './data/range.js';
 import { buildQF6 } from './gun/qf6pdr.js';
 import gunData from './data/guns/qf6pdr.js';
@@ -67,11 +69,12 @@ const TOD = { morning: [17, 118], midday: [64, 200], afternoon: [38, 200], eveni
 const todName = TOD[prefs.tod] ? prefs.tod : 'afternoon';
 { const air = { morning: [5, 2.8], midday: [2.6, 2.2], afternoon: [3.2, 2.4], evening: [9, 3.4] }[todName]; if (!Q.has('turb')) Q.set('turb', air[0]); if (!Q.has('ray')) Q.set('ray', air[1]); }   // a low sun looks through more haze, so the sky goes warm
 const sunDir = sunDirection(num('elev', TOD[todName][0]), num('az', TOD[todName][1]));
-addSky(scene, renderer, sunDir);
+setEnv(addSky(scene, renderer, sunDir).envTex);
 const dome = addClouds(scene, sunDir, { cover: 0.52, offset: [4000, 9000] });
 const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400 });
 const terrain = buildTerrain(scene);
 buildProps(scene, { range, groundAt: terrain.groundAt });
+buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), seed: 3 });
 
 const gunSI = load(gunData, 'gun');
 gunSI.firing.misfireProbability = num('misfire', gunSI.firing.misfireProbability);   // ?misfire=0 and ?hangfire=0 for tests
@@ -234,6 +237,7 @@ function shoot(roundId) {
   recoilAnim(rc);
   { const e = toRad(aimNow.elev), t = toRad(aimNow.trav), c = Math.cos(e);
     muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { power: roundId === 'apcbc' ? 1.1 : 1, sabot: roundId === 'apds', wind: (() => { const w = weather.windMph * 0.44704, a = toRadDeg(weather.windDeg); return { x: w * Math.sin(a), z: -w * Math.cos(a) }; })() }); }
+  camFx.t = 0; camFx.p.copy(gun.muzzle()); camFx.d.set(Math.sin(toRad(aimNow.trav)), Math.sin(toRad(aimNow.elev)), -Math.cos(toRad(aimNow.trav)));
   engine.kick();
 }
 function runStep(id, args = {}) {
@@ -308,7 +312,7 @@ const hooks = {
     else if (toGun.length() < 25 && toGun.normalize().dot(fwd) > 0.6) focus.set(trunnion.x, trunnion.y, trunnion.z);
     else focus.copy(camera.position).addScaledVector(fwd, 60);
     const sdt = dtMs * slowK();
-    const blast = muzzleFx.update(sdt);
+    const blast = muzzleFx.update(sdt) | camFxUpdate(sdt);
     if (blast || muzzleFx.shake.x !== lastShake) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
     const flying = fx.update(sdt, camera.position) | panzer3d.update(dtMs);   // both always update: no short-circuit
     return blast || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
@@ -316,6 +320,20 @@ const hooks = {
   focusPoint: focus,
   layoutCamera(W, H) { camera.aspect = W / H; cams.resize(W, H); },
 };
+// camera response to a shot: exposure dips after the flash and recovers, a brief radial smear, and heat shimmer over the muzzle
+const camFx = { t: -1, p: new THREE.Vector3(), d: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3() };
+function camFxUpdate(dtMs) {
+  const u = engine.lens.uniforms;
+  if (camFx.t < 0) return false;
+  camFx.t += Math.min(0.05, dtMs / 1000); const t = camFx.t;
+  if (t > 4) { camFx.t = -1; u.uExpo.value = 1; u.uZoom.value = 0; u.uHeatR.value = 0; return true; }
+  u.uExpo.value = 1 - 0.28 * Math.exp(-t * 2.2) * Math.min(1, t * 40);
+  u.uZoom.value = (cams.view === 'sight' ? 0.5 : 1) * Math.exp(-t * 10) * Math.min(1, t * 40);
+  camFx.a.copy(camFx.p).project(camera); camFx.b.copy(camFx.p).addScaledVector(camFx.d, 3).project(camera);
+  u.uHeat0.value.set(camFx.a.x * 0.5 + 0.5, camFx.a.y * 0.5 + 0.5, camFx.b.x * 0.5 + 0.5, camFx.b.y * 0.5 + 0.5); u.uHeat1.value.copy(u.uHeat0.value);
+  u.uHeatR.value = camFx.a.z < 1 ? 0.05 * Math.exp(-t * 0.9) * Math.min(1, t * 6) : 0;
+  return true;
+}
 let engine;
 engine = createEngine({ renderer, scene, camera, lights, hooks });
 // the recoiling barrel and breech are the moving part the smoothing pass must not smear (box in the part's own frame)
