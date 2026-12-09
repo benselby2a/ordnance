@@ -132,7 +132,7 @@ export function createPanzer3d(scene, origin) {
   function react(effects, state, at) {
     if (!body) return; body.updateMatrixWorld(true);
     const P = at ? new THREE.Vector3(at.x, at.y, at.z) : tankPos.clone();
-    wfx.pop(P, 1.1, 0.2, { hot: 0xffffff, cool: 0xffa040 }); wfx.spray(P, 26, 9, null, groundY);
+    wfx.pop(P, 2.2, 0.3, { hot: 0xffffff, cool: 0xffa040 }); wfx.pop(P, 3.6, 0.55, { rise: 0.6, delay: 0.05 }); wfx.spray(P, 70, 13, null, groundY);
     for (const e of effects) {
       if (e === 'track broken') dropTrack(P);
       else if (e === 'gun disabled') droopGun();

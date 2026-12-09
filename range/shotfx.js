@@ -93,16 +93,16 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   const flash = new THREE.Sprite(glowMat(0xfff0c0)), ball = new THREE.Sprite(glowMat(0xff8a30)); own.push(flash.material, ball.material);
   flash.visible = ball.visible = false; group.add(flash, ball);
   let flashAge = -1, ballAge = -1, ballSize = 3, flashSize = 1;
-  const SP_N = 48, spPos = new Float32Array(SP_N * 3), spVel = new Float32Array(SP_N * 3), spGeo = new THREE.BufferGeometry(); own.push(spGeo);
+  const SP_N = 160, spPos = new Float32Array(SP_N * 3), spVel = new Float32Array(SP_N * 3), spGeo = new THREE.BufferGeometry(); own.push(spGeo);
   spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
-  const spMat = new THREE.PointsMaterial({ map: sprite, color: 0xffb060, size: 0.09, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); own.push(spMat);
+  const spMat = new THREE.PointsMaterial({ map: sprite, color: 0xffb060, size: 0.14, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); own.push(spMat);
   const sparks = new THREE.Points(spGeo, spMat); sparks.frustumCulled = false; sparks.visible = false; group.add(sparks);
   let spAge = -1;
   function strike(p, n) {   // sparks fly out in a cone about the plate's normal n (up when unknown)
     for (let i = 0; i < SP_N; i++) {
       spPos[3 * i] = p.x; spPos[3 * i + 1] = p.y; spPos[3 * i + 2] = p.z;
-      const a = (i * 2.399963) % (Math.PI * 2), r = 0.3 + (i % 6) * 0.35, sp = 3 + (i % 5) * 2.2;
-      spVel[3 * i] = (n.x * 1.5 + Math.cos(a) * r) * sp * 0.4; spVel[3 * i + 1] = (n.y * 1.5 + 0.4 + Math.sin(a * 1.7) * r) * sp * 0.4; spVel[3 * i + 2] = (n.z * 1.5 + Math.sin(a) * r) * sp * 0.4;
+      const a = (i * 2.399963) % (Math.PI * 2), r = 0.3 + (i % 6) * 0.35, sp = 3 + (i % 7) * 2.6;
+      spVel[3 * i] = (n.x * 1.5 + Math.cos(a) * r) * sp * 0.7; spVel[3 * i + 1] = (n.y * 1.5 + 0.4 + Math.sin(a * 1.7) * r) * sp * 0.7; spVel[3 * i + 2] = (n.z * 1.5 + Math.sin(a) * r) * sp * 0.7;
     }
     spGeo.attributes.position.needsUpdate = true; spAge = 0; sparks.visible = true;
   }
@@ -130,7 +130,8 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     const p = burst?.at ? burst.at : p0;   // a strike on a plate shows at the plate, not where the shot ended up inside
     const d0 = Math.hypot(p.x - lastCam.x, p.z - lastCam.z);
     if (burst?.hit) {   // a strike on a plate: flash and sparks at the hit itself, and a smoke jet from a hole
-      flash.position.set(p.x, p.y, p.z); flashSize = Math.max(0.35, 0.02 * d0 + 0.3); flashAge = 0; flash.visible = true;
+      flash.position.set(p.x, p.y, p.z); flashSize = Math.max(0.9, 0.04 * d0 + 0.9); flashAge = 0; flash.visible = true;
+      ball.position.set(p.x, p.y, p.z); ballSize = flashSize * 1.8; ballAge = 0; ball.visible = true;   // and a small fireball
       strike(p, burst.normal || upN);
     }
     if (burst?.big) {   // a high-explosive burst: a white flash, an orange fireball, and a dark column
@@ -202,7 +203,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
         if (clock >= end) { flying = false; tracer.visible = false; reveal(0, true); impactAt(p); onLand?.(p, dist); } else moving = true;
       }
       if (flashAge >= 0) {
-        flashAge += dtMs / 1000; const k = flashAge / 0.14;
+        flashAge += dtMs / 1000; const k = flashAge / 0.22;
         flash.scale.setScalar(flashSize * (0.4 + 1.2 * Math.min(1, k))); flash.material.opacity = Math.max(0, 1 - k);
         if (k >= 1) { flashAge = -1; flash.visible = false; } else moving = true;
       }
@@ -214,8 +215,8 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       if (spAge >= 0) {
         const dt = dtMs / 1000; spAge += dt;
         for (let i = 0; i < SP_N; i++) { spVel[3 * i + 1] -= 9.8 * dt; for (let k = 0; k < 3; k++) spPos[3 * i + k] += spVel[3 * i + k] * dt; }
-        spGeo.attributes.position.needsUpdate = true; spMat.opacity = Math.max(0, 1 - spAge / 0.9);
-        if (spAge >= 0.9) { spAge = -1; sparks.visible = false; } else moving = true;
+        spGeo.attributes.position.needsUpdate = true; spMat.opacity = Math.max(0, 1 - spAge / 1.4);
+        if (spAge >= 1.4) { spAge = -1; sparks.visible = false; } else moving = true;
       }
       if (debAge >= 0) {
         const dt = dtMs / 1000; debAge += dt;
