@@ -42,7 +42,8 @@ import { createDrill } from './drill/machine.js';
 import { angleDelta, wheelToDegrees, leverDrag } from './drill/gesturemath.js';
 import { createCameras } from './views/cameras.js';
 import { buildPanel } from './ui/panel.js';
-import { conditionsFromForm, DEFAULT_FORM } from './ui/conditions.js';
+import { conditionsFromForm } from './ui/conditions.js';
+import { targetFor, weatherFor, layoutOf } from './ui/setup.js';
 import { bindNumbers } from './ui/numbers.js';
 import { toRad, LIMITS } from './ui/aim.js';
 import { layout } from './ui/layout.js';
@@ -187,7 +188,9 @@ $('units').addEventListener('click', () => setMetric(!metric));
 
 // ---- the drill, the animations and the weather
 const drill = createDrill(gunSI, { seed: shotSeed, rounds: Object.keys(ROUNDS), selected: Object.keys(ROUNDS)[0] });
-let weather = { ...DEFAULT_FORM, ...scn.weather }, busyUntil = 0, breechK = 0;
+// target and weather: the scenario's defaults, over which the start menu's choices for this scenario sit (a challenge or the tutorial is fixed)
+const fixedSetup = !!(scn.challenge || scn.tutorial), remembered = !fixedSetup && prefs.setup && prefs.setup.scenario === scn.id ? prefs.setup : {};
+let weather = weatherFor(scn, remembered.weather), busyUntil = 0, breechK = 0;
 const anims = [];
 const tween = (dur, fn, done) => { anims.push({ t0: performance.now(), dur, fn, done }); engine.kick(); };
 const ease = (k) => k * k * (3 - 2 * k);
@@ -289,8 +292,8 @@ let logChanged = () => {};
 function replayShot(rec) {
   if (!ROUNDS[rec.round]) { say('This gun does not have that round.'); return false; }
   if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
-  Object.assign(weather, rec.weather); panel.setWeather(rec.weather);
-  if (rec.target) { placePlates(rec.target); panel.setTarget(rec.target); }
+  Object.assign(weather, rec.weather);
+  if (rec.target) placePlates(rec.target);
   if (rec.tank && tankNow) tankState = JSON.parse(JSON.stringify(rec.tank));
   layGun({ elev: rec.elev, trav: rec.trav }, false);
   shoot(rec.round, rec); return true;
@@ -380,8 +383,6 @@ const panel = buildPanel($('controls'), {
   quality: qualityName(), onQuality: (v) => { savePref('quality', v); location.reload(); },
   onGunDate: () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); },
   year: gunYear,
-  target: scn.target, weather: scn.weather,
-  onTarget: placePlates,
   onSlow: (on) => { slowMo = on; },
   levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
   onLevel: (id) => { setLevel(id); refresh(); },
@@ -392,7 +393,6 @@ const panel = buildPanel($('controls'), {
   onView: (n) => { applyView(n); },
   onFollow: (on) => { followShell = on; },
   report: reportOn, onReport: (on) => { reportShown = on; if (!on) hideReport(); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), report: on })); } catch { /* ignore */ } },
-  onWeather: (f) => { weather = f; },
   onFire: () => runStep('fire'),
 });
 panel.setView('crew');
@@ -584,11 +584,13 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   buildMenu($('mn-box'), {
     scenarios: SCENARIOS.map((s) => (best[s.id] ? { ...s, title: s.title + '  ' + starText(best[s.id]) } : s)), guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
     choice: (() => { const c = menuChoices(prefs, LEVELS); return prefs.scenario ? c : { ...c, scenario: 'tutorial' }; })(),   // a first visit starts on the tutorial
+    setupFor: (id) => { const sc = scenarioById(id), fixed = !!(sc.challenge || sc.tutorial), r = !fixed && prefs.setup && prefs.setup.scenario === sc.id ? prefs.setup : {}; return { fixed, target: targetFor(sc, r.target), weather: weatherFor(sc, r.weather) }; },
     onStart(c) {
       savePref('scenario', c.scenario); savePref('level', c.level); savePref('year', c.year);
+      const fixed = !!(scenarioById(c.scenario).challenge || scenarioById(c.scenario).tutorial); savePref('setup', fixed ? null : { scenario: c.scenario, target: c.target, weather: c.weather });
       try { sessionStorage.setItem('ord-started', '1'); } catch { /* ignore */ }
       if (c.year !== gunYear || c.scenario !== scn.id) { const u = new URL(location.href); u.searchParams.delete('year'); u.searchParams.delete('scenario'); location.replace(u); }
-      else { setLevel(c.level); refresh(); menu.hidden = true; }
+      else { setLevel(c.level); if (!fixed) { weather = { ...c.weather }; placePlates({ ...c.target, layout: layoutOf(c.target) }); } refresh(); menu.hidden = true; }
     },
   });
   menu.hidden = false;
@@ -616,8 +618,10 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
 }
 // (updates: ui/update.js asks the service worker for a new build and shows the Restart bar; with no service worker the page just stays as it is)
 window.__plates3d = plates3d; window.__panzer3d = panzer3d; window.__fx = fx; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
-{ const t = { kind: 'panzer', set: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false, version: 'J', yawDeg: 30, turretDeg: 0, layers: 1, ...scn.target };   // the scenario's target, same as the Target tab shows
-  placePlates({ ...t, layout: t.kind === 'plate' ? t.set : t.kind }); }
+{ const t = targetFor(scn, remembered.target); placePlates({ ...t, layout: layoutOf(t) }); }
+// test hooks: set the target or weather without the start menu
+window.__setTarget = (o) => { const t = { ...targetFor(scn), ...(targetSpec || {}), ...o }; placePlates({ ...t, layout: layoutOf(t) }); };
+window.__setWeather = (o) => { Object.assign(weather, o); };
 window.__mover = mover; window.__route = () => ({ ...route, wclock });
 window.__ready = true;
 if (sharedShot) { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => replayShot(sharedShot), 600); }

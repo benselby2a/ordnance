@@ -1,5 +1,5 @@
 {
- "build": 118,
+ "build": 119,
  "files": [
   "./",
   "app.js",
@@ -94,6 +94,7 @@
   "ui/report.js",
   "ui/scenarios.js",
   "ui/section.js",
+  "ui/setup.js",
   "ui/tutorial.js",
   "ui/update.js",
   "vendor/three/addons/controls/OrbitControls.js",

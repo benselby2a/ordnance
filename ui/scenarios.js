@@ -1,5 +1,5 @@
 // The scenarios on the start menu: a target, how far off, and the weather. Pure data and two helpers, so they can be tested in Node.
-// A scenario only sets where things start; everything stays changeable in the Target and Weather tabs.
+// A scenario only sets where things start; the target and weather are set on the start menu (ui/setup.js).
 // target keys are the panel's (kind, rangeYd, version, yawDeg, thicknessMm, set, layers ...); weather keys are the conditions form's.
 
 export const SCENARIOS = [

@@ -75,7 +75,8 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   // split trails: from the axle back to the spades, with a spade plate on the end
   const trailEnd = (sx) => new THREE.Vector3(sx * gun.carriage.trailSpread / 2, 0.05, axleZ + gun.carriage.trailLength);
   for (const sx of [-1, 1]) {
-    const a = new THREE.Vector3(sx * 0.3, wr, axleZ + 0.4), b = trailEnd(sx);   // the legs hinge at the rear corners of the carriage, behind the axle
+    const a = new THREE.Vector3(sx * 0.2, wr + 0.045, axleZ + 0.12), b = trailEnd(sx);   // the legs hinge on the carriage body under the pivot platform, just behind the axle
+    add(lower, geo(rbox(0.14, 0.1, 0.2)), steel, a.x, wr + 0.03, axleZ + 0.08);   // the hinge block where each leg meets the body
     const len = a.distanceTo(b), beamGeo = geo(new THREE.CylinderGeometry(0.035, 0.065, len, 4, 1)); beamGeo.rotateY(Math.PI / 4); beamGeo.scale(1.7, 1, 0.9); beamGeo.rotateX(Math.PI / 2);   // a flat box beam, wider than it is deep
     const beam = add(lower, beamGeo, paint, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, sx < 0 ? 'trailL' : 'trailR'); beam.lookAt(b);   // a box beam deeper at the axle than at the spade
     const spade = add(lower, geo(rbox(0.3, 0.014, 0.3)), steel, b.x, 0.03, b.z + 0.02, sx < 0 ? 'spadeL' : 'spadeR');

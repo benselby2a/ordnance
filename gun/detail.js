@@ -42,7 +42,7 @@ export function addDetail(c) {
     const e = trailEnd(sx);
     const h = add(lower, geo(new T.TorusGeometry(0.06, 0.008, 6, 14, Math.PI)), steel, e.x - sx * 0.03, 0.14, e.z - 0.28); h.rotation.set(0, Math.PI / 2, 0);
     for (let i = -2; i <= 2; i++) add(lower, geo(rbox(0.02, 0.03, 0.03)), steel, e.x + i * 0.04, 0.02, e.z + 0.14).rotation.x = -0.35;
-    const a = new T.Vector3(sx * 0.3, wr + 0.06, axleZ + 0.4), b = new T.Vector3(e.x * 0.98, 0.12, e.z - 0.05);
+    const a = new T.Vector3(sx * 0.2, wr + 0.09, axleZ + 0.12), b = new T.Vector3(e.x * 0.98, 0.12, e.z - 0.05);
     bar(lower, a, b, 0.02, 0.04, steel);   // upper stiffening web along the leg
   }
   const lun = add(lower, geo(new T.TorusGeometry(0.05, 0.012, 8, 20)), steel, 0, 0.08, axleZ + gun.carriage.trailLength + 0.05, 'lunette'); lun.rotation.x = Math.PI / 2;

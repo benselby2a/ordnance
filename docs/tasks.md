@@ -254,3 +254,7 @@ Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the tar
 - Moving vehicles (Target tab: Speed mph, Drives right or left; scenarios Crossing target and the challenge Lead the target). The vehicle drives to and fro over a 60 m route (sim/route.js). At fire time the app finds where the target will be when the shell arrives (three trial flights, `sim.fire` with `dry`), builds the plates there and fires. The model, plates and hit marks ride in one group (`mover`). A knocked-out vehicle stops. The record and share link carry the lateral offset `dz`, so replays hit the same place. After the shot, a toast gives how far it moved and the lead in minutes.
 - Help: Settings, How to play. Accessibility: prefers-reduced-motion turns off camera shake and smear.
 - Not done: lead marks on the graticule, routes other than to-and-fro, approaching/receding targets, a final visual review against reference photos, recorded sounds (still TODO above).
+
+## Setup on the start menu, gun trails (built, awaiting try-out)
+- Target and weather moved from tabs in the panel to a Target and weather section on the start menu (ui/setup.js), defaulted from the scenario and reset when another scenario is picked; remembered per scenario in `ord-ui` (`setup`). The tutorial and challenges have a fixed set-up and hide it. Tests set targets through `window.__setTarget` / `__setWeather`.
+- Trail legs now hinge on a block under the pivot platform (they started 0.4 m behind the body and floated).

@@ -12,7 +12,7 @@ Standing caveat for every phase: many numbers are estimates (confidence E) until
 **Try:**
 - Aim with the Lay tab (W/S/A/D, Shift for 10 steps) and fire. Check the card fills when the tracer lands.
 - Change units (metric / imperial). Look around, pinch to zoom, rotate the phone.
-- Weather tab: wind, temperature, pressure, humidity change where the shot lands.
+- Weather (start menu): wind, temperature, pressure, humidity change where the shot lands.
 - Same settings give the same result every time (deterministic).
 - Phone portrait, phone landscape, desktop: nothing overlaps; taps are at least 44 px.
 

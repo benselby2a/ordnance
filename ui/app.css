@@ -189,3 +189,19 @@ body[data-view="sight"] .app-cog { display: none; }
 #coach[hidden] { display: none; }
 #coach .pw-btn { width: auto; margin: 0; min-height: 34px; padding: 4px 12px; align-self: flex-start; }
 body[data-view="sight"] #coach { display: none; }
+
+/* the target and weather on the start menu */
+.mn-setup { margin: 10px 0 0; border: 2px solid var(--ink); padding: 0 10px 10px; }
+.mn-setup[hidden] { display: none; }
+.mn-setup summary { cursor: pointer; padding: 10px 0; font: 700 14px var(--type); letter-spacing: .06em; text-transform: uppercase; min-height: 24px; }
+.mn-setup .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+#menu .mn-setup .row > .pw-btn { flex: 1 1 30%; min-width: 0; width: auto; margin: 0; padding: 6px 4px; font-size: 12px; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+.mn-setup .note { margin: 8px 0 0; font-size: 12px; color: var(--ink-soft); text-align: left; }
+.mn-setup .mn-label { margin-top: 12px; text-align: left; }
+.mn-setup .wgrid { display: grid; grid-template-columns: 1fr minmax(96px, 1.1fr); gap: 4px 8px; align-items: center; margin-top: 8px; }
+.mn-setup .wgrid label { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); }
+.mn-setup .wgrid input { width: 100%; min-width: 0; padding: 4px; font-size: 16px; }
+.mn-setup .wreset { width: 100%; margin-top: 8px; }
+.mn-setup .chip[aria-checked="true"] { background: var(--ink); color: var(--paper-light); }
+.mn-setup [hidden] { display: none; }
+#menu .mn-setup .row.kinds > .pw-btn { flex: 1 1 22%; }

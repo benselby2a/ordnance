@@ -76,7 +76,7 @@ const checks = [
     const bad = [];
     const card = () => page.evaluate(() => [...document.querySelectorAll('#numbers tr')].map((r) => r.textContent).join('|'));
     if (!(await card()).includes('--')) bad.push('card should start empty');
-    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("None")'); 
+    await page.evaluate(() => window.__setTarget({ kind: 'none' })); 
     await page.click('[data-tab="lay"]');
     await page.click('button[aria-label="Elev up 10 minutes"]');
     const elev = await page.textContent('#controls .ctl-out');
@@ -152,9 +152,7 @@ const checks = [
   ['armour-shot', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
     const bad = [];
-    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("Test plate")'); await page.click('.chip:text-is("One plate")');
-    await page.fill('#t-rangeYd', '100'); await page.dispatchEvent('#t-rangeYd', 'change');
-    await page.fill('#t-thicknessMm', '30'); await page.dispatchEvent('#t-thicknessMm', 'change');
+    await page.evaluate(() => window.__setTarget({ kind: 'plate', set: 'one', rangeYd: 100, thicknessMm: 30 }));
     await page.click('[data-tab="view"]');
     await page.evaluate(() => window.__ordFire(4, 0));
     await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Plate'), null, { timeout: 30000 });
@@ -172,17 +170,24 @@ const checks = [
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
     const bad = [];
     if (await page.$eval('#menu', (e) => e.hidden)) bad.push('the menu did not show');
-    const groups = await page.$$eval('#menu [role=radiogroup]', (g) => g.map((x) => x.getAttribute('aria-label')));
+    const groups = await page.$$eval('#mn-box > .mn-group [role=radiogroup]', (g) => g.map((x) => x.getAttribute('aria-label')));
     if (groups.join() !== 'Scenario,Difficulty,Gun') bad.push('menu groups: ' + groups.join());
     const box = await page.$eval('#mn-box', (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, h: innerHeight }; });
     if (box.l < 0 || box.r > box.w + 1 || box.t < -1 || box.b > box.h + 1) bad.push('menu box off screen ' + JSON.stringify(box));
     await page.click('#menu [aria-label="Scenario"] [data-id="soft"]'); await page.click('#menu [aria-label="Difficulty"] [data-id="expert"]'); await page.click('#menu [aria-label="Gun"] [data-id="1942"]');
+    await page.click('#menu summary');   // the target and weather are on the menu, defaulted from the scenario
+    if ((await page.$eval('#t-rangeYd', (i) => i.value)) !== '300') bad.push('the soft-targets scenario should start at 300 yd');
+    if ((await page.$eval('.mn-setup .chip:text-is("3-ton truck")', (b) => b.getAttribute('aria-checked'))) !== 'true') bad.push('the scenario target (truck) is not selected');
+    await page.fill('#t-rangeYd', '250'); await page.dispatchEvent('#t-rangeYd', 'change'); await page.fill('#w-windMph', '7'); await page.dispatchEvent('#w-windMph', 'change');
+    await page.click('#menu [aria-label="Scenario"] [data-id="long"]');
+    if ((await page.$eval('#t-rangeYd', (i) => i.value)) !== '1000' || (await page.$eval('#w-windMph', (i) => i.value)) !== '10') bad.push('picking another scenario should reset the target and weather to its defaults');
+    await page.click('#menu [aria-label="Scenario"] [data-id="soft"]');
+    await page.fill('#t-rangeYd', '250'); await page.dispatchEvent('#t-rangeYd', 'change');
     await page.click('#mn-start');
     await page.waitForFunction(() => window.__ready === true && document.getElementById('menu').hidden, null, { timeout: 60000 });
     if (!(await page.$eval('[data-round="apds"]', (b) => b.hidden))) bad.push('APDS should not be offered in 1942');
-    await page.click('button[data-tab="target"]');
-    if ((await page.$eval('#t-rangeYd', (i) => i.value)) !== '300') bad.push('the soft-targets scenario should start at 300 yd');
-    if ((await page.$eval('.chip:text-is("3-ton truck")', (b) => b.getAttribute('aria-checked'))) !== 'true') bad.push('the scenario target (truck) is not selected');
+    const d = await page.evaluate(() => Math.round(window.__plates()[0].c[0] / 0.9144));
+    if (Math.abs(d - 250) > 12) bad.push('the range chosen on the menu (250 yd) was not applied: plate at ' + d + ' yd');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
@@ -236,7 +241,7 @@ const checks = [
   ['follow-shell', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
     const bad = [];
-    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("None")'); 
+    await page.evaluate(() => window.__setTarget({ kind: 'none' })); 
     await page.click('#cog'); await page.click('button:text-is("Follow: off")'); await page.click('#settings-close');
     await page.evaluate(() => window.__ordFire(30, 0));
     await page.waitForTimeout(300);
@@ -252,8 +257,7 @@ const checks = [
   ['panzer-shot', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
     const bad = [];
-    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("Panzer III")'); await page.click('[data-version="E"]');
-    await page.fill('#t-rangeYd', '100'); await page.dispatchEvent('#t-rangeYd', 'change');
+    await page.evaluate(() => window.__setTarget({ kind: 'panzer', version: 'E', rangeYd: 100 }));
     await page.click('[data-tab="view"]');
     await page.evaluate(() => window.__ordFire(4, 0));
     await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Area hit'), null, { timeout: 30000 });
@@ -269,15 +273,14 @@ const checks = [
   ['soft-shot', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
     const bad = [];
-    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("3-ton truck")');
-    await page.fill('#t-yawDeg', '90'); await page.dispatchEvent('#t-yawDeg', 'change');
+    await page.evaluate(() => window.__setTarget({ kind: 'truck', yawDeg: 90 }));
     if ((await page.evaluate(() => window.__plates().length)) < 8) bad.push('the truck has too few plates');
     await page.evaluate(() => window.__ordFire(20, 0));
     await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Area hit'), null, { timeout: 30000 });
     let txt = await page.textContent('#numbers');
     if (!/Perforated/.test(txt) || !/Tank/.test(txt)) bad.push('truck shot rows: ' + txt.slice(0, 250));
     await page.click('#card-close').catch(() => {});
-    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("Halftrack")');
+    await page.evaluate(() => window.__setTarget({ kind: 'halftrack' }));
     await page.evaluate(() => window.__ordFire(20, 0, 'he'));
     await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Lethal radius'), null, { timeout: 30000 });
     txt = await page.textContent('#numbers');
@@ -291,8 +294,7 @@ const checks = [
   ['report-popup', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
     const bad = [];
-    await page.click('button[data-tab="target"]'); await page.click('.chip:text-is("Test plate")');
-    await page.fill('#t-rangeYd', '100'); await page.dispatchEvent('#t-rangeYd', 'change');
+    await page.evaluate(() => window.__setTarget({ kind: 'plate', rangeYd: 100 }));
     await page.click('button[data-tab="view"]');
     await page.evaluate(() => window.__ordFire(4, 0));
     await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Plate'), null, { timeout: 30000 });
@@ -353,14 +355,13 @@ const checks = [
   ['wall-shot', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
     const bad = [];
-    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("Brick wall")');
-    await page.fill('#t-yawDeg', '0'); await page.dispatchEvent('#t-yawDeg', 'change');
+    await page.evaluate(() => window.__setTarget({ kind: 'brick', yawDeg: 0 }));
     await page.evaluate(() => window.__ordFire(10, 0));
     await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Reaches'), null, { timeout: 30000 });
     let txt = await page.textContent('#numbers');
     if (!/Perforated/.test(txt) || !/Tank/.test(txt)) bad.push('brick rows: ' + txt.slice(0, 300));
     await page.click('#card-close').catch(() => {});
-    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("Sandbags")'); await page.click('.chip:text-is("Triple")');
+    await page.evaluate(() => window.__setTarget({ kind: 'sandbags', layers: 3 }));
     await page.evaluate(() => window.__ordFire(10, 0, 'he'));
     await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Lethal radius'), null, { timeout: 30000 });
     if (page.errors.length) bad.push(page.errors.join('; '));
@@ -436,7 +437,7 @@ const checks = [
   ['he-shot', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
     const bad = [];
-    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("None")').catch(() => {});
+    await page.evaluate(() => window.__setTarget({ kind: 'none' }));
     await page.evaluate(() => window.__ordFire(4, 0, 'he'));
     await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Lethal radius'), null, { timeout: 30000 });
     const txt = await page.textContent('#numbers');
@@ -453,7 +454,7 @@ const checks = [
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(150);
       const r = [];
-      for (const tab of ['lay', 'ammo', 'view', 'weather', 'target']) {
+      for (const tab of ['lay', 'ammo', 'view']) {
         await page.click(`[data-tab="${tab}"]`);
         r.push(...(await page.evaluate(() => {
         const els = ['#card', '#controls'].map((q) => document.querySelector(q));
