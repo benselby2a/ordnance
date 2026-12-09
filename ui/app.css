@@ -32,13 +32,17 @@ canvas#gl { display: block; position: fixed; inset: 0; touch-action: none; }
 .ctl-label { width: 42px; font: bold 12px var(--type); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }
 .ctl-out { flex: 1; text-align: center; font: bold 15px var(--type); font-variant-numeric: tabular-nums; min-width: 64px; }
 .ctl-step { padding: 4px 6px; flex: 0 0 auto; font-size: 12px; }
-.ctl-fire { width: 100%; margin-top: 6px; background: var(--stamp); color: var(--paper-light); letter-spacing: .3em; font-size: 16px; }
+.ctl-bar { display: flex; gap: 6px; margin-top: 6px; min-height: 48px; }
+.ctl-bar > button { flex: 1; }
+.ctl-bar > [hidden] { display: none; }
+.ctl-fire { margin-top: 0; background: var(--stamp); color: var(--paper-light); letter-spacing: .3em; font-size: 16px; }
 body[data-view="sight"] #card { display: none; }
 body[data-mode="landscape-phone"] .app-controls { left: auto; right: 8px; transform: none; width: 340px; padding: 6px 8px 8px; bottom: 6px; }
+body[data-mode="landscape-phone"] .app-controls { max-height: calc(100vh - 62px); }
 body[data-mode="landscape-phone"] .app-controls .page { min-height: 0; }
 body[data-mode="landscape-phone"] .app-controls .hint { min-height: 28px; margin-bottom: 2px; }
 body[data-mode="landscape-phone"] .app-card .app-numbers { font-size: 11px; }
-.app-controls { max-height: calc(100vh - 16px); overflow-y: auto; }
+.app-controls { max-height: calc(100vh - 70px); overflow-y: auto; }
 body[data-mode="landscape-phone"] .app-controls .wgrid { grid-template-columns: auto 78px auto 78px; }
 body[data-mode="landscape-phone"] .app-controls .note { display: none; }
 body[data-mode="landscape-phone"] .app-controls .wreset { margin-top: 4px; }
@@ -68,7 +72,7 @@ body[data-view="sight"] .collapse.float { display: none; }
 .app-card.collapsed > :not(.pw-title):not(.collapse):not(.summary) { display: none; }
 .app-card.collapsed { padding-bottom: 4px; }
 .app-card.collapsed .pw-title { margin: 0; padding-right: 46px; line-height: 36px; }
-.app-controls.collapsed > :not(.ctl-fire):not(.collapse) { display: none; }
+.app-controls.collapsed > :not(.ctl-bar):not(.collapse) { display: none; }
 
 /* the weather fields: room for five digits and a decimal */
 .app-controls .wgrid { grid-template-columns: 1fr minmax(96px, 1.1fr); }

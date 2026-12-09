@@ -8,13 +8,13 @@ Live page: https://benselby2a.github.io/ordnance/ (check the build number top ri
 3. **Section drawing.** A small cross-section of the plate and the shot's path appears after a hit.
 4. **Slope.** At 30 degrees the same plate needs more speed (about 73 mm of plate holds what 89 mm holds at 0 degrees, a fit to the research).
 5. **Ricochet.** Above about 65 degrees (AP) or 70 degrees (APCBC) the shot glances off.
-6. **Date (Drill tab).** 1942 offers AP and APCBC; 1944 adds **APDS**: a lighter shot (1.42 kg) at 1,151 m/s. Fire it and three sabot petals fly off past the muzzle. It goes through much thicker plate at close range.
+6. **Ammo tab.** Choose AP, APCBC or **APDS** here. (The 1942/1944 gun date is to be chosen outside the game on a menu built later; for now the 1944 set, so APDS is on offer.) APDS: a lighter shot (1.42 kg) at 1,151 m/s. Fire it and three sabot petals fly off past the muzzle. It goes through much thicker plate at close range.
 7. **Impact sound.** A soft thud arrives after the shot lands, delayed by distance (speed of sound 343 m/s).
 
 ## What to judge
 - Does the plate verdict feel believable? Are the hit marks readable on a phone?
 - Is the section drawing useful or clutter?
-- Do the date and round chips make sense where they are?
+- Is the drill bar by FIRE (only the relevant buttons: Open breech, Load, Unload, Recock, Fire) clear? Is the Ammo tab where you expect it?
 
 ## What is NOT real yet
 - **Estimates (E):** de Marre constants are fitted to one table (S7, five ranges at 0 degrees); slope exponent 1.4 fitted to one value (74 mm at 30 degrees). No British trial tables were found. Ricochet angles 65/70 degrees are guesses. Shatter factor 1.25 is a guess.

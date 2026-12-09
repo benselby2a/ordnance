@@ -106,16 +106,16 @@ const checks = [
     const st = () => page.evaluate(() => window.__ordDrill());
     const msg = () => page.textContent('#msg');
     const step = async (name) => { await page.click(`#controls [data-step="${name}"]`); await page.waitForTimeout(1700); };
-    // buttons that cannot work now are disabled, with the reason as a tooltip
-    const dis = (sel) => page.$eval(sel, (b) => b.disabled);
-    if (!(await dis('#controls .ctl-fire'))) bad.push('FIRE should be disabled on an empty gun');
-    if (!(await dis('#controls [data-step="unload"]'))) bad.push('Unload should be disabled on an empty gun');
-    if (await dis('#controls [data-step="openBreech"]')) bad.push('Open breech should be enabled');
+    // buttons that make no sense now are hidden from the bar by FIRE
+    const dis = (sel) => page.$eval(sel, (b) => b.hidden);
+    if (!(await dis('#controls .ctl-fire'))) bad.push('FIRE should be hidden on an empty gun');
+    if (!(await dis('#controls [data-step="unload"]'))) bad.push('Unload should be hidden on an empty gun');
+    if (await dis('#controls [data-step="openBreech"]')) bad.push('Open breech should be shown');
     await step('openBreech');
     if ((await st()).breech !== 'open') bad.push('breech did not open');
-    if (!(await dis('#controls .ctl-fire'))) bad.push('FIRE should be disabled with the breech open');
-    if (!(await dis('#controls [data-step="load"]'))) bad.push('Load should be disabled with no round chosen');
-    await page.click('#controls [data-round="ap"]');
+    if (!(await dis('#controls .ctl-fire'))) bad.push('FIRE should be hidden with the breech open');
+    if (!(await dis('#controls [data-step="load"]'))) bad.push('Load should be hidden with no round chosen');
+    await page.click('[data-tab="ammo"]'); await page.click('#controls [data-round="ap"]');
     await step('load');
     let s = await st();
     if (!(s.breech === 'closed' && s.chamber && s.chamber.kind === 'live' && s.cocked)) bad.push('load did not leave a cocked live round: ' + JSON.stringify(s));
@@ -124,7 +124,7 @@ const checks = [
     s = await st();
     if (s.chamber.kind !== 'case' || s.shots !== 1) bad.push('after the shot: ' + JSON.stringify(s));
     // a handwheel drag turns the elevation
-    await page.click('[data-tab="view"]'); await page.click('[data-view="breech"]'); await page.waitForTimeout(1200);
+    await page.click('[data-tab="view"]'); await page.click('[data-view="breech"]'); await B.waitSettled(page, 20000); await page.waitForTimeout(1500);
     const [wx, wy] = await page.evaluate(() => window.__ordScreenOf('elevHandwheel'));
     const e0 = (await page.evaluate(() => window.__ordAim())).elev;
     await page.mouse.move(wx + 8, wy); await page.mouse.down();
@@ -171,7 +171,7 @@ const checks = [
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(150);
       const r = [];
-      for (const tab of ['drill', 'lay', 'view', 'weather', 'target']) {
+      for (const tab of ['lay', 'ammo', 'view', 'weather', 'target']) {
         await page.click(`[data-tab="${tab}"]`);
         r.push(...(await page.evaluate(() => {
         const els = ['#card', '#controls'].map((q) => document.querySelector(q));
