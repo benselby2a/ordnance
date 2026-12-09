@@ -14,6 +14,7 @@ import { buildQF6 } from './gun/qf6pdr.js';
 import gunData from './data/guns/qf6pdr.js';
 import { load } from './data/load.js';
 import { createShotFx } from './range/shotfx.js';
+import { createMuzzleFx } from './range/muzzlefx.js';
 import { createSim } from './sim/sim.js';
 import { createBus, EVENTS } from './sim/events.js';
 import { trunnionRender } from './sim/frames.js';
@@ -51,6 +52,7 @@ const gun = buildQF6(scene, gunSI, { trunnion, mark: 'II' });
 window.__gun = gun;
 
 // ---- shot playback: the sim computes a shot at once; the card is told only when the shell lands on screen
+const muzzleFx = createMuzzleFx(scene, terrain.groundAt);
 const display = createBus();
 let held = [];
 const fx = createShotFx(scene, terrain.groundAt, { onLand() { for (const [n, e] of held) display.emit(n, e); held = []; engine.invalidate(); } });
@@ -119,7 +121,10 @@ function shoot(roundId) {
   try {
     ({ trajectory } = sim.fire({ round, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: shotSeed++, groundAtRender: terrain.groundAt }));
   } catch (err) { say(err.message); return; }
-  say(''); fx.launch(trajectory, camera.position); recoilAnim(); engine.kick();
+  say(''); fx.launch(trajectory, camera.position); recoilAnim();
+  { const e = toRad(aimNow.elev), t = toRad(aimNow.trav), c = Math.cos(e);
+    muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { power: roundId === 'apcbc' ? 1.1 : 1 }); }
+  engine.kick();
 }
 function runStep(id, args = {}) {
   const now = performance.now() / 1000;
@@ -148,6 +153,7 @@ const panel = buildPanel($('controls'), {
 });
 panel.setView('crew');
 
+let lastShake = 0;
 const focus = new THREE.Vector3(0, 1, -40), fwd = new THREE.Vector3(), toGun = new THREE.Vector3();
 const hooks = {
   update(dtMs) {
@@ -167,7 +173,10 @@ const hooks = {
     if (cams.view === 'sight') focus.copy(camera.position).addScaledVector(fwd, 400);
     else if (toGun.length() < 25 && toGun.normalize().dot(fwd) > 0.6) focus.set(trunnion.x, trunnion.y, trunnion.z);
     else focus.copy(camera.position).addScaledVector(fwd, 60);
-    return fx.update(dtMs, camera.position) || anims.length > 0 || camMoving || drill.state.pending !== null;
+    const blast = muzzleFx.update(dtMs);
+    if (blast || muzzleFx.shake.x !== lastShake) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
+    const flying = fx.update(dtMs, camera.position);   // both always update: no short-circuit
+    return blast || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
   },
   focusPoint: focus,
   layoutCamera(W, H) { camera.aspect = W / H; cams.resize(W, H); },
@@ -306,4 +315,5 @@ fetch('version.js', { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   const v = document.getElementById('version');
   if (n > BUILD.build && v) { v.textContent += ` · build ${n} is out: tap to reload`; v.style.pointerEvents = 'auto'; v.style.cursor = 'pointer'; v.addEventListener('click', () => location.reload(), { once: true }); }
 }).catch(() => {});
+window.__muzzleFx = muzzleFx;
 window.__ready = true;

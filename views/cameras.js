@@ -65,8 +65,9 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     }
   }
 
+  const shake = { x: 0, y: 0, rot: 0 };   // set each frame by the muzzle effects
   function apply() {
-    camera.position.copy(s.pos); camera.rotation.order = 'YXZ'; camera.rotation.set(s.pitch, s.yaw, 0);
+    camera.position.set(s.pos.x + shake.x, s.pos.y + shake.y, s.pos.z); camera.rotation.order = 'YXZ'; camera.rotation.set(s.pitch + shake.y * 0.3, s.yaw + shake.x * 0.3, shake.rot);
     const f = s.fov ?? userFov ?? baseFov(size[0], size[1]);
     if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); }
   }
@@ -114,6 +115,8 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
       if (view === 'sight') { api.followSight(); moving = moving || false; }
       return moving;
     },
+    /** A small camera shake (metres, metres, radians) from the blast; it is gone when all three are 0. */
+    setShake(x, y, rot) { shake.x = x; shake.y = y; shake.rot = rot; apply(); },
     sightActive: () => view === 'sight',
     /** The round in the chamber: the graticule is made for it. */
     setRound(r) { if (r !== round) { round = r; grat = null; if (view === 'sight') { ensureOverlay(); drawReticle(); } } },

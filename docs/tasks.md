@@ -156,14 +156,21 @@ Order: flight-critical data first, so the lead can start fitting drag.
 - **2.L5 done when:** every dimension in the geometry equals its data-file value (Node, three.js geometry without WebGL); closeup views of the breech, sight and shield are looked at (marked `review`).
 - **2.L6 done when:** synthetic pointer events complete the whole drill in a browser check.
 
-## Phase 3: Firing for real (outline)
+## Phase 3: Firing for real (in progress)
 
 **Try-out:** the full shot, with fire, blast and recoil, failures and realism levels.
 
-- **Lead:** interior ballistics (`docs/physics.md` §4); recoil (§5); TAA for moving parts; the close-up shadow map; GTAO; the material system.
-- **Lane A, effects:** flash, blast dust, smoke, tracer, shake, blast hiding the target, muffled hearing, vibration.
-- **Lane B, failures and realism:** misfires, hangfires, loading errors, wear and heat; Recruit, Gunner and Expert.
-- **Lane C, views:** shell camera, report panel; applying materials to the gun.
+Research (done, `data/research.md` "Phase 3 research"): mostly US 57 mm M1 values. Charge about 2.25 lb, chamber 100 cu in, limit 46,000 psi, shot travel 96 in, recoil 29.75 in normal. British cordite grade, recoiling mass, spade slip, dB level and barrel life are NOT found: estimates (E) are used and labelled. The British Mk IV had a muzzle brake (conflicts with the earlier "no brake" assumption: decide at the try-out).
+
+| ID | Task | Status |
+|---|---|---|
+| 3.A1 | Muzzle flash, smoke, blast dust, camera shake (`range/muzzlefx.js`) | done |
+| 3.L1 | Interior ballistics, `core/interior.js` (physics §4), fitted to 853 m/s and the pressure limit, with golden tests | todo |
+| 3.L2 | Recoil, `core/recoil.js` (physics §5): replaces the simple slide | todo |
+| 3.B1 | Wear and heat (EFC counter), loading errors, Recruit / Gunner / Expert levels | todo |
+| 3.A2 | Blast hiding the target, muffled hearing, vibration | todo |
+| 3.C1 | Shell camera and report panel | todo |
+| 3.L3 | Close-up shadow map, TAA for moving parts, material system on the gun | todo |
 
 ## Phase 4: Armour plates (outline)
 

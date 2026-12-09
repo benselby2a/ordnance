@@ -1,0 +1,87 @@
+// Muzzle effects (task 3.A): the flash, a puff of smoke, blast dust on the ground ahead and a camera shake.
+// Cosmetic only: nothing here feeds the sim. Draw-only-when-needed: update() returns true while anything moves.
+// Particles are sprites with a computed soft round texture (no image files). A tiny local generator
+// (seeded by the shot count) keeps every shot looking the same on every run.
+import * as THREE from 'three';
+
+const SMOKE_N = 26, DUST_N = 22, FLASH_S = 0.09, SMOKE_S = 5.5, DUST_S = 2.6, SHAKE_S = 0.45;
+
+function softTexture() {
+  const N = 48, px = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const d = Math.hypot((x + 0.5) / N - 0.5, (y + 0.5) / N - 0.5) * 2, a = Math.max(0, 1 - d), i = 4 * (y * N + x);
+    px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = Math.round(255 * a * a * (3 - 2 * a));
+  }
+  const t = new THREE.DataTexture(px, N, N); t.needsUpdate = true; return t;
+}
+
+/**
+ * @param {THREE.Scene} scene @param {(x:number,z:number)=>number} groundAt
+ * @param {{shakeScale?:number}} [opts]
+ */
+export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
+  const group = new THREE.Group(); scene.add(group);
+  const own = [], tex = softTexture(); own.push(tex);
+  const sprite = (color, additive) => {
+    const m = new THREE.SpriteMaterial({ map: tex, color, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !additive, opacity: 0 });
+    own.push(m); const s = new THREE.Sprite(m); s.visible = false; group.add(s); return s;
+  };
+  const flash = sprite(0xffd890, true), flash2 = sprite(0xff9a40, true);
+  const smoke = Array.from({ length: SMOKE_N }, () => sprite(0xb9b4a8, false));
+  const dust = Array.from({ length: DUST_N }, () => sprite(0xcbb898, false));
+  const light = new THREE.PointLight(0xffb060, 0, 9, 2); group.add(light);
+  const sv = smoke.map(() => new THREE.Vector3()), dv = dust.map(() => new THREE.Vector3());
+
+  let age = -1, shot = 0, base = 1;
+  const shake = { x: 0, y: 0, rot: 0 };
+  const rng = (n) => { const x = (Math.imul(n | 0, 1103515245) + 12345 + Math.imul(shot, 2654435761)) >>> 0; return ((x ^ (x >>> 15)) % 10000) / 10000; };
+
+  /** Fire at the muzzle position `p` along unit direction `d` (render frame). `big`: a stronger blast. */
+  function fire(p, d, { power = 1 } = {}) {
+    age = 0; shot++; base = power;
+    flash.position.copy(p).addScaledVector(d, 0.35); flash2.position.copy(p).addScaledVector(d, 0.9);
+    light.position.copy(p).addScaledVector(d, 0.6);
+    smoke.forEach((s, i) => {
+      s.position.copy(p).addScaledVector(d, 0.2 + rng(i) * 0.5);
+      sv[i].copy(d).multiplyScalar(2.5 + rng(i + 40) * 5).add(new THREE.Vector3((rng(i + 80) - 0.5) * 1.6, 0.5 + rng(i + 120) * 1.0, (rng(i + 160) - 0.5) * 1.6));
+      s.visible = true;
+    });
+    // blast dust: kicked up on the ground a few metres ahead, spreading outward
+    const gx = p.x + d.x * 4, gz = p.z + d.z * 4, g = groundAt(gx, gz);
+    dust.forEach((s, i) => {
+      const a = (i * 2.399963) % (Math.PI * 2), r = 0.4 + rng(i + 200) * 1.6;
+      s.position.set(gx + Math.cos(a) * r, g + 0.15, gz + Math.sin(a) * r);
+      dv[i].set(Math.cos(a) * (1.5 + rng(i + 240) * 2.5), 0.4 + rng(i + 280) * 0.9, Math.sin(a) * (1.5 + rng(i + 240) * 2.5));
+      s.visible = true;
+    });
+  }
+
+  /** Advance by dtMs. True while anything is still moving. */
+  function update(dtMs) {
+    if (age < 0) return false;
+    const dt = Math.min(0.05, dtMs / 1000); age += dt;
+    const fk = age / FLASH_S;
+    for (const [s, sz] of [[flash, 0.9], [flash2, 0.5]]) { s.visible = fk < 1; s.material.opacity = Math.max(0, 1 - fk); s.scale.setScalar(sz * base * (0.6 + fk)); }
+    light.intensity = fk < 1 ? 8 * base * (1 - fk) : 0;
+    const sk = age / SMOKE_S;
+    smoke.forEach((s, i) => {
+      s.position.addScaledVector(sv[i], dt); sv[i].multiplyScalar(Math.max(0, 1 - 1.6 * dt)); sv[i].y += 0.25 * dt;
+      s.scale.setScalar((0.7 + 2.4 * sk * (0.6 + rng(i + 300))) * base);
+      s.material.opacity = Math.max(0, 0.4 * (1 - sk) * Math.min(1, age * 6));
+      s.visible = sk < 1;
+    });
+    const dk = age / DUST_S;
+    dust.forEach((s, i) => {
+      s.position.addScaledVector(dv[i], dt); dv[i].multiplyScalar(Math.max(0, 1 - 1.8 * dt)); dv[i].y -= 0.5 * dt;
+      s.scale.setScalar((0.4 + 1.1 * dk) * base);
+      s.material.opacity = Math.max(0, 0.14 * (1 - dk) * Math.min(1, age * 8));
+      s.visible = dk < 1;
+    });
+    const sh = Math.max(0, 1 - age / SHAKE_S), env = sh * sh * shakeScale * base;
+    shake.x = Math.sin(age * 71 + shot) * 0.012 * env; shake.y = Math.sin(age * 53 + 2 * shot) * 0.01 * env; shake.rot = Math.sin(age * 63 + 3 * shot) * 0.006 * env;
+    if (age >= SMOKE_S) { age = -1; shake.x = shake.y = shake.rot = 0; group.children.forEach((c) => { if (c.isSprite) c.visible = false; }); light.intensity = 0; return false; }
+    return true;
+  }
+
+  return { group, fire, update, shake, get active() { return age >= 0; }, dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } };
+}

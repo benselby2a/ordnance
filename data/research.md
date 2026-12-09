@@ -282,3 +282,42 @@ By priority group:
 Unread leads (ids exist on archive.org, not fetched or no useful text): TM 9-303 and TM 9-2005 v.5 (the US 57-mm gun technical manuals; no archive.org item found for either), FM 18-21 (page fetch gave HTML only), armouredfirepowe0000gudg (Armoured Firepower, borrow-only), janesarmourartil0000unse (Jane's, borrow-only). An item for TM 9-303 would hold the handwheel gear data.
 
 Conflicts to carry: rate of fire 15 (S7) vs about 30 (S14) vs 20-30 (S16); muzzle velocity of the M70 AP: 2,700 ft/s (S14 gun table), 2,970 ft/s (S16), 2,950 (S15 compromise), 3,000 (S15 British proposal), against 853/892 m/s in S7 (2,799/2,927 ft/s). Nothing chosen. S14 overall barrel length 117 in (2,972 mm) equals 52.1 calibres, the same as the S8 overall figure for the Mk IV: a check on S8, not a choice.
+
+## Phase 3 research (interior ballistics, recoil, blast, wear; Lane R3, 2026-12-09)
+
+Reachable: archive.org and en.wikipedia.org only. Re-read S13, S14, S15, S12 full text (archive.org _djvu.txt) plus full-text search for British EFC, cordite flash and 6-pdr barrel life: nothing British found; the British handbook and range table (S1, S2) are not on archive.org. All values below are US M1 (copy of the 6-pdr) unless marked. Confidence: A best .. E estimate.
+
+| Quantity | Value | Unit | Applies to | Source | Conf | Notes |
+|---|---|---|---|---|---|---|
+| Propellant type | British: cordite or NH (more compact; cordite had packing between propellant and shot base). US M70: FNH (flashless non-hygroscopic) powder | | 6-pdr; US M70 | S7; S15 (gas deflector section) | C; B (US) | Cordite SC/MD grade not found |
+| Charge mass | about 2.25 lb (1.02 kg) | lb | US M70 | S14 | B | Approximate, as printed |
+| Complete round / shot mass | 12.56 lb (5.70 kg) / 6.28 lb (2.85 kg) | lb | US M70 | S14 | B | Shot matches S7 |
+| Cartridge case dimensions | not found; rimmed brass case, fixed round | | | S7 | - | Gap |
+| Chamber volume | 100 cu in (1,639 cm3) | cu in | US M1 | S14 | B | |
+| Loading density (derived) | 2.25 lb / 100 cu in = 0.62 g/cm3 | | | S14, derived | C | |
+| Peak chamber pressure | 46,000 lb/sq in = 20.5 tons/sq in; British proposal 50,000 psi (22.3 t/sq in) for 3,000 ft/s | | US M1 spec limit | S14, S15 | B | Proof runs to 51,400 psi gave extraction failures above 46,000 (S15). British working pressure in tons/sq in not found |
+| Bore diameter / area | 57 mm (2.244 in), area 3.955 sq in (2,551 mm2) | | | S7, S12, derived | C | Calibre area; groove-diameter area slightly larger, not found |
+| Rifling | right-hand, 1 turn in 30 calibres (1,710 mm per turn) | | US M1 | S14 | B | Grooves count/depth not found |
+| Shot travel in bore | 96 in (2,438 mm) | in | US M1 | S14 | B | Length of bore 50 cal; overall 117 in |
+| Expansion ratio (derived) | (100 + 3.955 x 96) / 100 = 4.8 | | | S14, derived | C | |
+| Muzzle velocity, AP | 2,700 ft/s (S14 table); spec 2,800 (S15); proposal/held 3,000; 2,799 / 2,927 ft/s L/43 / L/50 (S7) | ft/s | | S7, S14, S15 | B, conflict | Use 2,800 as the brief says; conflict stays recorded |
+| Recoil type, lengths | hydrospring; normal 29 3/4 in, max 31 1/2 in | | US M1A3 | S14 | B / C (OCR) | See earlier row; British figures not found |
+| Recoiling mass | not found; fallback about 900 lb (410 kg) = gun 755 lb + about 150 lb sleigh parts | lb | | S14, estimate | E | Recoil mechanism with slipper 373 lb is not all recoiling |
+| Free recoil (derived) | momentum about 22,300 lb ft/s (shot 16,960 + gas 5,300, gas at 1.75 x muzzle velocity, half charge), velocity about 25 ft/s, energy about 8,600 ft lb; mean brake force over 29.75 in about 3,500 lbf | | | derived from S14 | E | For checking the sim recoil against the buffer length |
+| Muzzle brake | US M1: none (brake and deflector trials only, S15 sections on muzzle brakes and gas deflectors). British Mk IV (L/50): single baffle brake | | | S7, S15 | C | Conflicts with the brief's 'no brake' for the Mk IV; fine for Mk II/III |
+| Firing weight | gun 755 lb + carriage 1,945 lb = 2,700 lb (1,225 kg) US; the 2,500 lb / 1,112 kg figure was not found in the sources read | lb | US M1A3 | S14, derived | B / unverified | Equipment weight, not clear if it includes ammunition or shield |
+| Trail spade behaviour | split trail, 90 deg spread; spade digging, 1.5 hours to emplace in the test report; no quantitative spade slip data | | | S14, S15 | D | Gap |
+| Dust and flash | M1A2 test: 13 s between rounds because blast dust obscured the target; view blocked for 6-8 s at 300 yd (23 hits in 33 rounds); muzzle brake judged essential; gunner blinded, soil, light and wind affect it; fix: damp ground, mats | s | US M1 | S15; S13 para 83 and defilade note | B | Quantitative dust radius not found |
+| Flash | FNH powder is described as flashless, but the gas deflector (Solothurn type, 5 lb, on the 37 mm M3) had no appreciable effect on flashlessness; the 6-pdr flash was still reported with the dust ('dust and flash') | | | S15 | C | British cordite flash not found |
+| Blast on crew | blast on gunner's ears; worse with the shield sloping back at the side (T4E1 vs T5E1 carriage tests, 57 mm class); stronger at low elevation | | | S15 | C | No dB figures anywhere |
+| Hearing threshold at muzzle | not found; fallback 150-165 dB peak at the gunner for a 57 mm gun, 140 dB peak is the usual safe-exposure limit | dB | | estimate | E | |
+| Barrel life, EFC | not found | EFC | | | - | Gap |
+| Velocity droop with wear | not found | | | | - | Gap; NDRC hypervelocity erosion report (archive.org hypervelocitygun01bush) not read, general not 6-pdr |
+
+### Gaps and recommended fallbacks
+- Cordite grade and British chamber pressure in tons/sq in: use US 46,000 psi (20.5 t/sq in) confidence B for the US gun; mark E for British.
+- Cartridge case dimensions: not found; derive case volume from the 100 cu in chamber, use neck/base diameters only if needed for a drawing (E).
+- Whole recoiling mass: use 900 lb (E) and reconcile it with the recoil length 29.75 in via the free-recoil figures above.
+- Barrel EFC and velocity droop: no source found; model barrel life as 1 EFC per full round with a configurable limit (suggest 1,000-1,500 EFC, E) and an end-of-life velocity loss of about 5-10% (E); say clearly in the datasheet that these are estimates.
+- Hearing dB, flash size and dust radius: use the qualitative US test findings (6-13 s of obscured view, blast worst at low elevation) as the display behaviour; dB values E.
+- Unread leads: TM 9-303, British handbook, Hogg 'Allied artillery of World War Two' (alliedartilleryo0000hogg, borrow-only), NDRC erosion volume (DTIC_AD0221585).

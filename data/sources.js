@@ -21,4 +21,5 @@ export default {
   S14: { title: 'Office, Chief of Ordnance, Catalog of Standard Ordnance Items, Vol. 2 (1944), 57 mm Antitank Gun M1 on Carriage M1A3 (pp. 157-158) and direct-sighting telescopes (pp. 286, 286A)', type: 'secondary', where: 'https://archive.org/stream/CatalogOfStandardOrdnanceItemsVolume2/Catalog%20of%20Standard%20Ordnance%20Items%2C%20Volume%202_djvu.txt' },
   S15: { title: 'Office, Chief of Ordnance R&D Division, Antitank Artillery (Stahr, ed.), chapter on the 57-mm gun (British 6-pounder in US production)', type: 'secondary', where: 'https://archive.org/stream/AntitankArtileryDevelopment/Antitank%20artilery%20development_djvu.txt' },
   S16: { title: 'US War Department, Antitank Weapons (July 1944), page 57 MM GUN M1 ON CARRIAGE M1A3', type: 'secondary', where: 'https://archive.org/stream/AntitankWeaponJune1944/Antitank%20Weapon%20June%201944_djvu.txt' },
+  S17: { title: 'Derived by the build from S7, S12 and S14 (bore area, loading density, expansion ratio, free recoil, firing weight); not a published value', type: 'estimate', where: 'data/research.md, Phase 3 research' },
 };
