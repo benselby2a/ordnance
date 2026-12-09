@@ -47,12 +47,16 @@ import { bindNumbers } from './ui/numbers.js';
 import { toRad, LIMITS } from './ui/aim.js';
 import { layout } from './ui/layout.js';
 import BUILD from './version.js';
+import { SCENARIOS, GUNS, scenarioById, menuChoices } from './ui/scenarios.js';
+import { buildMenu } from './ui/menu.js';
+import { setupUpdates } from './ui/update.js';
 
 const $ = (id) => document.getElementById(id);
 // the gun's date is chosen on the start menu (or remembered from last time); ?menu=0 skips the menu
 const prefs = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}'); } catch { return {}; } })();
 const savePref = (k, v) => { try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), [k]: v })); } catch { /* ignore */ } };
 const gunYear = new URLSearchParams(location.search).get('year') ? Number(new URLSearchParams(location.search).get('year')) : (prefs.year === 1942 ? 1942 : 1944);
+const scn = scenarioById(new URLSearchParams(location.search).get('scenario') || prefs.scenario);   // chosen on the start menu
 let sayTimer = 0;
 const say = (t) => {   // a small toast at the top right; it fades after a few seconds
   const m = $('msg'); clearTimeout(sayTimer);
@@ -157,7 +161,7 @@ $('units').addEventListener('click', () => setMetric(!metric));
 
 // ---- the drill, the animations and the weather
 const drill = createDrill(gunSI, { seed: shotSeed, rounds: Object.keys(ROUNDS), selected: Object.keys(ROUNDS)[0] });
-let weather = { ...DEFAULT_FORM }, busyUntil = 0, breechK = 0;
+let weather = { ...DEFAULT_FORM, ...scn.weather }, busyUntil = 0, breechK = 0;
 const anims = [];
 const tween = (dur, fn, done) => { anims.push({ t0: performance.now(), dur, fn, done }); engine.kick(); };
 const ease = (k) => k * k * (3 - 2 * k);
@@ -279,12 +283,15 @@ function runStep(id, args = {}) {
 const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() }, shellPose: (a, b) => fx.pose(a, b) });
 let followShell = false, viewBeforeShell = 'crew';
 function applyView(n) { cams.setView(n); const v = cams.view; panel.setView(v); document.body.dataset.view = v; engine.kick(); }
+const updates = setupUpdates({ onReady: (restart) => { const bar = $('update-bar'); bar.hidden = false; $('update-go').onclick = restart; $('update-later').onclick = () => { bar.hidden = true; }; } });
 const panel = buildPanel($('controls'), {
+  onCheckUpdate: () => updates.check(), buildLabel: `Version ${BUILD.version}, build ${BUILD.build}.`,
   settingsRoot: $('settings-body'), metric, onUnits: (m) => setMetric(m),
   tod: todName, onTod: (v) => { savePref('tod', v); location.reload(); },
   quality: qualityName(), onQuality: (v) => { savePref('quality', v); location.reload(); },
   onGunDate: () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); },
   year: gunYear,
+  target: scn.target, weather: scn.weather,
   onTarget: placePlates,
   onSlow: (on) => { slowMo = on; },
   levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
@@ -479,26 +486,24 @@ engine.resize(innerWidth, innerHeight);
 refresh();
 { const v = document.getElementById('version'); if (v) v.textContent = `v${BUILD.version} · build ${BUILD.build} · ${BUILD.time.replace('T', ' ').replace(/:\d\dZ$/, ' UTC')}`; }
 { const ld = document.getElementById('loading'); if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 500); } }
-if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.getItem('ord-started')) {   // the start menu: the gun's date, then start; the date applies on the next load
-  const menu = $('menu'), notes = { 1942: 'AP and APCBC rounds.', 1944: 'AP, APCBC, HE and the APDS round.' };
-  let y = gunYear; const note = $('mn-note');
-  const sel = () => { menu.querySelectorAll('[data-year]').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.year) === y))); note.textContent = notes[y]; };
-  menu.querySelectorAll('[data-year]').forEach((b) => b.addEventListener('click', () => { y = Number(b.dataset.year); sel(); }));
-  $('mn-start').addEventListener('click', () => {
-    try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), year: y })); } catch { /* ignore */ }
-    try { sessionStorage.setItem('ord-started', '1'); } catch { /* ignore */ }
-    if (y !== gunYear) { const u = new URL(location.href); u.searchParams.delete('year'); location.replace(u); } else menu.hidden = true;
+if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.getItem('ord-started')) {   // the start menu: scenario, difficulty, gun; scenario and gun apply on a reload
+  const menu = $('menu');
+  buildMenu($('mn-box'), {
+    scenarios: SCENARIOS, guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
+    choice: menuChoices(prefs, LEVELS),
+    onStart(c) {
+      savePref('scenario', c.scenario); savePref('level', c.level); savePref('year', c.year);
+      try { sessionStorage.setItem('ord-started', '1'); } catch { /* ignore */ }
+      if (c.year !== gunYear || c.scenario !== scn.id) { const u = new URL(location.href); u.searchParams.delete('year'); u.searchParams.delete('scenario'); location.replace(u); }
+      else { setLevel(c.level); refresh(); menu.hidden = true; }
+    },
   });
-  sel(); menu.hidden = false;
+  menu.hidden = false;
 }
-// If a newer build has been published, say so (the host may serve cached files for a few minutes).
-fetch('version.js', { cache: 'no-store' }).then((r) => r.text()).then((t) => {
-  const n = Number((t.match(/build:\s*(\d+)/) || [])[1]);
-  const v = document.getElementById('version');
-  if (n > BUILD.build && v) { v.textContent += ` · build ${n} is out: tap to reload`; v.style.pointerEvents = 'auto'; v.style.cursor = 'pointer'; v.addEventListener('click', () => location.reload(), { once: true }); }
-}).catch(() => {});
+// (updates: ui/update.js asks the service worker for a new build and shows the Restart bar; with no service worker the page just stays as it is)
 window.__plates3d = plates3d; window.__panzer3d = panzer3d; window.__fx = fx; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
-placePlates({ layout: 'panzer', version: 'J', rangeYd: 100, yawDeg: 30, turretDeg: 0, thicknessMm: 50, slopeDeg: 0, faceHardened: false });   // the default target, same as the Target tab shows
+{ const t = { kind: 'panzer', set: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false, version: 'J', yawDeg: 30, turretDeg: 0, layers: 1, ...scn.target };   // the scenario's target, same as the Target tab shows
+  placePlates({ ...t, layout: t.kind === 'plate' ? t.set : t.kind }); }
 window.__ready = true;
 
 // the settings dialog: opened by the cog, closed by its button, the cog again, or Escape

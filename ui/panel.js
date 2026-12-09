@@ -16,7 +16,7 @@ const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { typ
  * @param {{rounds:{id:string,label:string}[], onStep:(id:string,args?:object)=>void, onAim:(aim:{elev:number,trav:number})=>void,
  *          onView:(name:string)=>void, onWeather:(form:object)=>void, onFire:()=>void}} cb
  */
-export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onWeather, onFire, onLevel, sound = true, onSound, year = 1944, onSlow = () => {}, onFollow = () => {}, report = true, onReport = () => {}, settingsRoot = null, tod: tod0 = 'afternoon', onTod = () => {}, quality: quality0 = 'high', onQuality = () => {}, metric: metric0 = false, onUnits = () => {}, onGunDate = () => {}, onTarget = () => {}, target: target0 = {} }) {
+export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onWeather, onFire, onLevel, sound = true, onSound, year = 1944, onSlow = () => {}, onFollow = () => {}, report = true, onReport = () => {}, settingsRoot = null, tod: tod0 = 'afternoon', onTod = () => {}, quality: quality0 = 'high', onQuality = () => {}, metric: metric0 = false, onUnits = () => {}, onGunDate = () => {}, onTarget = () => {}, target: target0 = {}, weather: weather0 = {}, onCheckUpdate = null, buildLabel = '' }) {
   let aim = newAim();
   const tabs = el('div', 'tabs', null, { role: 'tablist' }), body = el('div', 'tab-body');
   const pages = {};
@@ -67,7 +67,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   pages.view.append(vrow, el('p', 'note', 'Drag to circle the gun (or the hit, in the hit view); scroll or pinch to move in and out. In the sight, drag to lay finely. Sound, slow-motion, follow-the-shell and the shot report are in Settings (the cog).'));
 
   // ---- Weather
-  const form = { ...DEFAULT_FORM }, inputs = {};
+  const form = { ...DEFAULT_FORM, ...weather0 }, inputs = {};
   const fields = [['tempC', 'Temp °C', 1], ['pressureMb', 'Pressure mb', 1], ['humidityPct', 'Humidity %', 1], ['windMph', 'Wind mph', 1], ['windDeg', 'Wind toward °', 15]];
   const grid = el('div', 'wgrid');
   for (const [k, label, step] of fields) {
@@ -75,12 +75,6 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     i.value = String(form[k]); i.addEventListener('change', () => { const [lo, hi] = FORM_LIMITS[k]; form[k] = Math.max(lo, Math.min(hi, Number(i.value) || 0)); i.value = String(form[k]); onWeather({ ...form }); }); inputs[k] = i; grid.append(l, i);
   }
   const reset = btn('Standard day', 'wreset'); reset.addEventListener('click', () => { Object.assign(form, DEFAULT_FORM); for (const k in inputs) inputs[k].value = String(form[k]); onWeather({ ...form }); });
-  // level: how much can go wrong, and how much help there is
-  const lvRow = el('div', 'row', null, { role: 'radiogroup', 'aria-label': 'Level' }), lvBtns = levels.map((l) => {
-    const b = btn(l.label, 'chip', { role: 'radio', 'aria-checked': String(l.id === level0), 'data-level': l.id, title: l.note });
-    b.addEventListener('click', () => { lvBtns.forEach((x) => x.setAttribute('aria-checked', String(x === b))); onLevel(l.id); }); lvRow.append(b); return b;
-  });
-
   // ---- Settings (the cog): options that are not part of firing the gun
   const toggle = (label, on, cb) => {
     const b = btn(label + ': ' + (on ? 'on' : 'off'), 'sound', { 'aria-pressed': String(on) });
@@ -89,7 +83,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   };
   const unitBtns = [[false, 'Yards, ft/s'], [true, 'Metres, m/s']].map(([m, text]) => { const b = btn(text, 'chip', { role: 'radio', 'aria-checked': String(m === metric0), 'data-metric': String(m) }); b.addEventListener('click', () => { onUnits(m); }); return b; });
   const unitRow = el('div', 'row', null, { role: 'radiogroup', 'aria-label': 'Units' }); unitRow.append(...unitBtns);
-  const dateBtn = btn('Change gun date…', 'chip', { id: 'set-date' }); dateBtn.addEventListener('click', () => onGunDate());
+  const dateBtn = btn('Back to the start menu…', 'chip', { id: 'set-date' }); dateBtn.addEventListener('click', () => onGunDate());
   const choice = (items, value, label, cb, attr) => {
     const row = el('div', 'row', null, { role: 'radiogroup', 'aria-label': label });
     const bs = items.map(([v, text]) => { const b = btn(text, 'chip', { role: 'radio', 'aria-checked': String(v === value), [attr]: v }); b.addEventListener('click', () => { if (v !== value) cb(v); }); return b; });
@@ -99,7 +93,6 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const qualRow = choice([['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], quality0, 'Graphics quality', onQuality, 'data-quality');
   const h = (t) => el('h2', 'set-h', t);
   if (settingsRoot) settingsRoot.append(
-    h('Realism'), ...(levels.length ? [lvRow] : []),
     h('Sound and camera'), (() => { const r = el('div', 'row'); r.append(toggle('Sound', sound, (v) => onSound?.(v)), toggle('Slow-mo', false, onSlow)); return r; })(),
     (() => { const r = el('div', 'row'); r.append(toggle('Follow', false, onFollow), toggle('Shot report', report, onReport)); return r; })(),
     el('p', 'note', 'Follow: when you fire, the camera rides behind the shell, then returns to the view you had. Shot report: the pop up that opens after each shot.'),
@@ -107,7 +100,12 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     h('Time of day'), todRow, el('p', 'note', 'Changing the time of day or the graphics quality reloads the game.'),
     h('Graphics quality'), qualRow, el('p', 'note', 'Low and Medium are lighter on a phone: fewer refinement frames, no ambient occlusion on Low, less lens effect.'),
     h('Sound lab'), (() => { const a = el('a', 'pw-btn', 'Open the sound lab', { href: 'audio/lab.html', target: '_blank', rel: 'noopener' }); a.style.cssText = 'display:block;text-align:center;line-height:30px;'; return a; })(), el('p', 'note', 'Audition and tune the drill sounds.'),
-    h('Gun'), dateBtn, el('p', 'note', 'The gun date is chosen on the start screen: this takes you back to it.'));
+    ...(onCheckUpdate ? (() => {
+      const b = btn('Check for updates', 'chip', { id: 'check-update' }), msg = el('p', 'note', buildLabel + ' The game checks by itself every half hour. On an iPhone, use Share, then Add to Home Screen, to install it.');
+      b.addEventListener('click', async () => { b.disabled = true; msg.textContent = 'Checking…'; const r = await onCheckUpdate(); b.disabled = false; msg.textContent = { ready: 'A new version is ready: tap Restart on the bar at the top.', current: 'You have the latest version.', offline: 'No connection: the game works offline, and will check when you are back online.', unsupported: 'This browser cannot install the game or check for updates.', error: 'Could not check just now.' }[r] || ''; });
+      return [h('Updates'), b, msg];
+    })() : []),
+    h('Start menu'), dateBtn, el('p', 'note', 'Scenario, difficulty and gun are chosen on the start menu. This takes you back to it and reloads the game.'));
   pages.weather.append(grid, el('p', 'note', 'Wind direction: 0 tail wind, 90 from the left, 180 head wind, 270 from the right.'), reset);
 
   // ---- Target: nothing, a test plate, or a Panzer III. Only the controls for the chosen target show.

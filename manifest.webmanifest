@@ -1,0 +1,16 @@
+{
+  "name": "Ordnance: QF 6-pounder",
+  "short_name": "Ordnance",
+  "description": "A hands-on artillery simulator: serve the British 6-pounder and fire it at armour.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#2f2d26",
+  "theme_color": "#3a3a30",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

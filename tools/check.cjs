@@ -167,16 +167,69 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
-  // The start menu: the gun's date is chosen outside the game; 1942 has no APDS round.
+  // The start menu: scenario, difficulty and gun are chosen outside the game; 1942 has no APDS round; the scenario sets the target and weather.
   ['start-menu', async (c) => {
-    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
     const bad = [];
     if (await page.$eval('#menu', (e) => e.hidden)) bad.push('the menu did not show');
-    await page.click('[data-year="1942"]'); await page.click('#mn-start');
-    await page.waitForFunction(() => window.__ready === true && document.getElementById('menu').hidden, null, { timeout: 30000 });
+    const groups = await page.$$eval('#menu [role=radiogroup]', (g) => g.map((x) => x.getAttribute('aria-label')));
+    if (groups.join() !== 'Scenario,Difficulty,Gun') bad.push('menu groups: ' + groups.join());
+    const box = await page.$eval('#mn-box', (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, h: innerHeight }; });
+    if (box.l < 0 || box.r > box.w + 1 || box.t < -1 || box.b > box.h + 1) bad.push('menu box off screen ' + JSON.stringify(box));
+    await page.click('#menu [aria-label="Scenario"] [data-id="soft"]'); await page.click('#menu [aria-label="Difficulty"] [data-id="expert"]'); await page.click('#menu [aria-label="Gun"] [data-id="1942"]');
+    await page.click('#mn-start');
+    await page.waitForFunction(() => window.__ready === true && document.getElementById('menu').hidden, null, { timeout: 60000 });
     if (!(await page.$eval('[data-round="apds"]', (b) => b.hidden))) bad.push('APDS should not be offered in 1942');
+    await page.click('button[data-tab="target"]');
+    if ((await page.$eval('#t-rangeYd', (i) => i.value)) !== '300') bad.push('the soft-targets scenario should start at 300 yd');
+    if ((await page.$eval('.chip:text-is("3-ton truck")', (b) => b.getAttribute('aria-checked'))) !== 'true') bad.push('the scenario target (truck) is not selected');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // Offline play and updates: the app caches itself, starts with no network, finds a newer build, and only switches when told to.
+  ['offline-update', async (c) => {
+    const http = require('http'), fs = require('fs'), path = require('path');
+    const root = path.join(__dirname, '..'), types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+    let bump = false;
+    const srv = http.createServer((req, res) => {
+      let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
+      const f = path.join(root, p);
+      if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
+      let body = fs.readFileSync(f);
+      if (bump && ['/sw.js', '/precache.json', '/version.js'].includes(p)) body = Buffer.from(body.toString().replace(/(const BUILD = |"build": |build: )(\d+)/, (m, a, n) => a + (Number(n) + 1)));
+      res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); res.end(body);
+    });
+    await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+    const base = 'http://localhost:' + srv.address().port, bad = [];
+    try {
+      const page = await B.openPage(c.browser, base, '/index.html', { width: 390, height: 780, query: B.STD_QUERY + '&sw=1', timeout: 60000 });
+      await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
+      const info = await page.evaluate(async () => { const ks = await caches.keys(); const n = (await (await caches.open(ks[0])).keys()).length; return { ks, n }; });
+      const want = JSON.parse(fs.readFileSync(path.join(root, 'precache.json'), 'utf8'));
+      if (info.ks.length !== 1 || info.ks[0] !== 'ordnance-b' + want.build) bad.push('cache names ' + info.ks);
+      if (info.n < want.files.length - 1) bad.push(`cached ${info.n} of ${want.files.length} files`);
+      // offline: reload with no network
+      await page.context().setOffline(true);
+      await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+      if (!(await page.locator('#cog').count())) bad.push('the game did not start offline');
+      await page.context().setOffline(false);
+      // a newer build is published: Check for updates finds it, the bar appears, and the build changes only after Restart
+      bump = true;
+      await page.click('#cog'); await page.click('#check-update');
+      await page.waitForFunction(() => /new version is ready/.test(document.querySelector('#settings').textContent), null, { timeout: 40000 });
+      await page.click('#settings-close');
+      if (await page.$eval('#update-bar', (e) => e.hidden)) bad.push('the update bar did not show');
+      const before = await page.evaluate(() => caches.keys());
+      if (before.length < 2) bad.push('the new build should be cached alongside the old: ' + before);
+      await page.evaluate(() => { window.__marker = 1; });
+      await page.click('#update-go');
+      await page.waitForFunction(() => window.__marker === undefined && window.__ready === true, null, { timeout: 60000 });
+      const after = await page.evaluate(() => caches.keys());
+      if (after.length !== 1 || after[0] !== 'ordnance-b' + (want.build + 1)) bad.push('after Restart the cache should be the new build only: ' + after);
+      if (page.errors.length) bad.push(page.errors.join('; '));
+      await page.context().close();
+    } finally { srv.close(); }
     return bad.length === 0 || bad.join('; ');
   }],
   // Follow: the camera rides the shell while it flies, then goes back to the view it had.
@@ -273,12 +326,13 @@ const checks = [
     const r = await page.evaluate(() => { const d = document.querySelector('#settings').getBoundingClientRect(); return { l: d.left, r: d.right, t: d.top, b: d.bottom, w: innerWidth, h: innerHeight, small: [...document.querySelectorAll('#settings button')].filter((b) => { const q = b.getBoundingClientRect(); return q.height < 43.5; }).map((b) => b.textContent) }; });
     if (r.l < 0 || r.r > r.w + 1 || r.t < 0 || r.b > r.h + 1) bad.push('settings outside the screen ' + JSON.stringify(r));
     if (r.small.length) bad.push('small buttons: ' + r.small.join(', '));
-    for (const need of ['Sound: on', 'Slow-mo: off', 'Follow: off', 'Shot report: on', 'Gunner', 'Metres, m/s']) if (!(await page.locator('#settings button', { hasText: need }).count())) bad.push('missing ' + need);
+    for (const need of ['Sound: on', 'Slow-mo: off', 'Follow: off', 'Shot report: on', 'Back to the start menu', 'Metres, m/s']) if (!(await page.locator('#settings button', { hasText: need }).count())) bad.push('missing ' + need);
     await page.click('#settings button:has-text("Metres, m/s")');
     if ((await page.textContent('#units')) !== 'Units: m, m/s') bad.push('units did not change');
     await page.click('#settings-close');
     if (!(await page.evaluate(() => document.querySelector('#settings').hidden))) bad.push('Close did not close');
     if (await page.evaluate(() => [...document.querySelectorAll('#controls button')].some((b) => /Sound:|Follow:|Shot report:/.test(b.textContent)))) bad.push('toggles still in the panel');
+    if (await page.locator('#settings button', { hasText: /^(Recruit|Gunner|Expert)$/ }).count()) bad.push('difficulty should be on the start menu, not in settings');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');

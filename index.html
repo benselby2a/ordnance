@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#3a3a30">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ordnance">
 <title>Ordnance</title>
 <link rel="stylesheet" href="ui/paperwork.css">
 <link rel="stylesheet" href="ui/app.css">
@@ -17,14 +22,9 @@
 <body class="paperwork app">
 <div id="loading" role="status" aria-live="polite"><div class="ld-box"><div class="ld-title">ORDNANCE</div><div class="ld-bar"><i></i></div><div class="ld-txt">Loading the gun and the range…</div></div></div>
 <canvas id="gl"></canvas>
-<div id="menu" role="dialog" aria-label="Start menu" hidden><div class="mn-box">
-  <div class="mn-title">ORDNANCE</div><div class="mn-sub">QF 6-pounder 7 cwt, Mk II</div>
-  <div class="mn-label">Date</div>
-  <div class="mn-row" role="radiogroup" aria-label="Date"><button type="button" class="pw-btn chip" role="radio" data-year="1942">1942</button><button type="button" class="pw-btn chip" role="radio" data-year="1944">1944</button></div>
-  <p class="mn-note" id="mn-note"></p>
-  <button type="button" class="pw-btn" id="mn-start">Start</button>
-</div></div>
+<div id="menu" role="dialog" aria-label="Start menu" hidden><div class="mn-box" id="mn-box"></div></div>
 <div id="version" aria-label="Version"></div>
+<div id="update-bar" role="status" hidden><span>A new version is ready.</span><button type="button" class="pw-btn" id="update-go">Restart</button><button type="button" class="pw-btn" id="update-later" aria-label="Later">Later</button></div>
 <section class="pw-panel app-card" id="card" aria-label="Shot report" role="dialog" hidden>
   <h1 class="pw-title">Shot report</h1>
   <p class="pw-sub">Proving ground</p>
