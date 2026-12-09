@@ -162,6 +162,12 @@ const anims = [];
 const tween = (dur, fn, done) => { anims.push({ t0: performance.now(), dur, fn, done }); engine.kick(); };
 const ease = (k) => k * k * (3 - 2 * k);
 function setBreech(k) { breechK = k; gun.setBreech(k); }
+let cartBusy = 0;   // while the round or case is being animated, refresh() leaves the cartridge alone
+function cartAnim(kind, dur, opts, delay = 0) {
+  cartBusy++; gun.animateCartridge(kind, 0, opts);
+  const go = () => tween(Math.max(80, dur * 1000) / slowK(), (k) => { gun.animateCartridge(kind, k, opts); engine.invalidate(); }, () => { cartBusy--; refresh(); });
+  if (delay) setTimeout(go, delay); else go();
+}
 function moveBreech(to, dur) { const from = breechK; tween(dur * 1000, (k) => setBreech(from + (to - from) * ease(k))); }
 // Recoil plays back the physics history (core/recoil.js): the gun goes out, is caught by the buffer, and runs out.
 let slowMo = false;
@@ -196,7 +202,7 @@ function hintFor(st) {
 function refresh() {
   const st = drill.state;
   panel.setState(st, (id) => drill.can(id)); panel.setHint(LEVELS[level].hints ? hintFor(st) : '');
-  gun.setCartridge(st.chamber, st.breech === 'open');
+  if (!cartBusy) gun.setCartridge(st.chamber, st.breech === 'open');
   cams.setRound(ROUNDS[st.selected] ?? ROUNDS.ap);
   engine.invalidate();
 }
@@ -243,7 +249,7 @@ function shoot(roundId) {
 function runStep(id, args = {}) {
   const now = performance.now() / 1000;
   if (now < busyUntil) { say('Wait: the gun is still moving.'); return false; }
-  const hadCase = drill.state.chamber?.kind === 'case';
+  const hadCase = drill.state.chamber?.kind === 'case', before = drill.state.chamber;
   if (id === 'load') args = { ...args, stickScale: LEVELS[level].failScale };   // a round can stick short: more often at the harder levels
   const res = drill.do(id, args, now);
   if (!res.ok) { for (const ev of res.events) handle(ev); say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1) + '.'); if (res.events.length) refresh(); return false; }
@@ -252,14 +258,19 @@ function runStep(id, args = {}) {
   const st = drill.state;
   if (id === 'openBreech') {
     moveBreech(1, res.duration);
+    if (before && before.kind === 'case') cartAnim('eject', 0.5, { live: false, home: true }, res.duration * 600);   // the case is flung out as the block drops
     if (hadCase || res.events.some((e) => e.type === 'caseEjected')) {   // opened on a fired case: the gas that is left curls out
       const b = gun.breechFace(), m = gun.muzzle(), back = new THREE.Vector3().subVectors(b, m).normalize();
       muzzleFx.breechSmoke(b, back, { amount: 1 }); engine.kick();
     }
   }
-  else if (id === 'closeBreech' || id === 'ram') moveBreech(0, res.duration);
-  else if (id === 'load' && st.breech === 'closed') moveBreech(0, res.duration);   // a round fully home closes the breech
-  else if (id === 'unload') { /* nothing to move */ }
+  else if (id === 'closeBreech') moveBreech(0, res.duration);
+  else if (id === 'ram') { moveBreech(0, res.duration); cartAnim('ram', res.duration * 0.6, { live: true, home: false }); }
+  else if (id === 'load') {
+    cartAnim('load', res.duration * (st.chamber?.home ? 0.6 : 1), { live: true, home: !!st.chamber?.home });
+    if (st.breech === 'closed') { const to = setTimeout(() => moveBreech(0, res.duration * 0.4), res.duration * 600); void to; }   // a round fully home: the block rises once it is in
+  }
+  else if (id === 'unload') cartAnim('unload', res.duration, { live: before?.kind !== 'case', home: !!before?.home });
   for (const ev of res.events) handle(ev);
   refresh();
   return true;

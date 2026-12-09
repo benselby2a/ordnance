@@ -157,7 +157,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   // the cartridge, seen sticking out of the open breech: brass case, with the shot's nose on a live round
   const cart = group(rec, 'cartridge', 0, 0, BREECH_BACK);
   const caseM = add(cart, geo(new THREE.CylinderGeometry(0.031, 0.026, 0.3, 16)), brass, 0, 0, 0.15, 'cartridgeCase'); caseM.rotation.x = Math.PI / 2;
-  const noseM = add(cart, geo(new THREE.ConeGeometry(0.0285, 0.14, 16)), steel, 0, 0, 0.3 + 0.07, 'cartridgeNose'); noseM.rotation.x = Math.PI / 2;
+  const noseM = add(cart, geo(new THREE.ConeGeometry(0.0285, 0.14, 16)), steel, 0, 0, -0.07, 'cartridgeNose'); noseM.rotation.x = -Math.PI / 2;   // the shot's nose points down the bore
   cart.visible = false;
 
   // sight: bracket and telescope on the left of the cradle (it elevates with the barrel but does not recoil)
@@ -215,8 +215,27 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
     setBreech(k) { blockG.position.y = -k * gun.breech.blockTravel; lever.rotation.z = k * gun.breech.leverArc; },
     /** Show the chambered round or case at the open breech: null, or {kind:'live'|'case', home:boolean}; open: breech state. */
     setCartridge(chamber, open) {
-      cart.visible = !!chamber && open;
+      cart.visible = !!chamber && open; cart.rotation.set(0, 0, 0); cart.position.x = 0; cart.position.y = 0;
       if (chamber) { cart.position.z = BREECH_BACK + (chamber.home ? -0.05 : 0.12); noseM.visible = chamber.kind === 'live'; }
+    },
+    /**
+     * Play the round going in, coming out or a case being thrown out. kind: 'load' (from the loader's hand into the chamber),
+     * 'ram' (pushed from part way home to home), 'unload' (back out to the hand), 'eject' (a spent case flung back and down);
+     * k 0..1 through the move; opts {live, home}. Hands control back with setCartridge(...) when k reaches 1.
+     */
+    animateCartridge(kind, k, { live = true, home = true } = {}) {
+      const ease = k * k * (3 - 2 * k), end = BREECH_BACK + (home ? -0.05 : 0.12), start = { x: 0.3, y: 0.2, z: BREECH_BACK + 0.8 };
+      cart.visible = true; noseM.visible = live;
+      if (kind === 'load' || kind === 'unload') {
+        const u = kind === 'load' ? 1 - ease : ease;   // u 0 = in the chamber, 1 = in the hand
+        cart.position.set(start.x * u, start.y * u + 0.05 * Math.sin(Math.PI * u), end + (start.z - end) * u);
+        cart.rotation.set(0.45 * u, -0.5 * u, 0);
+      } else if (kind === 'ram') {
+        cart.position.set(0, 0, BREECH_BACK + 0.12 + (-0.05 - 0.12) * ease); cart.rotation.set(0, 0, 0);
+      } else {   // eject: out the back, to the left, falling
+        cart.position.set(-0.25 * ease, -0.9 * k * k, end + 0.7 * ease); cart.rotation.set(1.6 * k, 0.5 * k, 2.2 * k);
+        cart.visible = k < 0.98;
+      }
     },
     /** Muzzle centre in world (render) coordinates. */
     breechFace(out = new THREE.Vector3()) { out.set(0, 0, BREECH_BACK); rec.updateWorldMatrix(true, false); return rec.localToWorld(out); },
