@@ -11,5 +11,6 @@ export default {
   gun: [],   // no field is validation-critical yet; add paths here as real values land
   armour: [],
   panzer: [],
+  he: [],
   'test-required': ['mass'],
 };
