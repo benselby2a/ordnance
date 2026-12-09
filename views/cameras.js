@@ -87,6 +87,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
   // Orbit: in the crew view the camera circles the gun, in the impact view it circles the hole, and it always looks at that point.
   const crewCentre = new THREE.Vector3(T.x, 0.85, T.z + 0.3);
   const orbitCentre = () => (view === 'impact' && impactPose ? impactPose.at : crewCentre);
+  const shellOff = { yaw: 0, pitch: 0 };   // looking round from the shell in flight
   let auto = false, autoT = 0;   // auto: the camera circles what it is looking at (a replay, after the shell lands)
   let onChange = null; const changed = () => { if (onChange) onChange(); };
   function orbit(dyaw, dpitch, quiet = false) {
@@ -110,6 +111,11 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     getPose() { return view === 'crew' ? { view, pos: s.pos.toArray(), yaw: s.yaw, pitch: s.pitch, fov: userFov } : null; },
     setPose(p) { if (!p || p.view !== view || !Array.isArray(p.pos) || !p.pos.every(Number.isFinite) || !Number.isFinite(p.yaw) || !Number.isFinite(p.pitch)) return; tween = null; s.pos.fromArray(p.pos); s.yaw = p.yaw; s.pitch = p.pitch; if (Number.isFinite(p.fov)) { userFov = p.fov; s.fov = p.fov; } apply(); engine.invalidate(); },
     resize(W, H) { size = [W, H]; apply(); if (view === 'sight') drawReticle(); },
+    /** A fixed shot from `pos` looking at `at` (a cut to a camera angle, e.g. on the gun as it fires). */
+    lookFrom(pos, at, fov = 45, name = 'fire') {
+      if (view === 'sight') { gun.setSightView?.(false); if (overlay) overlay.style.display = 'none'; }
+      view = name; auto = false; tween = null; s.pos.copy(pos); const a = lookAngles(pos, at); s.yaw = a.yaw; s.pitch = a.pitch; s.fov = fov; userFov = null; apply(); engine.invalidate();
+    },
     /** Move to a view. */
     setView(name, instant = false, force = false) {
       if (name === view && !tween && !force) return;
@@ -130,7 +136,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
         if (instant) { Object.assign(s, { pos: impactPose.pos.clone(), yaw: impactPose.yaw, pitch: impactPose.pitch }); tween = null; apply(); }
         engine.invalidate(); return;
       }
-      if (name === 'shell') { tween = null; s.fov = 45; apply(); engine.invalidate(); return; }   // stays where it is until a shell flies
+      if (name === 'shell') { tween = null; shellOff.yaw = shellOff.pitch = 0; s.fov = 45; apply(); engine.invalidate(); return; }   // stays where it is until a shell flies
       const p = presets[name], from = { pos: s.pos.clone(), yaw: s.yaw, pitch: s.pitch, fov: camera.fov };
       s.fov = null; userFov = null;
       const target = { pos: p.pos.clone(), yaw: p.yaw, pitch: p.pitch, fov: baseFov(size[0], size[1]) };
@@ -147,6 +153,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     /** Free look (not in the sight). */
     look(dyaw, dpitch) {
       if (view === 'sight' || api.locked) return;
+      if (view === 'shell') { shellOff.yaw -= dyaw * 1.2; shellOff.pitch = Math.max(-1.3, Math.min(1.3, shellOff.pitch - dpitch * 1.2)); apply(); engine.invalidate(); return; }
       if (view === 'crew' || (view === 'impact' && impactPose)) return orbit(dyaw, dpitch);
       const k = camera.fov / 50; s.yaw -= dyaw * k; s.pitch = Math.max(-1.2, Math.min(1.2, s.pitch - dpitch * k)); apply(); engine.invalidate();
     },
@@ -179,7 +186,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
       if (auto && !tween && (view === 'impact' || view === 'crew')) { const now = performance.now(), dt = Math.min(0.1, (now - autoT) / 1000); autoT = now; orbit(-0.22 * dt, 0, true); moving = true; }
       if (view === 'sight') { api.followSight(); moving = moving || false; }
       else if (view === 'shell' && shellPose(shellP, shellT)) {   // ride behind the shell while it flies
-        tween = null; s.pos.copy(shellP); const a = lookAngles(shellP, shellT); s.yaw = a.yaw; s.pitch = a.pitch; s.fov = 45; apply(); moving = true;
+        tween = null; s.pos.copy(shellP); const a = lookAngles(shellP, shellT); s.yaw = a.yaw + shellOff.yaw; s.pitch = a.pitch + shellOff.pitch; s.fov = 45; apply(); moving = true;
       }
       return moving;
     },

@@ -365,6 +365,10 @@ const checks = [
     const dt = Date.now() - t0; if (dt < 1200 || dt > 4500) bad.push('report opened after ' + dt + ' ms');
     if (!(await page.evaluate(() => { const s = document.querySelector('#section'); return !s.hidden && getComputedStyle(s).display !== 'none'; }))) bad.push('no section image in the short report');
     await page.click('#card-close');
+    await page.evaluate(() => window.__setTarget({ kind: 'none' })); await page.evaluate(() => window.__ordFire(4, 0));   // a miss: no report, just a line saying so
+    await page.waitForFunction(() => /No hit/.test(document.querySelector('#msg').textContent), null, { timeout: 40000 }).catch(() => bad.push('a miss should say so in a message'));
+    if (!(await page.evaluate(() => document.querySelector('#card').hidden))) bad.push('no shot report when no target is hit');
+    await page.evaluate(() => window.__setTarget({ kind: 'plate', rangeYd: 100 }));
     await page.click('#cog'); await page.click('button:text-is("Shot report: on")'); await page.click('#settings-close');
     await page.evaluate(() => window.__ordFire(4, 0));
     await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Plate'), null, { timeout: 30000 });
@@ -502,7 +506,8 @@ const checks = [
     await page.click('#replay-again');
     await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('Play did not fire the replayed shot'));
     await page.waitForFunction(() => window.__views.includes('impact'), null, { timeout: 40000 }).catch(() => bad.push('a replay should turn to the target after the shell lands'));
-    { const v = (await page.evaluate(() => window.__views)).join('>'); if (!/^crew>shell>impact/.test(v)) bad.push('a replay should watch the gun from the crew view, ride the shell, then circle the target: ' + v); }
+    await page.waitForTimeout(3000); if (!(await page.evaluate(() => document.querySelector('#card').hidden))) bad.push('no shot report in a replay');
+    { const v = (await page.evaluate(() => window.__views)).join('>'); if (!/^crew>fire(>shell)?>impact/.test(v)) bad.push('a replay should cut to the gun, ride the shell, then circle the target: ' + v); }
     const link = await page.evaluate(async () => { const m = await import('/sim/shotlog.js'); return { code: m.encodeLink(window.__shotLog()[0]), csv: m.toCsv(window.__shotLog()) }; });
     if (link.csv.trim().split('\n').length !== 3) bad.push('csv rows: ' + link.csv);
     await page.evaluate(() => window.__openLog());
