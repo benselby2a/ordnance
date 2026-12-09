@@ -1,6 +1,7 @@
 // The report of the gun (task 3.A2): a procedural bang, an echo off the range, and the gunner's ears: a brief muffling
 // of everything and a faint ringing afterwards. No sound files: noise from a seeded generator, shaped by filters and
 // envelopes. The audio context starts on the first shot (a button press, which browsers require).
+import { foleyPlan, playFoley } from './foley.js';
 const SR_NOISE = 2.4;   // seconds of noise in the buffer
 
 export function createBlast() {
@@ -27,6 +28,8 @@ export function createBlast() {
     get enabled() { return on; },
     /** Call from a tap or click: starts or resumes the audio context where the browser requires a gesture. */
     unlock() { ensure(); },
+    /** The sound of a drill step (breech, loading), lasting about `dur` seconds. */
+    foley(kind, dur, o = {}) { const c = ensure(); if (!c) return; const plan = foleyPlan(kind, dur, o); if (plan.length) playFoley(c, master, noise, plan, c.currentTime + 0.01); },
     setEnabled(v) { on = !!v; if (!on && ctx) ctx.suspend().catch(() => {}); },
     /**
      * @param {{power?:number, ears?:boolean, delay?:number}} o  power: 1 for the AP round; ears: muffle and ring (not for a Recruit);

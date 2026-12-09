@@ -239,6 +239,7 @@ function runStep(id, args = {}) {
   const res = drill.do(id, args, now);
   if (!res.ok) { for (const ev of res.events) handle(ev); say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1) + '.'); if (res.events.length) refresh(); return false; }
   say(''); if (id !== 'chooseRound') { busyUntil = now + res.duration; panel.setBusy(true); clearTimeout(busyTimer); busyTimer = setTimeout(() => panel.setBusy(false), res.duration * 1000 + 30); }   // choosing a round does not tie up the gun
+  blast.foley(id, res.duration, { eject: id === 'openBreech' && (hadCase || res.events.some((e) => e.type === 'caseEjected')) });
   const st = drill.state;
   if (id === 'openBreech') {
     moveBreech(1, res.duration);

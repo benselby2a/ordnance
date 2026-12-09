@@ -34,3 +34,6 @@ Live page: https://benselby2a.github.io/ordnance/ (check the build number top ri
 
 ## Shot report changes
 The popup now opens 2 seconds after the shell stops, and shows the section image (for armour hits) even in the short view. View tab: Shot report on/off (kept between visits). The drill buttons are greyed out while the gun is moving. Those options now live in the Settings dialog (cog, top left), with realism level, units and Change gun date.
+
+## Drill sounds
+Opening and closing the breech, loading, ramming, unloading and recocking now make sounds (audio/foley.js): a catch click, metal sliding, a heavy clunk when the block stops or slams shut, and a brass case tinkling when a fired case drops out. All are synthesized; they follow the Sound setting. They are first-draft tones: say which sound is off (too sharp, too quiet, wrong weight).
