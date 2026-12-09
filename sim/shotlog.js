@@ -18,7 +18,7 @@ export function makeRecord(s) {
     v: LOG_VERSION, n: s.n ?? 0, year: s.year === 1942 ? 1942 : 1944, round: String(s.round),
     mv: num(s.muzzleVelocity), elev: num(s.elev), trav: num(s.trav),
     weather: Object.fromEntries(WEATHER_KEYS.map((k) => [k, num(s.weather?.[k])])),
-    seed: num(s.seed), dx: num(s.dx), dz: num(s.dz), target: s.target ?? null, tank: s.tank ?? null,
+    seed: num(s.seed), dx: num(s.dx), dz: num(s.dz), target: s.target ?? null, tank: s.tank ?? null, rep: s.rep ?? null,   // rep: the gun's own figures (pressure, recoil, barrel heat, rounds fired) as the shot showed them, so a replay shows the same
     out: {
       range: num(r.rangeFlat), tof: num(r.timeOfFlight), vr: num(r.remainingVelocity),
       outcome: r.armour?.outcome ?? (r.he ? 'burst' : 'ground'), plate: r.armour?.plateId ?? null, hash: r.hash ?? '',

@@ -74,32 +74,16 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   // Follow shell is in the View tab and in Settings: one setting, two switches
   const followSwitches = [];
   const followToggle = () => { const b = toggle('Follow shell', false, (v) => { followSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); x.textContent = 'Follow shell: ' + (v ? 'on' : 'off'); }); onFollow(v); }); b.dataset.follow = '1'; followSwitches.push(b); return b; };
+  const slowSwitches = [];
+  const slowToggle = () => { const b = toggle('Slow-mo', false, (v) => { slowSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); x.textContent = 'Slow-mo: ' + (v ? 'on' : 'off'); }); onSlow(v); }); b.dataset.slow = '1'; slowSwitches.push(b); return b; };
   vfollow.append(followToggle());
-  const unitBtns = [[false, 'Yards, ft/s'], [true, 'Metres, m/s']].map(([m, text]) => { const b = btn(text, 'chip', { role: 'radio', 'aria-checked': String(m === metric0), 'data-metric': String(m) }); b.addEventListener('click', () => { onUnits(m); }); return b; });
-  const unitRow = el('div', 'row', null, { role: 'radiogroup', 'aria-label': 'Units' }); unitRow.append(...unitBtns);
   const dateBtn = btn('Back to the start menu…', 'chip', { id: 'set-date' }); dateBtn.addEventListener('click', () => onGunDate());
-  const choice = (items, value, label, cb, attr) => {
-    const row = el('div', 'row', null, { role: 'radiogroup', 'aria-label': label });
-    const bs = items.map(([v, text]) => { const b = btn(text, 'chip', { role: 'radio', 'aria-checked': String(v === value), [attr]: v }); b.addEventListener('click', () => { if (v !== value) cb(v); }); return b; });
-    row.append(...bs); return row;
-  };
-  const todRow = choice([['morning', 'Morning'], ['midday', 'Midday'], ['afternoon', 'Afternoon'], ['evening', 'Evening']], tod0, 'Time of day', onTod, 'data-tod');
-  const qualRow = choice([['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], quality0, 'Graphics quality', onQuality, 'data-quality');
   const h = (t) => el('h2', 'set-h', t);
   if (settingsRoot) settingsRoot.append(
-    h('Sound and camera'), (() => { const r = el('div', 'row'); r.append(toggle('Sound', sound, (v) => onSound?.(v)), toggle('Slow-mo', false, onSlow)); return r; })(),
+    h('Sound and camera'), (() => { const r = el('div', 'row'); r.append(toggle('Sound', sound, (v) => onSound?.(v)), slowToggle()); return r; })(),
     (() => { const r = el('div', 'row'); r.append(followToggle(), toggle('Shot report', report, onReport)); return r; })(),
     el('p', 'note', 'Follow: when you fire, the camera rides behind the shell, then returns to the view you had. Shot report: the pop up that opens after each shot.'),
-    h('Units'), unitRow,
-    h('Time of day'), todRow, el('p', 'note', 'Changing the time of day or the graphics quality reloads the game.'),
-    h('Graphics quality'), qualRow, el('p', 'note', 'Low and Medium are lighter on a phone: fewer refinement frames, no ambient occlusion on Low, less lens effect.'),
-    h('Sound lab'), (() => { const a = el('a', 'pw-btn', 'Open the sound lab', { href: 'audio/lab.html', target: '_blank', rel: 'noopener' }); a.style.cssText = 'display:block;text-align:center;line-height:30px;'; return a; })(), el('p', 'note', 'Audition and tune the drill sounds.'),
-    ...(onCheckUpdate ? (() => {
-      const b = btn('Check for updates', 'chip', { id: 'check-update' }), msg = el('p', 'note', buildLabel + ' The game checks by itself every half hour. On an iPhone, use Share, then Add to Home Screen, to install it.');
-      b.addEventListener('click', async () => { b.disabled = true; msg.textContent = 'Checking…'; const r = await onCheckUpdate(); b.disabled = false; msg.textContent = { ready: 'A new version is ready: tap Restart on the bar at the top.', current: 'You have the latest version.', offline: 'No connection: the game works offline, and will check when you are back online.', unsupported: 'This browser cannot install the game or check for updates.', error: 'Could not check just now.' }[r] || ''; });
-      return [h('Updates'), b, msg];
-    })() : []),
-    h('Start menu'), dateBtn, el('p', 'note', 'Scenario, difficulty, gun, target and weather are chosen on the start menu. This takes you back to it and reloads the game.'));
+    h('Start menu'), dateBtn, el('p', 'note', 'Scenario, difficulty, units, graphics quality, the shot log, updates and how to play are on the start menu. This takes you back to it and reloads the game.'));
 
   const fire = btn('Fire', 'ctl-fire'); fire.addEventListener('click', () => onFire());
   // the drill bar: only the buttons that make sense now, in line, FIRE last
@@ -107,8 +91,16 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   // replay mode (a shot played back from the log): only the View tab, and a bar with Play again and Exit
   const replayBar = el('div', 'replay-bar'); replayBar.hidden = true;
   const again = btn('Play again', 'ctl-again', { id: 'replay-again' }), exit = btn('Exit replay', '', { id: 'replay-exit' });
-  replayBar.append(again, exit);
-  root.replaceChildren(tabs, body, hint, bar, replayBar);
+  const replaySlow = slowToggle(); replaySlow.id = 'replay-slow'; replaySlow.className = 'pw-btn';
+  replayBar.append(again, replaySlow, exit);
+  const ROUND_INFO = {
+    ap: 'AP: solid steel shot. Simple and accurate, but can shatter on hard or sloped armour.',
+    apcbc: 'APCBC: capped, with a ballistic cap. Bites into hard plate at an angle and keeps its speed at range.',
+    he: 'HE: explosive shell. Weak against armour, deadly to trucks and troops: bursts on impact.',
+    apds: 'APDS: light tungsten dart in a discarding sabot. Fastest and best penetration, but fades at long range.',
+  };
+  const desc = el('p', 'round-desc', ''); desc.hidden = true;
+  root.replaceChildren(tabs, body, desc, hint, bar, replayBar);
   select('lay'); visibleRounds(); show();
 
   addEventListener('keydown', (e) => {
@@ -139,6 +131,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
       visibleRounds();
       open.textContent = st.breech === 'open' ? 'Close breech' : 'Open breech'; open.dataset.step = st.breech === 'open' ? 'closeBreech' : 'openBreech';
       chipBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.round === st.selected)));
+      desc.textContent = ROUND_INFO[st.selected] || ''; desc.hidden = !ROUND_INFO[st.selected];
     },
     /** Replay mode: hide the gun's controls except View and show Play again / Exit replay. */
     setReplay(on, { onAgain = () => {}, onExit = () => {} } = {}) {
@@ -146,7 +139,6 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
       again.onclick = onAgain; exit.onclick = onExit;
       if (on) select('view');
     },
-    setUnits(m) { unitBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.metric === String(m)))); },
     setView(name) { for (const n in viewBtns) viewBtns[n].setAttribute('aria-pressed', String(n === name)); },
   };
 }

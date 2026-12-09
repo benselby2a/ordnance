@@ -93,7 +93,7 @@ const checks = [
     if ((await card()) !== first) bad.push('same aim gave different numbers');
     if (!/Range.*yd/.test(first)) bad.push('card: ' + first);
     if (await page.$('#card.collapsed')) await page.click('#card .collapse');   // short screens start with the card folded
-    await page.click('#cog'); await page.click('#settings button:has-text("Metres, m/s")'); await page.click('#settings-close');
+    await page.evaluate(() => window.__setMetric(true));
     if (!(await card()).includes('m/s')) bad.push('metric toggle did not change the card');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
@@ -170,23 +170,27 @@ const checks = [
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
     const bad = [];
     if (await page.$eval('#menu', (e) => e.hidden)) bad.push('the menu did not show');
-    const groups = await page.$$eval('#mn-box .mn-group [role=radiogroup]', (g) => g.map((x) => x.getAttribute('aria-label')));
-    if (groups.join() !== 'Scenario,Difficulty,Gun,Units') bad.push('menu groups: ' + groups.join());
     const box = await page.$eval('#mn-box', (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, h: innerHeight }; });
     if (box.l < 0 || box.r > box.w + 1 || box.t < -1 || box.b > box.h + 1) bad.push('menu box off screen ' + JSON.stringify(box));
-    for (const id of ['#mn-start', '#mn-scenarios', '#mn-settings']) if (!(await page.isVisible(id))) bad.push('the main menu lacks ' + id);
-    if (await page.isVisible('[aria-label="Scenario"]')) bad.push('the scenario list should be behind the Scenario button');
-    await page.click('#mn-settings'); await page.click('#menu [aria-label="Difficulty"] [data-id="expert"]'); await page.click('#menu [aria-label="Gun"] [data-id="1942"]'); await page.click('#mn-done-g');
-    await page.click('#mn-scenarios'); await page.click('#menu [aria-label="Scenario"] [data-id="soft"]');
-    await page.click('#menu summary');   // the target and weather are on the menu, defaulted from the scenario
+    const mains = await page.$$eval('#menu .mn-main', (b) => b.filter((x) => x.offsetParent).map((x) => x.textContent.trim()));
+    if (mains.join() !== 'Pick Scenario,Settings,Shot Log') bad.push('main menu options: ' + mains.join());
+    await page.click('#mn-settings'); await page.click('#menu [aria-label="Difficulty"] [data-id="expert"]'); await page.click('#mn-done-g');
+    await page.click('#mn-pick');
+    if (await page.isVisible('[aria-label="Scenario"]')) bad.push('scenarios are shown before a weapon is chosen');
+    await page.click('.mn-col-opt[data-year="1942"]');
+    if (await page.$('#menu [aria-label="Scenario"] [data-id="soft"]')) bad.push('the HE-only scenario is offered for the 1942 gun');
+    if ((await page.$$('#menu [aria-label="Scenario"] .mn-star')).length < 5) bad.push('scenarios lack their completion star');
+    await page.click('#mn-back-l'); await page.click('.mn-col-opt[data-year="1944"]');
+    if (!(await page.$('#menu [aria-label="Scenario"] [data-id="soft"]'))) bad.push('the soft-targets scenario is missing for the 1944 gun');
+    await page.click('#menu [aria-label="Scenario"] [data-id="soft"]');
+    await page.click('#menu summary');
     if ((await page.$eval('#t-rangeYd', (i) => i.value)) !== '300') bad.push('the soft-targets scenario should start at 300 yd');
     if ((await page.$eval('.mn-setup .chip:text-is("3-ton truck")', (b) => b.getAttribute('aria-checked'))) !== 'true') bad.push('the scenario target (truck) is not selected');
-    await page.fill('#t-rangeYd', '250'); await page.dispatchEvent('#t-rangeYd', 'change'); await page.fill('#w-windMph', '7'); await page.dispatchEvent('#w-windMph', 'change');
-    await page.click('#menu [aria-label="Scenario"] [data-id="long"]');
-    if ((await page.$eval('#t-rangeYd', (i) => i.value)) !== '1000' || (await page.$eval('#w-windMph', (i) => i.value)) !== '10') bad.push('picking another scenario should reset the target and weather to its defaults');
-    await page.click('#menu [aria-label="Scenario"] [data-id="soft"]');
+    await page.click('#mn-back-b'); await page.click('#menu [aria-label="Scenario"] [data-id="long"]'); await page.click('#menu summary');
+    if ((await page.$eval('#t-rangeYd', (i) => i.value)) !== '1000' || (await page.$eval('#w-windMph', (i) => i.value)) !== '10') bad.push('another scenario should show its own target and weather');
+    await page.click('#mn-back-b'); await page.click('#mn-back-l'); await page.click('.mn-col-opt[data-year="1942"]');
+    await page.click('#menu [aria-label="Scenario"] [data-id="duel"]'); await page.click('#menu summary');
     await page.fill('#t-rangeYd', '250'); await page.dispatchEvent('#t-rangeYd', 'change');
-    await page.click('#mn-done'); if (!/Soft targets/i.test(await page.textContent('.mn-summary'))) bad.push('the main menu does not summarise the choice: ' + await page.textContent('.mn-summary'));
     await page.click('#mn-start');
     await page.waitForFunction(() => window.__ready === true && document.getElementById('menu').hidden, null, { timeout: 60000 });
     if (!(await page.$eval('[data-round="apds"]', (b) => b.hidden))) bad.push('APDS should not be offered in 1942');
@@ -212,7 +216,7 @@ const checks = [
     await new Promise((r) => srv.listen(0, '127.0.0.1', r));
     const base = 'http://localhost:' + srv.address().port, bad = [];
     try {
-      const page = await B.openPage(c.browser, base, '/index.html', { width: 390, height: 780, query: B.STD_QUERY + '&sw=1', timeout: 60000 });
+      const page = await B.openPage(c.browser, base, '/index.html', { width: 390, height: 780, query: B.STD_QUERY + '&sw=1&menu=1', timeout: 60000 });
       await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
       const info = await page.evaluate(async () => { const ks = await caches.keys(); const n = (await (await caches.open(ks[0])).keys()).length; return { ks, n }; });
       const want = JSON.parse(fs.readFileSync(path.join(root, 'precache.json'), 'utf8'));
@@ -225,9 +229,9 @@ const checks = [
       await page.context().setOffline(false);
       // a newer build is published: Check for updates finds it, the bar appears, and the build changes only after Restart
       bump = true;
-      await page.click('#cog'); await page.click('#check-update');
-      await page.waitForFunction(() => /new version is ready/.test(document.querySelector('#settings').textContent), null, { timeout: 40000 });
-      await page.click('#settings-close');
+      await page.click('#mn-settings'); await page.click('#mn-update');
+      await page.waitForFunction(() => /new version is ready/.test(document.querySelector('#mn-box').textContent), null, { timeout: 40000 });
+      await page.evaluate(() => { document.getElementById('menu').hidden = true; });
       if (await page.$eval('#update-bar', (e) => e.hidden)) bad.push('the update bar did not show');
       const before = await page.evaluate(() => caches.keys());
       if (before.length < 2) bad.push('the new build should be cached alongside the old: ' + before);
@@ -332,9 +336,8 @@ const checks = [
     const r = await page.evaluate(() => { const d = document.querySelector('#settings').getBoundingClientRect(); return { l: d.left, r: d.right, t: d.top, b: d.bottom, w: innerWidth, h: innerHeight, small: [...document.querySelectorAll('#settings button')].filter((b) => { const q = b.getBoundingClientRect(); return q.height < 43.5; }).map((b) => b.textContent) }; });
     if (r.l < 0 || r.r > r.w + 1 || r.t < 0 || r.b > r.h + 1) bad.push('settings outside the screen ' + JSON.stringify(r));
     if (r.small.length) bad.push('small buttons: ' + r.small.join(', '));
-    for (const need of ['Sound: on', 'Slow-mo: off', 'Follow shell: off', 'Shot report: on', 'Back to the start menu', 'Metres, m/s']) if (!(await page.locator('#settings button', { hasText: need }).count())) bad.push('missing ' + need);
-    await page.click('#settings button:has-text("Metres, m/s")');
-    if (!(await page.evaluate(() => JSON.parse(localStorage.getItem('ord-ui') || '{}').metric === true))) bad.push('units did not change');
+    for (const need of ['Sound: on', 'Slow-mo: off', 'Follow shell: off', 'Shot report: on', 'Back to the start menu']) if (!(await page.locator('#settings button', { hasText: need }).count())) bad.push('missing ' + need);
+    if (await page.locator('#settings button', { hasText: /Metres|Low|Updates|Sound lab|How to play|Shot log/ }).count()) bad.push('units, quality, updates, help and the shot log belong on the start menu');
     await page.click('#settings-close');
     if (!(await page.evaluate(() => document.querySelector('#settings').hidden))) bad.push('Close did not close');
     if (await page.evaluate(() => [...document.querySelectorAll('#controls button')].some((b) => /Sound:|Follow:|Shot report:/.test(b.textContent)))) bad.push('toggles still in the panel');
@@ -380,21 +383,28 @@ const checks = [
     await page.evaluate(() => window.__ordFire(10, 0));
     await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 30000 });
     await page.evaluate(() => { window.__ordStep(200); });
+    const boreBefore = await page.evaluate(() => JSON.stringify([window.__bore.efc, window.__bore.heat]));
     await page.evaluate(() => window.__replay(window.__shotLog()[0]));
-    await page.waitForFunction(() => /Replay matches/.test(document.querySelector('#msg').textContent), null, { timeout: 15000 }).catch(() => bad.push('replay did not match: ' + '' ));
+    await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('replay did not match: ' + '' ));
+    if (await page.evaluate(() => JSON.stringify([window.__bore.efc, window.__bore.heat])) !== boreBefore) bad.push('a replay changed the barrel (heat or rounds fired)');
+    if (/Replay matches/.test(await page.textContent('#msg'))) bad.push('a matching replay should not show a message');
     if (await page.evaluate(() => document.querySelector('#controls').dataset.replay !== '1')) bad.push('replay did not switch the controls to replay mode');
     if (await page.evaluate(() => !!document.querySelector('.ctl-bar').offsetParent || !!document.querySelector('.tabs').offsetParent)) bad.push('the gun controls are still visible in replay mode');
     if (!(await page.isVisible('#replay-again')) || !(await page.isVisible('[data-view=crew]')) && !(await page.isVisible('[data-view=sight]'))) bad.push('replay mode lacks Play again or the View controls');
     await page.evaluate(() => { document.querySelector('#msg').textContent = ''; }); await page.click('#replay-again');
-    await page.waitForFunction(() => /Replay matches/.test(document.querySelector('#msg').textContent), null, { timeout: 15000 }).catch(() => bad.push('Play again did not replay the shot'));
+    await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('Play again did not replay the shot'));
+    await page.evaluate(() => { location.reload(); }); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+    await page.evaluate(() => window.__ordFire(10, 0)); await page.waitForFunction(() => !document.getElementById('card').hidden, null, { timeout: 40000 }).catch(() => bad.push('the shot report did not open'));
+    await page.click('#card-replay').catch(() => bad.push('the shot report has no Replay button'));
+    await page.waitForFunction(() => window.__replayMatch === true && document.querySelector('#controls').dataset.replay === '1', null, { timeout: 15000 }).catch(() => bad.push('Replay on the shot report did not start the replay'));
     const link = await page.evaluate(async () => { const m = await import('/sim/shotlog.js'); return { code: m.encodeLink(window.__shotLog()[0]), csv: m.toCsv(window.__shotLog()) }; });
-    if (link.csv.trim().split('\n').length !== 2) bad.push('csv rows: ' + link.csv);
-    await page.click('#cog'); await page.click('#open-log');
+    if (link.csv.trim().split('\n').length !== 3) bad.push('csv rows: ' + link.csv);
+    await page.evaluate(() => window.__openLog());
     if (!(await page.textContent('#shotlog-body')).includes('#1')) bad.push('log dialog has no row');
     await page.context().close();
     const p2 = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: q, timeout: 60000 });
     await p2.goto(`${c.base}/index.html?${q}&fresh=1&menu=0&sw=0#s=${link.code}`);   // a fresh visit by the link
-    await p2.waitForFunction(() => /Replay matches/.test(document.querySelector('#msg').textContent), null, { timeout: 30000 }).catch(() => bad.push('shared link did not replay to the same result'));
+    await p2.waitForFunction(() => window.__replayMatch === true, null, { timeout: 30000 }).catch(() => bad.push('shared link did not replay to the same result'));
     if (p2.errors.length) bad.push(p2.errors.join('; '));
     await p2.context().close();
     return bad.length === 0 || bad.join('; ');
@@ -442,9 +452,8 @@ const checks = [
     if (!rec.dz || Math.abs(rec.dz) < 0.5) bad.push('no lateral offset recorded: ' + rec.dz);
     if (rec.out.outcome === 'ground') bad.push('a shot led for the target missed it: ' + JSON.stringify(rec.out));
     await page.evaluate(() => window.__replay(window.__shotLog()[0]));
-    await page.waitForFunction(() => /Replay matches/.test(document.querySelector('#msg').textContent), null, { timeout: 15000 }).catch(() => bad.push('replay of a moving-target shot did not match'));
-    await page.evaluate(() => document.querySelector('#cog').click()); await page.evaluate(() => document.querySelector('#open-help').click());
-    if (await page.evaluate(() => document.querySelector('#help').hidden)) bad.push('help did not open');
+    await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('replay of a moving-target shot did not match'));
+    
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
@@ -455,7 +464,7 @@ const checks = [
     const bad = [], noBreak = 'button,.pw-btn,summary{overflow-wrap:normal!important;word-break:normal!important}';   // a word wider than its button now shows as overflow
     for (const [w, h] of [[320, 568], [390, 780], [780, 390]]) {
       let page = await B.openPage(c.browser, c.base, '/index.html?scenario=duel', { width: w, height: h, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
-      await page.addStyleTag({ content: noBreak }); await page.evaluate(() => { document.querySelector('#mn-scenarios').click(); document.querySelector('#menu summary').click(); });
+      await page.addStyleTag({ content: noBreak }); await page.evaluate(() => { document.querySelector('#mn-pick').click(); document.querySelector('.mn-col-opt[data-year="1944"]').click(); document.querySelector('#menu [data-id="duel"]').click(); document.querySelector('#menu summary').click(); });
       for (const k of ['Test plate', 'Panzer III', '3-ton truck', 'Brick wall', 'Sandbags']) { await page.evaluate((k) => [...document.querySelectorAll('.mn-setup .chip')].find((b) => b.textContent === k).click(), k); for (const x of await page.evaluate(probe)) bad.push(`${w}x${h} menu/${k}: ${x}`); }
       await page.context().close();
       page = await B.openPage(c.browser, c.base, '/index.html', { width: w, height: h, query: B.STD_QUERY, timeout: 60000 });
@@ -465,7 +474,7 @@ const checks = [
         for (const x of await page.evaluate(probe)) bad.push(`${w}x${h} drill ${combo}: ${x}`);
       }
       for (const t of ['lay', 'ammo', 'view']) { await page.evaluate((t) => document.querySelector(`button[data-tab="${t}"]`).click(), t); for (const x of await page.evaluate(probe)) bad.push(`${w}x${h} tab ${t}: ${x}`); }
-      for (const open of ['#cog', '#open-log', '#open-help']) {
+      for (const open of ['#cog']) {
         await page.evaluate((open) => { document.querySelectorAll('#settings,#shotlog,#help').forEach((e) => { e.hidden = true; }); if (open !== '#cog') document.querySelector('#settings').hidden = false; document.querySelector(open).click(); }, open);
         for (const x of await page.evaluate(probe)) bad.push(`${w}x${h} ${open}: ${x}`);
       }

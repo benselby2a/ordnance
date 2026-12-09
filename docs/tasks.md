@@ -262,3 +262,9 @@ Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the tar
 - Start menu restructured into three screens: main (Start with a one-line summary, Scenario…, Difficulty and gun…), the scenario list with Target and weather, and difficulty and gun. The sticky Start bar that covered the list on a phone is gone.
 
 - Tutorial gains a choose-ammunition step (opens the AMMO tab); the tutorial tip and the cog now show in the sight view, above the reticle. Units live in Settings and on the start menu (the card button is gone; the choice is remembered). Follow shell is also a switch in the View tab. Shot log replays enter a replay mode: only the View tab, Play again and Exit replay (Exit reloads).
+
+## Start menu restructure (done)
+- Main menu: Pick Scenario, Settings, Shot Log. Pick Scenario → weapon (and year) → scenarios for that weapon, each with a completion star → briefing (target and weather, defaulted from the scenario).
+- Settings holds difficulty, units, graphics quality, How to play and Check for updates. Time of day is set by the scenario. The sound lab link is gone from the game.
+- In game, Settings keeps Sound, Slow-mo, Follow shell, Shot report and Back to the start menu.
+- Ammo description shows above the drill hint; the shot report is a 5 s toast on desktop; the report has a Replay button; replay has Slow-mo, does not heat the barrel or count a round, and shows the recorded gun figures; a matching replay shows no message.

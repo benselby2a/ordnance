@@ -78,7 +78,7 @@ try { renderer = createRenderer(canvas); } catch (e) { say('This browser could n
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 30000);
 const TOD = { morning: [17, 118], midday: [64, 200], afternoon: [38, 200], evening: [9, 252] };   // sun elevation and azimuth by time of day
-const todName = TOD[prefs.tod] ? prefs.tod : 'afternoon';
+const todName = TOD[new URLSearchParams(location.search).get('tod')] ? new URLSearchParams(location.search).get('tod') : (TOD[scn.tod] ? scn.tod : 'afternoon');   // the scenario sets the time of day
 { const air = { morning: [5, 2.8], midday: [2.6, 2.2], afternoon: [3.2, 2.4], evening: [9, 3.4] }[todName]; if (!Q.has('turb')) Q.set('turb', air[0]); if (!Q.has('ray')) Q.set('ray', air[1]); }   // a low sun looks through more haze, so the sky goes warm
 const sunDir = sunDirection(num('elev', TOD[todName][0]), num('az', TOD[todName][1]));
 setEnv(addSky(scene, renderer, sunDir).envTex);
@@ -181,7 +181,6 @@ const section = createSection($('section'));
 let metric = prefs.metric === true, shotSeed = num('seed', 1);   // units are chosen in Settings (and on the start menu) and remembered
 const setMetric = (m) => {
   metric = m; numbers.setMetric(metric); report.setMetric(metric); savePref('metric', metric);
-  panel?.setUnits(metric);
 };
 numbers.setMetric(metric); report.setMetric(metric);
 
@@ -239,6 +238,8 @@ let chUsed = 0, chMet = false, chBusy = false, tutorDone = false, coachNote = ''
 const tutorCtx = { chosen: false, laid: false, fired: false };
 let inReplay = false, lastTutorStep = 0;
 let best = (() => { try { return parseBest(localStorage.getItem('ord-best') || '{}'); } catch { return {}; } })();
+const freeGoal = ['truck', 'halftrack'].includes(scn.target.kind) ? 'knockout' : 'perforate';
+function markDone(stars = 1) { if ((best[scn.id] || 0) >= stars) return; best = { ...best, [scn.id]: stars }; try { localStorage.setItem('ord-best', JSON.stringify(best)); } catch { /* ignore */ } }
 const GOALS = { perforate: 'Get a round through the armour.', knockout: 'Set it on fire or kill two of its crew.' };
 function coach() {
   const box = $('coach'), txt = $('coach-text'), btn = $('coach-btn');
@@ -247,7 +248,7 @@ function coach() {
   if (scn.tutorial && !tutorDone) {
     const step = tutorialStep(drill.state, tutorCtx); text = step.text;
     if (step.i !== lastTutorStep) { lastTutorStep = step.i; if (step.tab && panel) panel.select(step.tab); }   // open the tab that holds this step's controls
-    if (step.done) action = ['Got it', () => { tutorDone = true; coach(); }];
+    if (step.done) { markDone(); action = ['Got it', () => { tutorDone = true; coach(); }]; }
   } else if (ch) {
     const st = chStatus(ch, chUsed, chMet);
     if (chBusy) text = `Shot ${chUsed} of ${ch.shots} is on its way.`;
@@ -259,8 +260,8 @@ function coach() {
   if (action) { btn.textContent = action[0]; btn.onclick = action[1]; }
 }
 function challengeReset() { chUsed = 0; chMet = false; chBusy = false; coachNote = ''; if (targetSpec) placePlates(targetSpec); coach(); }
-function challengeShot(rec, tof) {
-  chUsed++; chMet = achieved(ch.goal, rec.out.outcome, tankState); chBusy = true; coach();
+function challengeShot(rec, tof, tankAfter) {
+  chUsed++; chMet = achieved(ch.goal, rec.out.outcome, tankAfter); chBusy = true; coach();
   setTimeout(() => {   // the verdict waits for the shell to land
     chBusy = false; const st = chStatus(ch, chUsed, chMet);
     if (st.state === 'won' && st.stars > (best[scn.id] || 0)) { best = { ...best, [scn.id]: st.stars }; try { localStorage.setItem('ord-best', JSON.stringify(best)); } catch { /* ignore */ } }
@@ -287,14 +288,14 @@ function handle(ev) {
     default: break;
   }
 }
-let lastLead = null;
+let lastRec = null, lastLead = null, openShotLog = () => {};
 let shotLog = (() => { try { return parseLog(localStorage.getItem('ord-log') || '[]'); } catch { return []; } })();
 let logChanged = () => {};
 /** Fire a logged shot again: the same round, aim, weather, target and seed, so the result must come out the same. */
 function replayShot(rec) {
   if (!ROUNDS[rec.round]) { say('This gun does not have that round.'); return false; }
   if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
-  inReplay = true; coach(); panel.setReplay(true, { onAgain: () => replayShot(rec), onExit: () => location.reload() });
+  window.__replayMatch = undefined; inReplay = true; coach(); panel.setReplay(true, { onAgain: () => replayShot(rec), onExit: () => location.reload() });
   Object.assign(weather, rec.weather);
   if (rec.target) placePlates(rec.target);
   if (rec.tank && tankNow) tankState = JSON.parse(JSON.stringify(rec.tank));
@@ -308,7 +309,7 @@ function shoot(roundId, replay = null) {
   let trajectory, shotRound, fired, seedUsed, tankBefore, offUsed = { dx: 0, dz: 0 };
   try {
     // the powder: a cold charge burns slower and the shot leaves slower (core/interior.js)
-    bore.advance(performance.now() / 1000);
+    if (!replay) bore.advance(performance.now() / 1000);   // a replay leaves the barrel alone
     shotRound = { ...round, muzzleVelocity: replay ? replay.mv : muzzleVelocity(gunSI, round.mass, round.muzzleVelocity, { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() }) };
     let off = { dx: 0, dz: 0 };   // where a moving target will be, from its starting place, when the shell arrives
     if (replay) { off = { dx: replay.dx || 0, dz: replay.dz || 0 }; if (off.dx || off.dz) route.frozen = off; }
@@ -326,17 +327,24 @@ function shoot(roundId, replay = null) {
     trajectory = fired.trajectory;
   } catch (err) { say(err.message); return; }
   say(''); clearTimeout(reportTimer); hideReport(); fx.launch(trajectory, camera.position);
-  { const rec = makeRecord({ year: gunYear, round: roundId, muzzleVelocity: shotRound.muzzleVelocity, elev: aimNow.elev, trav: aimNow.trav, weather, seed: seedUsed, target: targetSpec, tank: tankBefore, dx: offUsed.dx, dz: offUsed.dz, result: fired.result });
-    if (!replay) { tutorCtx.fired = true; if (ch) challengeShot(rec, fired.result.timeOfFlight); }
-    if (replay) say(verify(replay, fired.result) ? `Replay matches the log: same result, check ${fired.result.hash}.` : `Replay differs from the log (${replay.out.hash} then, ${fired.result.hash} now).`);
+  const repFig = replay?.rep;   // the gun's figures: recorded with the shot, so a replay shows them as they were and does not heat the barrel or count a round
+  const rc = shotRecoil(gunSI, { mass: round.mass, muzzleVelocity: shotRound.muzzleVelocity, charge: gunSI.interior.chargeMass, elevation: toRad(aimNow.elev) });
+  let inside;
+  if (repFig) inside = { pMax: repFig.pMax, tBarrel: repFig.tBarrel };
+  else { inside = interiorShot(gunSI, round.mass, { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() }); bore.shot(performance.now() / 1000, 1); }   // heat and wear for the next shot
+  const fig = repFig ?? { pMax: inside.pMax, tBarrel: inside.tBarrel, recoil: rc.maxRecoil, heat: bore.heat, efc: Math.round(bore.efc) };
+  report.set({ muzzleVelocity: shotRound.muzzleVelocity, peakPressure: fig.pMax, barrelTime: fig.tBarrel, recoil: fig.recoil, heat: fig.heat, efc: fig.efc });
+  { const rec = makeRecord({ year: gunYear, round: roundId, muzzleVelocity: shotRound.muzzleVelocity, elev: aimNow.elev, trav: aimNow.trav, weather, seed: seedUsed, target: targetSpec, tank: tankBefore, dx: offUsed.dx, dz: offUsed.dz, rep: repFig ?? fig, result: fired.result });
+    if (!replay) {
+      lastRec = rec; tutorCtx.fired = true; const tankAfter = fired.result.armour?.tank?.state ?? tankState;
+      if (ch) challengeShot(rec, fired.result.timeOfFlight, tankAfter);
+      else if (!scn.tutorial && achieved(freeGoal, rec.out.outcome, tankAfter)) markDone();   // a free scenario is done the first time its goal is met
+    }
+    if (replay) { window.__replayMatch = verify(replay, fired.result); if (!window.__replayMatch) say(`Replay differs from the log (${replay.out.hash} then, ${fired.result.hash} now).`); }   // a match needs no message
     else { shotLog = append(shotLog, rec); try { localStorage.setItem('ord-log', JSON.stringify(shotLog)); } catch { /* storage full or off: the log lives for this visit */ } logChanged(); } }
   if (fired.result.armour?.tank) { const st = fired.result.armour.tank.state; if (route.speed > 0 && (st.engineOut || st.fire || st.ammoBlown || st.tracks.length || st.dead.includes('driver'))) route.frozen = offUsed; }   // a vehicle that is knocked out stops where the shell found it
   if (fired.result.armour?.tank) { tankState = fired.result.armour.tank.state; panzer3d.setFire(tankState.fire || tankState.ammoBlown); }   // damage counts from the moment of the hit, not when the shell is seen to land
   if (followShell) { if (cams.view !== 'shell') viewBeforeShell = cams.view; applyView('shell'); }   // ride the shell; it returns when the shell stops
-  const powder = { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() };
-  const inside = interiorShot(gunSI, round.mass, powder), rc = shotRecoil(gunSI, { mass: round.mass, muzzleVelocity: shotRound.muzzleVelocity, charge: gunSI.interior.chargeMass, elevation: toRad(aimNow.elev) });
-  bore.shot(performance.now() / 1000, 1);   // heat and wear for the next shot
-  report.set({ muzzleVelocity: shotRound.muzzleVelocity, peakPressure: inside.pMax, barrelTime: inside.tBarrel, recoil: rc.maxRecoil, heat: bore.heat, efc: Math.round(bore.efc) });
   blast.bang({ power: roundId === 'apcbc' ? 1.1 : 1, ears: level !== 'recruit' });
   if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(level === 'recruit' ? 25 : 45);   // a thump in the hand where the browser allows it
   recoilAnim(rc);
@@ -381,10 +389,7 @@ let followShell = false, viewBeforeShell = 'crew';
 function applyView(n) { cams.setView(n); const v = cams.view; panel.setView(v); document.body.dataset.view = v; engine.kick(); }
 const updates = setupUpdates({ onReady: (restart) => { const bar = $('update-bar'); bar.hidden = false; $('update-go').onclick = restart; $('update-later').onclick = () => { bar.hidden = true; }; } });
 const panel = buildPanel($('controls'), {
-  onCheckUpdate: () => updates.check(), buildLabel: `Version ${BUILD.version}, build ${BUILD.build}.`,
-  settingsRoot: $('settings-body'), metric, onUnits: (m) => setMetric(m),
-  tod: todName, onTod: (v) => { savePref('tod', v); location.reload(); },
-  quality: qualityName(), onQuality: (v) => { savePref('quality', v); location.reload(); },
+  settingsRoot: $('settings-body'),
   onGunDate: () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); },
   year: gunYear,
   onSlow: (on) => { slowMo = on; },
@@ -463,10 +468,16 @@ const fitReport = () => {
   for (const tr of $('numbers').rows) tr.hidden = !more && !KEEP.includes(tr.cells[0].textContent.trim().toLowerCase());
 };
 new MutationObserver(fitReport).observe($('numbers'), { childList: true });
-const setMore = (on) => { card.classList.toggle('more', on); $('card-more').textContent = on ? 'Less' : 'More'; $('card-more').setAttribute('aria-expanded', String(on)); fitReport(); engine.invalidate(); };
+const setMore = (on) => { card.classList.toggle('more', on); if (on) clearTimeout(toastTimer); else toastStart(); $('card-more').textContent = on ? 'Less' : 'More'; $('card-more').setAttribute('aria-expanded', String(on)); fitReport(); engine.invalidate(); };
 $('card-more').addEventListener('click', () => setMore(!card.classList.contains('more')));
-const showReport = () => { setMore(false); card.hidden = false; engine.invalidate(); };
-const hideReport = () => { if (!card.hidden) { card.hidden = true; engine.invalidate(); } };
+// on a desktop the report is a toast at the top right that closes itself after 5 seconds (hovering over it, or opening More, keeps it)
+const desktop = () => matchMedia('(hover: hover) and (pointer: fine)').matches && innerWidth >= 900;
+let toastTimer = 0, toastHeld = false;
+const toastStart = () => { clearTimeout(toastTimer); if (card.classList.contains('toast') && !toastHeld && !card.classList.contains('more')) toastTimer = setTimeout(hideReport, 5000); };
+card.addEventListener('pointerenter', () => { toastHeld = true; clearTimeout(toastTimer); }); card.addEventListener('pointerleave', () => { toastHeld = false; toastStart(); });
+$('card-replay').addEventListener('click', () => { if (lastRec) { hideReport(); replayShot(lastRec); } });
+const showReport = () => { setMore(false); $('card-replay').hidden = inReplay || !lastRec; card.classList.toggle('toast', desktop()); card.hidden = false; toastStart(); engine.invalidate(); };
+const hideReport = () => { clearTimeout(toastTimer); if (!card.hidden) { card.hidden = true; engine.invalidate(); } };
 $('card-close').addEventListener('click', hideReport);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') hideReport(); });
 function placeCard() {
@@ -586,42 +597,36 @@ const sharedShot = /^#s=/.test(location.hash) ? decodeLink(location.hash) : null
 if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.getItem('ord-started') && !sharedShot) {   // the start menu: scenario, difficulty, gun; scenario and gun apply on a reload
   const menu = $('menu');
   buildMenu($('mn-box'), {
-    scenarios: SCENARIOS.map((s) => (best[s.id] ? { ...s, title: s.title + '  ' + starText(best[s.id]) } : s)), guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
-    choice: (() => { const c = { ...menuChoices(prefs, LEVELS), metric }; return prefs.scenario ? c : { ...c, scenario: 'tutorial' }; })(),   // a first visit starts on the tutorial
+    scenarios: SCENARIOS.map((s) => ({ ...s, star: s.challenge ? starText(best[s.id] || 0) : (best[s.id] ? '★' : '☆') })), guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
+    onLog: () => openShotLog(), onHelp: () => { $('help').hidden = false; engine.invalidate(); }, onCheckUpdate: () => updates.check(), buildLabel: `Version ${BUILD.version}, build ${BUILD.build}.`,
+    choice: (() => { const c = { ...menuChoices(prefs, LEVELS), metric, quality: qualityName() }; return prefs.scenario ? c : { ...c, scenario: 'tutorial' }; })(),   // a first visit starts on the tutorial
     setupFor: (id) => { const sc = scenarioById(id), fixed = !!(sc.challenge || sc.tutorial), r = !fixed && prefs.setup && prefs.setup.scenario === sc.id ? prefs.setup : {}; return { fixed, target: targetFor(sc, r.target), weather: weatherFor(sc, r.weather) }; },
     onStart(c) {
-      savePref('scenario', c.scenario); savePref('level', c.level); savePref('year', c.year); setMetric(!!c.metric);
+      savePref('scenario', c.scenario); savePref('level', c.level); savePref('year', c.year); setMetric(!!c.metric); const qChanged = c.quality !== qualityName(); if (qChanged) savePref('quality', c.quality);
       const fixed = !!(scenarioById(c.scenario).challenge || scenarioById(c.scenario).tutorial); savePref('setup', fixed ? null : { scenario: c.scenario, target: c.target, weather: c.weather });
       try { sessionStorage.setItem('ord-started', '1'); } catch { /* ignore */ }
-      if (c.year !== gunYear || c.scenario !== scn.id) { const u = new URL(location.href); u.searchParams.delete('year'); u.searchParams.delete('scenario'); location.replace(u); }
+      if (qChanged || c.year !== gunYear || c.scenario !== scn.id) { const u = new URL(location.href); u.searchParams.delete('year'); u.searchParams.delete('scenario'); location.replace(u); }
       else { setLevel(c.level); if (!fixed) { weather = { ...c.weather }; placePlates({ ...c.target, layout: layoutOf(c.target) }); } refresh(); menu.hidden = true; }
     },
   });
   menu.hidden = false;
 }
 {
-  const dlg = $('shotlog'), body = $('shotlog-body'), sb = $('settings-body');
+  const dlg = $('shotlog'), body = $('shotlog-body');
   const draw = () => renderLog(body, { log: shotLog, metric,
-    onReplay: (r) => { dlg.hidden = true; $('settings').hidden = true; replayShot(r); },
+    onReplay: (r) => { dlg.hidden = true; $('settings').hidden = true; if (!$('menu').hidden) { $('menu').hidden = true; try { sessionStorage.setItem('ord-started', '1'); } catch { /* ignore */ } } replayShot(r); },
     onShare: (r) => { const url = location.origin + location.pathname + '#s=' + encodeLink(r); (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => say('Link copied.'), () => { prompt('Copy this link', url); }); },
     onCsv: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toCsv(shotLog)], { type: 'text/csv' })); a.download = 'ordnance-shots.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); },
     onClear: () => { shotLog = []; try { localStorage.removeItem('ord-log'); } catch { /* ignore */ } draw(); } });
   logChanged = () => { if (!dlg.hidden) draw(); };
-  const h = document.createElement('h2'); h.className = 'set-h'; h.textContent = 'Shot log';
-  const open = document.createElement('button'); open.type = 'button'; open.className = 'pw-btn'; open.id = 'open-log'; open.textContent = 'Open the shot log…';
-  open.addEventListener('click', () => { draw(); dlg.hidden = false; $('settings').hidden = true; engine.invalidate(); });
-  sb.append(h, open);
-  const hh = document.createElement('h2'); hh.className = 'set-h'; hh.textContent = 'Help';
-  const hb = document.createElement('button'); hb.type = 'button'; hb.className = 'pw-btn'; hb.id = 'open-help'; hb.textContent = 'How to play…';
-  hb.addEventListener('click', () => { $('help').hidden = false; $('settings').hidden = true; engine.invalidate(); });
-  sb.append(hh, hb);
+  openShotLog = () => { draw(); dlg.hidden = false; engine.invalidate(); };
   $('help-close').addEventListener('click', () => { $('help').hidden = true; engine.invalidate(); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') $('help').hidden = true; });
   $('shotlog-close').addEventListener('click', () => { dlg.hidden = true; engine.invalidate(); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') dlg.hidden = true; });
 }
 // (updates: ui/update.js asks the service worker for a new build and shows the Restart bar; with no service worker the page just stays as it is)
-window.__plates3d = plates3d; window.__panzer3d = panzer3d; window.__fx = fx; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
+window.__setMetric = setMetric; window.__openLog = () => openShotLog(); window.__plates3d = plates3d; window.__panzer3d = panzer3d; window.__fx = fx; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
 { const t = targetFor(scn, remembered.target); placePlates({ ...t, layout: layoutOf(t) }); }
 // test hooks: set the target or weather without the start menu
 window.__setTarget = (o) => { const t = { ...targetFor(scn), ...(targetSpec || {}), ...o }; placePlates({ ...t, layout: layoutOf(t) }); };

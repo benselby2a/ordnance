@@ -50,7 +50,7 @@ export function buildSetup(root, { target, weather, onChange = () => {} }) {
   root.replaceChildren(
     el('div', 'mn-label', 'Target'),
     chips([['none', 'None'], ['plate', 'Test plate'], ['panzer', 'Panzer III'], ['truck', '3-ton truck'], ['halftrack', 'Halftrack'], ['brick', 'Brick wall'], ['sandbags', 'Sandbags']], 'kind', 'Target', undefined, { cls: 'kinds' }),
-    chips([['one', 'One plate'], ['slopes', '3 angles'], ['ladder', '3 thicknesses']], 'set', 'Plates', ['plate']),
+    chips([['one', 'One plate'], ['slopes', '3 angles'], ['ladder', '3 thick']], 'set', 'Plates', ['plate']),
     chips([[false, 'Plain steel'], [true, 'Hard-faced']], 'faceHardened', 'Steel', ['plate']),
     chips([['E', 'E: 30 mm'], ['G', 'G: 30 mm'], ['H', 'H: 60 front'], ['J', 'J: 50 front'], ['L', 'L: 70 front']], 'version', 'Panzer III model', ['panzer'], { data: 'data-version' }),
     chips([[1, 'Single'], [2, 'Double'], [3, 'Triple']], 'layers', 'Thickness', STRUCTS),

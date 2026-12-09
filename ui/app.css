@@ -206,7 +206,8 @@ body[data-mode="portrait-phone"] .app-units .pw-btn { margin-top: 3px; }
 .mn-setup .wreset { width: 100%; margin-top: 8px; }
 .mn-setup .chip[aria-checked="true"] { background: var(--ink); color: var(--paper-light); }
 .mn-setup [hidden] { display: none; }
-#menu .mn-setup .row.kinds > .pw-btn { flex: 1 1 22%; }
+#menu .mn-setup .row.kinds > .pw-btn { flex: 1 1 30%; }
+@media (max-width: 360px) { #menu .mn-setup .row > .pw-btn { font-size: 11px; padding: 6px 2px; } }
 .ctl-bar > .ctl-fire { letter-spacing: .15em; }
 
 /* no stacked second paper edge under the panels: on a phone it reads as something overlapping the bottom of the controls */
@@ -218,3 +219,16 @@ body .pw-panel { box-shadow: 0 6px 14px rgba(0,0,0,.45); }
 .replay-bar[hidden] { display: none; }
 .replay-bar .pw-btn { flex: 1 1 0; width: auto; margin: 0; min-height: 48px; }
 .replay-bar .ctl-again { background: var(--stamp); color: var(--paper-light); }
+
+/* start menu screens */
+#menu .mn-main { width: 100%; margin-top: 12px; min-height: 56px; font-size: 16px; letter-spacing: .08em; }
+#menu .mn-col-opt { flex: none; width: 100%; display: flex; flex-direction: column; align-items: flex-start; text-align: left; position: relative; padding: 8px 40px 8px 10px; margin-top: 6px; }
+#menu .mn-col-opt .mn-s { font-size: 11px; text-transform: none; letter-spacing: 0; font-weight: 400; margin-top: 2px; white-space: normal; }
+#menu .mn-star { position: absolute; right: 10px; top: 6px; font-size: 20px; letter-spacing: 0; }
+#menu .mn-scn { display: flex; flex-direction: column; }
+#menu .mn-bt { font-size: 18px; margin: 4px 0 6px; text-align: left; }
+#shotlog { z-index: 45; }
+
+#menu ~ #help, #menu ~ #shotlog { z-index: 46; }
+.round-desc { margin: 4px 0 0; padding: 3px 8px; font-size: 11px; line-height: 1.25; border-left: 3px solid #b89b5e; background: rgba(0,0,0,.25); }
+#card.toast { left: auto; right: 12px; top: 64px; transform: none; max-height: calc(100dvh - 80px); }
