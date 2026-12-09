@@ -389,6 +389,29 @@ const checks = [
     await p2.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // The coach banner: the tutorial follows the drill to the first shot; a challenge counts shots, gives a verdict and can be restarted.
+  ['coach', async (c) => {
+    const q = B.STD_QUERY + '&misfire=0&hangfire=0&year=1944';
+    const bad = [], text = (p) => p.textContent('#coach-text');
+    let page = await B.openPage(c.browser, c.base, '/index.html?scenario=tutorial', { width: 390, height: 780, query: q, timeout: 60000 });
+    if (!/Step 1 of 5/.test(await text(page))) bad.push('tutorial does not start at step 1: ' + await text(page));
+    await page.evaluate(() => document.querySelector('[data-step=openBreech]').click()); await page.waitForTimeout(1500);
+    if (!/Step 2 of 5/.test(await text(page))) bad.push('tutorial step 2: ' + await text(page));
+    await page.evaluate(() => document.querySelector('[data-step=load]').click()); await page.waitForTimeout(1500);
+    if (!/Step 4 of 5/.test(await text(page))) bad.push('tutorial step 4: ' + await text(page));
+    await page.evaluate(() => window.__ordFire(10, 0));
+    await page.waitForFunction(() => /first shot/.test(document.querySelector('#coach-text').textContent), null, { timeout: 30000 }).catch(() => bad.push('tutorial did not finish'));
+    await page.context().close();
+    page = await B.openPage(c.browser, c.base, '/index.html?scenario=c-wall', { width: 390, height: 780, query: q, timeout: 60000 });
+    if (!/Shot 1 of 2/.test(await text(page))) bad.push('challenge start: ' + await text(page));
+    for (let i = 0; i < 2; i++) { await page.evaluate(() => window.__ordFire(0, 0)); await page.waitForFunction((n) => !/on its way/.test(document.querySelector('#coach-text').textContent) && !new RegExp('Shot ' + n + ' of').test(document.querySelector('#coach-text').textContent), i + 1, { timeout: 40000 }).catch(() => {}); await page.waitForTimeout(500); }
+    await page.waitForFunction(() => /Out of shots|Done in/.test(document.querySelector('#coach-text').textContent), null, { timeout: 40000 }).catch(() => bad.push('no verdict: ' + '')); 
+    await page.click('#coach-btn').catch(() => bad.push('no Try again button'));
+    if (!/Shot 1 of 2/.test(await text(page))) bad.push('challenge did not restart: ' + await text(page));
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // An HE round bursts, reports its radii and leaves a crater; no armour rows for it.
   ['he-shot', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });

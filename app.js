@@ -52,6 +52,8 @@ import { buildMenu } from './ui/menu.js';
 import { setupUpdates } from './ui/update.js';
 import { makeRecord, append, parseLog, toCsv, encodeLink, decodeLink, verify } from './sim/shotlog.js';
 import { renderLog } from './ui/logview.js';
+import { achieved, status as chStatus, starText, parseBest } from './ui/challenges.js';
+import { tutorialStep } from './ui/tutorial.js';
 
 const $ = (id) => document.getElementById(id);
 // the gun's date is chosen on the start menu (or remembered from last time); ?menu=0 skips the menu
@@ -191,7 +193,8 @@ function recoilAnim(rc) {
 let aimNow = { elev: 0, trav: 0 };   // minutes of arc, may be fractional (handwheels)
 const clampAim = (a) => ({ elev: Math.max(LIMITS.elevMin, Math.min(LIMITS.elevMax, a.elev)), trav: Math.max(LIMITS.travMin, Math.min(LIMITS.travMax, a.trav)) });
 function layGun(a, fromPanel = true) {
-  aimNow = clampAim(a); gun.setElevation(toRad(aimNow.elev)); gun.setTraverse(toRad(aimNow.trav));
+  aimNow = clampAim(a); if (aimNow.elev !== 0 || aimNow.trav !== 0) tutorCtx.laid = true; coach();
+  gun.setElevation(toRad(aimNow.elev)); gun.setTraverse(toRad(aimNow.trav));
   if (!fromPanel) panel.setAim(aimNow);
   engine.invalidate();
 }
@@ -206,8 +209,39 @@ function hintFor(st) {
   if (st.chamber) return st.chamber.home ? 'Round home: close the breech.' : 'Round not home: take it out and load again.';
   return st.selected ? 'Load the round.' : 'Choose a round.';
 }
+// ---- the coach banner: the tutorial's next instruction, or a challenge's goal, shots used and result
+const ch = scn.challenge ?? null;
+let chUsed = 0, chMet = false, chBusy = false, tutorDone = false, coachNote = '';
+const tutorCtx = { laid: false, fired: false };
+let best = (() => { try { return parseBest(localStorage.getItem('ord-best') || '{}'); } catch { return {}; } })();
+const GOALS = { perforate: 'Get a round through the armour.', knockout: 'Set it on fire or kill two of its crew.' };
+function coach() {
+  const box = $('coach'), txt = $('coach-text'), btn = $('coach-btn');
+  let text = '', action = null;
+  if (scn.tutorial && !tutorDone) {
+    const step = tutorialStep(drill.state, tutorCtx); text = step.text;
+    if (step.done) action = ['Got it', () => { tutorDone = true; coach(); }];
+  } else if (ch) {
+    const st = chStatus(ch, chUsed, chMet);
+    if (chBusy) text = `Shot ${chUsed} of ${ch.shots} is on its way.`;
+    else if (st.state === 'won') { text = `Done in ${chUsed} shot${chUsed > 1 ? 's' : ''}: ${starText(st.stars)}${best[scn.id] ? `  Best ${starText(best[scn.id])}` : ''}`; action = ['Try again', challengeReset]; }
+    else if (st.state === 'lost') { text = `Out of shots. ${coachNote}`; action = ['Try again', challengeReset]; }
+    else { text = `${GOALS[ch.goal]} Shot ${chUsed + 1} of ${ch.shots}.${best[scn.id] ? `  Best ${starText(best[scn.id])}` : ''}`; if (chUsed) action = ['Start over', challengeReset]; }
+  }
+  box.hidden = !text; txt.textContent = text; btn.hidden = !action;
+  if (action) { btn.textContent = action[0]; btn.onclick = action[1]; }
+}
+function challengeReset() { chUsed = 0; chMet = false; chBusy = false; coachNote = ''; if (targetSpec) placePlates(targetSpec); coach(); }
+function challengeShot(rec, tof) {
+  chUsed++; chMet = achieved(ch.goal, rec.out.outcome, tankState); chBusy = true; coach();
+  setTimeout(() => {   // the verdict waits for the shell to land
+    chBusy = false; const st = chStatus(ch, chUsed, chMet);
+    if (st.state === 'won' && st.stars > (best[scn.id] || 0)) { best = { ...best, [scn.id]: st.stars }; try { localStorage.setItem('ord-best', JSON.stringify(best)); } catch { /* ignore */ } }
+    coach();
+  }, 3500 + tof * 1000);
+}
 function refresh() {
-  const st = drill.state;
+  const st = drill.state; coach();
   panel.setState(st, (id) => drill.can(id)); panel.setHint(LEVELS[level].hints ? hintFor(st) : '');
   if (!cartBusy) gun.setCartridge(st.chamber, st.breech === 'open');
   cams.setRound(ROUNDS[st.selected] ?? ROUNDS.ap);
@@ -253,6 +287,7 @@ function shoot(roundId, replay = null) {
   } catch (err) { say(err.message); return; }
   say(''); clearTimeout(reportTimer); hideReport(); fx.launch(trajectory, camera.position);
   { const rec = makeRecord({ year: gunYear, round: roundId, muzzleVelocity: shotRound.muzzleVelocity, elev: aimNow.elev, trav: aimNow.trav, weather, seed: seedUsed, target: targetSpec, tank: tankBefore, result: fired.result });
+    if (!replay) { tutorCtx.fired = true; if (ch) challengeShot(rec, fired.result.timeOfFlight); }
     if (replay) say(verify(replay, fired.result) ? `Replay matches the log: same result, check ${fired.result.hash}.` : `Replay differs from the log (${replay.out.hash} then, ${fired.result.hash} now).`);
     else { shotLog = append(shotLog, rec); try { localStorage.setItem('ord-log', JSON.stringify(shotLog)); } catch { /* storage full or off: the log lives for this visit */ } logChanged(); } }
   if (fired.result.armour?.tank) { tankState = fired.result.armour.tank.state; panzer3d.setFire(tankState.fire || tankState.ammoBlown); }   // damage counts from the moment of the hit, not when the shell is seen to land

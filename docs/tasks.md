@@ -245,3 +245,7 @@ Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the tar
 - sim/shotlog.js: a shot record (round, muzzle velocity, aim, weather, seed, target and its damage) plus a result summary and hash; CSV; share links (`#s=` base64url JSON).
 - Settings, Shot log: every shot kept (last 200, localStorage `ord-log`), Replay (same inputs, must give the same hash; the toast says whether it matched), Share (copies a link; opening it replays the shot and skips the start menu), Download CSV, Clear.
 - Not done: the target and weather tabs do not update to show a replayed shot's settings; Phase 7 tutorial and challenges still to build.
+
+## Tutorial and challenges (built, awaiting try-out; completes Phase 7)
+- Start menu now lists a Tutorial scenario (coach banner follows the drill: open, load, lay, fire, read the report) and five Challenges (perforate or knock out within a shot limit; 3 stars at par, 2 within one shot, else 1). Best stars kept in localStorage `ord-best`. Pure logic in ui/tutorial.js and ui/challenges.js.
+- Gaps: the tutorial is not offered automatically on first launch (it is the first menu entry); challenge par values are guesses until tried; no per-challenge stars on the menu.

@@ -3,6 +3,8 @@
 // target keys are the panel's (kind, rangeYd, version, yawDeg, thicknessMm, set, layers ...); weather keys are the conditions form's.
 
 export const SCENARIOS = [
+  { id: 'tutorial', title: 'Tutorial: your first shot', note: 'A guided first shot at a Panzer III 100 yd away: open, load, lay, fire.', tutorial: true,
+    target: { kind: 'panzer', version: 'J', rangeYd: 100, yawDeg: 30, turretDeg: 0 }, weather: {} },
   { id: 'proving', title: 'Proving ground', note: 'Free practice: a Panzer III J at 100 yd on a standard day.',
     target: { kind: 'panzer', version: 'J', rangeYd: 100, yawDeg: 30, turretDeg: 0 }, weather: {} },
   { id: 'armour', title: 'Armour test', note: 'Three 50 mm plates at 500 yd, tilted to different angles. See how slope changes what gets through.',
@@ -14,6 +16,17 @@ export const SCENARIOS = [
   { id: 'soft', title: 'Soft targets', note: 'A 3-ton truck at 300 yd. Armour-piercing goes straight through: HE (1944 gun) does the damage.',
     target: { kind: 'truck', rangeYd: 300, yawDeg: 45 }, weather: {} },
   { id: 'wall', title: 'Behind the wall', note: 'A double brick wall at 200 yd with three men behind it.',
+    target: { kind: 'brick', rangeYd: 200, layers: 2, yawDeg: 0 }, weather: {} },
+  // challenges: a goal in a limited number of shots; `par` is the number that earns three stars
+  { id: 'c-first', title: 'Challenge: first blood', note: 'Challenge: get a round through a Panzer III at 300 yd in 3 shots.', challenge: { goal: 'perforate', shots: 3, par: 1 },
+    target: { kind: 'panzer', version: 'J', rangeYd: 300, yawDeg: 30, turretDeg: 0 }, weather: {} },
+  { id: 'c-cross', title: 'Challenge: crosswind', note: 'Challenge: perforate a Panzer III H at 500 yd in 3 shots, with an 8 mph crosswind.', challenge: { goal: 'perforate', shots: 3, par: 2 },
+    target: { kind: 'panzer', version: 'H', rangeYd: 500, yawDeg: 60, turretDeg: 0 }, weather: { windMph: 8, windDeg: 90 } },
+  { id: 'c-knock', title: 'Challenge: knock it out', note: 'Challenge: set a Panzer III J at 600 yd on fire or kill two of its crew in 4 shots.', challenge: { goal: 'knockout', shots: 4, par: 2 },
+    target: { kind: 'panzer', version: 'J', rangeYd: 600, yawDeg: 90, turretDeg: 0 }, weather: {} },
+  { id: 'c-long', title: 'Challenge: the long shot', note: 'Challenge: perforate a Panzer III L at 1,000 yd in 4 shots, into a head wind.', challenge: { goal: 'perforate', shots: 4, par: 2 },
+    target: { kind: 'panzer', version: 'L', rangeYd: 1000, yawDeg: 20, turretDeg: 0 }, weather: { windMph: 10, windDeg: 170, tempC: 28 } },
+  { id: 'c-wall', title: 'Challenge: through the wall', note: 'Challenge: put a round through a double brick wall at 200 yd in 2 shots.', challenge: { goal: 'perforate', shots: 2, par: 1 },
     target: { kind: 'brick', rangeYd: 200, layers: 2, yawDeg: 0 }, weather: {} },
 ];
 

@@ -1,5 +1,5 @@
 {
- "build": 115,
+ "build": 116,
  "files": [
   "./",
   "app.js",
@@ -80,6 +80,7 @@
   "sim/tank.js",
   "ui/aim.js",
   "ui/app.css",
+  "ui/challenges.js",
   "ui/conditions.js",
   "ui/format.js",
   "ui/layout.js",
@@ -92,6 +93,7 @@
   "ui/report.js",
   "ui/scenarios.js",
   "ui/section.js",
+  "ui/tutorial.js",
   "ui/update.js",
   "vendor/three/addons/controls/OrbitControls.js",
   "vendor/three/addons/math/ImprovedNoise.js",
