@@ -250,6 +250,8 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
     breechFace(out = new THREE.Vector3()) { out.set(0, 0, BREECH_BACK); rec.updateWorldMatrix(true, false); return rec.localToWorld(out); },
     muzzle(out = new THREE.Vector3()) { out.set(0, 0, muzzleZ); rec.updateWorldMatrix(true, false); return rec.localToWorld(out); },
     /** The sight's eye position and aim direction, world frame. */
+    /** Looking through the telescope: its own tube, rings and drum must not block the view. */
+    setSightView(on) { parts.sight.visible = parts.sideL.visible = !on; for (const o of top.children) if (o.position.z <= -0.45) o.visible = !on; },   // the shield and what is fixed to it, all in front of the eyepiece
     sightPose(pos = new THREE.Vector3(), dir = new THREE.Vector3()) {
       const eye = parts.eyepiece; eye.updateWorldMatrix(true, false); eye.getWorldPosition(pos);
       dir.set(0, 0, -1).transformDirection(cradle.matrixWorld); return { pos, dir };

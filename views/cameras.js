@@ -95,9 +95,10 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
       if (name === view && !tween) return;
       if (name === 'impact' && !impactPose) return;   // nothing to look at yet: stay where we are
       const was = view; view = name;
+      if (was === 'sight') gun.setSightView?.(false);
       if (was === 'sight' && overlay) overlay.style.display = 'none';
       if (name === 'sight') {
-        tween = null; ensureOverlay(); overlay.style.display = 'block'; s.fov = sightFovDeg; userFov = null; api.followSight(); drawReticle();
+        tween = null; gun.setSightView?.(true); ensureOverlay(); overlay.style.display = 'block'; s.fov = sightFovDeg; userFov = null; api.followSight(); drawReticle();
         engine.invalidate(); return;
       }
       if (name === 'impact') {   // close in on the last armour hit, if there was one
