@@ -1,5 +1,5 @@
-// Camera views (task 2.L6): crew, breech close-up and the gun's sight, with a short move between them,
-// free look around the crew and breech views, and the sight's graticule drawn over the picture.
+// Camera views (task 2.L6): crew, target close-up and the gun's sight, with a short move between them,
+// free look around the crew view, and the sight's graticule drawn over the picture.
 // Render frame: x right, y up, -z downrange.
 import * as THREE from 'three';
 import { graticule, markPixels, leadMarks } from '../gun/sight.js';
@@ -24,7 +24,6 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
   const baseFov = (W, H) => (W / H < 1 ? 70 : 50);
   const presets = {
     crew: { pos: new THREE.Vector3(0, 2.1, 6.5), ...lookAngles(new THREE.Vector3(0, 2.1, 6.5), new THREE.Vector3(0, 0.9, 0)), yaw: 0, pitch: -0.2 },
-    breech: (() => { const pos = new THREE.Vector3(T.x - 0.95, T.y + 0.5, T.z + 1.55); return { pos, ...lookAngles(pos, new THREE.Vector3(T.x + 0.1, T.y - 0.5, T.z + 0.25)) }; })(),
   };
   let view = 'crew', s = { pos: presets.crew.pos.clone(), yaw: presets.crew.yaw, pitch: presets.crew.pitch, fov: null };   // fov null = the default for the window
   let impactPose = null;
@@ -41,7 +40,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     document.body.insertBefore(overlay, document.getElementById('card'));
     if (!grat) grat = graticule(gunData, round);   // for the chosen round on a standard day, as a real sight is made
   }
-  let leadYd = 1000, leadDone = 1000;
+  let leadYd = 1000, leadDone = 1000, sightK = 1;   // sightK: how far the telescope is zoomed in on its own picture (1 to 4 times)
   function drawReticle() {
     if (!overlay) return;
     const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
@@ -107,8 +106,8 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     autoOrbit(on) { auto = !!on; autoT = performance.now(); if (on) engine.invalidate(); },
     /** Called after the person moves the camera (drag, wheel, pinch, keys): to remember where it is. */
     set onChange(fn) { onChange = fn; },
-    /** Where the camera stands in the crew or breech view (null in the others), to be remembered. */
-    getPose() { return view === 'crew' || view === 'breech' ? { view, pos: s.pos.toArray(), yaw: s.yaw, pitch: s.pitch, fov: userFov } : null; },
+    /** Where the camera stands in the crew view (null in the others), to be remembered. */
+    getPose() { return view === 'crew' ? { view, pos: s.pos.toArray(), yaw: s.yaw, pitch: s.pitch, fov: userFov } : null; },
     setPose(p) { if (!p || p.view !== view || !Array.isArray(p.pos) || !p.pos.every(Number.isFinite) || !Number.isFinite(p.yaw) || !Number.isFinite(p.pitch)) return; tween = null; s.pos.fromArray(p.pos); s.yaw = p.yaw; s.pitch = p.pitch; if (Number.isFinite(p.fov)) { userFov = p.fov; s.fov = p.fov; } apply(); engine.invalidate(); },
     resize(W, H) { size = [W, H]; apply(); if (view === 'sight') drawReticle(); },
     /** Move to a view. */
@@ -120,7 +119,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
       if (was === 'sight') gun.setSightView?.(false);
       if (was === 'sight' && overlay) overlay.style.display = 'none';
       if (name === 'sight') {
-        tween = null; gun.setSightView?.(true); ensureOverlay(); overlay.style.display = 'block'; s.fov = sightFovDeg; userFov = null; api.followSight(); drawReticle();
+        tween = null; gun.setSightView?.(true); ensureOverlay(); overlay.style.display = 'block'; s.fov = sightFovDeg / sightK; userFov = null; api.followSight(); drawReticle();
         engine.invalidate(); return;
       }
       if (name === 'impact') {   // close in on the last armour hit, if there was one
@@ -151,8 +150,13 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
       if (view === 'crew' || (view === 'impact' && impactPose)) return orbit(dyaw, dpitch);
       const k = camera.fov / 50; s.yaw -= dyaw * k; s.pitch = Math.max(-1.2, Math.min(1.2, s.pitch - dpitch * k)); apply(); engine.invalidate();
     },
+    /** The sight's zoom: 1 is the telescope's own field of view, up to 4 times closer. */
+    get sightZoom() { return sightK; },
+    onSightZoom: null,
+    setSightZoom(k) { sightK = Math.max(1, Math.min(4, k)); api.onSightZoom?.(sightK); if (view === 'sight') { s.fov = sightFovDeg / sightK; apply(); drawReticle(); engine.invalidate(); } },
     zoom(factor) {
-      if (view === 'sight' || api.locked) return;
+      if (api.locked) return;
+      if (view === 'sight') return api.setSightZoom(sightK / factor);
       if (view === 'crew' || (view === 'impact' && impactPose)) {   // orbit views: zooming moves the camera in and out
         const C = orbitCentre(), off = s.pos.clone().sub(C), r = view === 'crew' ? Math.max(1.5, Math.min(25, off.length() * factor)) : Math.max(impactPose.fit * 0.55, Math.min(impactPose.fit * 1.6, off.length() * factor));
         s.pos.copy(C).addScaledVector(off.normalize(), r); apply(); engine.invalidate(); changed(); return;

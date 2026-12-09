@@ -249,3 +249,12 @@ body .pw-panel { box-shadow: 0 6px 14px rgba(0,0,0,.45); }
 .app-controls { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
 body[data-mode="portrait-phone"] .app-controls, body[data-mode="landscape-phone"] .app-controls { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
 body[data-mode="portrait-phone"] .app-controls, body[data-mode="landscape-phone"] .app-controls { max-height: calc(100dvh - 80px - env(safe-area-inset-bottom, 0px)); }
+
+/* the sight pad: fine laying and zoom while looking through the sight, down the left edge */
+.sight-pad { display: none; position: fixed; left: calc(8px + env(safe-area-inset-left, 0px)); top: 50%; transform: translateY(-50%); z-index: 6; flex-direction: column; gap: 8px; }
+body[data-view="sight"] .sight-pad { display: flex; }
+.sp-group { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px; background: rgba(30,30,24,.6); border-radius: 6px; }
+.sp-name { font: bold 10px "Courier New", monospace; letter-spacing: .08em; text-transform: uppercase; color: #f0e6c0; }
+.sp-out { font: bold 12px "Courier New", monospace; color: #f0e6c0; min-width: 52px; text-align: center; }
+.sp-btn { width: 46px; height: 40px; padding: 0; font-size: 18px; line-height: 1; touch-action: none; user-select: none; -webkit-user-select: none; }
+@media (max-height: 460px) { .sight-pad { flex-direction: row; top: auto; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); transform: none; gap: 4px; } .sp-group { flex-direction: row; } .sp-name { display: none; } .sp-out { min-width: 44px; } .sp-btn { width: 40px; } }

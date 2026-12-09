@@ -1,7 +1,7 @@
 // The gunner's panel (tasks 2.L6, 2.L7): one panel with three tabs and a FIRE bar. (Target and weather are chosen on the start menu: ui/setup.js.)
 //   Drill: open and close the breech, choose and load a round
 //   Lay:   elevation and traverse in minutes of arc, with exact steps
-//   View:  crew, breech and sight cameras
+//   View:  crew, sight and target cameras
 // It only builds the DOM and reports what the player did through callbacks; app.js decides what happens.
 import { stepAim, newAim } from './aim.js';
 import { arc } from './format.js';
@@ -14,7 +14,7 @@ const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { typ
  * @param {{rounds:{id:string,label:string}[], onStep:(id:string,args?:object)=>void, onAim:(aim:{elev:number,trav:number})=>void,
  *          onView:(name:string)=>void, onFire:()=>void}} cb
  */
-export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onFire, onLevel, sound = true, onSound, year = 1944, onSpeed = () => {}, speed: speed0 = 'slow', onFollow = () => {}, onTrace = () => {}, follow: follow0 = false, trace: trace0 = false, report = true, onReport = () => {}, settingsRoot = null, tod: tod0 = 'afternoon', onTod = () => {}, quality: quality0 = 'high', onQuality = () => {}, metric: metric0 = false, onUnits = () => {}, onGunDate = () => {}, onShotLog = null, onCheckUpdate = null, buildLabel = '' }) {
+export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onFire, onLevel, sound = true, onSound, year = 1944, onSpeed = () => {}, speed: speed0 = 'slow', onFollow = () => {}, onTrace = () => {}, follow: follow0 = false, trace: trace0 = false, report = true, onReport = () => {}, settingsRoot = null, tod: tod0 = 'afternoon', onTod = () => {}, quality: quality0 = 'high', onQuality = () => {}, metric: metric0 = false, onUnits = () => {}, onGunDate = () => {}, onShotLog = null, onSightNudge = () => {}, onSightZoom = () => {}, onCheckUpdate = null, buildLabel = '' }) {
   let aim = newAim();
   const tabs = el('div', 'tabs', null, { role: 'tablist' }), body = el('div', 'tab-body');
   const pages = {};
@@ -51,9 +51,27 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     row.append(mk(-10), mk(-1)); readout[axis] = el('output', 'ctl-out'); row.append(readout[axis], mk(1), mk(10)); return row;
   };
   pages.lay.append(axisRow('elev', 'Elev'), axisRow('trav', 'Trav'));
+  // the sight pad: while looking through the sight, fine elevation and traverse buttons (hold to repeat) and the zoom, at the screen edge
+  const pad = el('div', 'sight-pad', null, { id: 'sight-pad', 'aria-label': 'Sight controls' });
+  const padOut = { elev: el('output', 'sp-out'), trav: el('output', 'sp-out'), zoom: el('output', 'sp-out') };
+  const holdBtn = (label, aria, fire) => {
+    const b = btn(label, 'sp-btn', { 'aria-label': aria }); let t = 0, iv = 0;
+    const stop = () => { clearTimeout(t); clearInterval(iv); };
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); fire(); stop(); t = setTimeout(() => { iv = setInterval(fire, 90); }, 380); });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stop);
+    b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fire(); } });
+    return b;
+  };
+  const group = (name, ...kids) => { const g = el('div', 'sp-group'); g.append(el('span', 'sp-name', name), ...kids); return g; };
+  pad.append(
+    group('Elev', holdBtn('▲', 'Elevation up one minute', () => onSightNudge('elev', 1)), padOut.elev, holdBtn('▼', 'Elevation down one minute', () => onSightNudge('elev', -1))),
+    group('Trav', holdBtn('◀', 'Traverse left one minute', () => onSightNudge('trav', -1)), padOut.trav, holdBtn('▶', 'Traverse right one minute', () => onSightNudge('trav', 1))),
+    group('Zoom', holdBtn('+', 'Zoom in', () => onSightZoom(1 / 1.12)), padOut.zoom, holdBtn('−', 'Zoom out', () => onSightZoom(1.12))));
+  root.parentElement.append(pad);
   function show() {
     readout.elev.textContent = arc(aim.elev);
     readout.trav.textContent = (aim.trav < -0.5 ? 'L ' : aim.trav > 0.5 ? 'R ' : '') + arc(Math.abs(aim.trav));
+    padOut.elev.textContent = readout.elev.textContent; padOut.trav.textContent = readout.trav.textContent;
   }
   function nudge(axis, d) { aim = stepAim({ elev: Math.round(aim.elev), trav: Math.round(aim.trav) }, axis, d); show(); onAim(aim); }
 
@@ -61,7 +79,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   // ---- View
   const viewBtns = {};
   const vrow = el('div', 'row');
-  for (const [n, label] of [['crew', 'Crew'], ['breech', 'Breech'], ['sight', 'Sight'], ['impact', 'Target']]) { const b = btn(label, 'view', { 'data-view': n, 'aria-pressed': 'false' }); b.addEventListener('click', () => onView(n)); viewBtns[n] = b; vrow.append(b); }
+  for (const [n, label] of [['crew', 'Crew'], ['sight', 'Sight'], ['impact', 'Target']]) { const b = btn(label, 'view', { 'data-view': n, 'aria-pressed': 'false' }); b.addEventListener('click', () => onView(n)); viewBtns[n] = b; vrow.append(b); }
   const vfollow = el('div', 'row');
   pages.view.append(vrow, vfollow, el('p', 'note', 'Drag to circle the gun (or the hit, in the hit view); scroll or pinch to move in and out. In the sight, drag to lay finely.'));
 
@@ -120,6 +138,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
 
   return {
     get aim() { return aim; },
+    setSightZoom(k) { padOut.zoom.textContent = '×' + k.toFixed(1); },
     setAim(a) { aim = a; show(); },                 // from a gesture: no feedback to onAim
     select,
     setHint(text) { hint.textContent = text; },

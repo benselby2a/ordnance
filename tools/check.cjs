@@ -126,7 +126,7 @@ const checks = [
     s = await st();
     if (s.chamber.kind !== 'case' || s.shots !== 1) bad.push('after the shot: ' + JSON.stringify(s));
     // a handwheel drag turns the elevation
-    await page.click('[data-tab="view"]'); await page.click('[data-view="breech"]'); await B.waitSettled(page, 20000); await page.waitForTimeout(1500);
+    await page.click('[data-tab="view"]'); await page.click('[data-view="crew"]'); await B.waitSettled(page, 20000); await page.waitForTimeout(1500);
     const [wx, wy] = await page.evaluate(() => window.__ordScreenOf('elevHandwheel'));
     const e0 = (await page.evaluate(() => window.__ordAim())).elev;
     await page.mouse.move(wx + 8, wy); await page.mouse.down();
@@ -213,11 +213,11 @@ const checks = [
     if (Math.hypot(p0[0] - p1[0], p0[1] - p1[1], p0[2] - p1[2]) > 0.01 || Math.abs(p0[0]) < 0.3) bad.push('where the camera was left is not remembered: ' + p0.map((v) => v.toFixed(2)) + ' then ' + p1.map((v) => v.toFixed(2)));
     await page.click('[data-tab="view"]');
     for (const w of ['Trace', 'Follow shell']) await page.evaluate((w) => [...document.querySelectorAll('#controls button')].find((b) => b.textContent.startsWith(w)).click(), w);
-    await page.click('button.view[data-view=breech]');
+    await page.click('button.view[data-view=sight]');
     await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
     await page.click('[data-tab="view"]');
     for (const w of ['Trace: on', 'Follow shell: on']) if (!(await page.evaluate((w) => [...document.querySelectorAll('#controls button')].some((b) => b.textContent === w), w))) bad.push('not remembered: ' + w);
-    if ((await page.evaluate(() => document.querySelector('button.view[data-view=breech]').getAttribute('aria-pressed'))) !== 'true') bad.push('the camera view was not remembered');
+    if ((await page.evaluate(() => document.querySelector('button.view[data-view=sight]').getAttribute('aria-pressed'))) !== 'true') bad.push('the camera view was not remembered');
     await page.click('button.view[data-view=sight]'); await page.waitForTimeout(500);
     await page.click('[data-tab="ammo"]'); await page.click('[data-round="apcbc"]'); await page.waitForTimeout(500);
     const ink = await page.evaluate(() => { const r = document.getElementById('reticle'); if (!r) return -1; const g = r.getContext('2d'), x = Math.round(r.width / 2), y = Math.round(r.height / 2); return g.getImageData(x, y + 30, 1, 1).data[3] + g.getImageData(x + 30, y, 1, 1).data[3]; });
@@ -397,6 +397,37 @@ const checks = [
     if (!(await page.evaluate(() => document.querySelector('#settings').hidden))) bad.push('Close did not close');
     if (await page.evaluate(() => [...document.querySelectorAll('#controls button')].some((b) => /Sound:|Follow:|Shot report:/.test(b.textContent)))) bad.push('toggles still in the panel');
     if (await page.locator('#settings button', { hasText: /^(Recruit|Gunner|Expert)$/ }).count()) bad.push('difficulty should be on the start menu, not in settings');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // In the sight: elevation and traverse buttons, a zoom, and a message for each drill action.
+  ['sight-pad', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 844, height: 390, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
+    const bad = [];
+    const vis = () => page.evaluate(() => { const e = document.querySelector('#sight-pad'); return !!e && getComputedStyle(e).display !== 'none'; });
+    if (await vis()) bad.push('the sight pad shows outside the sight');
+    if (await page.locator('button.view[data-view=breech]').count()) bad.push('the breech view should be gone');
+    const said = () => page.textContent('#msg');
+    await page.click('[data-tab="ammo"]'); await page.click('#controls [data-round="ap"]');
+    if (!/selected/.test(await said())) bad.push('choosing a round says nothing: ' + await said());
+    for (const [step, re] of [['openBreech', /Breech open/], ['load', /Round loaded/], ['openBreech', /Breech open|Round taken out/]]) {
+      await page.click(`#controls [data-step="${step}"]`);
+      if (!re.test(await said())) bad.push(step + ' says: ' + await said());
+      await page.waitForTimeout(1700);
+    }
+    await page.click('[data-tab="view"]'); await page.click('button.view[data-view=sight]'); await page.waitForTimeout(800);
+    if (!(await vis())) bad.push('the sight pad is missing in the sight');
+    const a0 = await page.evaluate(() => window.__ordAim()), f0 = await page.evaluate(() => window.__camera.fov);
+    await page.click('#sight-pad [aria-label="Elevation up one minute"]'); await page.click('#sight-pad [aria-label="Traverse right one minute"]');
+    const a1 = await page.evaluate(() => window.__ordAim());
+    if (Math.abs(a1.elev - a0.elev - 1) > 1e-6 || Math.abs(a1.trav - a0.trav - 1) > 1e-6) bad.push('pad buttons did not lay one minute: ' + JSON.stringify([a0, a1]));
+    for (let i = 0; i < 20; i++) await page.click('#sight-pad [aria-label="Zoom in"]');
+    const f1 = await page.evaluate(() => window.__camera.fov);
+    if (!(f1 < f0 * 0.3 && f1 > f0 * 0.2)) bad.push('zoom should end near a quarter of the field: ' + f0 + ' -> ' + f1);
+    if (!/×4/.test(await page.textContent('#sight-pad .sp-group:last-child .sp-out'))) bad.push('zoom readout');
+    await page.click('button.view[data-view=crew]'); await page.waitForTimeout(500);
+    if (await vis()) bad.push('the sight pad stays after leaving the sight');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');

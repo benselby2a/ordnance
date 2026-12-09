@@ -285,3 +285,7 @@ Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the tar
 - Replay opens on the crew camera, waits for Play, then rides the shell and auto-orbits the target. Controls: speed (Normal/Slow/Slower), Trace, Play/Exit. Slow-mo removed outside replays.
 - `range/casephys.js`: deterministic spent-case physics (gravity, bounce, slide/roll, toppling, case-to-case contact) so ejected cases pile up.
 - `panzer3d.explode()`: ammunition kills blow the tank apart (scattered parts, fireball, then burn); fire kills leave a burning wreck.
+
+## Sight pad, drill messages, wrecks
+- Breech camera removed. In the sight, a pad of fine elevation/traverse buttons (hold to repeat) and a 1-4x zoom (also wheel/pinch).
+- Every drill step says what it did. `range/wreckfx.js`: fireballs, sparks and shock ring; `panzer3d.react()` shows track thrown, bent gun, engine/crew smoke, fuel fire; ammunition kills throw the turret, fittings and cooking-off rounds while the hull stays.

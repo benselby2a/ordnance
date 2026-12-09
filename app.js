@@ -193,7 +193,7 @@ display.on(EVENTS.shotResult, (r) => {
   if (r.armour) {
     if (r.armour.outcome !== 'burst') plates3d.mark(r.armour);
     { const at = plates3d.damage(r.armour.plateId, r.armour.u, r.he ? Math.min(3, Math.max(0.8, r.he.blastRadius * 0.3)) : 0.35); if (at) fx.debris(at, r.armour.material === 'brick' ? 0x9a4a35 : 0xa89868); }   // a wall comes down where it is hit
-    if (r.armour.tank) { tankState = r.armour.tank.state; panzer3d.setFire(tankState.fire || tankState.ammoBlown); if (tankState.ammoBlown && !panzer3d.exploded) { panzer3d.explode(); blast.bang({ power: 2.4, ears: false }); } }   // fire: a burning wreck; ammunition: it blows apart
+    if (r.armour.tank) { tankState = r.armour.tank.state; { const ip = toRender(r.armour.pos, trunnion); panzer3d.react(r.armour.tank.effects ?? [], tankState, ip); } panzer3d.setFire(tankState.fire || tankState.ammoBlown); if (tankState.ammoBlown && !panzer3d.exploded) { panzer3d.explode(); blast.bang({ power: 2.4, ears: false }); } }   // fire: a burning wreck; ammunition: it blows apart
     const pl = platesNow.find((q) => q.id === r.armour.plateId);
     if (pl && r.armour.outcome !== 'burst') aimAtTarget(pl);   // the Target view turns to the last target hit
     if (r.armour.outcome !== 'burst') section.draw(r.armour, pl);
@@ -323,7 +323,7 @@ function handle(ev) {
     case 'misfire': say(`Misfire. Wait ${Math.round(ev.wait)} s, then recock and try again, or open the breech.`); break;
     case 'hangfire': say('No bang. A hangfire? Stand clear and wait.'); break;
     case 'danger': say('The breech was opened on a hangfire. That is dangerous.'); break;
-    case 'caseEjected': say('Empty case ejected.'); break;
+    case 'caseEjected': say('Breech open. Empty case ejected.'); break;
     case 'stuck': say('The round stuck short of home. Ram it home, or take it out.'); break;
     case 'rammed': say('Rammed home.'); break;
     case 'roundUnloaded': say('Round taken out.'); break;
@@ -397,6 +397,17 @@ function shoot(roundId, replay = null) {
   if (!reduceMotion) camFx.t = 0; camFx.p.copy(gun.muzzle()); camFx.d.set(Math.sin(toRad(aimNow.trav)), Math.sin(toRad(aimNow.elev)), -Math.cos(toRad(aimNow.trav)));
   engine.kick();
 }
+const st0 = () => drill.state;
+// what the gun crew reports for each step of the drill that goes well (a problem is reported by its own event, after this)
+const STEP_SAYS = {
+  chooseRound: (st) => `${ROUNDS[st.selected]?.label ?? 'Round'} selected.`,
+  openBreech: () => 'Breech open.',
+  closeBreech: () => 'Breech closed.',
+  load: (st) => (st.chamber?.home ? 'Round loaded.' : 'Round loaded, but not home.'),
+  ram: () => 'Rammed home.',
+  unload: () => 'Round taken out.',
+  recock: () => 'Gun recocked.',
+};
 function runStep(id, args = {}) {
   const now = performance.now() / 1000;
   if (now < busyUntil) { say('Wait: the gun is still moving.'); return false; }
@@ -405,7 +416,7 @@ function runStep(id, args = {}) {
   const res = drill.do(id, args, now);
   if (!res.ok) { for (const ev of res.events) handle(ev); say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1) + '.'); if (res.events.length) refresh(); return false; }
   if (id === 'chooseRound') { tutorCtx.chosen = true; coach(); }
-  say(''); if (id !== 'chooseRound') { busyUntil = now + res.duration; panel.setBusy(true); clearTimeout(busyTimer); busyTimer = setTimeout(() => panel.setBusy(false), res.duration * 1000 + 30); }   // choosing a round does not tie up the gun
+  say(STEP_SAYS[id]?.(st0()) ?? ''); if (id !== 'chooseRound') { busyUntil = now + res.duration; panel.setBusy(true); clearTimeout(busyTimer); busyTimer = setTimeout(() => panel.setBusy(false), res.duration * 1000 + 30); }   // choosing a round does not tie up the gun
   blast.foley(id, res.duration, { eject: id === 'openBreech' && (hadCase || res.events.some((e) => e.type === 'caseEjected')) });
   const st = drill.state;
   if (id === 'openBreech') {
@@ -434,6 +445,8 @@ function applyView(n, force = false) { cams.setView(n, false, force); if (cams.v
 const updates = setupUpdates({ onReady: (restart) => { const bar = $('update-bar'); bar.hidden = false; $('update-go').onclick = restart; $('update-later').onclick = () => { bar.hidden = true; }; } });
 const panel = buildPanel($('controls'), {
   settingsRoot: $('settings-body'),
+  onSightNudge: (axis, d) => layGun(axis === 'elev' ? { ...aimNow, elev: aimNow.elev + d } : { ...aimNow, trav: aimNow.trav + d }, false),
+  onSightZoom: (f) => cams.zoom(f),
   onShotLog: () => { $('settings').hidden = true; openShotLog(scn.id); },
   onGunDate: () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); },
   year: gunYear,
@@ -449,6 +462,9 @@ const panel = buildPanel($('controls'), {
   report: reportOn, onReport: (on) => { reportShown = on; if (!on) hideReport(); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), report: on })); } catch { /* ignore */ } },
   onFire: () => runStep('fire'),
 });
+panzer3d.onPop = () => blast.bang({ power: 1.3, ears: false });
+cams.onSightZoom = (k) => panel.setSightZoom(k); panel.setSightZoom(cams.sightZoom);
+
 panel.setView('crew');
 
 let lastShake = 0;
@@ -682,7 +698,7 @@ window.__mover = mover; window.__route = () => ({ ...route, wclock });
 if (prefs.trace === true) fx.setTrace(true);
 { let t = 0; cams.onChange = () => { clearTimeout(t); t = setTimeout(() => { const p = cams.getPose(); if (p) savePref('pose', p); }, 250); }; }   // where you left the camera is remembered too
 
-if (['breech', 'sight', 'impact'].includes(prefs.view) && !sharedShot) applyView(prefs.view);
+if (['sight', 'impact'].includes(prefs.view) && !sharedShot) applyView(prefs.view);
 if (!sharedShot && prefs.pose) cams.setPose(prefs.pose);   // the camera view and the switches (slow-mo, follow, trace) are remembered
 window.__ready = true;
 if (sharedShot) { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => replayShot(sharedShot), 600); }
