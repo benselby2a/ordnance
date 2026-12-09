@@ -20,7 +20,7 @@ const sqrt = Math.sqrt;   // exactly rounded in IEEE, so it is the same everywhe
 /** Limit velocity (m/s) at obliquity `theta` (radians from the normal). */
 export function limitVelocity(model, p, plate, theta, { shatter = false } = {}) {
   const eEff = plate.e / pow(cos(theta), model.n);
-  let vl = model.K * pow(p.d, 0.75) * pow(eEff, model.a) / sqrt(p.m);
+  let vl = model.K * (p.kScale ?? 1) * pow(p.d, 0.75) * pow(eEff, model.a) / sqrt(p.m);
   if (shatter) vl *= model.shatterFactor;
   return vl;
 }

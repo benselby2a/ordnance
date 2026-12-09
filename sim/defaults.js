@@ -17,6 +17,11 @@ export function standardConditions() {
 
 /** The rounds the drill offers for now: placeholders, until the data gate fixes real values (task 1.L7). */
 export const ROUNDS = Object.freeze({
-  ap: { ...PLACEHOLDER_ROUND, label: 'AP', capped: false },
-  apcbc: { ...PLACEHOLDER_ROUND, id: 'placeholder-apcbc', label: 'APCBC', capped: true, mass: 3.23, muzzleVelocity: 792, spin: { ...PLACEHOLDER_ROUND.spin, Ix: PLACEHOLDER_ROUND.spin.Ix * 3.23 / 2.86, Iy: PLACEHOLDER_ROUND.spin.Iy * 3.23 / 2.86 } },
+  ap: { ...PLACEHOLDER_ROUND, label: 'AP', capped: false, from: 1942 },
+  apcbc: { ...PLACEHOLDER_ROUND, id: 'placeholder-apcbc', label: 'APCBC', capped: true, from: 1942, mass: 3.23, muzzleVelocity: 792, spin: { ...PLACEHOLDER_ROUND.spin, Ix: PLACEHOLDER_ROUND.spin.Ix * 3.23 / 2.86, Iy: PLACEHOLDER_ROUND.spin.Iy * 3.23 / 2.86 } },
+  // APDS (E): 1.42 kg shot, 1,151 m/s from the Mk II. The tungsten core is modelled as a 30.5 mm, 0.45 kg penetrator with a
+  // strength scale 0.80 fitted so the core limit speed through 177 mm at 1,200 m/s matches S7's L/50 table at 100 m.
+  apds: { ...PLACEHOLDER_ROUND, id: 'placeholder-apds', label: 'APDS', capped: false, mass: 1.42, muzzleVelocity: 1151, from: 1944,
+    penetrator: { d: 0.0305, m: 0.45, capped: false, hardCore: true, kScale: 0.802 },
+    spin: { ...PLACEHOLDER_ROUND.spin, Ix: PLACEHOLDER_ROUND.spin.Ix * 1.42 / 2.86, Iy: PLACEHOLDER_ROUND.spin.Iy * 1.42 / 2.86 } },
 });

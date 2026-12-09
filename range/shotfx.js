@@ -94,7 +94,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
         tracer.position.copy(p);
         const dist = Math.hypot(p.x - lastCam.x, p.y - lastCam.y, p.z - lastCam.z);
         tracer.scale.setScalar(0.04 + 0.0035 * dist);
-        if (clock >= end) { flying = false; tracer.visible = false; impactAt(p); onLand?.(); } else moving = true;
+        if (clock >= end) { flying = false; tracer.visible = false; impactAt(p); onLand?.(p, dist); } else moving = true;
       }
       if (puffAge >= 0) {
         puffAge += dtMs / 1000;

@@ -79,7 +79,7 @@ const toRadDeg = (d) => d * Math.PI / 180;   // display only
 const muzzleFx = createMuzzleFx(scene, terrain.groundAt);
 const display = createBus();
 let held = [];
-const fx = createShotFx(scene, terrain.groundAt, { onLand() { for (const [n, e] of held) display.emit(n, e); held = []; engine.invalidate(); } });
+const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { blast.bang({ power: 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; engine.invalidate(); } });
 // ---- armour plates
 const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
@@ -186,7 +186,7 @@ function shoot(roundId) {
   if (navigator.vibrate) navigator.vibrate(level === 'recruit' ? 25 : 45);   // a thump in the hand where the browser allows it
   recoilAnim(rc);
   { const e = toRad(aimNow.elev), t = toRad(aimNow.trav), c = Math.cos(e);
-    muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { power: roundId === 'apcbc' ? 1.1 : 1, wind: (() => { const w = weather.windMph * 0.44704, a = toRadDeg(weather.windDeg); return { x: w * Math.sin(a), z: -w * Math.cos(a) }; })() }); }
+    muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { power: roundId === 'apcbc' ? 1.1 : 1, sabot: roundId === 'apds', wind: (() => { const w = weather.windMph * 0.44704, a = toRadDeg(weather.windDeg); return { x: w * Math.sin(a), z: -w * Math.cos(a) }; })() }); }
   engine.kick();
 }
 function runStep(id, args = {}) {
@@ -211,7 +211,7 @@ const panel = buildPanel($('controls'), {
   levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
   onLevel: (id) => { setLevel(id); refresh(); },
   sound: soundOn, onSound: (on) => { blast.setEnabled(on); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), sound: on })); } catch { /* ignore */ } },
-  rounds: Object.entries(ROUNDS).map(([id, r]) => ({ id, label: r.label })),
+  rounds: Object.entries(ROUNDS).map(([id, r]) => ({ id, label: r.label, from: r.from })),
   onStep: runStep,
   onAim: (a) => layGun(a),
   onView: (n) => { cams.setView(n); panel.setView(n); document.body.dataset.view = n; engine.kick(); },

@@ -55,3 +55,14 @@ test('the fit reproduces S7\'s 0-degree table at five ranges (speeds from the fl
     assert.ok(Math.abs(lo * 1000 / S7[X] - 1) < 0.02, `${X} m: ${lo * 1000} vs ${S7[X]}`);
   }
 });
+
+test('APDS core limits well above AP at the same range, from a stronger scale', async () => {
+  const { ROUNDS } = await import('../sim/defaults.js');
+  const { limitVelocity } = await import('./penetration.js');
+  const model = { K: 30264, a: 0.4555, n: 1.4 };
+  const plate = { e: 0.1, faceHardened: false };
+  const ap = ROUNDS.ap, ds = ROUNDS.apds;
+  const vAp = limitVelocity(model, { d: ap.diameter, m: ap.mass }, plate, 0);
+  const vDs = limitVelocity(model, ds.penetrator, plate, 0);
+  assert.ok(vDs > vAp, `${vDs} vs ${vAp}`);
+});

@@ -41,7 +41,7 @@ Standing caveat for every phase: many numbers are estimates (confidence E) until
 - Follow the shell with the shell camera; read the report panel.
 - Check performance on your phone (shadows, smoothness).
 
-## Phase 4: Armour plates (planned)
+## Phase 4: Armour plates (built, awaiting try-out; see docs/tryouts/phase-4.md)
 **You get:** penetration, ricochet and sabot discard; plates with hit marks and bulge; trial layouts; an impact close-up and cutaway; a 1942 / 1944 date selector; gun sounds with distance delay.
 
 **Try:**

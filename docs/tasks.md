@@ -183,9 +183,9 @@ Research (done, `data/research.md` "Phase 4 research"): the NDRC text (archive.o
 | 4.L1 | Penetration, `core/penetration.js`: de Marre limit speed, obliquity, ricochet, shatter, residual speed | done |
 | 4.A1 | Plates in the sim and the range (`sim/plates.js`, `range/plates3d.js`); Target tab with layouts (One, Slopes, Ladder), thickness, slope, soft or face-hardened; hit marks | done |
 | 4.B1 | Impact close-up camera (View > Hit) and a section drawing under the report | done |
-| 4.B2 | Date selector (1942 or 1944) and the APDS round with sabot discard | todo |
-| 4.C1 | Gun sounds with distance delay; impact sound | todo |
-| 4.R | Refit the armour constants to the research (ricochet angles, K) | todo |
+| 4.B2 | Date selector (1942 or 1944) and the APDS round with sabot discard | done |
+| 4.C1 | Gun sounds with distance delay; impact sound | done (impact only; the gun report is local) |
+| 4.R | Refit the armour constants to the research (ricochet angles, K) | done |
 
 ## Phase 5: Panzer III (outline)
 

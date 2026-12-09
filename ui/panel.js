@@ -16,7 +16,7 @@ const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { typ
  * @param {{rounds:{id:string,label:string}[], onStep:(id:string,args?:object)=>void, onAim:(aim:{elev:number,trav:number})=>void,
  *          onView:(name:string)=>void, onWeather:(form:object)=>void, onFire:()=>void}} cb
  */
-export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onWeather, onFire, onLevel, sound = true, onSound, onTarget = () => {}, target: target0 = {} }) {
+export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onWeather, onFire, onLevel, sound = true, onSound, onTarget = () => {}, onDate = () => {}, target: target0 = {} }) {
   let aim = newAim();
   const tabs = el('div', 'tabs', null, { role: 'tablist' }), body = el('div', 'tab-body');
   const pages = {};
@@ -40,7 +40,12 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   recock.addEventListener('click', () => onStep('recock'));
   const chips = el('div', 'chips', null, { role: 'radiogroup', 'aria-label': 'Round' });
   const chipBtns = rounds.map((r) => { const b = btn(r.label, 'chip', { role: 'radio', 'aria-checked': 'false', 'data-round': r.id }); b.addEventListener('click', () => onStep('chooseRound', { round: r.id })); chips.append(b); return b; });
-  pages.drill.append(hint, el('div', 'row', null), chips, (() => { const r = el('div', 'row'); r.append(open, load, unload, recock); return r; })());
+  // Date of the war: 1944 brings the APDS round; in 1942 it is not issued.
+  let year = 1944;
+  const years = el('div', 'chips years', null, { role: 'radiogroup', 'aria-label': 'Date' });
+  const yearBtns = [1942, 1944].map((y) => { const b = btn(String(y), 'chip', { role: 'radio', 'aria-checked': String(y === year), 'data-year': String(y) }); b.addEventListener('click', () => { year = y; yearBtns.forEach((c) => c.setAttribute('aria-checked', String(c === b))); applyYear(); onDate(y); }); years.append(b); return b; });
+  function applyYear() { chipBtns.forEach((b, i) => { b.hidden = (rounds[i].from ?? 0) > year; }); const sel = chipBtns.find((b) => b.getAttribute('aria-checked') === 'true'); if (sel && sel.hidden) onStep('chooseRound', { round: rounds.find((r) => (r.from ?? 0) <= year).id }); }
+  pages.drill.append(hint, el('div', 'row', null), years, chips, (() => { const r = el('div', 'row'); r.append(open, load, unload, recock); return r; })());
 
   // ---- Lay
   const readout = {};
@@ -108,7 +113,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     if (k === 'w') nudge('elev', big); else if (k === 's') nudge('elev', -big); else if (k === 'd') nudge('trav', big); else if (k === 'a') nudge('trav', -big);
     else if (k === 'o') onStep(open.dataset.step); else if (k === 'l') onStep('load'); else if (k === 'u') onStep('unload'); else if (k === 'r') onStep('recock');
     else if (k === ' ' || k === 'enter') { if (e.target.tagName === 'BUTTON') return; if (!e.repeat) onFire(); }
-    else if (k === '1' || k === '2') { const r = rounds[Number(k) - 1]; if (r) onStep('chooseRound', { round: r.id }); }
+    else if (k === '1' || k === '2' || k === '3') { const r = rounds[Number(k) - 1]; if (r && (r.from ?? 0) <= year) onStep('chooseRound', { round: r.id }); }
     else return;
     e.preventDefault();
   });
@@ -123,6 +128,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
       const set = (b, id) => { const c = can(id); b.disabled = !c.ok; if (c.ok) b.removeAttribute('title'); else b.title = c.reason.charAt(0).toUpperCase() + c.reason.slice(1); };
       set(open, st.breech === 'open' ? 'closeBreech' : 'openBreech'); set(load, 'load'); set(unload, 'unload'); set(recock, 'recock'); set(fire, 'fire');
       chipBtns.forEach((b) => set(b, 'chooseRound'));
+      applyYear();
       open.textContent = st.breech === 'open' ? 'Close breech' : 'Open breech'; open.dataset.step = st.breech === 'open' ? 'closeBreech' : 'openBreech';
       chipBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.round === st.selected)));
     },

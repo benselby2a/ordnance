@@ -20,6 +20,7 @@ canvas#gl { display: block; position: fixed; inset: 0; touch-action: none; }
 .app-controls .row > .pw-btn { flex: 1 1 0; padding: 4px 2px; font-size: 12px; letter-spacing: .02em; }
 .app-controls .chips { display: flex; gap: 6px; }
 .app-controls .chip { flex: 1; padding: 4px; font-size: 13px; }
+.app-controls .chips.years .chip { flex: 0 0 76px; }
 .app-controls .chip[aria-checked="true"], .app-controls .view[aria-pressed="true"] { background: var(--ink); color: var(--paper-light); }
 .app-controls .note { margin: 8px 0 0; font-size: 12px; color: var(--ink-soft); }
 .app-controls .wgrid { display: grid; grid-template-columns: 1fr 96px; gap: 4px 8px; align-items: center; }
