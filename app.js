@@ -11,6 +11,7 @@ import { num, qualityName, Q } from './render/params.js';
 import { buildTerrain } from './range/terrain.js';
 import { buildProps } from './range/props.js';
 import { buildScatter } from './range/scatter.js';
+import { buildBackdrop } from './range/backdrop.js';
 import range from './data/range.js';
 import { buildQF6 } from './gun/qf6pdr.js';
 import gunData from './data/guns/qf6pdr.js';
@@ -85,8 +86,9 @@ setEnv(addSky(scene, renderer, sunDir).envTex);
 const dome = addClouds(scene, sunDir, { cover: 0.52, offset: [4000, 9000] });
 const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400 });
 const terrain = buildTerrain(scene);
-buildProps(scene, { range, groundAt: terrain.groundAt });
-buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), seed: 3 });
+const props = buildProps(scene, { range, groundAt: terrain.groundAt });
+const scatters = [buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), seed: 3 }), buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), seed: 9, radius: 380, pebbles: 1, scrub: 60, cacti: 70, rocks: 90 })];
+buildBackdrop(scene, { seed: 5 });
 
 const gunSI = load(gunData, 'gun');
 gunSI.firing.misfireProbability = num('misfire', gunSI.firing.misfireProbability);   // ?misfire=0 and ?hangfire=0 for tests
@@ -116,7 +118,7 @@ const toRadDeg = (d) => d * Math.PI / 180;   // display only
 const muzzleFx = createMuzzleFx(scene, terrain.groundAt);
 const display = createBus();
 let held = [];
-const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { if (cams.view === 'shell') applyView(viewBeforeShell); blast.bang({ power: lastHe ? 1.6 : 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; clearTimeout(reportTimer); reportTimer = setTimeout(() => { if (reportShown) showReport(); }, 2000); engine.invalidate(); } });
+const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { knockDown(p); if (cams.view === 'shell') applyView(viewBeforeShell); blast.bang({ power: lastHe ? 1.6 : 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; clearTimeout(reportTimer); reportTimer = setTimeout(() => { if (reportShown) showReport(); }, 2000); engine.invalidate(); } });
 // ---- armour plates
 const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
@@ -157,7 +159,16 @@ function placePlates(spec) {
   plates3d.set(platesNow); engine.invalidate();
 }
 const sim = createSim({ range });
-let lastHe = false;
+let lastHe = false, lastTraj = null, lastBurst = null;
+// scenery is breakable: whatever the shell passes through, or lands on or bursts beside, is knocked down (cacti, stones, boards, flags)
+const breakers = () => [...scatters.map((x) => x.destroyNear), props.destroyNear];
+function knockDown(p) {
+  const r = lastBurst ? Math.min(10, Math.max(1.5, lastBurst.blastRadius * 0.5)) : 0.35, out = [];
+  if (lastTraj) { const P = lastTraj.pos; for (let i = 0; i < P.length; i += 3) { if (P[i + 1] > terrain.groundAt(P[i], P[i + 2]) + 3.5) continue; for (const f of breakers()) out.push(...f(P[i], P[i + 2], 0.25)); } }
+  for (const f of breakers()) out.push(...f(p.x, p.z, r));
+  for (const b of out) fx.debris(b, b.colour);
+  if (out.length) engine.invalidate();
+}
 const hitNormal = (r) => { const pl = r.armour && platesNow.find((q) => q.id === r.armour.plateId); if (!pl) return null; const n = toRender({ x: pl.n[0], y: pl.n[1], z: pl.n[2] }, trunnion, true); return { x: n.x, y: n.y, z: n.z }; };
 sim.bus.on(EVENTS.shotResult, (r) => { lastHe = !!r.he; fx.setBurst(r.he || r.armour ? { craterRadius: r.he ? r.he.craterRadius : 0, big: !!r.he, hit: !!r.armour && !r.armour.material && r.armour.outcome !== 'burst', normal: hitNormal(r), at: r.armour && r.armour.outcome !== 'burst' ? toRender(r.armour.pos, trunnion) : null, debris: r.armour?.material === 'brick' ? 0x9a4a35 : r.armour?.material === 'sandbags' ? 0xa89868 : 0 } : null); });
 display.on(EVENTS.shotResult, (r) => {
@@ -167,6 +178,7 @@ display.on(EVENTS.shotResult, (r) => {
   }
   if (r.armour) {
     if (r.armour.outcome !== 'burst') plates3d.mark(r.armour);
+    { const at = plates3d.damage(r.armour.plateId, r.armour.u, r.he ? Math.min(3, Math.max(0.8, r.he.blastRadius * 0.3)) : 0.35); if (at) fx.debris(at, r.armour.material === 'brick' ? 0x9a4a35 : 0xa89868); }   // a wall comes down where it is hit
     if (r.armour.tank) { tankState = r.armour.tank.state; panzer3d.setFire(tankState.fire || tankState.ammoBlown); }
     const pl = platesNow.find((q) => q.id === r.armour.plateId);
     if (pl && r.armour.outcome !== 'burst') { const at = toRender(r.armour.pos, trunnion), n = toRender({ x: pl.n[0], y: pl.n[1], z: pl.n[2] }, trunnion, true); cams.setImpact(new THREE.Vector3(at.x, at.y, at.z), new THREE.Vector3(n.x, n.y, n.z)); }
@@ -194,9 +206,19 @@ const tween = (dur, fn, done) => { anims.push({ t0: performance.now(), dur, fn, 
 const ease = (k) => k * k * (3 - 2 * k);
 function setBreech(k) { breechK = k; gun.setBreech(k); }
 let cartBusy = 0;   // while the round or case is being animated, refresh() leaves the cartridge alone
-function cartAnim(kind, dur, opts, delay = 0) {
+// spent cases thrown out of the breech stay where they land, piled up: rows of parallel cases, each row one fewer, new piles beside the old
+const caseGeo = new THREE.CylinderGeometry(0.031, 0.026, 0.3, 14), caseMat = new THREE.MeshStandardMaterial({ color: 0x9e7330, roughness: 0.4, metalness: 0.85 });
+const caseGroup = new THREE.Group(); scene.add(caseGroup); let casePile = null, caseCount = 0;
+function dropCase() {
+  const land = gun.ejectPoint(new THREE.Vector3());
+  if (!casePile || caseCount >= 10) { casePile = { x: land.x - 0.3 + (casePile ? 0.55 : 0), z: land.z + 0.4 }; caseCount = 0; }
+  const n = caseCount++, row = n < 4 ? 0 : n < 7 ? 1 : n < 9 ? 2 : 3, col = n < 4 ? n : n < 7 ? n - 4 : n < 9 ? n - 7 : 0, inRow = [4, 3, 2, 1][row];
+  const x = casePile.x + (col - (inRow - 1) / 2) * 0.066 + (Math.sin(n * 7.1) * 0.006), z = casePile.z + Math.sin(n * 3.3) * 0.03, y = terrain.groundAt(x, z) + 0.027 + row * 0.052;
+  const m = new THREE.Mesh(caseGeo, caseMat); m.rotation.set(0, Math.PI / 2 + Math.sin(n * 5.7) * 0.12, Math.PI / 2); m.position.set(x, y, z); m.castShadow = true; caseGroup.add(m); engine.invalidate();
+}
+function cartAnim(kind, dur, opts, delay = 0, onDone = null) {
   cartBusy++; gun.animateCartridge(kind, 0, opts);
-  const go = () => tween(Math.max(80, dur * 1000) / slowK(), (k) => { gun.animateCartridge(kind, k, opts); engine.invalidate(); }, () => { cartBusy--; refresh(); });
+  const go = () => tween(Math.max(80, dur * 1000) / slowK(), (k) => { gun.animateCartridge(kind, k, opts); engine.invalidate(); }, () => { cartBusy--; if (onDone) onDone(); refresh(); });
   if (delay) setTimeout(go, delay); else go();
 }
 function moveBreech(to, dur) { const from = breechK; tween(dur * 1000, (k) => setBreech(from + (to - from) * ease(k))); }
@@ -292,15 +314,16 @@ let lastRec = null, lastLead = null, openShotLog = () => {};
 let shotLog = (() => { try { return parseLog(localStorage.getItem('ord-log') || '[]'); } catch { return []; } })();
 let logChanged = () => {};
 /** Fire a logged shot again: the same round, aim, weather, target and seed, so the result must come out the same. */
-function replayShot(rec) {
+function replayShot(rec, { wait = false, fromMenu = false } = {}) {
   if (!ROUNDS[rec.round]) { say('This gun does not have that round.'); return false; }
   if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
-  window.__replayMatch = undefined; inReplay = true; coach(); panel.setReplay(true, { onAgain: () => replayShot(rec), onExit: () => location.reload() });
+  window.__replayMatch = undefined; inReplay = true; coach(); panel.setReplay(true, { again: wait ? 'Play' : 'Play again', onAgain: () => replayShot(rec, { fromMenu }), onExit: () => { if (fromMenu) { try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-openlog', '1'); } catch { /* ignore */ } } location.reload(); } });
   Object.assign(weather, rec.weather);
   if (rec.target) placePlates(rec.target);
   if (rec.tank && tankNow) tankState = JSON.parse(JSON.stringify(rec.tank));
   layGun({ elev: rec.elev, trav: rec.trav }, false);
-  shoot(rec.round, rec); return true;
+  if (!wait) shoot(rec.round, rec); else { numbers.clear(); say('Press Play to fire the shot again.'); engine.invalidate(); }
+  return true;
 }
 function shoot(roundId, replay = null) {
   const round = ROUNDS[roundId] ?? ROUNDS.ap;
@@ -324,7 +347,7 @@ function shoot(roundId, replay = null) {
     lastLead = (off.dx || off.dz) && targetSpec ? { travel: Math.hypot(off.dx - atFire.dx, off.dz - atFire.dz), across: Math.abs(off.dz - atFire.dz), range: targetSpec.rangeYd * 0.9144 } : null;
     tankBefore = tankState ? JSON.parse(JSON.stringify(tankState)) : null; seedUsed = replay ? replay.seed : shotSeed++;
     fired = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: seedUsed, plates: platesNow, tank: tankNow, tankState, armourModel, groundAtRender: terrain.groundAt });
-    trajectory = fired.trajectory;
+    trajectory = fired.trajectory; lastTraj = trajectory; lastBurst = fired.result.he ?? null;
   } catch (err) { say(err.message); return; }
   say(''); clearTimeout(reportTimer); hideReport(); fx.launch(trajectory, camera.position);
   const repFig = replay?.rep;   // the gun's figures: recorded with the shot, so a replay shows them as they were and does not heat the barrel or count a round
@@ -334,14 +357,15 @@ function shoot(roundId, replay = null) {
   else { inside = interiorShot(gunSI, round.mass, { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() }); bore.shot(performance.now() / 1000, 1); }   // heat and wear for the next shot
   const fig = repFig ?? { pMax: inside.pMax, tBarrel: inside.tBarrel, recoil: rc.maxRecoil, heat: bore.heat, efc: Math.round(bore.efc) };
   report.set({ muzzleVelocity: shotRound.muzzleVelocity, peakPressure: fig.pMax, barrelTime: fig.tBarrel, recoil: fig.recoil, heat: fig.heat, efc: fig.efc });
-  { const rec = makeRecord({ year: gunYear, round: roundId, muzzleVelocity: shotRound.muzzleVelocity, elev: aimNow.elev, trav: aimNow.trav, weather, seed: seedUsed, target: targetSpec, tank: tankBefore, dx: offUsed.dx, dz: offUsed.dz, rep: repFig ?? fig, result: fired.result });
+  { const rec = makeRecord({ scn: scn.id, t: Date.now(), year: gunYear, round: roundId, muzzleVelocity: shotRound.muzzleVelocity, elev: aimNow.elev, trav: aimNow.trav, weather, seed: seedUsed, target: targetSpec, tank: tankBefore, dx: offUsed.dx, dz: offUsed.dz, rep: repFig ?? fig, result: fired.result });
     if (!replay) {
       lastRec = rec; tutorCtx.fired = true; const tankAfter = fired.result.armour?.tank?.state ?? tankState;
       if (ch) challengeShot(rec, fired.result.timeOfFlight, tankAfter);
       else if (!scn.tutorial && achieved(freeGoal, rec.out.outcome, tankAfter)) markDone();   // a free scenario is done the first time its goal is met
     }
     if (replay) { window.__replayMatch = verify(replay, fired.result); if (!window.__replayMatch) say(`Replay differs from the log (${replay.out.hash} then, ${fired.result.hash} now).`); }   // a match needs no message
-    else { shotLog = append(shotLog, rec); try { localStorage.setItem('ord-log', JSON.stringify(shotLog)); } catch { /* storage full or off: the log lives for this visit */ } logChanged(); } }
+    else if (rec.out.plate != null) {   // only shots that hit the target are kept
+      shotLog = append(shotLog, rec); try { localStorage.setItem('ord-log', JSON.stringify(shotLog)); } catch { /* storage full or off: the log lives for this visit */ } logChanged(); } }
   if (fired.result.armour?.tank) { const st = fired.result.armour.tank.state; if (route.speed > 0 && (st.engineOut || st.fire || st.ammoBlown || st.tracks.length || st.dead.includes('driver'))) route.frozen = offUsed; }   // a vehicle that is knocked out stops where the shell found it
   if (fired.result.armour?.tank) { tankState = fired.result.armour.tank.state; panzer3d.setFire(tankState.fire || tankState.ammoBlown); }   // damage counts from the moment of the hit, not when the shell is seen to land
   if (followShell) { if (cams.view !== 'shell') viewBeforeShell = cams.view; applyView('shell'); }   // ride the shell; it returns when the shell stops
@@ -366,7 +390,7 @@ function runStep(id, args = {}) {
   const st = drill.state;
   if (id === 'openBreech') {
     moveBreech(1, res.duration);
-    if (before && before.kind === 'case') cartAnim('eject', 0.5, { live: false, home: true }, res.duration * 600);   // the case is flung out as the block drops
+    if (before && before.kind === 'case') cartAnim('eject', 0.5, { live: false, home: true }, res.duration * 600, dropCase);   // the case is flung out as the block drops
     if (hadCase || res.events.some((e) => e.type === 'caseEjected')) {   // opened on a fired case: the gas that is left curls out
       const b = gun.breechFace(), m = gun.muzzle(), back = new THREE.Vector3().subVectors(b, m).normalize();
       muzzleFx.breechSmoke(b, back, { amount: 1 }); engine.kick();
@@ -392,7 +416,7 @@ const panel = buildPanel($('controls'), {
   settingsRoot: $('settings-body'),
   onGunDate: () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); },
   year: gunYear,
-  onSlow: (on) => { slowMo = on; },
+  onSlow: (on) => { slowMo = on; }, onTrace: (on) => { fx.setTrace(on); engine.invalidate(); },
   levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
   onLevel: (id) => { setLevel(id); refresh(); },
   sound: soundOn, onSound: (on) => { blast.setEnabled(on); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), sound: on })); } catch { /* ignore */ } },
@@ -470,14 +494,14 @@ const fitReport = () => {
 new MutationObserver(fitReport).observe($('numbers'), { childList: true });
 const setMore = (on) => { card.classList.toggle('more', on); if (on) clearTimeout(toastTimer); else toastStart(); $('card-more').textContent = on ? 'Less' : 'More'; $('card-more').setAttribute('aria-expanded', String(on)); fitReport(); engine.invalidate(); };
 $('card-more').addEventListener('click', () => setMore(!card.classList.contains('more')));
-// on a desktop the report is a toast at the top right that closes itself after 5 seconds (hovering over it, or opening More, keeps it)
-const desktop = () => matchMedia('(hover: hover) and (pointer: fine)').matches && innerWidth >= 900;
-let toastTimer = 0, toastHeld = false;
-const toastStart = () => { clearTimeout(toastTimer); if (card.classList.contains('toast') && !toastHeld && !card.classList.contains('more')) toastTimer = setTimeout(hideReport, 5000); };
+// the report is a toast: it slides down from the top after a shot, waits 5 seconds (touching or hovering over it, or opening More, keeps it), then slides back up
+let toastTimer = 0, toastHeld = false, toastHide = 0;
+const toastStart = () => { clearTimeout(toastTimer); if (!card.hidden && !toastHeld && !card.classList.contains('more')) toastTimer = setTimeout(hideReport, 5000); };
 card.addEventListener('pointerenter', () => { toastHeld = true; clearTimeout(toastTimer); }); card.addEventListener('pointerleave', () => { toastHeld = false; toastStart(); });
+card.addEventListener('pointerdown', () => { toastHeld = true; clearTimeout(toastTimer); });
+const showReport = () => { clearTimeout(toastHide); setMore(false); $('card-replay').hidden = inReplay || !lastRec; toastHeld = false; card.classList.remove('in'); card.hidden = false; void card.offsetWidth; card.classList.add('in'); toastStart(); engine.invalidate(); };
+function hideReport() { clearTimeout(toastTimer); if (card.hidden) return; card.classList.remove('in'); clearTimeout(toastHide); toastHide = setTimeout(() => { card.hidden = true; engine.invalidate(); }, reduceMotion ? 0 : 350); engine.invalidate(); }
 $('card-replay').addEventListener('click', () => { if (lastRec) { hideReport(); replayShot(lastRec); } });
-const showReport = () => { setMore(false); $('card-replay').hidden = inReplay || !lastRec; card.classList.toggle('toast', desktop()); card.hidden = false; toastStart(); engine.invalidate(); };
-const hideReport = () => { clearTimeout(toastTimer); if (!card.hidden) { card.hidden = true; engine.invalidate(); } };
 $('card-close').addEventListener('click', hideReport);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') hideReport(); });
 function placeCard() {
@@ -610,11 +634,12 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
     },
   });
   menu.hidden = false;
+  try { if (sessionStorage.getItem('ord-openlog')) { sessionStorage.removeItem('ord-openlog'); setTimeout(() => openShotLog(), 0); } } catch { /* ignore */ }
 }
 {
   const dlg = $('shotlog'), body = $('shotlog-body');
-  const draw = () => renderLog(body, { log: shotLog, metric,
-    onReplay: (r) => { dlg.hidden = true; $('settings').hidden = true; if (!$('menu').hidden) { $('menu').hidden = true; try { sessionStorage.setItem('ord-started', '1'); } catch { /* ignore */ } } replayShot(r); },
+  const draw = () => renderLog(body, { log: shotLog, metric, titleOf: (id) => scenarioById(id).title.replace(/\s+[★☆]+$/, ''),
+    onReplay: (r) => { dlg.hidden = true; $('settings').hidden = true; const fromMenu = !$('menu').hidden; if (fromMenu) { $('menu').hidden = true; try { sessionStorage.setItem('ord-started', '1'); } catch { /* ignore */ } } replayShot(r, { wait: fromMenu, fromMenu }); },
     onShare: (r) => { const url = location.origin + location.pathname + '#s=' + encodeLink(r); (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => say('Link copied.'), () => { prompt('Copy this link', url); }); },
     onCsv: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toCsv(shotLog)], { type: 'text/csv' })); a.download = 'ordnance-shots.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); },
     onClear: () => { shotLog = []; try { localStorage.removeItem('ord-log'); } catch { /* ignore */ } draw(); } });
@@ -626,7 +651,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   addEventListener('keydown', (e) => { if (e.key === 'Escape') dlg.hidden = true; });
 }
 // (updates: ui/update.js asks the service worker for a new build and shows the Restart bar; with no service worker the page just stays as it is)
-window.__setMetric = setMetric; window.__openLog = () => openShotLog(); window.__plates3d = plates3d; window.__panzer3d = panzer3d; window.__fx = fx; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
+window.__cases = caseGroup; window.__breakAll = () => breakers().reduce((n, f) => n + f(0, 0, 500).length, 0); window.__setMetric = setMetric; window.__openLog = () => openShotLog(); window.__plates3d = plates3d; window.__panzer3d = panzer3d; window.__fx = fx; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
 { const t = targetFor(scn, remembered.target); placePlates({ ...t, layout: layoutOf(t) }); }
 // test hooks: set the target or weather without the start menu
 window.__setTarget = (o) => { const t = { ...targetFor(scn), ...(targetSpec || {}), ...o }; placePlates({ ...t, layout: layoutOf(t) }); };

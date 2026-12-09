@@ -268,3 +268,10 @@ Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the tar
 - Settings holds difficulty, units, graphics quality, How to play and Check for updates. Time of day is set by the scenario. The sound lab link is gone from the game.
 - In game, Settings keeps Sound, Slow-mo, Follow shell, Shot report and Back to the start menu.
 - Ammo description shows above the drill hint; the shot report is a 5 s toast on desktop; the report has a Replay button; replay has Slow-mo, does not heat the barrel or count a round, and shows the recorded gun figures; a matching replay shows no message.
+
+## Round 2 of menu and range polish (done)
+- Replay from the menu waits for Play and Exit returns to the shot log; the log keeps only shots that hit, with scenario and date.
+- Slow-mo and Trace buttons sit beside Follow shell in the View tab; Trace keeps earlier shots as ribbons (latest vivid and thick, older fainter).
+- The shot report is a toast that slides down from the top and back up after 5 s (touch or hover holds it). Ammo notes only on the Ammo tab. In-game settings are four switches, End scenario, and an X.
+- Spent cases stay on the ground in a pile; distance boards moved off the firing lane; the lane down the range is level (wheels no longer sink or float).
+- Scenery: cacti, boulders and stones, a mesa/butte skyline (range/backdrop.js). Cacti, stones, boards, flags and brick/sandbag columns are breakable (shell path, strike or burst).

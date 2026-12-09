@@ -1,5 +1,5 @@
 {
- "build": 124,
+ "build": 125,
  "files": [
   "./",
   "app.js",
@@ -41,6 +41,7 @@
   "icons/icon-maskable-512.png",
   "index.html",
   "manifest.webmanifest",
+  "range/backdrop.js",
   "range/heightfield.js",
   "range/muzzlefx.js",
   "range/paint.js",

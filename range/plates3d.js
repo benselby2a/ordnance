@@ -72,12 +72,14 @@ export function createPlates(scene, origin) {
       const q = new THREE.Quaternion().setFromRotationMatrix(basis);
       const node = new THREE.Group(); node.position.set(c.x - n.x * p.e / 2, c.y - n.y * p.e / 2, c.z - n.z * p.e / 2); node.quaternion.copy(q);
       const mm = p.material ? masonryMat(p.material) : null, slab = new THREE.Mesh(mm ? tileUV(new THREE.BoxGeometry(p.width, p.height, p.e), p.width, p.height, p.e, mm.userData.tile) : new THREE.BoxGeometry(p.width, p.height, p.e), mm ? mm : p.tankId ? (p.running ? mats.track : p.color ? colour(p.color) : mats.tank) : p.faceHardened ? mats.hard : mats.plain); slab.castShadow = slab.receiveShadow = true; slab.visible = !p.hideSlab; node.add(slab);
+      const cols = [];   // a wall is built of columns, so a hit can bring part of it down
+      if (mm) { slab.visible = false; const N = Math.max(3, Math.round(p.width / 0.6)), cw = p.width / N; for (let i = 0; i < N; i++) { const c = new THREE.Mesh(tileUV(new THREE.BoxGeometry(cw, p.height, p.e), cw, p.height, p.e, mm.userData.tile), mm); c.position.x = -p.width / 2 + cw * (i + 0.5); c.castShadow = c.receiveShadow = true; c.userData.cx = c.position.x; node.add(c); cols.push(c); } }
       // a bright painted border so the target reads against the dunes at range
       if (!p.tankId) for (const [w, h, x, y] of [[p.width + 0.3, 0.12, 0, p.height / 2 + 0.06], [p.width + 0.3, 0.12, 0, -p.height / 2 - 0.06], [0.12, p.height, -p.width / 2 - 0.06, 0], [0.12, p.height, p.width / 2 + 0.06, 0]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, p.e + 0.02), mats.frame); f.position.set(x, y, 0); node.add(f); }
       // a stand: two posts behind the plate
       if (!p.tankId) for (const sx of [-0.35, 0.35]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, p.height * 0.9 + 1.6, 0.12), mats.stand); post.position.set(sx * p.width, -p.height * 0.05 - 0.8, -p.e / 2 - 0.1); post.castShadow = true; node.add(post); }
       group.add(node);
-      const it = { plate: p, node }; items.push(it); byId.set(p.id, it);
+      const it = { plate: p, node, cols }; items.push(it); byId.set(p.id, it);
     }
   }
 
@@ -91,7 +93,13 @@ export function createPlates(scene, origin) {
     plane.position.set(armour.u, armour.w, it.plate.e / 2 + (it.plate.hideSlab ? 0.03 : 0.002));   // the visible model stands a little proud of the plate plane
     it.node.add(plane);
   }
+  /** Bring down the part of a masonry wall within r metres (across) of u: the columns drop to a low heap. Returns where the debris should fly from, or null. */
+  function damage(plateId, u, r) {
+    const it = byId.get(plateId); if (!it || !it.cols.length) return null; let hit = null;
+    for (const c of it.cols) { if (c.userData.down || Math.abs(c.userData.cx - u) > r + 0.3) continue; c.userData.down = true; c.scale.y = 0.12; c.position.y = -it.plate.height / 2 + it.plate.height * 0.06; hit = c; }
+    if (!hit) return null; const p = new THREE.Vector3(u, 0, 0); it.node.localToWorld(p); return p;
+  }
   function clearMarks() { for (const it of items) for (const ch of [...it.node.children]) if (ch.userData.mat) { it.node.remove(ch); ch.geometry.dispose(); ch.userData.mat.dispose(); } }
 
-  return { group, set, mark, clearMarks, clear, get count() { return items.length; }, get plates() { return items.map((i) => i.plate); }, dispose() { clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
+  return { group, set, mark, damage, clearMarks, clear, get count() { return items.length; }, get fallen() { return items.reduce((n, i) => n + i.cols.filter((c) => c.userData.down).length, 0); }, get plates() { return items.map((i) => i.plate); }, dispose() { clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
 }

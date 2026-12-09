@@ -247,6 +247,8 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
         cart.visible = k < 0.98;
       }
     },
+    /** Where a thrown-out case comes down, world (render) coordinates; also leaves the cartridge hidden. */
+    ejectPoint(out = new THREE.Vector3()) { api.animateCartridge('eject', 1, { live: false, home: true }); cart.updateWorldMatrix(true, false); cart.getWorldPosition(out); cart.visible = false; return out; },
     /** Muzzle centre in world (render) coordinates. */
     breechFace(out = new THREE.Vector3()) { out.set(0, 0, BREECH_BACK); rec.updateWorldMatrix(true, false); return rec.localToWorld(out); },
     muzzle(out = new THREE.Vector3()) { out.set(0, 0, muzzleZ); rec.updateWorldMatrix(true, false); return rec.localToWorld(out); },

@@ -14,14 +14,14 @@ const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { typ
  * @param {{rounds:{id:string,label:string}[], onStep:(id:string,args?:object)=>void, onAim:(aim:{elev:number,trav:number})=>void,
  *          onView:(name:string)=>void, onFire:()=>void}} cb
  */
-export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onFire, onLevel, sound = true, onSound, year = 1944, onSlow = () => {}, onFollow = () => {}, report = true, onReport = () => {}, settingsRoot = null, tod: tod0 = 'afternoon', onTod = () => {}, quality: quality0 = 'high', onQuality = () => {}, metric: metric0 = false, onUnits = () => {}, onGunDate = () => {}, onCheckUpdate = null, buildLabel = '' }) {
+export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onFire, onLevel, sound = true, onSound, year = 1944, onSlow = () => {}, onFollow = () => {}, onTrace = () => {}, report = true, onReport = () => {}, settingsRoot = null, tod: tod0 = 'afternoon', onTod = () => {}, quality: quality0 = 'high', onQuality = () => {}, metric: metric0 = false, onUnits = () => {}, onGunDate = () => {}, onCheckUpdate = null, buildLabel = '' }) {
   let aim = newAim();
   const tabs = el('div', 'tabs', null, { role: 'tablist' }), body = el('div', 'tab-body');
   const pages = {};
   const names = [['lay', 'Lay'], ['ammo', 'Ammo'], ['view', 'View']];
   const select = (name) => {
     for (const [n] of names) { pages[n].hidden = n !== name; tabs.querySelector(`[data-tab="${n}"]`).setAttribute('aria-selected', String(n === name)); }
-    root.dataset.tab = name;
+    root.dataset.tab = name; if (typeof desc !== 'undefined') desc.hidden = name !== 'ammo' || !desc.textContent;
   };
   for (const [n, label] of names) {
     const t = btn(label, 'tab', { role: 'tab', 'data-tab': n, 'aria-selected': 'false' }); t.addEventListener('click', () => select(n)); tabs.append(t);
@@ -63,7 +63,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const vrow = el('div', 'row');
   for (const [n, label] of [['crew', 'Crew'], ['breech', 'Breech'], ['sight', 'Sight'], ['impact', 'Hit']]) { const b = btn(label, 'view', { 'data-view': n, 'aria-pressed': 'false' }); b.addEventListener('click', () => onView(n)); viewBtns[n] = b; vrow.append(b); }
   const vfollow = el('div', 'row');
-  pages.view.append(vrow, vfollow, el('p', 'note', 'Drag to circle the gun (or the hit, in the hit view); scroll or pinch to move in and out. In the sight, drag to lay finely. Sound, slow-motion and the shot report are in Settings (the cog).'));
+  pages.view.append(vrow, vfollow, el('p', 'note', 'Drag to circle the gun (or the hit, in the hit view); scroll or pinch to move in and out. In the sight, drag to lay finely.'));
 
   // ---- Settings (the cog): options that are not part of firing the gun
   const toggle = (label, on, cb) => {
@@ -76,14 +76,12 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const followToggle = () => { const b = toggle('Follow shell', false, (v) => { followSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); x.textContent = 'Follow shell: ' + (v ? 'on' : 'off'); }); onFollow(v); }); b.dataset.follow = '1'; followSwitches.push(b); return b; };
   const slowSwitches = [];
   const slowToggle = () => { const b = toggle('Slow-mo', false, (v) => { slowSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); x.textContent = 'Slow-mo: ' + (v ? 'on' : 'off'); }); onSlow(v); }); b.dataset.slow = '1'; slowSwitches.push(b); return b; };
-  vfollow.append(followToggle());
-  const dateBtn = btn('Back to the start menu…', 'chip', { id: 'set-date' }); dateBtn.addEventListener('click', () => onGunDate());
-  const h = (t) => el('h2', 'set-h', t);
+  vfollow.append(followToggle(), slowToggle(), toggle('Trace', false, (v) => onTrace(v)));
+  const dateBtn = btn('End scenario', 'chip', { id: 'set-date' }); dateBtn.addEventListener('click', () => onGunDate());
   if (settingsRoot) settingsRoot.append(
-    h('Sound and camera'), (() => { const r = el('div', 'row'); r.append(toggle('Sound', sound, (v) => onSound?.(v)), slowToggle()); return r; })(),
+    (() => { const r = el('div', 'row'); r.append(toggle('Sound', sound, (v) => onSound?.(v)), slowToggle()); return r; })(),
     (() => { const r = el('div', 'row'); r.append(followToggle(), toggle('Shot report', report, onReport)); return r; })(),
-    el('p', 'note', 'Follow: when you fire, the camera rides behind the shell, then returns to the view you had. Shot report: the pop up that opens after each shot.'),
-    h('Start menu'), dateBtn, el('p', 'note', 'Scenario, difficulty, units, graphics quality, the shot log, updates and how to play are on the start menu. This takes you back to it and reloads the game.'));
+    dateBtn);
 
   const fire = btn('Fire', 'ctl-fire'); fire.addEventListener('click', () => onFire());
   // the drill bar: only the buttons that make sense now, in line, FIRE last
@@ -131,12 +129,12 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
       visibleRounds();
       open.textContent = st.breech === 'open' ? 'Close breech' : 'Open breech'; open.dataset.step = st.breech === 'open' ? 'closeBreech' : 'openBreech';
       chipBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.round === st.selected)));
-      desc.textContent = ROUND_INFO[st.selected] || ''; desc.hidden = !ROUND_INFO[st.selected];
+      desc.textContent = ROUND_INFO[st.selected] || ''; desc.hidden = root.dataset.tab !== 'ammo' || !ROUND_INFO[st.selected];
     },
     /** Replay mode: hide the gun's controls except View and show Play again / Exit replay. */
-    setReplay(on, { onAgain = () => {}, onExit = () => {} } = {}) {
+    setReplay(on, { onAgain = () => {}, onExit = () => {}, again: againText = 'Play again' } = {}) {
       root.dataset.replay = on ? '1' : ''; if (!on) delete root.dataset.replay; replayBar.hidden = !on;
-      again.onclick = onAgain; exit.onclick = onExit;
+      again.onclick = onAgain; exit.onclick = onExit; again.textContent = againText;
       if (on) select('view');
     },
     setView(name) { for (const n in viewBtns) viewBtns[n].setAttribute('aria-pressed', String(n === name)); },

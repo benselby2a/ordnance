@@ -34,6 +34,26 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   const puffMat = new THREE.PointsMaterial({ map: sprite, color: 0xb89a70, size: 1, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false }); own.push(puffMat);
   const puff = new THREE.Points(puffGeo, puffMat); puff.frustumCulled = false; puff.visible = false; group.add(puff);
 
+  // trace: every earlier shot stays as a ribbon, the latest vivid and thick, older ones thinner and fainter
+  let trace = false; const history = [];
+  const ribbonGeo = (pts, cam, k) => {   // a four-sided tube whose width grows with distance from the camera, so it reads at a kilometre
+    const n = pts.length / 3, SEG = 4, pos = new Float32Array(n * SEG * 3), idx = [];
+    for (let i = 0; i < n; i++) {
+      const x = pts[3 * i], y = pts[3 * i + 1], z = pts[3 * i + 2], r = (0.03 + 0.0028 * Math.hypot(x - cam.x, y - cam.y, z - cam.z)) * k;
+      for (let s = 0; s < SEG; s++) { const a = s * Math.PI / 2; pos[(i * SEG + s) * 3] = x + Math.cos(a) * r; pos[(i * SEG + s) * 3 + 1] = y + Math.sin(a) * r; pos[(i * SEG + s) * 3 + 2] = z + Math.cos(a) * r * 0.5; }
+    }
+    for (let i = 0; i < n - 1; i++) for (let s = 0; s < SEG; s++) { const a = i * SEG + s, b = i * SEG + (s + 1) % SEG, c = a + SEG, d = b + SEG; idx.push(a, b, c, b, d, c); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); return g;
+  };
+  const decim = (P) => { const n = P.length / 3, step = Math.max(1, Math.floor(n / 90)), out = []; for (let i = 0; i < n; i += step) out.push(P[3 * i], P[3 * i + 1], P[3 * i + 2]); out.push(P[3 * n - 3], P[3 * n - 2], P[3 * n - 1]); return out; };
+  const clearHistory = () => { for (const h of history) { group.remove(h.mesh); h.mesh.geometry.dispose(); h.mesh.material.dispose(); } history.length = 0; };
+  const restyle = () => history.forEach((h, i) => { const newest = i === history.length - 1, age = history.length - 1 - i; h.mesh.geometry.dispose(); h.mesh.geometry = ribbonGeo(h.pts, h.cam, newest ? 1 : 0.5); h.mesh.material.opacity = newest ? 0.95 : Math.max(0.1, 0.35 - 0.05 * age); h.mesh.material.color.setHex(newest ? 0xffe14a : 0xffb866); });
+  const addTrace = (P, cam) => {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), pts = decim(P);
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); mesh.frustumCulled = false; group.add(mesh); history.push({ mesh, pts, cam: cam.clone() });
+    while (history.length > 10) { const h = history.shift(); group.remove(h.mesh); h.mesh.geometry.dispose(); h.mesh.material.dispose(); }
+    restyle();
+  };
   let traj = null, clock = 0, puffAge = -1, puffBase = 1, flying = false;
   const at = new THREE.Vector3();
   const upN = new THREE.Vector3(0, 1, 0);
@@ -124,9 +144,14 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       const n = traj.t.length, line = new THREE.BufferGeometry();
       line.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(traj.pos), 3));
       path = new THREE.Line(line, pathMat); path.frustumCulled = false; group.add(path);
-      tracer.visible = true;
+      tracer.visible = true; if (trace) addTrace(traj.pos, lastCam);
     },
     clear,
+    /** A shower of chips at p, in colour (hex): for something knocked down. */
+    debris(p, colour) { throwDebris(p, colour); },
+    /** Show earlier shots' paths as ribbons (the latest vivid and thick, older ones fainter and thinner), or not. */
+    setTrace(on) { trace = !!on; if (!trace) clearHistory(); else if (traj) addTrace(traj.pos, lastCam); },
+    get trace() { return trace; },
     /** Remove the craters left by earlier shots. */
     clearCraters() { for (const c of craters) c.visible = false; nextCrater = 0; },
     /** Mark the next landing as a high-explosive burst ({craterRadius} in metres) or null for a plain strike. */
@@ -193,6 +218,6 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       }
       return moving;
     },
-    dispose() { clear(); scene.remove(group); own.forEach((o) => o.dispose()); },
+    dispose() { clear(); clearHistory(); scene.remove(group); own.forEach((o) => o.dispose()); },
   };
 }

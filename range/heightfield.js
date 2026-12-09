@@ -2,7 +2,7 @@
 // Node tests can compare the height function with the rendered triangles (task 1.L2).
 // Render frame: x right, y up, -z downrange, origin on the ground at the firing point.
 //
-//   - a flat, level pad around the firing point
+//   - a flat, level pad around the firing point and a level lane (|x| < 45 m) down the range
 //   - gentle dunes, a few tens of cm high, over the plain
 //   - low ridges (long swells) across the far end, 2.3 to 3.3 km downrange
 //   - everything blends to height 0 at the edges, so the ground beyond is a flat plane at 0
@@ -30,7 +30,7 @@ export function makeHeight(seed = 1) {
   const n1 = makeNoise(seed ^ 0x1234567), n2 = makeNoise(seed ^ 0x2345678), n3 = makeNoise(seed ^ 0x3456789);
   return (x, z) => {
     const d = -z;                                       // distance downrange
-    const pad = smooth(30, 90, Math.hypot(x, z));       // flat pad around the firing point
+    const pad = Math.min(smooth(30, 90, Math.hypot(x, z)), smooth(45, 95, Math.abs(x)));   // flat pad around the firing point, and a level lane down the range so targets stand on true ground
     const dunes = 0.8 * (n1(x / 80 + 11, z / 80 + 5) - 0.5) * 2 + 0.12 * (n2(x / 25 + 3, z / 25 + 9) - 0.5) * 2;
     const ridgeMask = smooth(2300, 2900, d);
     const ridge = ridgeMask * (12 + 40 * n3(x / 800 + 2, z / 800 + 7));   // long, low swells

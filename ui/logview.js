@@ -6,9 +6,9 @@ const OUTCOME = { perforation: 'Through', ricochet: 'Ricochet', shatter: 'Shatte
  * @param {HTMLElement} body  where the rows go (rebuilt on every call)
  * @param {{log:object[], metric:boolean, onReplay:(r:object)=>void, onShare:(r:object)=>void, onCsv:()=>void, onClear:()=>void}} o
  */
-export function renderLog(body, { log, metric, onReplay, onShare, onCsv, onClear }) {
+export function renderLog(body, { log, metric, titleOf = (id) => id, onReplay, onShare, onCsv, onClear }) {
   body.textContent = '';
-  if (!log.length) { body.append(el('p', 'note', 'No shots yet. Every shot you fire is kept here, with what it took to repeat it.')); return; }
+  if (!log.length) { body.append(el('p', 'note', 'No shots yet. Every shot that hits the target is kept here, with what it took to repeat it.')); return; }
   const list = el('ol', 'log-list');
   for (const r of [...log].reverse()) {
     const li = el('li', 'log-row');
@@ -17,7 +17,9 @@ export function renderLog(body, { log, metric, onReplay, onShare, onCsv, onClear
     li.append(el('b', null, `#${r.n}`), el('span', null, ` ${r.round.toUpperCase()}  ${(r.elev / 60).toFixed(2)}° up  ${range}  ${v}  `), el('em', null, OUTCOME[r.out.outcome] ?? r.out.outcome));
     const rp = el('button', 'pw-btn log-btn', 'Replay'); rp.type = 'button'; rp.dataset.act = 'replay'; rp.addEventListener('click', () => onReplay(r));
     const sh = el('button', 'pw-btn log-btn', 'Share'); sh.type = 'button'; sh.dataset.act = 'share'; sh.addEventListener('click', () => onShare(r));
-    li.append(rp, sh); list.append(li);
+    const when = r.t ? new Date(r.t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' + new Date(r.t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
+    const meta = el('div', 'log-meta', [r.scn ? titleOf(r.scn) : '', when, r.year ? 'Gun ' + r.year : ''].filter(Boolean).join(' · '));
+    li.append(meta, rp, sh); list.append(li);
   }
   const bar = el('div', 'row');
   const csv = el('button', 'pw-btn', 'Download CSV'); csv.type = 'button'; csv.id = 'log-csv'; csv.addEventListener('click', onCsv);

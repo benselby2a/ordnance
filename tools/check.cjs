@@ -200,6 +200,19 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // Scenery and walls are breakable: a hit brings part of a wall down; shells and bursts knock down cacti, stones and boards.
+  ['destructible', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
+    const bad = [];
+    await page.evaluate(() => window.__setTarget({ kind: 'brick', rangeYd: 100 }));
+    await page.evaluate(() => window.__ordFire(10, 0));
+    await page.waitForFunction(() => window.__plates3d.fallen > 0, null, { timeout: 30000 }).catch(() => bad.push('a hit on a brick wall did not bring any of it down'));
+    const n = await page.evaluate(() => window.__breakAll());
+    if (!(n > 0)) bad.push('no scenery was breakable'); if (await page.evaluate(() => window.__breakAll()) !== 0) bad.push('scenery broke twice');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // Offline play and updates: the app caches itself, starts with no network, finds a newer build, and only switches when told to.
   ['offline-update', async (c) => {
     const http = require('http'), fs = require('fs'), path = require('path');
@@ -336,7 +349,7 @@ const checks = [
     const r = await page.evaluate(() => { const d = document.querySelector('#settings').getBoundingClientRect(); return { l: d.left, r: d.right, t: d.top, b: d.bottom, w: innerWidth, h: innerHeight, small: [...document.querySelectorAll('#settings button')].filter((b) => { const q = b.getBoundingClientRect(); return q.height < 43.5; }).map((b) => b.textContent) }; });
     if (r.l < 0 || r.r > r.w + 1 || r.t < 0 || r.b > r.h + 1) bad.push('settings outside the screen ' + JSON.stringify(r));
     if (r.small.length) bad.push('small buttons: ' + r.small.join(', '));
-    for (const need of ['Sound: on', 'Slow-mo: off', 'Follow shell: off', 'Shot report: on', 'Back to the start menu']) if (!(await page.locator('#settings button', { hasText: need }).count())) bad.push('missing ' + need);
+    for (const need of ['Sound: on', 'Slow-mo: off', 'Follow shell: off', 'Shot report: on', 'End scenario']) if (!(await page.locator('#settings button', { hasText: need }).count())) bad.push('missing ' + need);
     if (await page.locator('#settings button', { hasText: /Metres|Low|Updates|Sound lab|How to play|Shot log/ }).count()) bad.push('units, quality, updates, help and the shot log belong on the start menu');
     await page.click('#settings-close');
     if (!(await page.evaluate(() => document.querySelector('#settings').hidden))) bad.push('Close did not close');
@@ -383,6 +396,8 @@ const checks = [
     await page.evaluate(() => window.__ordFire(10, 0));
     await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 30000 });
     await page.evaluate(() => { window.__ordStep(200); });
+    await page.evaluate(() => document.querySelector('[data-step=openBreech]').click()); await page.waitForTimeout(2500);
+    if (await page.evaluate(() => window.__cases.children.length) !== 1) bad.push('the spent case should stay on the ground after the breech opens');
     const boreBefore = await page.evaluate(() => JSON.stringify([window.__bore.efc, window.__bore.heat]));
     await page.evaluate(() => window.__replay(window.__shotLog()[0]));
     await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('replay did not match: ' + '' ));

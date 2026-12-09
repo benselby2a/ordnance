@@ -36,8 +36,9 @@ export function buildProps(scene, { range, groundAt }) {
   const postGeo = geo(new THREE.BoxGeometry(0.12, POST_H, 0.12));
   const boardGeo = geo(new THREE.BoxGeometry(BOARD_W, BOARD_H, 0.06));
 
+  const breakables = [];   // boards and flags: what a stray shell can knock down
   const boards = range.boardsYd.map((yd, i) => {
-    const d = range.boardsM[i], z = tr.z - d, x = 0, y0 = groundAt(x, z);
+    const d = range.boardsM[i], z = tr.z - d, x = -9, y0 = groundAt(x, z);
     const obj = new THREE.Group(); obj.position.set(x, y0, z);
     for (const px of [-BOARD_W * 0.38, BOARD_W * 0.38]) {
       const p = new THREE.Mesh(postGeo, wood); p.position.set(px, POST_H / 2, 0); p.castShadow = p.receiveShadow = true; obj.add(p);
@@ -47,7 +48,7 @@ export function buildProps(scene, { range, groundAt }) {
     const edge = mat({ color: 0xe8e2d0, roughness: 0.8 });
     const b = new THREE.Mesh(boardGeo, [edge, edge, edge, edge, face, edge]);   // +z face looks back at the gun
     b.position.set(0, POST_H - BOARD_H / 2 + 0.3, 0); b.castShadow = b.receiveShadow = true; obj.add(b);
-    group.add(obj);
+    group.add(obj); breakables.push({ nodes: [obj], x, z, r: 1.6, h: 3, colour: 0xe8e2d0 });
     return { yd, d, position: obj.position, object: obj };
   });
 
@@ -59,7 +60,7 @@ export function buildProps(scene, { range, groundAt }) {
     if (i % 2) return;
     const x = i % 4 ? -14 : 14, z = b.position.z, y0 = groundAt(x, z);
     const p = new THREE.Mesh(poleGeo, pole); p.position.set(x, y0 + 3, z); p.castShadow = true; group.add(p);
-    const c = new THREE.Mesh(clothGeo, cloth); c.position.set(x + 0.7, y0 + 5.5, z); c.castShadow = true; group.add(c);
+    const c = new THREE.Mesh(clothGeo, cloth); c.position.set(x + 0.7, y0 + 5.5, z); c.castShadow = true; group.add(c); breakables.push({ nodes: [p, c], x, z, r: 0.3, h: 6, colour: 0x8a8a8a });
   });
 
   // firing point: a half ring of sandbags behind and an ammunition box
@@ -121,5 +122,11 @@ export function buildProps(scene, { range, groundAt }) {
   }
 
   scene.add(group);
-  return { boards, group, dispose() { scene.remove(group); disposables.forEach((d) => d.dispose()); } };
+  /** Knock down boards and flags within r metres of (x, z) on the ground. Returns [{x, y, z, colour}] for the debris. */
+  function destroyNear(x, z, r) {
+    const out = [];
+    for (const b of breakables) { if (b.gone || Math.hypot(b.x - x, b.z - z) > r + b.r) continue; b.gone = true; b.nodes.forEach((n) => { n.visible = false; }); out.push({ x: b.x, y: groundAt(b.x, b.z) + b.h * 0.4, z: b.z, colour: b.colour }); }
+    return out;
+  }
+  return { boards, group, destroyNear, dispose() { scene.remove(group); disposables.forEach((d) => d.dispose()); } };
 }
