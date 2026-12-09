@@ -36,6 +36,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
 
   let traj = null, clock = 0, puffAge = -1, puffBase = 1, flying = false;
   const at = new THREE.Vector3();
+  const upN = new THREE.Vector3(0, 1, 0);
 
   function sampleAt(t) {   // linear interpolation along the stored samples
     const T = traj.t, P = traj.pos; let lo = 0, hi = T.length - 1;
@@ -84,9 +85,10 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     debGeo.attributes.position.needsUpdate = true; debAge = 0; deb.visible = true;
   }
   let burst = null;   // {craterRadius} for an HE round: a bigger, darker burst and a scorched crater disc
-  const crater = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0x1b1612, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-  crater.rotation.x = -Math.PI / 2; crater.visible = false; group.add(crater);
-  const upN = { x: 0, y: 1, z: 0 };
+  // craters stay: a pool of scorched discs, the oldest reused once all are in play
+  const craters = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0x1b1612, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.visible = false; group.add(m); own.push(m.geometry, m.material); return m; });
+  let nextCrater = 0;
+  const addCrater = (x, z, r) => { const c = craters[nextCrater++ % craters.length]; c.position.set(x, groundAt(x, z) + 0.03, z); c.scale.setScalar(r); c.visible = true; };
   function impactAt(p0) {
     const p = burst?.at ? burst.at : p0;   // a strike on a plate shows at the plate, not where the shot ended up inside
     const d0 = Math.hypot(p.x - lastCam.x, p.z - lastCam.z);
@@ -101,7 +103,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     }
     puffMat.color.setHex(burst?.big ? 0x40372e : 0xb89a70);
     if (burst?.debris) throwDebris(p, burst.debris);
-    if (burst && burst.craterRadius > 0) { crater.position.set(p.x, groundAt(p.x, p.z) + 0.03, p.z); crater.scale.setScalar(burst.craterRadius); crater.visible = true; } else crater.visible = false;
+    if (burst && burst.craterRadius > 0) addCrater(p.x, p.z, burst.craterRadius);
     const g = burst?.hit ? p.y - 0.2 : groundAt(p.x, p.z), d = d0;
     puffBase = Math.max(0.6, 0.012 * d);                          // scales so it reads from far away
     ring.position.set(p.x, g + 0.05, p.z); ring.scale.setScalar(Math.max(1.5, 0.014 * d)); ring.visible = !burst?.hit;
@@ -125,6 +127,8 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       tracer.visible = true;
     },
     clear,
+    /** Remove the craters left by earlier shots. */
+    clearCraters() { for (const c of craters) c.visible = false; nextCrater = 0; },
     /** Mark the next landing as a high-explosive burst ({craterRadius} in metres) or null for a plain strike. */
     setBurst(b) { burst = b; },
     /** The chase-camera pose behind the shell: where to stand and where to look. False when no shell is flying. */

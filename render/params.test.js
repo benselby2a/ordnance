@@ -17,3 +17,9 @@ test('mulberry32 is repeatable and in [0, 1)', () => {
   const a = mulberry32(5), b = mulberry32(5);
   for (let i = 0; i < 100; i++) { const x = a(); assert.equal(x, b()); assert.ok(x >= 0 && x < 1); }
 });
+
+import { QUALITY, qualityName } from './params.js';
+test('quality presets: high is the engine default, lower ones turn costly effects down, and Node (no localStorage) gets high', () => {
+  assert.ok(QUALITY.low.accum < QUALITY.medium.accum && QUALITY.low.ao === 0 && QUALITY.high.dprMax === 2);
+  assert.equal(qualityName(), 'high');
+});

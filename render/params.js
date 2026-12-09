@@ -4,11 +4,27 @@
 
 export const Q = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
 
+/**
+ * Quality presets (the cog menu's Quality setting, kept in localStorage 'ord-ui'): values used when a parameter is not in the
+ * query. 'high' is the engine's own defaults. A change takes effect on the next load.
+ */
+export const QUALITY = {
+  low: { dprMax: 1, accum: 4, ao: 0, dof: 0, lensfx: 0 },
+  medium: { dprMax: 1.5, accum: 12, ao: 0.2, dof: 0.008, lensfx: 0.6 },
+  high: { dprMax: 2, lensfx: 1 },
+};
+export const qualityName = () => {
+  let q; try { q = typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('ord-ui') || '{}').quality : undefined; } catch { /* private mode */ }
+  if (QUALITY[q]) return q;
+  return typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 'medium' : 'high';   // phones start on medium
+};
+const PRESET = QUALITY[qualityName()];
+
 /** A tunable number: ?name=value overrides the default (docs/engine.md, Tuning parameters). */
-export const num = (k, d) => (Q.has(k) ? parseFloat(Q.get(k)) : d);
+export const num = (k, d) => (Q.has(k) ? parseFloat(Q.get(k)) : (k in PRESET ? PRESET[k] : d));
 
 /** Fixed for the session: changing resolution mid-drag rebuilds every screen-sized buffer. */
-export const DPR = Q.has('dpr') ? num('dpr', 1) : Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+export const DPR = Q.has('dpr') ? num('dpr', 1) : Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, PRESET.dprMax);
 
 export const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));

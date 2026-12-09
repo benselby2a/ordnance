@@ -230,3 +230,6 @@ The synthesized sounds (audio/foley.js, audio/modal.js, audio/blast.js) are not 
 - Keep the synthesized versions as the fallback, and keep the modal layer to blend with or vary the clips (pitch and level variation, the room, strike strength by speed).
 - Format and mobile limits: short mono clips, compressed (Ogg or AAC; check iPhone Safari), decoded once.
 - The sound lab (audio/lab.html) can audition the clips against the synthesized ones.
+
+## Graphics pass (built, awaiting try-out)
+Quality presets (low/medium/high in the cog menu; phones start on medium), time of day (morning/noon/evening), lens effects (chromatic aberration, dust specks), persistent craters, tyre/track ruts, scorch and fire light on burning vehicles, blackened hulls. Still to consider: footprints/scrub, recorded sounds.

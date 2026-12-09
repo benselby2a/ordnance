@@ -9,9 +9,9 @@ export const TONE = Q.get('tone') || 'agx';
 export function makeLensPass() {
   return new ShaderPass({
     uniforms: { uHeat0: { value: new THREE.Vector4() }, uHeat1: { value: new THREE.Vector4() }, uHeatR: { value: 0 },
-      tDiffuse: { value: null }, uVig: { value: num('vignette', 0.32) }, uGrain: { value: num('grain', 0.035) }, uGrade: { value: num('grade', 1) }, uAspect: { value: 1 } },
+      tDiffuse: { value: null }, uVig: { value: num('vignette', 0.32) }, uGrain: { value: num('grain', 0.035) }, uGrade: { value: num('grade', 1) }, uAspect: { value: 1 }, uFx: { value: num('lensfx', 1) } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig, uGrain, uGrade, uAspect, uHeatR; uniform vec4 uHeat0, uHeat1; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig, uGrain, uGrade, uAspect, uHeatR, uFx; uniform vec4 uHeat0, uHeat1; varying vec2 vUv;
       // heat shimmer: hot exhaust bends light, so the picture ripples in a band behind each engine
       vec2 heat(vec4 seg){
         vec2 a = seg.xy, b = seg.zw, ab = b - a, asp = vec2(uAspect, 1.0);
@@ -25,7 +25,9 @@ export function makeLensPass() {
       void main(){
         vec2 uv = vUv;
         if (uHeatR > 0.0) uv += heat(uHeat0) + heat(uHeat1);
-        vec3 c = texture2D(tDiffuse, uv).rgb;
+        // lens: a touch of colour fringing toward the edges
+        vec2 ca = (uv - 0.5) * (0.0014 * uFx);
+        vec3 c = vec3(texture2D(tDiffuse, uv + ca).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - ca).b);
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         // grade
         vec3 g = c + uGrade * ((1.0 - l) * (1.0 - l) * vec3(-0.018, 0.0, 0.024) + l * l * vec3(0.022, 0.008, -0.02));
@@ -35,6 +37,10 @@ export function makeLensPass() {
         vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
         float r2 = dot(d, d) / dot(vec2(uAspect, 1.0) * 0.5, vec2(uAspect, 1.0) * 0.5);
         g *= 1.0 - uVig * smoothstep(0.15, 1.0, r2);
+        // dust on the lens: soft pale blobs that only show against bright parts of the picture
+        { vec2 cell = floor(vUv * vec2(uAspect, 1.0) * 9.0), f = fract(vUv * vec2(uAspect, 1.0) * 9.0) - 0.5; float on = step(0.82, h12(cell)); vec2 off = vec2(h12(cell + 3.7), h12(cell + 9.1)) - 0.5;
+          float blob = smoothstep(0.22 * (0.4 + h12(cell + 5.3)), 0.0, length(f - off * 0.5));
+          g += uFx * on * blob * 0.055 * smoothstep(0.55, 1.0, l) * vec3(1.0, 0.97, 0.9); }
         // film grain, strongest in the mid-tones
         float n = h12(gl_FragCoord.xy) + h12(gl_FragCoord.xy + 71.3) - 1.0;
         g += uGrain * n * (0.3 + 0.7 * 4.0 * l * (1.0 - l));

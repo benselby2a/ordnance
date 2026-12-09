@@ -6,6 +6,16 @@ import { toRender } from '../sim/frames.js';
 import { buildPanzerModel } from './panzer-model.js';
 import { buildTruckModel, buildHalftrackModel, buildWallMen } from './vehicle-models.js';
 
+/** Track marks: a dark band with cross-bars, tiled along the rut. */
+function rutTexture() {
+  const N = 32, px = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = 4 * (y * N + x), edge = Math.min(y, N - 1 - y) / (N / 2), bar = (x % 16) < 6 ? 1 : 0.55, a = Math.min(1, edge * 3) * bar;
+    px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = Math.round(255 * a);
+  }
+  const t = new THREE.DataTexture(px, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t;
+}
+
 function softTexture() {
   const N = 48, px = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -21,10 +31,12 @@ export function createPanzer3d(scene, origin) {
   const own = [], tex = softTexture(); own.push(tex);
   const dark = new THREE.MeshStandardMaterial({ color: 0x3b3b34, roughness: 0.8, metalness: 0.5 }), rubber = new THREE.MeshStandardMaterial({ color: 0x25231f, roughness: 0.95 });
   const canvas = new THREE.MeshStandardMaterial({ color: 0x7a6a4c, roughness: 1 }); own.push(dark, rubber, canvas);
-  let disposeModel = null, body = null, smoke = [], flame = null, burn = 0, tankPos = new THREE.Vector3();
+  let disposeModel = null, body = null, fireLight = null, scorch = null, ruts = null, smoke = [], flame = null, burn = 0, tankPos = new THREE.Vector3();
 
   function clear() {
     if (disposeModel) { disposeModel(); disposeModel = null; }
+    for (const o of [fireLight, scorch, ruts]) if (o) { group.remove(o); o.traverse((q) => { if (q.material) { q.material.map?.dispose?.(); q.material.dispose(); } q.geometry?.dispose?.(); }); }
+    fireLight = scorch = ruts = null;
     if (body) { group.remove(body); body.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); body = null; }
     for (const s of smoke) { group.remove(s); s.material.dispose(); } smoke = [];
     if (flame) { group.remove(flame); flame.material.dispose(); flame = null; }
@@ -49,6 +61,19 @@ export function createPanzer3d(scene, origin) {
     else if (tank.id === 'wall') disposeModel = buildWallMen(body, tank.parts);
     else disposeModel = buildHalftrackModel(body, tank.parts);
     group.add(body);
+    // ruts behind the vehicle, a scorch mark and a firelight (for when it burns) on the ground
+    const flat = (w, l, x0, z0, tex, opacity, color = 0x000000) => {
+      const m = new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(l, w), m); q.rotation.x = -Math.PI / 2; q.position.set(x0, 0.03, z0); return q;
+    };
+    if (tank.id !== 'wall') {
+      ruts = new THREE.Group(); const T = rutTexture(), wide = tank.id === 'truck' ? 0.34 : 0.4, zs = tank.id === 'pz3' ? 1.38 : 1.0;
+      for (const sz of [-1, 1]) { const q = flat(wide, 12, -8.5, sz * zs, T, 0.55, 0x2a2118); q.material.map.repeat.set(12 / 0.16, 1); ruts.add(q); }
+      ruts.matrixAutoUpdate = false; ruts.matrix.copy(body.matrix); ruts.matrixWorldNeedsUpdate = true; group.add(ruts);
+    }
+    scorch = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, color: 0x000000, transparent: true, opacity: 0, depthWrite: false }));
+    scorch.rotation.x = -Math.PI / 2; scorch.position.set(b.x, b.y + 0.04, b.z); scorch.scale.setScalar(9); scorch.visible = false; group.add(scorch);
+    fireLight = new THREE.PointLight(0xff7a30, 0, 28, 2); fireLight.position.set(b.x, b.y + 2.2, b.z); group.add(fireLight);
     tankPos.set(b.x, b.y + (tank.id === 'pz3' ? 1.6 : 1.3), b.z);
     for (let i = 0; i < 14; i++) {
       const mt = new THREE.SpriteMaterial({ map: tex, color: 0x201e1c, transparent: true, depthWrite: false, opacity: 0 }); const s = new THREE.Sprite(mt); s.visible = false; group.add(s); smoke.push(s);
@@ -58,7 +83,11 @@ export function createPanzer3d(scene, origin) {
   }
 
   /** Set the tank burning (or out). */
-  function setFire(on) { burn = on ? 0.001 : 0; if (!on) { for (const s of smoke) s.visible = false; if (flame) flame.visible = false; } }
+  function setFire(on) {
+    burn = on ? 0.001 : 0;
+    if (body) body.traverse((o) => { if (o.isMesh && o.material?.color && o.material.userData.textures) o.material.color.setHex(on ? 0x4a4640 : 0xffffff); });   // a burnt-out hull is blackened
+    if (scorch) { scorch.visible = !!on; scorch.material.opacity = on ? 0.55 : 0; }
+    if (fireLight && !on) fireLight.intensity = 0; if (!on) { for (const s of smoke) s.visible = false; if (flame) flame.visible = false; } }
 
   function update(dtMs) {
     if (burn <= 0) return false;
@@ -69,6 +98,7 @@ export function createPanzer3d(scene, origin) {
       s.visible = true; s.position.set(tankPos.x + Math.sin(i * 2.4) * 0.35 + ph * 1.2, tankPos.y + ph * 9, tankPos.z + Math.cos(i * 1.7) * 0.35);
       s.scale.setScalar(0.9 + ph * 4.5); s.material.opacity = 0.55 * (1 - ph) * Math.min(1, t * 2);
     });
+    if (fireLight) fireLight.intensity = (14 + 6 * Math.sin(t * 13) + 4 * Math.sin(t * 31 + 1)) * Math.min(1, t * 2) * (live ? 1 : 0.6);
     flame.visible = true; flame.position.set(tankPos.x, tankPos.y + 0.2, tankPos.z); flame.scale.setScalar(1.3 + 0.35 * Math.sin(t * 17) + 0.2 * Math.sin(t * 29)); flame.material.opacity = 0.55 + 0.2 * Math.sin(t * 23);
     return live;
   }

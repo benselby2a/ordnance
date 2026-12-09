@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { createRenderer, createEngine } from './render/engine.js';
 import { addSun } from './render/lights.js';
 import { addSky, addClouds, sunDirection } from './render/sky.js';
-import { num } from './render/params.js';
+import { num, qualityName, Q } from './render/params.js';
 import { buildTerrain } from './range/terrain.js';
 import { buildProps } from './range/props.js';
 import range from './data/range.js';
@@ -49,6 +49,7 @@ import BUILD from './version.js';
 const $ = (id) => document.getElementById(id);
 // the gun's date is chosen on the start menu (or remembered from last time); ?menu=0 skips the menu
 const prefs = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}'); } catch { return {}; } })();
+const savePref = (k, v) => { try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), [k]: v })); } catch { /* ignore */ } };
 const gunYear = new URLSearchParams(location.search).get('year') ? Number(new URLSearchParams(location.search).get('year')) : (prefs.year === 1942 ? 1942 : 1944);
 let sayTimer = 0;
 const say = (t) => {   // a small toast at the top right; it fades after a few seconds
@@ -62,7 +63,10 @@ try { renderer = createRenderer(canvas); } catch (e) { say('This browser could n
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 30000);
-const sunDir = sunDirection(num('elev', 38), num('az', 200));
+const TOD = { morning: [17, 118], midday: [64, 200], afternoon: [38, 200], evening: [9, 252] };   // sun elevation and azimuth by time of day
+const todName = TOD[prefs.tod] ? prefs.tod : 'afternoon';
+{ const air = { morning: [5, 2.8], midday: [2.6, 2.2], afternoon: [3.2, 2.4], evening: [9, 3.4] }[todName]; if (!Q.has('turb')) Q.set('turb', air[0]); if (!Q.has('ray')) Q.set('ray', air[1]); }   // a low sun looks through more haze, so the sky goes warm
+const sunDir = sunDirection(num('elev', TOD[todName][0]), num('az', TOD[todName][1]));
 addSky(scene, renderer, sunDir);
 const dome = addClouds(scene, sunDir, { cover: 0.52, offset: [4000, 9000] });
 const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400 });
@@ -262,6 +266,8 @@ let followShell = false, viewBeforeShell = 'crew';
 function applyView(n) { cams.setView(n); const v = cams.view; panel.setView(v); document.body.dataset.view = v; engine.kick(); }
 const panel = buildPanel($('controls'), {
   settingsRoot: $('settings-body'), metric, onUnits: (m) => setMetric(m),
+  tod: todName, onTod: (v) => { savePref('tod', v); location.reload(); },
+  quality: qualityName(), onQuality: (v) => { savePref('quality', v); location.reload(); },
   onGunDate: () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); },
   year: gunYear,
   onTarget: placePlates,
@@ -462,7 +468,7 @@ fetch('version.js', { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   const v = document.getElementById('version');
   if (n > BUILD.build && v) { v.textContent += ` · build ${n} is out: tap to reload`; v.style.pointerEvents = 'auto'; v.style.cursor = 'pointer'; v.addEventListener('click', () => location.reload(), { once: true }); }
 }).catch(() => {});
-window.__plates3d = plates3d; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
+window.__plates3d = plates3d; window.__panzer3d = panzer3d; window.__fx = fx; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
 placePlates({ layout: 'panzer', version: 'J', rangeYd: 100, yawDeg: 30, turretDeg: 0, thicknessMm: 50, slopeDeg: 0, faceHardened: false });   // the default target, same as the Target tab shows
 window.__ready = true;
 
