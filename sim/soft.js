@@ -38,7 +38,7 @@ export function buildSoft(kind, data, { range, z = 0, yaw = 0, groundY = 0 }) {
   const plates = [];
   const add = (id, area, c, n, upL, width, height, e) => {
     const nb = vec(n), ub = vec(upL);
-    plates.push({ id, area, tankId: kind, c: pos(c), n: nb, up: ub, t1: cross(ub, nb), width, height, e, faceHardened: false, slope: 0, yaw, groundY, turret: false, color: kind === 'truck' ? 0x5a6247 : 0x6d6c5c });
+    plates.push({ id, area, tankId: kind, c: pos(c), n: nb, up: ub, t1: cross(ub, nb), width, height, e, faceHardened: false, slope: 0, yaw, groundY, turret: false, hideSlab: true, color: kind === 'truck' ? 0x5a6247 : 0x6d6c5c });
   };
   if (kind === 'truck') {
     add('bonnet-front', 'radiator and bonnet front', [3.0, 0.95, 0], [1, 0, 0], up, 1.8, 0.9, V.bonnetFront);

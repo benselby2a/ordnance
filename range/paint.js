@@ -49,3 +49,41 @@ export function paintedMaterial(opts, { roughness = 0.7, metalness = 0.25, bumpS
   return m;
 }
 export function disposePaint(m) { for (const t of m.userData.textures || []) t.dispose(); m.dispose(); }
+
+/**
+ * Brick courses (running bond) or sandbag rows, drawn on a canvas. Returns {map, bump, tile:[w, h]}: the size in metres one
+ * texture repeat covers, so a mesh can scale its UVs to keep bricks and bags a true size.
+ */
+export function masonryTextures(kind, seed = 3, size = 512) {
+  const r = rng(seed), mk = () => { const c = document.createElement('canvas'); c.width = c.height = size; return c; };
+  const col = mk(), bmp = mk(), g = col.getContext('2d'), b = bmp.getContext('2d');
+  let tile;
+  if (kind === 'brick') {   // 4 bricks across a 0.92 m tile, 8 courses of 0.075 m: a 9 in brick is 0.23 m long
+    tile = [0.92, 0.6]; const cols = 4, rows = 8, w = size / cols, h = size / rows;
+    g.fillStyle = '#b9b0a0'; g.fillRect(0, 0, size, size); b.fillStyle = '#303030'; b.fillRect(0, 0, size, size);   // mortar, recessed
+    for (let j = 0; j < rows; j++) for (let i = -1; i < cols; i++) {
+      const x = i * w + (j % 2 ? w / 2 : 0) + 2, y = j * h + 2, k = r(), tone = mix(0x9a4a35, 0x7a3524, k) ;
+      g.fillStyle = hex(mix(tone, r() < 0.12 ? 0xb89060 : tone, 0.5)); g.fillRect(x, y, w - 4, h - 4);
+      b.fillStyle = '#b0b0b0'; b.fillRect(x, y, w - 4, h - 4);
+      for (let s = 0; s < 14; s++) { g.fillStyle = `rgba(${40 + r() * 40},${20 + r() * 20},10,0.25)`; g.fillRect(x + r() * (w - 6), y + r() * (h - 6), 2 + r() * 4, 1 + r() * 3); }
+    }
+  } else {   // sandbags: rows of plump bags, each a rounded block with a seam and a tied end, staggered
+    tile = [0.8, 0.8]; const cols = 2, rows = 4, w = size / cols, h = size / rows;
+    g.fillStyle = '#6e623f'; g.fillRect(0, 0, size, size); b.fillStyle = '#202020'; b.fillRect(0, 0, size, size);
+    for (let j = 0; j < rows; j++) for (let i = -1; i < cols; i++) {
+      const x = i * w + (j % 2 ? w / 2 : 0), y = j * h, tone = mix(0xa89868, 0x8a7b52, r());
+      const rr = (ctx, fill) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect(x + 3, y + 3, w - 6, h - 6, 22); ctx.fill(); };
+      rr(g, hex(tone)); rr(b, '#c0c0c0');
+      g.strokeStyle = 'rgba(60,50,30,0.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + w * 0.1, y + h * 0.5); g.lineTo(x + w * 0.9, y + h * 0.5 + (r() - 0.5) * 8); g.stroke();   // the sewn seam
+      for (let s = 0; s < 300; s++) { g.fillStyle = `rgba(${60 + r() * 90},${50 + r() * 80},${30 + r() * 50},0.3)`; g.fillRect(x + r() * w, y + r() * h, 1 + r() * 2, 1 + r() * 2); }   // weave and sand
+      g.fillStyle = 'rgba(30,24,12,0.25)'; g.fillRect(x + 3, y + h - 12, w - 6, 8);   // shadow under the curve
+    }
+  }
+  const gd = g.getImageData(0, 0, size, size);
+  for (let i = 0; i < size * size; i++) { const n = (r() - 0.5) * 14; gd.data[4 * i] += n; gd.data[4 * i + 1] += n; gd.data[4 * i + 2] += n; }
+  g.putImageData(gd, 0, 0);
+  const map = new THREE.CanvasTexture(col), bump = new THREE.CanvasTexture(bmp);
+  for (const t of [map, bump]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
+  map.colorSpace = THREE.SRGBColorSpace;
+  return { map, bump, tile };
+}
