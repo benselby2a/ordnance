@@ -150,7 +150,7 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
     camera.updateMatrixWorld();
     placeNearShadow(false);
     hooks.beforeRender?.();
-    atmos.material.uniforms.uFrame.value = 0;
+    atmos.material.uniforms.uFrame.value = 0; atmos.material.uniforms.uAO.value = 0;   // moving frames skip the ambient occlusion
     if (taa) {   // moving: shift this frame by a fraction of a pixel, for the smoothing pass
       taa.enabled = true;
       taa.projUnjit.copy(camera.projectionMatrix);
@@ -204,6 +204,7 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
     }
     hooks.beforeRender?.();
     if (taa) taa.enabled = false;   // refining averages frames itself
+    atmos.material.uniforms.uAO.value = k > 0 ? 1 : 0;
     atmos.material.uniforms.uFrame.value = k;   // light-shaft samples move each frame, so averaging smooths them
     composer.renderToScreen = false;
     composer.render();

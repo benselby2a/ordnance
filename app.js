@@ -81,6 +81,7 @@ const blast = createBlast();
 
 const soundOn = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}').sound !== false; } catch { return true; } })();
 blast.setEnabled(soundOn);
+addEventListener('pointerdown', () => blast.unlock(), { passive: true });
 const trunnion = trunnionRender(range);
 const gun = buildQF6(scene, gunSI, { trunnion, mark: 'II' });
 window.__gun = gun;
@@ -90,7 +91,7 @@ const toRadDeg = (d) => d * Math.PI / 180;   // display only
 const muzzleFx = createMuzzleFx(scene, terrain.groundAt);
 const display = createBus();
 let held = [];
-const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { if (followShell && cams.view === 'shell') applyView(viewBeforeShell); blast.bang({ power: 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; showReport(); engine.invalidate(); } });
+const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { if (cams.view === 'shell') applyView(viewBeforeShell); blast.bang({ power: 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; showReport(); engine.invalidate(); } });
 // ---- armour plates
 const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
@@ -102,7 +103,7 @@ let platesNow = [];
 function placePlates(spec) {
   const D = spec.rangeYd * 0.9144, e = spec.thicknessMm / 1000, ground = () => -trunnion.y;   // plates stand on a levelled pad at the firing point's ground level (the posts reach down to the dunes)
   const mk = (i, z, slope, thick) => makePlate({ id: 'p' + i, range: D, z, width: 2.0, height: 1.5, e: thick, slope, faceHardened: spec.faceHardened }, ground(D, z));
-  tankNow = null; tankState = null; panzer3d.set(null);
+  tankNow = null; tankState = null; panzer3d.set(null); cams.clearImpact();
   if (spec.layout === 'panzer') {
     tankNow = buildPanzer(panzerSI, { version: spec.version, range: D, yaw: spec.yawDeg, turretYaw: spec.turretDeg || 0, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
   } else
@@ -192,15 +193,18 @@ function handle(ev) {
 }
 function shoot(roundId) {
   const round = ROUNDS[roundId] ?? ROUNDS.ap;
-  held = []; numbers.clear(); plates3d.clearMarks(); section.clear();
-  let trajectory, shotRound;
+  for (const [n, e] of held) display.emit(n, e);   // a shot still in the air reports first, so its marks and the tank's damage are not lost
+  held = []; numbers.clear(); plates3d.clearMarks(); section.clear(); cams.clearImpact();
+  let trajectory, shotRound, fired;
   try {
     // the powder: a cold charge burns slower and the shot leaves slower (core/interior.js)
     bore.advance(performance.now() / 1000);
     shotRound = { ...round, muzzleVelocity: muzzleVelocity(gunSI, round.mass, round.muzzleVelocity, { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() }) };
-    ({ trajectory } = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: shotSeed++, plates: platesNow, tank: tankNow, tankState, armourModel, groundAtRender: terrain.groundAt }));
+    fired = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: shotSeed++, plates: platesNow, tank: tankNow, tankState, armourModel, groundAtRender: terrain.groundAt });
+    trajectory = fired.trajectory;
   } catch (err) { say(err.message); return; }
   say(''); hideReport(); fx.launch(trajectory, camera.position);
+  if (fired.result.armour?.tank) { tankState = fired.result.armour.tank.state; panzer3d.setFire(tankState.fire || tankState.ammoBlown); }   // damage counts from the moment of the hit, not when the shell is seen to land
   if (followShell) { if (cams.view !== 'shell') viewBeforeShell = cams.view; applyView('shell'); }   // ride the shell; it returns when the shell stops
   const powder = { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() };
   const inside = interiorShot(gunSI, round.mass, powder), rc = shotRecoil(gunSI, { mass: round.mass, muzzleVelocity: shotRound.muzzleVelocity, charge: gunSI.interior.chargeMass, elevation: toRad(aimNow.elev) });
@@ -239,7 +243,7 @@ function runStep(id, args = {}) {
 
 const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() }, shellPose: (a, b) => fx.pose(a, b) });
 let followShell = false, viewBeforeShell = 'crew';
-function applyView(n) { cams.setView(n); panel.setView(n); document.body.dataset.view = n; engine.kick(); }
+function applyView(n) { cams.setView(n); const v = cams.view; panel.setView(v); document.body.dataset.view = v; engine.kick(); }
 const panel = buildPanel($('controls'), {
   year: gunYear,
   onTarget: placePlates,
@@ -289,6 +293,8 @@ const hooks = {
 };
 let engine;
 engine = createEngine({ renderer, scene, camera, lights, hooks });
+// the recoiling barrel and breech are the moving part the smoothing pass must not smear (box in the part's own frame)
+engine.setMovers([gun.recoiling], { centre: new THREE.Vector3(0, 0, gun.breechBack - gun.barrelLength / 2), half: new THREE.Vector3(0.45, 0.45, gun.barrelLength / 2 + 0.3) });
 cams.setView('crew', true);
 
 // ---- HUD placement

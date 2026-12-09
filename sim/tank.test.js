@@ -68,3 +68,14 @@ test('turning the turret moves its plates and parts', () => {
   const fl = { t: Float64Array.from([0, 1]), r: Float64Array.from([0, 1.8, 0.0, 400, 1.8, 0.0]), v: Float64Array.from([700, 0, 0, 700, 0, 0]) };
   const h = firstPlateHit(fl, t.plates); assert.ok(h && h.plate.turret);
 });
+
+test('a shell that is stopped by the running gear does not break the track; high on the side the hull is behind it', () => {
+  const t = buildPanzer(pz, { version: 'J', range: 200, yaw: 90 });
+  const slow = firstPlateHit(straight(0.3, 0.2, 150), t.plates);
+  const a = resolveHit(model, pen, slow);
+  assert.notEqual(a.outcome, 'perforated');
+  assert.equal(applyDamage(freshState(), slow.plate, a, null, 1).state.tracks.length, 0);
+  const high = firstPlateHit(straight(0.6, 0.2, 700), t.plates);
+  assert.ok(high.plate.overHull);
+  assert.ok(high.plate.e > 0.045, 'track plus hull side');
+});

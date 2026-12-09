@@ -15,6 +15,7 @@ import { CLOUD, CLOUD_GLSL } from './materials.js';
 export const SHAFT_STEPS = 8, SHAFT_LEN = 700;
 export const NEAR_R = Math.max(0, num('nearshadow', 40));   // half-size of the sharp shadow map around the camera, metres
 const FLARE = num('flare', 0.15);
+const AO_STRENGTH = num('ao', 0.3), AO_RADIUS = num('aor', 0.6);   // ambient occlusion in the still refinement frames (0 = off)
 export class AtmospherePass extends Pass {
   constructor(camera, sun, sunDir) {
     super();
@@ -30,6 +31,7 @@ export class AtmospherePass extends Pass {
         uDust: { value: lin(Q.get('fog') ?? '#c9a98d') }, uFar: { value: lin('#b4bfca') },
         uDens: { value: num('fogd', 0.0005) }, uHaze: { value: num('haze', 0.0016) }, uHazeH: { value: 30 },
         uScatter: { value: num('shafts', 0.09) }, uFrame: { value: 0 }, uHasShadow: { value: 0 },
+        uProj: { value: new THREE.Matrix4() }, uAO: { value: 0 }, uAOStr: { value: AO_STRENGTH }, uAORad: { value: AO_RADIUS },
         uSunUV: { value: new THREE.Vector2() }, uFlare: { value: 0 }, uAspect: { value: 1 },
         uNoise: { value: getNoise() }, uCloudCover: CLOUD.cover, uCloudOff: CLOUD.off, uSunW: CLOUD.sun,
       },
@@ -37,7 +39,8 @@ export class AtmospherePass extends Pass {
       fragmentShader: /* glsl */`
         #include <packing>
         uniform sampler2D tDiffuse, tDepth, tShadow;
-        uniform mat4 uProjInv, uCamWorld, uShadowMat;
+        uniform mat4 uProjInv, uCamWorld, uShadowMat, uProj;
+        uniform float uAO, uAOStr, uAORad;
         uniform vec3 uCamPos, uSunDir, uSunCol, uDust, uFar;
         uniform float uDens, uHaze, uHazeH, uScatter, uFrame, uHasShadow, uFlare, uAspect;
         uniform vec2 uSunUV;
@@ -78,12 +81,34 @@ export class AtmospherePass extends Pass {
           acc += vec3(0.9, 0.75, 1.0) * 0.25 * smoothstep(0.06, 0.0, abs(rr - 0.42));
           return acc * vis * uFlare;
         }
+        vec3 viewPosAt(vec2 uv, float z){ vec4 v = uProjInv * vec4(uv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0); return v.xyz / v.w; }
+        // screen-space ambient occlusion: a handful of points in the hemisphere above the surface, a fresh set each
+        // refinement frame (the frames are averaged, so the few samples add up to a smooth result)
+        float aoAt(vec3 vp, float frame){
+          vec3 n = normalize(cross(dFdx(vp), dFdy(vp)));
+          if (dot(n, vp) > 0.0) n = -n;
+          float rad = uAORad, occ = 0.0, j = ign(gl_FragCoord.xy + frame * 17.0);
+          for (int i = 0; i < 10; i++) {
+            float fi = float(i), a = 6.2831853 * fract(j + fi * 0.618034), b = fract(j * 7.0 + fi * 0.381966);
+            vec3 d = vec3(cos(a) * sqrt(1.0 - b * b), sin(a) * sqrt(1.0 - b * b), b);   // up the hemisphere (z), random round it
+            vec3 t = normalize(abs(n.y) < 0.9 ? cross(n, vec3(0.0, 1.0, 0.0)) : cross(n, vec3(1.0, 0.0, 0.0)));
+            vec3 sp = vp + (t * d.x + cross(n, t) * d.y + n * d.z) * rad * (0.25 + 0.75 * fract(fi * 0.7548 + j));
+            vec4 pc = uProj * vec4(sp, 1.0); vec2 uv = pc.xy / pc.w * 0.5 + 0.5;
+            if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) continue;
+            float zs = texture2D(tDepth, uv).x; if (zs >= 1.0) continue;
+            vec3 vs = viewPosAt(uv, zs);
+            float near = step(sp.z + 0.02, vs.z);                                   // the scene is in front of the sample point
+            occ += near * smoothstep(0.0, 1.0, rad / max(abs(vp.z - vs.z), 0.001));  // ignore things far in front (a different surface)
+          }
+          return 1.0 - occ / 10.0;
+        }
         void main(){
           vec4 col = texture2D(tDiffuse, vUv);
           float z = texture2D(tDepth, vUv).x;
           vec3 fl = uFlare > 0.0 ? flare() : vec3(0.0);
           if (z >= 1.0) { gl_FragColor = vec4(col.rgb + fl, col.a); return; }   // sky and clouds
           vec4 v = uProjInv * vec4(vUv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0); v /= v.w;
+          if (uAO > 0.5 && uAOStr > 0.0 && -v.z < 90.0) col.rgb *= mix(1.0, aoAt(v.xyz, uFrame), uAOStr * (1.0 - smoothstep(40.0, 90.0, -v.z)));
           vec3 wp = (uCamWorld * v).xyz, rd = wp - uCamPos;
           float d = length(rd); rd /= d;
           // transmittance: overall haze (as the old fog), times dust that thins with height
@@ -113,7 +138,7 @@ export class AtmospherePass extends Pass {
     const u = this.material.uniforms, cam = this.camera, sh = this.sun.shadow;
     u.tDiffuse.value = readBuffer.texture; u.tDepth.value = readBuffer.depthTexture;
     this.depth = readBuffer.depthTexture;   // the scene's depth, for the smoothing pass after this one
-    u.uProjInv.value.copy(cam.projectionMatrixInverse); u.uCamWorld.value.copy(cam.matrixWorld);
+    u.uProjInv.value.copy(cam.projectionMatrixInverse); u.uCamWorld.value.copy(cam.matrixWorld); u.uProj.value.copy(cam.projectionMatrix);
     u.uCamPos.value.setFromMatrixPosition(cam.matrixWorld);
     u.tShadow.value = sh.map ? sh.map.texture : null; u.uHasShadow.value = sh.map ? 1 : 0;
     u.uShadowMat.value.copy(sh.matrix);

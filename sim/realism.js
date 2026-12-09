@@ -28,7 +28,7 @@ export function createBore() {
     /** A shot at game time t. `efc`: effective full charges (1 for a full charge). */
     shot(t, efc = 1) { this.advance(t); b.heat += HEAT_PER_SHOT; b.efc += efc; },
     /** Degrees C the charge is above the air because it sat in a warm chamber. */
-    chargeExcess() { return CHARGE_SHARE * b.heat; },
+    chargeExcess() { return Math.min(15, CHARGE_SHARE * b.heat); },   // capped: a hot chamber raises the pressure, but not past what the gun is proofed for
     /** Extra chamber volume from wear, m3. */
     extraVc() { return b.efc * WEAR_M3_PER_EFC; },
   };

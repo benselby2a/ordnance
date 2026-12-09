@@ -170,7 +170,7 @@ Research (done, `data/research.md` "Phase 3 research"): mostly US 57 mm M1 value
 | 3.B1 | Barrel heat and wear (`sim/realism.js`), Recruit / Gunner / Expert levels (Weather tab) | done |
 | 3.A2 | Wind-carried smoke, procedural bang with echo, muffled hearing and ringing, vibration (`audio/blast.js`) | done |
 | 3.C1 | Shell camera (View tab) and gun report under the range card | done |
-| 3.L3 | Procedural paint and metal wear on the gun (`gun/wear.js`). Close-up shadow map already in the engine. TAA for moving parts and GTAO: not done | partly done |
+| 3.L3 | Procedural paint and metal wear on the gun (`gun/wear.js`). Close-up shadow map already in the engine. Ambient occlusion added in the still refinement frames (`?ao=0` off); the smoothing pass now covers the recoiling barrel | done |
 
 ## Phase 4: Armour plates (in progress)
 

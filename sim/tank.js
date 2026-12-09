@@ -59,8 +59,12 @@ export function buildPanzer(data, { version, range, z = 0, yaw = 0, groundY = 0,
   add('turret-right', 'turret side (right)', [0.1, 1.83, 0.9], [0, 0, 1], up, 2.0, 0.65, V.turretSide);
   add('turret-rear', 'turret rear', [-0.9, 1.83, 0], [-1, 0, 0], up, 1.8, 0.65, V.turretRear);
   add('turret-roof', 'turret roof', [0.1, 2.15, 0], [0, 1, 0], [1, 0, 0], 1.8, 2.0, V.turretRoof);
-  add('track-left', 'running gear (left)', [-0.05, 0.42, -1.35], [0, 0, -1], up, 4.9, 0.55, data.trackThickness, { running: true });
-  add('track-right', 'running gear (right)', [-0.05, 0.42, 1.35], [0, 0, 1], up, 4.9, 0.55, data.trackThickness, { running: true });
+  // running gear stands outside the hull side: low down (below the hull) it is the only thing there; higher up, the hull side is behind it,
+  // so the two are taken as one spaced layer of the summed thickness
+  for (const [sd, sz] of [['left', -1], ['right', 1]]) {
+    add('track-' + sd, 'running gear (' + sd + ')', [-0.05, 0.325, sz * 1.35], [0, 0, sz], up, 4.9, 0.35, data.trackThickness, { running: true });
+    add('track-' + sd + '-high', 'running gear (' + sd + ')', [-0.05, 0.6, sz * 1.35], [0, 0, sz], up, 4.9, 0.2, data.trackThickness + V.hullSide, { running: true, overHull: true });
+  }
   return { id: 'pz3', version, label: V.label, base, fwd, right, yaw, turretYaw, turretCentre: TC, plates, parts: PARTS, localVec: (d) => [dot(d, fwd), dot(d, up), dot(d, right)], localPos: (p) => { const r = [p[0] - base[0], p[1] - base[1], p[2] - base[2]]; return [dot(r, fwd), dot(r, up), dot(r, right)]; }, worldPos: pos, worldVec: vec };
 }
 
@@ -123,7 +127,7 @@ export const freshState = () => ({ dead: [], gunOut: false, engineOut: false, tr
 export function applyDamage(state, plate, armour, report, seed) {
   const s = { ...state, dead: [...state.dead], tracks: [...state.tracks] };
   const effects = []; s.hits++;
-  if (plate.running && armour.outcome !== 'ricochet' && !s.tracks.includes(plate.id)) { s.tracks.push(plate.id); effects.push('track broken'); }
+  if (plate.running && armour.outcome === 'perforated' && !s.tracks.includes(plate.id.replace('-high', ''))) { s.tracks.push(plate.id.replace('-high', '')); effects.push('track broken'); }
   if (report) {
     s.perforations++;
     let k = 0;

@@ -80,7 +80,9 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     resize(W, H) { size = [W, H]; apply(); if (view === 'sight') drawReticle(); },
     /** Move to a view. */
     setView(name, instant = false) {
-      if (name === view && !tween) return; const was = view; view = name;
+      if (name === view && !tween) return;
+      if (name === 'impact' && !impactPose) return;   // nothing to look at yet: stay where we are
+      const was = view; view = name;
       if (was === 'sight' && overlay) overlay.style.display = 'none';
       if (name === 'sight') {
         tween = null; ensureOverlay(); overlay.style.display = 'block'; s.fov = sightFovDeg; userFov = null; api.followSight(); drawReticle();
@@ -105,6 +107,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     setImpact(at, along) { const pos = at.clone().addScaledVector(along, 1.5); pos.y += 0.15; impactPose = { pos, at: at.clone(), ...lookAngles(pos, at) }; },
     /** What the depth of field should keep sharp in the views that look at something: the hit, or the shell. */
     get focusTarget() { return view === 'impact' && impactPose ? impactPose.at : view === 'shell' ? shellT : null; },
+    clearImpact() { impactPose = null; },
     get hasImpact() { return !!impactPose; },
     /** Free look (not in the sight). */
     look(dyaw, dpitch) {

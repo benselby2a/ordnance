@@ -173,7 +173,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   const limits = gun.limits;
   const recoilNormal = gun.recoil.normalLength;
   const api = {
-    group: root, parts, mark, barrelLength: Lbarrel, breechBack: BREECH_BACK,
+    recoiling: rec, group: root, parts, mark, barrelLength: Lbarrel, breechBack: BREECH_BACK,
     /** Elevation in rad above the line of fire, clamped to the limits; turns the handwheel by the data's ratio. */
     setElevation(e) {
       const c = Math.max(limits.elevationMin, Math.min(limits.elevationMax, e)); cradle.rotation.x = c;

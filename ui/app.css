@@ -136,3 +136,13 @@ body[data-mode="portrait-phone"] .app-units .pw-btn { margin-top: 3px; }
 #menu .chip[aria-checked="true"] { background: var(--ink); color: var(--paper-light); }
 #menu .mn-note { min-height: 48px; margin: 6px 0 10px; font-size: 12px; color: var(--ink-soft); text-align: left; }
 #mn-start { width: 100%; background: var(--stamp); color: var(--paper-light); letter-spacing: .3em; }
+
+/* iPhone: fields stay editable under the no-select lock, and 16 px stops Safari zooming in on focus */
+.app-controls input, .app-controls select { -webkit-user-select: text; user-select: text; font-size: 16px; }
+.app-controls .wgrid input { font-size: 16px; }
+@supports (height: 100dvh) {
+  .app-controls { max-height: calc(100dvh - 70px); }
+  body[data-mode="landscape-phone"] .app-controls { max-height: calc(100dvh - 62px); }
+  body[data-mode="portrait-phone"] .app-controls { max-height: calc(100dvh - 62px); }
+  #card { max-height: calc(100dvh - 24px); }
+}

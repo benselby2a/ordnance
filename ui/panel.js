@@ -78,7 +78,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const grid = el('div', 'wgrid');
   for (const [k, label, step] of fields) {
     const id = 'w-' + k, l = el('label', null, label, { for: id }), i = el('input', 'pw-field', null, { id, type: 'number', inputmode: 'decimal', step: String(step), min: String(FORM_LIMITS[k][0]), max: String(FORM_LIMITS[k][1]) });
-    i.value = String(form[k]); i.addEventListener('change', () => { form[k] = Number(i.value); onWeather({ ...form }); }); inputs[k] = i; grid.append(l, i);
+    i.value = String(form[k]); i.addEventListener('change', () => { const [lo, hi] = FORM_LIMITS[k]; form[k] = Math.max(lo, Math.min(hi, Number(i.value) || 0)); i.value = String(form[k]); onWeather({ ...form }); }); inputs[k] = i; grid.append(l, i);
   }
   const reset = btn('Standard day', 'wreset'); reset.addEventListener('click', () => { Object.assign(form, DEFAULT_FORM); for (const k in inputs) inputs[k].value = String(form[k]); onWeather({ ...form }); });
   // level: how much can go wrong, and how much help there is
