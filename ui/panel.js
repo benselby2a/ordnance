@@ -89,7 +89,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   pages.weather.append(...(levels.length ? [lvRow] : []), grid, el('p', 'note', 'Wind direction: 0 tail wind, 90 from the left, 180 head wind, 270 from the right.'), reset);
 
   // ---- Target: nothing, a test plate, or a Panzer III. Only the controls for the chosen target show.
-  const tg = { kind: 'plate', set: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false, version: 'J', yawDeg: 0, turretDeg: 0, ...target0 };
+  const tg = { kind: 'panzer', set: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false, version: 'J', yawDeg: 30, turretDeg: 0, ...target0 };
   const emit = () => onTarget({ ...tg, layout: tg.kind === 'plate' ? tg.set : tg.kind === 'panzer' ? 'panzer' : 'none' });
   const modeEls = [];   // [element, kinds it shows for]
   const tgChips = (items, key, label, kinds, { data } = {}) => {

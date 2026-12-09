@@ -76,6 +76,7 @@ const checks = [
     const bad = [];
     const card = () => page.evaluate(() => [...document.querySelectorAll('#numbers tr')].map((r) => r.textContent).join('|'));
     if (!(await card()).includes('--')) bad.push('card should start empty');
+    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("None")'); 
     await page.click('[data-tab="lay"]');
     await page.click('button[aria-label="Elev up 10 minutes"]');
     const elev = await page.textContent('#controls .ctl-out');
@@ -150,7 +151,7 @@ const checks = [
   ['armour-shot', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
     const bad = [];
-    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("One plate")');
+    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("Test plate")'); await page.click('.chip:text-is("One plate")');
     await page.fill('#t-rangeYd', '100'); await page.dispatchEvent('#t-rangeYd', 'change');
     await page.fill('#t-thicknessMm', '30'); await page.dispatchEvent('#t-thicknessMm', 'change');
     await page.click('[data-tab="view"]');
@@ -169,6 +170,7 @@ const checks = [
   ['follow-shell', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
     const bad = [];
+    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("None")'); 
     await page.click('[data-tab="view"]'); await page.click('button:text-is("Follow: off")');
     await page.evaluate(() => window.__ordFire(30, 0));
     await page.waitForTimeout(300);
