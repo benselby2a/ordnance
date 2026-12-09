@@ -34,9 +34,9 @@ canvas#gl { display: block; position: fixed; inset: 0; touch-action: none; }
 .ctl-out { flex: 1; text-align: center; font: bold 15px var(--type); font-variant-numeric: tabular-nums; min-width: 64px; }
 .ctl-step { padding: 4px 6px; flex: 0 0 auto; font-size: 12px; }
 .ctl-bar { display: flex; gap: 6px; margin-top: 6px; min-height: 48px; }
-.ctl-bar > button { flex: 1; }
+.ctl-bar > button { flex: 1 1 0; min-width: fit-content; padding-left: 4px; padding-right: 4px; letter-spacing: .02em; }
 .ctl-bar > [hidden] { display: none; }
-.ctl-fire { margin-top: 0; background: var(--stamp); color: var(--paper-light); letter-spacing: .3em; font-size: 16px; }
+.ctl-fire { margin-top: 0; background: var(--stamp); color: var(--paper-light); letter-spacing: .2em; font-size: 16px; }
 body[data-mode="landscape-phone"] .app-controls { left: auto; right: 8px; transform: none; width: 340px; padding: 6px 8px 8px; bottom: 6px; }
 body[data-mode="landscape-phone"] .app-controls { max-height: calc(100vh - 62px); }
 body[data-mode="landscape-phone"] .app-controls .page { min-height: 0; }
@@ -169,7 +169,7 @@ body[data-view="sight"] .app-cog { display: none; }
 .log-btn { width: auto; margin: 0; padding: 4px 8px; font-size: 13px; }
 #settings .set-h, #help .set-h { margin: 12px 0 4px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
 #settings .row { display: flex; gap: 6px; flex-wrap: wrap; }
-#settings .row .pw-btn { flex: 1; width: auto; margin-top: 0; }
+#settings .row .pw-btn { flex: 1 0 auto; width: auto; margin-top: 0; padding-left: 8px; padding-right: 8px; }
 #settings .sound { width: auto; margin-top: 0; }
 #settings .sound[aria-pressed="false"] { opacity: .65; }
 #settings #set-date { width: 100%; }
@@ -205,3 +205,4 @@ body[data-view="sight"] #coach { display: none; }
 .mn-setup .chip[aria-checked="true"] { background: var(--ink); color: var(--paper-light); }
 .mn-setup [hidden] { display: none; }
 #menu .mn-setup .row.kinds > .pw-btn { flex: 1 1 22%; }
+.ctl-bar > .ctl-fire { letter-spacing: .15em; }
