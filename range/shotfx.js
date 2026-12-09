@@ -39,7 +39,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   const ribbonGeo = (pts, cam, k) => {   // a four-sided tube whose width grows with distance from the camera, so it reads at a kilometre
     const n = pts.length / 3, SEG = 4, pos = new Float32Array(n * SEG * 3), idx = [];
     for (let i = 0; i < n; i++) {
-      const x = pts[3 * i], y = pts[3 * i + 1], z = pts[3 * i + 2], r = (0.03 + 0.0028 * Math.hypot(x - cam.x, y - cam.y, z - cam.z)) * k;
+      const x = pts[3 * i], y = pts[3 * i + 1], z = pts[3 * i + 2], r = (0.012 + 0.0009 * Math.hypot(x - cam.x, y - cam.y, z - cam.z)) * k;
       for (let s = 0; s < SEG; s++) { const a = s * Math.PI / 2; pos[(i * SEG + s) * 3] = x + Math.cos(a) * r; pos[(i * SEG + s) * 3 + 1] = y + Math.sin(a) * r; pos[(i * SEG + s) * 3 + 2] = z + Math.cos(a) * r * 0.5; }
     }
     for (let i = 0; i < n - 1; i++) for (let s = 0; s < SEG; s++) { const a = i * SEG + s, b = i * SEG + (s + 1) % SEG, c = a + SEG, d = b + SEG; idx.push(a, b, c, b, d, c); }
@@ -47,7 +47,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   };
   const decim = (P) => { const n = P.length / 3, step = Math.max(1, Math.floor(n / 90)), out = []; for (let i = 0; i < n; i += step) out.push(P[3 * i], P[3 * i + 1], P[3 * i + 2]); out.push(P[3 * n - 3], P[3 * n - 2], P[3 * n - 1]); return out; };
   const clearHistory = () => { for (const h of history) { group.remove(h.mesh); h.mesh.geometry.dispose(); h.mesh.material.dispose(); } history.length = 0; };
-  const restyle = () => history.forEach((h, i) => { const newest = i === history.length - 1, age = history.length - 1 - i; h.mesh.geometry.dispose(); h.mesh.geometry = ribbonGeo(h.pts, h.cam, newest ? 1 : 0.5); h.mesh.material.opacity = newest ? 0.95 : Math.max(0.1, 0.35 - 0.05 * age); h.mesh.material.color.setHex(newest ? 0xffe14a : 0xffb866); });
+  const restyle = () => history.forEach((h, i) => { const newest = i === history.length - 1, age = history.length - 1 - i; h.mesh.geometry.dispose(); h.mesh.geometry = ribbonGeo(h.pts, h.cam, newest ? 1 : 0.6); h.mesh.material.opacity = newest ? 0.95 : Math.max(0.1, 0.35 - 0.05 * age); h.mesh.material.color.setHex(newest ? 0xffe14a : 0xffb866); });
   const addTrace = (P, cam) => {
     const mat = new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), pts = decim(P);
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); mesh.frustumCulled = false; group.add(mesh); history.push({ mesh, pts, cam: cam.clone() });
