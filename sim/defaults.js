@@ -19,6 +19,8 @@ export function standardConditions() {
 export const ROUNDS = Object.freeze({
   ap: { ...PLACEHOLDER_ROUND, label: 'AP', capped: false, from: 1942 },
   apcbc: { ...PLACEHOLDER_ROUND, id: 'placeholder-apcbc', label: 'APCBC', capped: true, from: 1942, mass: 3.23, muzzleVelocity: 792, spin: { ...PLACEHOLDER_ROUND.spin, Ix: PLACEHOLDER_ROUND.spin.Ix * 3.23 / 2.86, Iy: PLACEHOLDER_ROUND.spin.Iy * 3.23 / 2.86 } },
+  // HE (E): Mk 10T, about 3 kg, 0.45 kg TNT-equivalent filling (S7, S10), instant fuze; not before 1944 (S7); numbers in data/he.js (estimates).
+  he: { ...PLACEHOLDER_ROUND, id: 'placeholder-he', label: 'HE', capped: false, from: 1944, mass: 3.0, muzzleVelocity: 820, he: { metal: 2.55, charge: 0.45 } },
   // APDS (E): 1.42 kg shot, 1,151 m/s from the Mk II. The tungsten core is modelled as a 30.5 mm, 0.45 kg penetrator with a
   // strength scale 0.80 fitted so the core limit speed through 177 mm at 1,200 m/s matches S7's L/50 table at 100 m.
   apds: { ...PLACEHOLDER_ROUND, id: 'placeholder-apds', label: 'APDS', capped: false, mass: 1.42, muzzleVelocity: 1151, from: 1944,

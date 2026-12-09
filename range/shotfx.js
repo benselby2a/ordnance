@@ -50,14 +50,18 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     if (path) { group.remove(path); path.geometry.dispose(); path = null; }
   }
 
+  let burst = null;   // {craterRadius} for an HE round: a bigger, darker burst and a scorched crater disc
+  const crater = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0x1b1612, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  crater.rotation.x = -Math.PI / 2; crater.visible = false; group.add(crater);
   function impactAt(p) {
+    if (burst && burst.craterRadius > 0) { crater.position.set(p.x, groundAt(p.x, p.z) + 0.03, p.z); crater.scale.setScalar(burst.craterRadius); crater.visible = true; } else crater.visible = false;
     const g = groundAt(p.x, p.z), d = Math.hypot(p.x - lastCam.x, p.z - lastCam.z);
     puffBase = Math.max(0.6, 0.012 * d);                          // scales so it reads from far away
     ring.position.set(p.x, g + 0.05, p.z); ring.scale.setScalar(Math.max(1.5, 0.014 * d)); ring.visible = true;
     for (let i = 0; i < PUFF_N; i++) {
       puffPos[3 * i] = p.x; puffPos[3 * i + 1] = g + 0.2; puffPos[3 * i + 2] = p.z;
       const a = (i * 2.399963) % (Math.PI * 2), r = 0.3 + (i % 5) * 0.18;
-      puffVel[3 * i] = Math.cos(a) * r; puffVel[3 * i + 1] = 0.6 + (i % 7) * 0.25; puffVel[3 * i + 2] = Math.sin(a) * r;
+      const k = burst ? 3 : 1; puffVel[3 * i] = Math.cos(a) * r * k; puffVel[3 * i + 1] = (0.6 + (i % 7) * 0.25) * k; puffVel[3 * i + 2] = Math.sin(a) * r * k;
     }
     puffGeo.attributes.position.needsUpdate = true; puffAge = 0; puff.visible = true;
   }
@@ -74,6 +78,8 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       tracer.visible = true;
     },
     clear,
+    /** Mark the next landing as a high-explosive burst ({craterRadius} in metres) or null for a plain strike. */
+    setBurst(b) { burst = b; },
     /** The chase-camera pose behind the shell: where to stand and where to look. False when no shell is flying. */
     pose(outPos, outTarget) {
       if (!flying) return false;

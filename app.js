@@ -91,7 +91,7 @@ const toRadDeg = (d) => d * Math.PI / 180;   // display only
 const muzzleFx = createMuzzleFx(scene, terrain.groundAt);
 const display = createBus();
 let held = [];
-const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { if (cams.view === 'shell') applyView(viewBeforeShell); blast.bang({ power: 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; showReport(); engine.invalidate(); } });
+const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { if (cams.view === 'shell') applyView(viewBeforeShell); blast.bang({ power: lastHe ? 1.6 : 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; showReport(); engine.invalidate(); } });
 // ---- armour plates
 const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
@@ -113,6 +113,8 @@ function placePlates(spec) {
   plates3d.set(platesNow); engine.invalidate();
 }
 const sim = createSim({ range });
+let lastHe = false;
+sim.bus.on(EVENTS.shotResult, (r) => { lastHe = !!r.he; fx.setBurst(r.he ? { craterRadius: r.he.craterRadius } : null); });
 display.on(EVENTS.shotResult, (r) => {
   if (r.armour) {
     plates3d.mark(r.armour);
@@ -300,7 +302,7 @@ cams.setView('crew', true);
 // ---- HUD placement
 const card = $('card');
 // the shot report is a pop up: it opens when the shell lands and closes with its button, Escape, or the next shot
-const KEEP = ['range', 'time of flight', 'drift', 'plate', 'area hit', 'effect', 'tank'];   // the short report; More shows the rest
+const KEEP = ['range', 'time of flight', 'drift', 'plate', 'area hit', 'effect', 'tank', 'burst', 'lethal radius', 'blast radius', 'crater'];   // the short report; More shows the rest
 const fitReport = () => {
   const more = card.classList.contains('more');
   for (const tr of $('numbers').rows) tr.hidden = !more && !KEEP.includes(tr.cells[0].textContent.trim().toLowerCase());
@@ -409,13 +411,13 @@ window.__ordDrill = () => drill.state;
 window.__ordScreenOf = (name) => screenOf(gun.parts[name]);   // pixel position of a gun part, for gesture tests
 window.__ordAim = () => ({ ...aimNow });
 // Serve one round through the whole drill with no waiting, then fire it. Returns true if it fired.
-window.__ordFire = (elevMin = 0, travMin = 0) => {
+window.__ordFire = (elevMin = 0, travMin = 0, roundId = 'ap') => {
   layGun({ elev: elevMin, trav: travMin }, false);
   const go = (id, a) => { busyUntil = 0; return runStep(id, a); };
   if (drill.state.chamber && drill.state.breech === 'closed') go('openBreech');
   if (drill.state.breech === 'closed') go('openBreech');
   if (drill.state.chamber) go('unload');
-  go('chooseRound', { round: 'ap' }); go('load');
+  go('chooseRound', { round: roundId }); go('load');
   return go('fire');
 };
 
@@ -426,7 +428,7 @@ refresh();
 { const v = document.getElementById('version'); if (v) v.textContent = `v${BUILD.version} · build ${BUILD.build} · ${BUILD.time.replace('T', ' ').replace(/:\d\dZ$/, ' UTC')}`; }
 { const ld = document.getElementById('loading'); if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 500); } }
 if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.getItem('ord-started')) {   // the start menu: the gun's date, then start; the date applies on the next load
-  const menu = $('menu'), notes = { 1942: 'AP and APCBC rounds.', 1944: 'AP, APCBC and the APDS round.' };
+  const menu = $('menu'), notes = { 1942: 'AP and APCBC rounds.', 1944: 'AP, APCBC, HE and the APDS round.' };
   let y = gunYear; const note = $('mn-note');
   const sel = () => { menu.querySelectorAll('[data-year]').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.year) === y))); note.textContent = notes[y]; };
   menu.querySelectorAll('[data-year]').forEach((b) => b.addEventListener('click', () => { y = Number(b.dataset.year); sel(); }));

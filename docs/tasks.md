@@ -200,7 +200,10 @@ Research (done, `data/research.md` "Phase 4 research"): the NDRC text (archive.o
 | 5.G | Real slopes, plate layout and crew places (Panzer Tracts not found online) | blocked on sources; ask the owner for a scan |
 | 5.H | Camera: Follow toggle in the View tab (rides the shell, then returns to the previous view); simpler Target tab | done |
 
-## Phase 6: HE, soft targets, structures (outline)
+## Phase 6: HE, soft targets, structures (slice A built, B and C to do)
+
+Slice A done: core/he.js (blast, Gurney, Mott, lethal radius), data/he.js, sim/burst.js, HE round (1944), report rows, burst puff and crater disc, boom. Try-out notes: docs/tryouts/phase-6.md. Slice B (soft vehicles) and C (walls, sandbags) not started.
+
 
 - **Lead:** HE fragments; earth and concrete penetration; craters and re-baking the light.
 - **Lane A:** trucks and halftracks. **Lane B:** walls, sandbags, debris. **Lane C:** impact sounds.

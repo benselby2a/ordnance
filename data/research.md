@@ -375,3 +375,49 @@ Reachable: archive.org and en.wikipedia.org only. Main find: NDRC Div. 2 vol. 1 
 - British A/B standards: the brief's wording not found. Use S18's definitions: Navy limit (complete perforation, W/R) and Army limit (protection limit, light through the hole).
 - Sabot discard: no petal or distance figures. Fallback: model petals leaving within about 1 m of the muzzle and landing 20-80 m ahead and to the sides (E), as a visual effect only.
 - APDS muzzle velocity: brief says 1,175 m/s; sources give 1,151 (L/43) and 1,219-1,234 (L/50). Use per-barrel values from S7 with confidence B.
+
+---
+
+## Phase 6 research (HE shell, fragmentation, soft targets, structures; Lane R6, 2026-12-09)
+
+Reachable: archive.org and en.wikipedia.org only (WebFetch). **One web search (for the British HE shell's filling and fuze) was refused by the search tool's safety filter; I did not retry or rephrase it.** Nothing was fetched on personnel-lethality criteria or blast overpressure against people for that reason; they are listed as gaps for the caller to decide. Confidence: A best .. E estimate.
+
+| # | Item | Value | Units | Source | Conf. | Notes |
+|---|---|---|---|---|---|---|
+| 1a | British HE shell mass (Shell, HE, Mk 10T) | "approx. 3 kg" | kg | S7 (ammunition table); S10; S9 gives 6 lb | B | Already in the Ammunition table. Not confirmed as filled-and-fuzed mass |
+| 1b | HE filling mass | about 0.45 kg (calculated site) | kg | S10 | D | Calculated by the site, no archive source. Compare the US M86 APCBC/HE round, filler "Dunnite", 34 g (S7), a small burster, not comparable |
+| 1c | HE filling type | not found (TNT, Amatol or RDX/TNT all plausible) | | | - | Gap. Need Ammunition Notes (S6) |
+| 1d | HE fuze | not found. S7 only says the HE round "was produced for use against unarmoured targets" and lists footnote cases "HE Shell Mk I, foil" and "HE Shell Mk IIT, foil" | | S7 | - | Gap |
+| 1e | HE muzzle velocity | "820 m/s" (L/50); nothing for L/43. S9: 2700 fps = 823 m/s | m/s | S7, S9 | B | Matches existing table |
+| 1f | HE availability | "The HE shell was not available until after the Normandy landings, so UK stocks were procured to cover its absence." | | S7 | C | Matters for date gating |
+| 1g | Burst and fragmentation figures for the 6-pdr HE | not found | | | - | Gap |
+| 1h | US 57 mm gun M1 AP performance, homogeneous plate 20 deg from normal | 3.4 in at 500 yd, 2.7 in at 1,000 yd, 1.9 in at 2,000 yd; MV 2,700 f/s; Ml gun 755 lb, bore 50 cals | in | S14 (p.158) | B (US copy) | Quote: "Armor penetration-homogeneous plate 20 deg from normal- 500 yds. 3.4 ins. 1,000 yds. 2.7 ins. 2,000 yds. 1.9 ins." Ammunition listed there is AP M70 only, no HE |
+| 2a | Gurney velocity, cylinder | V / sqrt(2E) = (M/C + 1/2)^(-1/2) | | S25 (Cooper 1996) | B | M = case mass, C = explosive mass |
+| 2b | Gurney velocity, sphere | V / sqrt(2E) = (M/C + 3/5)^(-1/2) | | S25 | B | |
+| 2c | Gurney constant sqrt(2E): TNT | 2.44 (density 1.63 g/cm3, detonation 6.86 mm/us) | km/s | S25 | B | Tertiary quoting Cooper |
+| 2d | Gurney constant: RDX | 2.83 (1.77 g/cm3, 8.70 mm/us) | km/s | S25 | B | |
+| 2e | Gurney constant: Composition B | 2.70 (1.72 g/cm3, 7.92 mm/us) | km/s | S25 | B | |
+| 2f | Gurney constant: Amatol | not in S25 | | | - | Gap. Amatol is weaker than TNT per mass; no figure found |
+| 2g | Worked example, 6-pdr HE | M = 3.0 - 0.45 = 2.55 kg, C = 0.45 kg, TNT, cylinder: V = 2.44 / sqrt(5.67 + 0.5) = about 0.98 km/s case velocity (about 0.4 higher with RDX: 1.14 km/s) | km/s | S25 formula, S10 filling | C / E | Inputs are D and the shell is thick-walled and nose-heavy, so treat as an upper bound. Not a source value |
+| 2h | Mott distribution, lethal-fragment energy criterion, blast scaling (Hopkinson cube-root) and overpressure formulas | not researched (see note above) | | | - | Gap. Hopkinson-Cranz Wikipedia page was a 404 at the URL tried |
+| 3a | Sd.Kfz. 251 armour | "6-14.5 mm" overall (infobox); "The front-facing plates were 14.5 mm thick." "the sides were V-shaped 8 mm thick plates, steeply angled." Ausf. A unarmoured variant "5mm mild steel". Weight 7.81 t | mm | S27 | C | Rear, roof, floor not stated. Angles not stated |
+| 3b | M3 half-track armour | "6-12 mm (0.25-0.50 in)" overall; gross weight 17,650 lb (M3), 18,425 lb (M3A1) | mm | S27 | C | No per-face breakdown. Other published figures are 12.7 mm (0.5 in) front and 6.4 mm (0.25 in) sides, recalled (E), not found online |
+| 3c | Bedford QL (3-ton 4x4) | empty 7,225 lb, loaded 15,400 lb, payload 3 tons; cab and body sheet thickness not stated | | S27 | C (weights), - (sheet) | Gap. Soft-skin: typical sheet-steel cab/body panels about 1-2 mm (E, recalled, no source) |
+| 3d | Opel Blitz 3-ton | Wikipedia says only that a 3.6 3-tonne version existed; cab construction and panel thickness not stated | | S27 | - | Gap. Wartime Blitz cab was partly wood-framed in late years (E, recalled) |
+| 3e | 57 mm HE vs thin plate or wood/sheet | no penetration figure found; a shell of this class defeats 8 mm plate by a wide margin (AP at 20 deg defeats 2-3 in, 3h above) | | S14 | C (inference) | The 251 front at 14.5 mm is far below AP limit; HE fuze sensitivity (instantaneous vs delay) is the open question |
+| 4a | Sandbag dimensions | standard bag 14 x 26 in empty; 200 empty bags about 80 lb; filled 2/3 full: 40-75 lb, space about 5 x 10 x 20 in; about 320 bags per 100 sq ft of revetted face (double row, headers and stretchers) | in | S24 (p.48) | A | Quote: "The standard sandbag measures 14 by 26 inches when empty... Properly filled to 2/3 of full capacity, the bag weighs from 40 to 75 pounds". Wikipedia (S26) gives 14 x 26 to 17 x 32 in |
+| 4b | Sand in bags vs AP bullets and bomb fragments | 20 in (508 mm) of sand in bags | in | S26 (1941 War Office pamphlet) | B | "20 in (508 mm) of sand in bags as proof against armour piercing bullets and bomb fragments" |
+| 4c | Earth vs small arms | "Two to six feet of earth or a lesser amount of more impervious material will provide protection from small arms." | ft | S24 (para. 8, p.8) | A | |
+| 4d | Overhead cover vs fragments | "adding 18 inches of overhead cover which is sufficient to stop most fragments" (para. 9b(1)); "about 12 to 24 inches of overhead cover will normally protect from shell fragments" (para. 20b) | in | S24 | A | |
+| 4e | Earth vs 155 mm hit | "Three feet of such cover will survive a direct hit from a 155-mm shell." Layered cover: 2 in camouflage, 1 ft of 6-8 in rock burster layer (two layers), 1 ft untamped earth cushion, laminated roof, under 3 ft total (para. 36-37, Fig. 8) | ft | S24 | A | Burster layer is meant to detonate the shell early |
+| 4f | Penetration into earth/sand/concrete/brick for a 57 mm class shot | not found. TM 5-855-1 / UFC 3-340-02 not reachable as a penetration source: DTIC ADP001763 (TM 5-855-1 review) and ADP001753 contain no formula or table, only figure references (fragment-into-concrete Picatinny TR 4903, crater figure 5). UFC 3-340-02 (DTIC ADA243272, manualzilla-id-6021564) is about accidental explosions, not penetration; not read | | S24, DTIC | - | Gap |
+| 4g | Petry-form earth penetration (fallback) | x = K * A_p * log10(1 + v^2 / 215,000), x ft, v ft/s, A_p = W / area lb per sq ft; K about 0.0074 for earth (E); sand and concrete constants from memory not trusted | ft | S28 | E | Recalled, unverified. For a 6 lb round at 2,700 ft/s, 2.244 in dia, this gives order 1 m in earth, plausible not verified |
+| 4h | Crater from a small HE burst; brick and WWII wall thicknesses | not found | | | - | Gap. S24 and the 1941 pamphlet (S26) are the only structure figures |
+| 4i | Other leads on archive.org | fortress-23-german-field-fortifications-1939-1945 (Osprey, borrow-only), FM5-15FieldFortifications (same FM 5-15, 1959), DTIC_ADA055968 Test Results of Earth Penetrators, DTIC_ADA592593 Expeditionary Earth-Filled Protective Barriers | | | - | Not read |
+
+### Gaps and recommended fallbacks
+- HE filling, fuze and filled mass: need Ammunition Notes (S6) or a Mk 10T pamphlet. Fallback: 3.0 kg total, 0.45 kg TNT-class filling (D), instantaneous nose fuze, flagged E.
+- Fragmentation (Mott, fragment count, lethal energy), blast overpressure: not researched; the search tool refused a query in this area. The caller should decide whether to pursue it. A Gurney velocity (2g) is available.
+- Soft-target sheet thickness for Bedford, CMP, Opel Blitz: not found. Fallback 1-2 mm sheet (E).
+- Half-track per-face armour: only 14.5 / 8 mm (251) and 6-12 mm (M3).
+- Structure penetration: use S24/S26 protective thicknesses for cover and the Petry form (4g, E) pending a real source; brick and concrete constants and crater sizes remain open.

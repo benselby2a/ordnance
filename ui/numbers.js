@@ -11,6 +11,15 @@ function driftText(impact, result, metric) {
 }
 
 const VERDICT = { perforated: 'Perforated', stopped: 'Stopped', ricochet: 'Ricochet' };
+function heRows(h, metric) {
+  return [
+    ['Burst', h.onPlate ? 'On ' + h.onPlate : 'On the ground'],
+    ['Fragment speed', speed(h.fragmentSpeed, metric)],
+    ['Lethal radius', height(h.lethalRadius, metric)],
+    ['Blast radius', height(h.blastRadius, metric) + ' (7 kPa)'],
+    ...(h.craterRadius > 0 ? [['Crater', height(h.craterRadius * 2, metric) + ' across']] : []),
+  ];
+}
 function armourRows(a, metric) {
   return [
     ['Plate', VERDICT[a.outcome] + (a.shattered ? ', shot shattered' : '')],
@@ -36,6 +45,7 @@ export function rows(impact, result, metric) {
     ...(result ? [['Drift', driftText(impact, result, metric)]] : []),
     ...(result ? [['Fired at', arc(toMinutes(result.elevation))]] : []),
     ...(result?.armour ? armourRows(result.armour, metric) : []),
+    ...(result?.he ? heRows(result.he, metric) : []),
   ];
 }
 

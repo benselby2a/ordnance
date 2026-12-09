@@ -212,6 +212,19 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // An HE round bursts, reports its radii and leaves a crater; no armour rows for it.
+  ['he-shot', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
+    const bad = [];
+    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("None")').catch(() => {});
+    await page.evaluate(() => window.__ordFire(4, 0, 'he'));
+    await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Lethal radius'), null, { timeout: 30000 });
+    const txt = await page.textContent('#numbers');
+    if (!/Blast radius/.test(txt) || !/Crater/.test(txt)) bad.push('missing HE rows: ' + txt.slice(0, 300));
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // The app's panels and link never overlap, and stay inside the viewport, at the three sizes.
   ['app-layout', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { timeout: 60000 });

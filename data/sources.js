@@ -28,4 +28,9 @@ export default {
   S21: { title: 'Wikipedia, Armour-piercing ammunition, Sloped armour, Krupp armour, Rolled homogeneous armour (wikitext; shatter, cosine rule, ricochet, hardness classes)', type: 'tertiary', where: 'https://en.wikipedia.org/w/index.php?title=Sloped_armour&action=raw' },
   S22: { title: 'Penetration-formula constants (de Marre, Thompson/Krupp) recalled from general literature by the build; not checked against a source', type: 'estimate', where: 'data/research.md, Phase 4 research' },
   S23: { title: 'Wikipedia, Armour-piercing discarding sabot (wikitext; construction and discard)', type: 'tertiary', where: 'https://en.wikipedia.org/w/index.php?title=Armour-piercing_discarding_sabot&action=raw' },
+  S24: { title: 'US Department of the Army, FM 5-15 Field Fortifications (TAGO 10025-B, Sept 1959): sandbag size, overhead cover figures (para. 9, 20, 36-37, revetments)', type: 'secondary', where: 'https://archive.org/stream/FM5-151959/FM5-151959_djvu.txt' },
+  S25: { title: 'Wikipedia, Gurney equations (wikitext; cites Cooper, Explosives Engineering, 1996, pp. 385-394): Gurney velocity formulas and constants for TNT, RDX, Composition B', type: 'tertiary', where: 'https://en.wikipedia.org/w/index.php?title=Gurney_equations&action=raw' },
+  S26: { title: 'Wikipedia, Sandbag (wikitext; cites a 1941 War Office pamphlet on sand-in-bags protection)', type: 'tertiary', where: 'https://en.wikipedia.org/w/index.php?title=Sandbag&action=raw' },
+  S27: { title: 'Wikipedia, Sd.Kfz. 251, M3 half-track and Bedford QL (wikitext; vehicle armour range and weights only)', type: 'tertiary', where: 'https://en.wikipedia.org/w/index.php?title=Sd.Kfz._251&action=raw' },
+  S28: { title: 'Soft-target, penetration-depth and fill-mass values recalled or derived by the build for Phase 6 (Petry form, Gurney worked example); not checked against a source', type: 'estimate', where: 'data/research.md, Phase 6 research' },
 };

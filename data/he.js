@@ -3,9 +3,9 @@
 const E = (v, u, note) => ({ v, u, src: 'EST', conf: 'E', note });
 export default {
   round: {
-    mass: E(2.83, 'kg', '6-pdr HE shell, estimate (about 6.2 lb)'),
-    fillingTnt: E(0.12, 'kg', 'explosive filling as kg of TNT equivalent, estimate'),
-    muzzleVelocity: E(792, 'm/s', 'same charge as the APCBC round, estimate'),
+    mass: E(3.0, 'kg', 'Mk 10T HE shell about 3 kg (S7, S10)'),
+    fillingTnt: E(0.45, 'kg', 'filling as TNT equivalent, S10 own calculation (D); filler type and fuze not found'),
+    muzzleVelocity: E(820, 'm/s', 'S7; S9 gives 823'),
   },
   gurneySqrt2E: E(2400, 'm/s', 'm/s: sqrt(2E) for TNT, the usual Gurney figure'),
   mottMu: E(0.0012, 'kg', 'Mott fragment size scale for a thin steel shell body (mean fragment mass is twice this)'),
