@@ -32,13 +32,13 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   const light = new THREE.PointLight(0xffb060, 0, 9, 2); group.add(light);
   const sv = smoke.map(() => new THREE.Vector3()), dv = dust.map(() => new THREE.Vector3());
 
-  let age = -1, shot = 0, base = 1;
+  let age = -1, shot = 0, base = 1, windX = 0, windZ = 0;
   const shake = { x: 0, y: 0, rot: 0 };
   const rng = (n) => { const x = (Math.imul(n | 0, 1103515245) + 12345 + Math.imul(shot, 2654435761)) >>> 0; return ((x ^ (x >>> 15)) % 10000) / 10000; };
 
   /** Fire at the muzzle position `p` along unit direction `d` (render frame). `big`: a stronger blast. */
-  function fire(p, d, { power = 1 } = {}) {
-    age = 0; shot++; base = power;
+  function fire(p, d, { power = 1, wind = null } = {}) {
+    age = 0; shot++; base = power; windX = wind ? wind.x : 0; windZ = wind ? wind.z : 0;   // m/s the air moves: it carries the smoke
     flash.position.copy(p).addScaledVector(d, 0.35); flash2.position.copy(p).addScaledVector(d, 0.9);
     light.position.copy(p).addScaledVector(d, 0.6);
     smoke.forEach((s, i) => {
@@ -65,6 +65,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     light.intensity = fk < 1 ? 8 * base * (1 - fk) : 0;
     const sk = age / SMOKE_S;
     smoke.forEach((s, i) => {
+      s.position.x += windX * dt * Math.min(1, age); s.position.z += windZ * dt * Math.min(1, age);   // a head wind blows it back over the crew
       s.position.addScaledVector(sv[i], dt); sv[i].multiplyScalar(Math.max(0, 1 - 1.6 * dt)); sv[i].y += 0.25 * dt;
       s.scale.setScalar((0.7 + 2.4 * sk * (0.6 + rng(i + 300))) * base);
       s.material.opacity = Math.max(0, 0.4 * (1 - sk) * Math.min(1, age * 6));
@@ -72,6 +73,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     });
     const dk = age / DUST_S;
     dust.forEach((s, i) => {
+      s.position.x += windX * dt * 0.4; s.position.z += windZ * dt * 0.4;
       s.position.addScaledVector(dv[i], dt); dv[i].multiplyScalar(Math.max(0, 1 - 1.8 * dt)); dv[i].y -= 0.5 * dt;
       s.scale.setScalar((0.4 + 1.1 * dk) * base);
       s.material.opacity = Math.max(0, 0.14 * (1 - dk) * Math.min(1, age * 8));

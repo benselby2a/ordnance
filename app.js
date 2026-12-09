@@ -19,6 +19,7 @@ import { createSim } from './sim/sim.js';
 import { createBus, EVENTS } from './sim/events.js';
 import { createBore, scaledOdds, LEVELS } from './sim/realism.js';
 import { shotRecoil } from './sim/recoilsys.js';
+import { createBlast } from './audio/blast.js';
 import { bindReport } from './ui/report.js';
 import { muzzleVelocity, interiorShot } from './sim/muzzle.js';
 import { trunnionRender } from './sim/frames.js';
@@ -60,11 +61,15 @@ function setLevel(id) {
 }
 setLevel(level);
 const bore = createBore();
+const blast = createBlast();
+const soundOn = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}').sound !== false; } catch { return true; } })();
+blast.setEnabled(soundOn);
 const trunnion = trunnionRender(range);
 const gun = buildQF6(scene, gunSI, { trunnion, mark: 'II' });
 window.__gun = gun;
 
 // ---- shot playback: the sim computes a shot at once; the card is told only when the shell lands on screen
+const toRadDeg = (d) => d * Math.PI / 180;   // display only
 const muzzleFx = createMuzzleFx(scene, terrain.groundAt);
 const display = createBus();
 let held = [];
@@ -148,9 +153,11 @@ function shoot(roundId) {
   const inside = interiorShot(gunSI, round.mass, powder), rc = shotRecoil(gunSI, { mass: round.mass, muzzleVelocity: shotRound.muzzleVelocity, charge: gunSI.interior.chargeMass, elevation: toRad(aimNow.elev) });
   bore.shot(performance.now() / 1000, 1);   // heat and wear for the next shot
   report.set({ muzzleVelocity: shotRound.muzzleVelocity, peakPressure: inside.pMax, barrelTime: inside.tBarrel, recoil: rc.maxRecoil, heat: bore.heat, efc: Math.round(bore.efc) });
+  blast.bang({ power: roundId === 'apcbc' ? 1.1 : 1, ears: level !== 'recruit' });
+  if (navigator.vibrate) navigator.vibrate(level === 'recruit' ? 25 : 45);   // a thump in the hand where the browser allows it
   recoilAnim(rc);
   { const e = toRad(aimNow.elev), t = toRad(aimNow.trav), c = Math.cos(e);
-    muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { power: roundId === 'apcbc' ? 1.1 : 1 }); }
+    muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { power: roundId === 'apcbc' ? 1.1 : 1, wind: (() => { const w = weather.windMph * 0.44704, a = toRadDeg(weather.windDeg); return { x: w * Math.sin(a), z: -w * Math.cos(a) }; })() }); }
   engine.kick();
 }
 function runStep(id, args = {}) {
@@ -173,6 +180,7 @@ const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trun
 const panel = buildPanel($('controls'), {
   levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
   onLevel: (id) => { setLevel(id); refresh(); },
+  sound: soundOn, onSound: (on) => { blast.setEnabled(on); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), sound: on })); } catch { /* ignore */ } },
   rounds: Object.entries(ROUNDS).map(([id, r]) => ({ id, label: r.label })),
   onStep: runStep,
   onAim: (a) => layGun(a),
