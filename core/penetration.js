@@ -1,5 +1,5 @@
 // Armour penetration (task 4.L1): docs/physics.md section 7.
-//   Limit velocity (de Marre): v_L = K d^0.75 e_eff^0.7 / m^0.5, with e_eff = e / cos(theta)^n for obliquity theta from the plate normal.
+//   Limit velocity (de Marre form): v_L = K d^0.75 e_eff^a / m^0.5 (a fitted, about 0.46), with e_eff = e / cos(theta)^n for obliquity theta from the plate normal.
 //   Residual velocity (Recht-Ipson form): v_r = f sqrt(v^2 - v_L^2), f = m / (m + m_plug).
 //   Ricochet beyond a critical angle (smaller for an uncapped point). Shatter: an uncapped, hard-pointed shot breaks on a
 //   face-hardened plate at high velocity, which raises the limit. Pure maths, SI, deterministic (no platform maths).
@@ -8,7 +8,7 @@ const sqrt = Math.sqrt;   // exactly rounded in IEEE, so it is the same everywhe
 
 /**
  * @typedef {object} ArmourModel
- * @property {number} K de Marre constant (SI: m/s with d, e in m and m in kg)  @property {number} n obliquity exponent
+ * @property {number} K de Marre constant (SI: m/s with d, e in m and m in kg)  @property {number} a thickness exponent  @property {number} n obliquity exponent
  * @property {number} plugDensity kg/m3  @property {number} critAngleAp rad  @property {number} critAngleCapped rad
  * @property {number} shatterFactor limit multiplier when an uncapped shot shatters  @property {number} shatterSpeed m/s above which it can
  * @typedef {object} Penetrator
@@ -20,7 +20,7 @@ const sqrt = Math.sqrt;   // exactly rounded in IEEE, so it is the same everywhe
 /** Limit velocity (m/s) at obliquity `theta` (radians from the normal). */
 export function limitVelocity(model, p, plate, theta, { shatter = false } = {}) {
   const eEff = plate.e / pow(cos(theta), model.n);
-  let vl = model.K * pow(p.d, 0.75) * pow(eEff, 0.7) / sqrt(p.m);
+  let vl = model.K * pow(p.d, 0.75) * pow(eEff, model.a) / sqrt(p.m);
   if (shatter) vl *= model.shatterFactor;
   return vl;
 }

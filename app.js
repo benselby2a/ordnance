@@ -82,7 +82,7 @@ let held = [];
 const fx = createShotFx(scene, terrain.groundAt, { onLand() { for (const [n, e] of held) display.emit(n, e); held = []; engine.invalidate(); } });
 // ---- armour plates
 const armourSI = load(armourData, 'armour');
-const armourModel = { K: armourSI.K, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
+const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
 const plates3d = createPlates(scene, trunnion);
 let platesNow = [];
 function placePlates(spec) {

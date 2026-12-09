@@ -5,7 +5,7 @@ import { load } from '../data/load.js';
 import armour from '../data/armour.js';
 
 const a = load(armour, 'armour');
-const model = { K: a.K, n: a.obliquityExponent, plugDensity: a.plugDensity, critAngleAp: a.criticalAngleAp, critAngleCapped: a.criticalAngleCapped, shatterSpeed: a.shatterSpeed, shatterFactor: a.shatterFactor };
+const model = { K: a.K, a: a.thicknessExponent, n: a.obliquityExponent, plugDensity: a.plugDensity, critAngleAp: a.criticalAngleAp, critAngleCapped: a.criticalAngleCapped, shatterSpeed: a.shatterSpeed, shatterFactor: a.shatterFactor };
 const ap = { d: 0.057, m: 2.86, capped: false };
 const flightLine = (v, y = 0.5, z = 0) => ({ t: Float64Array.from([0, 1]), r: Float64Array.from([0, y, z, v, y, z]), v: Float64Array.from([v, 0, 0, v, 0, 0]) });
 
