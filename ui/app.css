@@ -210,3 +210,6 @@ body[data-view="sight"] #coach { display: none; }
 .mn-setup [hidden] { display: none; }
 #menu .mn-setup .row.kinds > .pw-btn { flex: 1 1 22%; }
 .ctl-bar > .ctl-fire { letter-spacing: .15em; }
+
+/* no stacked second paper edge under the panels: on a phone it reads as something overlapping the bottom of the controls */
+body .pw-panel { box-shadow: 0 6px 14px rgba(0,0,0,.45); }
