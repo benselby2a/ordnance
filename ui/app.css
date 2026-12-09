@@ -113,3 +113,4 @@ body[data-mode="portrait-phone"] .app-card { padding: 5px 10px 6px; }
 body[data-mode="portrait-phone"] .app-card .app-numbers { margin-top: 2px; font-size: 11px; }
 body[data-mode="portrait-phone"] .app-card .app-numbers th, body[data-mode="portrait-phone"] .app-card .app-numbers td { padding: 1px 2px; }
 body[data-mode="portrait-phone"] .app-units .pw-btn { margin-top: 3px; }
+.app-controls [hidden] { display: none !important; }

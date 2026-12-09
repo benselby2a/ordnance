@@ -133,9 +133,10 @@ const checks = [
     const e1 = (await page.evaluate(() => window.__ordAim())).elev;
     if (!(e1 > e0)) bad.push(`handwheel drag did not raise the elevation (${e0} -> ${e1})`);
     // the lever: a long downward drag opens the breech
+    await B.waitSettled(page, 20000); await page.waitForTimeout(800);
     const [lx, ly] = await page.evaluate(() => window.__ordScreenOf('leverHit'));
     await page.mouse.move(lx, ly); await page.mouse.down(); await page.mouse.move(lx, ly + 40, { steps: 4 }); await page.mouse.move(lx, ly + 110, { steps: 4 }); await page.mouse.up();
-    await page.waitForTimeout(1200);
+    await page.waitForFunction(() => window.__ordDrill().breech === 'open', null, { timeout: 4000 }).catch(() => {});
     if ((await st()).breech !== 'open') bad.push('lever drag did not open the breech: ' + JSON.stringify(await st()));
     // the sight view draws the graticule
     await page.click('[data-view="sight"]'); await page.waitForTimeout(400);
@@ -148,7 +149,7 @@ const checks = [
   ['armour-shot', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
     const bad = [];
-    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("One")');
+    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("One plate")');
     await page.fill('#t-rangeYd', '100'); await page.dispatchEvent('#t-rangeYd', 'change');
     await page.fill('#t-thicknessMm', '30'); await page.dispatchEvent('#t-thicknessMm', 'change');
     await page.click('[data-tab="view"]');
@@ -167,7 +168,7 @@ const checks = [
   ['panzer-shot', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
     const bad = [];
-    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("Panzer")'); await page.click('.chip:text-is("E")');
+    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("Panzer III")'); await page.click('[data-version="E"]');
     await page.fill('#t-rangeYd', '100'); await page.dispatchEvent('#t-rangeYd', 'change');
     await page.click('[data-tab="view"]');
     await page.evaluate(() => window.__ordFire(4, 0));

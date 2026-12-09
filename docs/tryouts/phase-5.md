@@ -3,7 +3,7 @@
 Live page: https://benselby2a.github.io/ordnance/ (check the build number top right)
 
 ## What to try
-1. **Target tab, then Panzer.** A Panzer III stands at the range you set (default 100 yd). Pick the **version** (E, G, H, J, L), **Tank turn** (0 = nose on, 90 = side on, 180 = rear) and **Turret** (0 = forward, 90 = to the tank's right). The turret's plates, gun and crew turn together, so a turned turret changes what a shot hits inside.
+1. **Target tab, then Panzer III.** A Panzer III stands at the range you set (default 100 yd). Pick the model (the letters are the Ausf. marks, each shown with its front armour), **Tank turn** (0 = nose on, 90 = side on, 180 = rear) and **Turret** (0 = forward, 90 = to the tank's right). The turret's plates, gun and crew turn together, so a turned turret changes what a shot hits inside.
 2. **Fire at it** (use the Sight view). The card shows the plate verdict plus **Area hit**, **Effect** and **Tank** (its state).
 3. **Damage follows the physics.** A shot that gets through carries on inside for a distance set by its leftover speed and throws a fan of fragments. Crew, gun, ammunition, engine and fuel are boxes inside; what they intercept decides the effect (crew killed, gun disabled, engine or transmission disabled, fuel fire, ammunition explodes). A track hit immobilises the tank without needing to get through the hull.
 4. **Fire.** A fuel fire or an ammunition explosion puts smoke and flame on the tank.
