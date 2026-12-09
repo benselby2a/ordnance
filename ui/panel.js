@@ -64,7 +64,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const viewBtns = {};
   const vrow = el('div', 'row');
   for (const [n, label] of [['crew', 'Crew'], ['breech', 'Breech'], ['sight', 'Sight'], ['impact', 'Hit']]) { const b = btn(label, 'view', { 'data-view': n, 'aria-pressed': 'false' }); b.addEventListener('click', () => onView(n)); viewBtns[n] = b; vrow.append(b); }
-  pages.view.append(vrow, el('p', 'note', 'Drag to look around. In the sight, drag to lay finely. Sound, slow-motion, follow-the-shell and the shot report are in Settings (the cog).'));
+  pages.view.append(vrow, el('p', 'note', 'Drag to circle the gun (or the hit, in the hit view); scroll or pinch to move in and out. In the sight, drag to lay finely. Sound, slow-motion, follow-the-shell and the shot report are in Settings (the cog).'));
 
   // ---- Weather
   const form = { ...DEFAULT_FORM }, inputs = {};
