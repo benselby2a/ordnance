@@ -17,8 +17,10 @@ import { createShotFx } from './range/shotfx.js';
 import { createMuzzleFx } from './range/muzzlefx.js';
 import { createSim } from './sim/sim.js';
 import { createBus, EVENTS } from './sim/events.js';
+import { createBore, scaledOdds, LEVELS } from './sim/realism.js';
 import { shotRecoil } from './sim/recoilsys.js';
-import { muzzleVelocity } from './sim/muzzle.js';
+import { bindReport } from './ui/report.js';
+import { muzzleVelocity, interiorShot } from './sim/muzzle.js';
 import { trunnionRender } from './sim/frames.js';
 import { ROUNDS } from './sim/defaults.js';
 import { createDrill } from './drill/machine.js';
@@ -49,6 +51,15 @@ buildProps(scene, { range, groundAt: terrain.groundAt });
 const gunSI = load(gunData, 'gun');
 gunSI.firing.misfireProbability = num('misfire', gunSI.firing.misfireProbability);   // ?misfire=0 and ?hangfire=0 for tests
 gunSI.firing.hangfireProbability = num('hangfire', gunSI.firing.hangfireProbability);
+const baseOdds = { misfire: gunSI.firing.misfireProbability, hangfire: gunSI.firing.hangfireProbability };
+let level = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}').level; } catch { return undefined; } })();
+if (!LEVELS[level]) level = 'gunner';
+function setLevel(id) {
+  level = id; const o = scaledOdds(baseOdds, id); gunSI.firing.misfireProbability = o.misfire; gunSI.firing.hangfireProbability = o.hangfire;
+  try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), level: id })); } catch { /* ignore */ }
+}
+setLevel(level);
+const bore = createBore();
 const trunnion = trunnionRender(range);
 const gun = buildQF6(scene, gunSI, { trunnion, mark: 'II' });
 window.__gun = gun;
@@ -61,9 +72,10 @@ const fx = createShotFx(scene, terrain.groundAt, { onLand() { for (const [n, e] 
 const sim = createSim({ range });
 for (const n of [EVENTS.impact, EVENTS.shotResult]) sim.bus.on(n, (e) => held.push([n, e]));
 const numbers = bindNumbers(display, $('numbers'));
+const report = bindReport($('report'));
 let metric = false, shotSeed = num('seed', 1);
 $('units').addEventListener('click', () => {
-  metric = !metric; numbers.setMetric(metric);
+  metric = !metric; numbers.setMetric(metric); report.setMetric(metric);
   $('units').textContent = metric ? 'Units: m, m/s' : 'Units: yd, ft/s'; $('units').setAttribute('aria-pressed', String(metric));
 });
 
@@ -105,7 +117,7 @@ function hintFor(st) {
 }
 function refresh() {
   const st = drill.state;
-  panel.setState(st, (id) => drill.can(id)); panel.setHint(hintFor(st));
+  panel.setState(st, (id) => drill.can(id)); panel.setHint(LEVELS[level].hints ? hintFor(st) : '');
   gun.setCartridge(st.chamber, st.breech === 'open');
   cams.setRound(ROUNDS[st.selected] ?? ROUNDS.ap);
   engine.invalidate();
@@ -127,11 +139,16 @@ function shoot(roundId) {
   let trajectory, shotRound;
   try {
     // the powder: a cold charge burns slower and the shot leaves slower (core/interior.js)
-    shotRound = { ...round, muzzleVelocity: muzzleVelocity(gunSI, round.mass, round.muzzleVelocity, { chargeTempC: weather.tempC }) };
+    bore.advance(performance.now() / 1000);
+    shotRound = { ...round, muzzleVelocity: muzzleVelocity(gunSI, round.mass, round.muzzleVelocity, { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() }) };
     ({ trajectory } = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: shotSeed++, groundAtRender: terrain.groundAt }));
   } catch (err) { say(err.message); return; }
   say(''); fx.launch(trajectory, camera.position);
-  recoilAnim(shotRecoil(gunSI, { mass: round.mass, muzzleVelocity: shotRound.muzzleVelocity, charge: gunSI.interior.chargeMass, elevation: toRad(aimNow.elev) }));
+  const powder = { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() };
+  const inside = interiorShot(gunSI, round.mass, powder), rc = shotRecoil(gunSI, { mass: round.mass, muzzleVelocity: shotRound.muzzleVelocity, charge: gunSI.interior.chargeMass, elevation: toRad(aimNow.elev) });
+  bore.shot(performance.now() / 1000, 1);   // heat and wear for the next shot
+  report.set({ muzzleVelocity: shotRound.muzzleVelocity, peakPressure: inside.pMax, barrelTime: inside.tBarrel, recoil: rc.maxRecoil, heat: bore.heat, efc: Math.round(bore.efc) });
+  recoilAnim(rc);
   { const e = toRad(aimNow.elev), t = toRad(aimNow.trav), c = Math.cos(e);
     muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { power: roundId === 'apcbc' ? 1.1 : 1 }); }
   engine.kick();
@@ -152,8 +169,10 @@ function runStep(id, args = {}) {
   return true;
 }
 
-const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() } });
+const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() }, shellPose: (a, b) => fx.pose(a, b) });
 const panel = buildPanel($('controls'), {
+  levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
+  onLevel: (id) => { setLevel(id); refresh(); },
   rounds: Object.entries(ROUNDS).map(([id, r]) => ({ id, label: r.label })),
   onStep: runStep,
   onAim: (a) => layGun(a),
@@ -325,5 +344,5 @@ fetch('version.js', { cache: 'no-store' }).then((r) => r.text()).then((t) => {
   const v = document.getElementById('version');
   if (n > BUILD.build && v) { v.textContent += ` · build ${n} is out: tap to reload`; v.style.pointerEvents = 'auto'; v.style.cursor = 'pointer'; v.addEventListener('click', () => location.reload(), { once: true }); }
 }).catch(() => {});
-window.__muzzleFx = muzzleFx;
+window.__muzzleFx = muzzleFx; window.__bore = bore;
 window.__ready = true;

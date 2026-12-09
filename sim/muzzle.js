@@ -23,3 +23,9 @@ export function muzzleVelocity(gun, mass, mv, { chargeTempC, extraVc = 0 } = {})
   if (!nominal.has(mass)) nominal.set(mass, run({ chargeTempC: g.tRef }));
   return mv * run({ chargeTempC: chargeTempC ?? g.tRef, extraVc }) / nominal.get(mass);
 }
+
+/** The whole interior shot (pressure, barrel time, ...) in a given powder and chamber state. */
+export function interiorShot(gun, mass, { chargeTempC, extraVc = 0 } = {}) {
+  const g = interiorOf(gun);
+  return fireInterior(mass, g.charge, g.barrel, { kT: g.kT, tRefC: g.tRef, chargeTempC: chargeTempC ?? g.tRef, extraVc });
+}

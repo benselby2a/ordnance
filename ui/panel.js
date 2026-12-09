@@ -16,7 +16,7 @@ const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { typ
  * @param {{rounds:{id:string,label:string}[], onStep:(id:string,args?:object)=>void, onAim:(aim:{elev:number,trav:number})=>void,
  *          onView:(name:string)=>void, onWeather:(form:object)=>void, onFire:()=>void}} cb
  */
-export function buildPanel(root, { rounds, onStep, onAim, onView, onWeather, onFire }) {
+export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onWeather, onFire, onLevel }) {
   let aim = newAim();
   const tabs = el('div', 'tabs', null, { role: 'tablist' }), body = el('div', 'tab-body');
   const pages = {};
@@ -59,8 +59,8 @@ export function buildPanel(root, { rounds, onStep, onAim, onView, onWeather, onF
   // ---- View
   const viewBtns = {};
   const vrow = el('div', 'row');
-  for (const [n, label] of [['crew', 'Crew'], ['breech', 'Breech'], ['sight', 'Sight']]) { const b = btn(label, 'view', { 'data-view': n, 'aria-pressed': 'false' }); b.addEventListener('click', () => onView(n)); viewBtns[n] = b; vrow.append(b); }
-  pages.view.append(vrow, el('p', 'note', 'Drag to look around. In the sight, drag to lay finely.'));
+  for (const [n, label] of [['crew', 'Crew'], ['breech', 'Breech'], ['sight', 'Sight'], ['shell', 'Shell']]) { const b = btn(label, 'view', { 'data-view': n, 'aria-pressed': 'false' }); b.addEventListener('click', () => onView(n)); viewBtns[n] = b; vrow.append(b); }
+  pages.view.append(vrow, el('p', 'note', 'Drag to look around. In the sight, drag to lay finely. Shell: fire, and ride behind the round.'));
 
   // ---- Weather
   const form = { ...DEFAULT_FORM }, inputs = {};
@@ -71,7 +71,12 @@ export function buildPanel(root, { rounds, onStep, onAim, onView, onWeather, onF
     i.value = String(form[k]); i.addEventListener('change', () => { form[k] = Number(i.value); onWeather({ ...form }); }); inputs[k] = i; grid.append(l, i);
   }
   const reset = btn('Standard day', 'wreset'); reset.addEventListener('click', () => { Object.assign(form, DEFAULT_FORM); for (const k in inputs) inputs[k].value = String(form[k]); onWeather({ ...form }); });
-  pages.weather.append(grid, el('p', 'note', 'Wind direction: 0 tail wind, 90 from the left, 180 head wind, 270 from the right.'), reset);
+  // level: how much can go wrong, and how much help there is
+  const lvRow = el('div', 'row', null, { role: 'radiogroup', 'aria-label': 'Level' }), lvBtns = levels.map((l) => {
+    const b = btn(l.label, 'chip', { role: 'radio', 'aria-checked': String(l.id === level0), 'data-level': l.id, title: l.note });
+    b.addEventListener('click', () => { lvBtns.forEach((x) => x.setAttribute('aria-checked', String(x === b))); onLevel(l.id); }); lvRow.append(b); return b;
+  });
+  pages.weather.append(...(levels.length ? [lvRow] : []), grid, el('p', 'note', 'Wind direction: 0 tail wind, 90 from the left, 180 head wind, 270 from the right.'), reset);
 
   const fire = btn('Fire', 'ctl-fire'); fire.addEventListener('click', () => onFire());
   root.replaceChildren(tabs, body, fire);

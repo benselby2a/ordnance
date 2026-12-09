@@ -86,7 +86,7 @@ const checks = [
     await B.waitSettled(page, 60000);
     let d = await page.evaluate(() => window.__ordDebug());
     if (d.looping) bad.push('still looping after the shot');
-    await page.evaluate(() => window.__ordFire(30, 0));
+    await page.evaluate(() => { window.__bore.reset(); window.__ordFire(30, 0); });   // a cold barrel again: the same shot
     await page.waitForTimeout(300);
     await page.waitForFunction(() => !window.__ordDebug().animating, null, { timeout: 30000 });
     if ((await card()) !== first) bad.push('same aim gave different numbers');

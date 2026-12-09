@@ -77,3 +77,8 @@ body[data-view="sight"] .collapse.float { display: none; }
 .app-card .summary { display: none; }
 .app-card.collapsed .summary { display: block; font: bold 11px "Courier New", monospace; padding: 0 50px 4px 0; min-height: 0; }
 .app-card.collapsed .summary:empty { display: none; }
+
+/* the gun report under the range numbers; the card scrolls if the screen is short */
+.app-card { max-height: calc(100vh - 16px); overflow-y: auto; }
+.app-report { border-top: 2px solid var(--ink-soft, #6b6650); }
+.app-report th { color: var(--ink-soft, #6b6650); }

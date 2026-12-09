@@ -167,9 +167,9 @@ Research (done, `data/research.md` "Phase 3 research"): mostly US 57 mm M1 value
 | 3.A1 | Muzzle flash, smoke, blast dust, camera shake (`range/muzzlefx.js`) | done |
 | 3.L1 | Interior ballistics, `core/interior.js` (physics §4), fitted to 853 m/s and 46,000 psi; powder temperature changes muzzle velocity in the app (`sim/muzzle.js`) | done |
 | 3.L2 | Recoil, `core/recoil.js` (physics §5): replaces the simple slide | todo |
-| 3.B1 | Wear and heat (EFC counter), loading errors, Recruit / Gunner / Expert levels | todo |
+| 3.B1 | Barrel heat and wear (`sim/realism.js`), Recruit / Gunner / Expert levels (Weather tab) | done |
 | 3.A2 | Blast hiding the target, muffled hearing, vibration | todo |
-| 3.C1 | Shell camera and report panel | todo |
+| 3.C1 | Shell camera (View tab) and gun report under the range card | done |
 | 3.L3 | Close-up shadow map, TAA for moving parts, material system on the gun | todo |
 
 ## Phase 4: Armour plates (outline)

@@ -74,6 +74,15 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       tracer.visible = true;
     },
     clear,
+    /** The chase-camera pose behind the shell: where to stand and where to look. False when no shell is flying. */
+    pose(outPos, outTarget) {
+      if (!flying) return false;
+      const end = traj.t[traj.t.length - 1], a = sampleAt(Math.min(clock, end)); outTarget.copy(a);
+      const b = sampleAt(Math.min(clock + 0.03, end)); const dx = b.x - outTarget.x, dy = b.y - outTarget.y, dz = b.z - outTarget.z, l = Math.hypot(dx, dy, dz) || 1;
+      outPos.set(outTarget.x - 9 * dx / l, outTarget.y - 9 * dy / l + 1.4, outTarget.z - 9 * dz / l);
+      const g = groundAt(outPos.x, outPos.z) + 0.5; if (outPos.y < g) outPos.y = g;   // never below the ground
+      return true;
+    },
     /** Advance by dtMs; true while anything still moves. */
     update(dtMs, cameraPos) {
       let moving = false;

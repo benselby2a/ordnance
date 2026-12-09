@@ -18,7 +18,7 @@ export function lookAngles(from, to) {
  * @param {{camera:THREE.PerspectiveCamera, gun:object, gunData:object, round:object, trunnion:{x:number,y:number,z:number},
  *          engine:{invalidate:()=>void}}} cfg
  */
-export function createCameras({ camera, gun, gunData, round: round0, trunnion, engine }) {
+export function createCameras({ camera, gun, gunData, round: round0, trunnion, engine, shellPose = () => false }) {
   let round = round0;
   const T = new THREE.Vector3(trunnion.x, trunnion.y, trunnion.z);
   const baseFov = (W, H) => (W / H < 1 ? 70 : 50);
@@ -27,6 +27,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     breech: (() => { const pos = new THREE.Vector3(T.x - 0.95, T.y + 0.5, T.z + 1.55); return { pos, ...lookAngles(pos, new THREE.Vector3(T.x + 0.1, T.y - 0.5, T.z + 0.25)) }; })(),
   };
   let view = 'crew', s = { pos: presets.crew.pos.clone(), yaw: presets.crew.yaw, pitch: presets.crew.pitch, fov: null };   // fov null = the default for the window
+  const shellP = new THREE.Vector3(), shellT = new THREE.Vector3();
   let tween = null, size = [innerWidth, innerHeight], userFov = null;
   const sightFovDeg = gunData.sight.fieldOfView * 180 / Math.PI;
 
@@ -84,6 +85,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
         tween = null; ensureOverlay(); overlay.style.display = 'block'; s.fov = sightFovDeg; userFov = null; api.followSight(); drawReticle();
         engine.invalidate(); return;
       }
+      if (name === 'shell') { tween = null; s.fov = 45; apply(); engine.invalidate(); return; }   // stays where it is until a shell flies
       const p = presets[name], from = { pos: s.pos.clone(), yaw: s.yaw, pitch: s.pitch, fov: camera.fov };
       s.fov = null; userFov = null;
       const target = { pos: p.pos.clone(), yaw: p.yaw, pitch: p.pitch, fov: baseFov(size[0], size[1]) };
@@ -113,6 +115,9 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
         if (k >= 1) tween = null; else moving = true;
       }
       if (view === 'sight') { api.followSight(); moving = moving || false; }
+      else if (view === 'shell' && shellPose(shellP, shellT)) {   // ride behind the shell while it flies
+        tween = null; s.pos.copy(shellP); const a = lookAngles(shellP, shellT); s.yaw = a.yaw; s.pitch = a.pitch; s.fov = 45; apply(); moving = true;
+      }
       return moving;
     },
     /** A small camera shake (metres, metres, radians) from the blast; it is gone when all three are 0. */
