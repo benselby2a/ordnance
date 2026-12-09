@@ -80,19 +80,23 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
   // Orbit: in the crew view the camera circles the gun, in the impact view it circles the hole, and it always looks at that point.
   const crewCentre = new THREE.Vector3(T.x, 0.85, T.z + 0.3);
   const orbitCentre = () => (view === 'impact' && impactPose ? impactPose.at : crewCentre);
+  let auto = false, autoT = 0;   // auto: the camera circles what it is looking at (a replay, after the shell lands)
   let onChange = null; const changed = () => { if (onChange) onChange(); };
-  function orbit(dyaw, dpitch) {
+  function orbit(dyaw, dpitch, quiet = false) {
     const C = orbitCentre(), off = s.pos.clone().sub(C), r = off.length() || 1;
     let az = Math.atan2(off.x, off.z) - dyaw * 1.5, el = Math.asin(Math.max(-1, Math.min(1, off.y / r))) + dpitch * 1.5;
     const minY = 0.35, elMin = Math.asin(Math.max(-1, Math.min(1, (minY - C.y) / r)));
     el = Math.max(Math.min(elMin, 0), Math.min(1.45, el)); if (C.y + r * Math.sin(el) < minY) el = elMin;   // never under the ground
     s.pos.set(C.x + r * Math.sin(az) * Math.cos(el), C.y + r * Math.sin(el), C.z + r * Math.cos(az) * Math.cos(el));
-    const a = lookAngles(s.pos, C); s.yaw = a.yaw; s.pitch = a.pitch; tween = null; apply(); engine.invalidate(); changed();
+    const a = lookAngles(s.pos, C); s.yaw = a.yaw; s.pitch = a.pitch; tween = null; apply(); engine.invalidate(); if (!quiet) changed();
   }
 
   const api = {
     get view() { return view; },
     get fov() { return camera.fov; },
+    locked: false,
+    /** Circle slowly round the crew or target view, or stop. */
+    autoOrbit(on) { auto = !!on; autoT = performance.now(); if (on) engine.invalidate(); },
     /** Called after the person moves the camera (drag, wheel, pinch, keys): to remember where it is. */
     set onChange(fn) { onChange = fn; },
     /** Where the camera stands in the crew or breech view (null in the others), to be remembered. */
@@ -100,8 +104,9 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     setPose(p) { if (!p || p.view !== view || !Array.isArray(p.pos) || !p.pos.every(Number.isFinite) || !Number.isFinite(p.yaw) || !Number.isFinite(p.pitch)) return; tween = null; s.pos.fromArray(p.pos); s.yaw = p.yaw; s.pitch = p.pitch; if (Number.isFinite(p.fov)) { userFov = p.fov; s.fov = p.fov; } apply(); engine.invalidate(); },
     resize(W, H) { size = [W, H]; apply(); if (view === 'sight') drawReticle(); },
     /** Move to a view. */
-    setView(name, instant = false) {
-      if (name === view && !tween) return;
+    setView(name, instant = false, force = false) {
+      if (name === view && !tween && !force) return;
+      if (name !== 'impact' && name !== 'crew') auto = false;
       if (name === 'impact' && !impactPose) return;   // nothing to look at yet: stay where we are
       const was = view; view = name;
       if (was === 'sight') gun.setSightView?.(false);
@@ -133,12 +138,12 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     get hasImpact() { return !!impactPose; },
     /** Free look (not in the sight). */
     look(dyaw, dpitch) {
-      if (view === 'sight') return;
+      if (view === 'sight' || api.locked) return;
       if (view === 'crew' || (view === 'impact' && impactPose)) return orbit(dyaw, dpitch);
       const k = camera.fov / 50; s.yaw -= dyaw * k; s.pitch = Math.max(-1.2, Math.min(1.2, s.pitch - dpitch * k)); apply(); engine.invalidate();
     },
     zoom(factor) {
-      if (view === 'sight') return;
+      if (view === 'sight' || api.locked) return;
       if (view === 'crew' || (view === 'impact' && impactPose)) {   // orbit views: zooming moves the camera in and out
         const C = orbitCentre(), off = s.pos.clone().sub(C), r = Math.max(view === 'crew' ? 1.5 : 0.8, Math.min(view === 'crew' ? 25 : 15, off.length() * factor));
         s.pos.copy(C).addScaledVector(off.normalize(), r); apply(); engine.invalidate(); changed(); return;
@@ -158,6 +163,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
         camera.fov = lerp(from.fov, to.fov, e); camera.updateProjectionMatrix(); apply();
         if (k >= 1) tween = null; else moving = true;
       }
+      if (auto && !tween && (view === 'impact' || view === 'crew')) { const now = performance.now(), dt = Math.min(0.1, (now - autoT) / 1000); autoT = now; orbit(-0.22 * dt, 0, true); moving = true; }
       if (view === 'sight') { api.followSight(); moving = moving || false; }
       else if (view === 'shell' && shellPose(shellP, shellT)) {   // ride behind the shell while it flies
         tween = null; s.pos.copy(shellP); const a = lookAngles(shellP, shellT); s.yaw = a.yaw; s.pitch = a.pitch; s.fov = 45; apply(); moving = true;

@@ -212,11 +212,11 @@ const checks = [
     const p1 = await page.evaluate(() => window.__camera.position.toArray());
     if (Math.hypot(p0[0] - p1[0], p0[1] - p1[1], p0[2] - p1[2]) > 0.01 || Math.abs(p0[0]) < 0.3) bad.push('where the camera was left is not remembered: ' + p0.map((v) => v.toFixed(2)) + ' then ' + p1.map((v) => v.toFixed(2)));
     await page.click('[data-tab="view"]');
-    for (const w of ['Slow-mo', 'Trace', 'Follow shell']) await page.evaluate((w) => [...document.querySelectorAll('#controls button')].find((b) => b.textContent.startsWith(w)).click(), w);
+    for (const w of ['Trace', 'Follow shell']) await page.evaluate((w) => [...document.querySelectorAll('#controls button')].find((b) => b.textContent.startsWith(w)).click(), w);
     await page.click('button.view[data-view=breech]');
     await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
     await page.click('[data-tab="view"]');
-    for (const w of ['Slow-mo: on', 'Trace: on', 'Follow shell: on']) if (!(await page.evaluate((w) => [...document.querySelectorAll('#controls button')].some((b) => b.textContent === w), w))) bad.push('not remembered: ' + w);
+    for (const w of ['Trace: on', 'Follow shell: on']) if (!(await page.evaluate((w) => [...document.querySelectorAll('#controls button')].some((b) => b.textContent === w), w))) bad.push('not remembered: ' + w);
     if ((await page.evaluate(() => document.querySelector('button.view[data-view=breech]').getAttribute('aria-pressed'))) !== 'true') bad.push('the camera view was not remembered');
     await page.click('button.view[data-view=sight]'); await page.waitForTimeout(500);
     await page.click('[data-tab="ammo"]'); await page.click('[data-round="apcbc"]'); await page.waitForTimeout(500);
@@ -240,6 +240,15 @@ const checks = [
     await page.waitForFunction(() => window.__plates3d.fallen > 0, null, { timeout: 30000 }).catch(() => bad.push('a hit on a brick wall did not bring any of it down'));
     const n = await page.evaluate(() => window.__breakAll());
     if (!(n > 0)) bad.push('no scenery was breakable'); if (await page.evaluate(() => window.__breakAll()) !== 0) bad.push('scenery broke twice');
+    // a vehicle whose ammunition goes up blows apart: the turret and parts come down scattered on the floor, and the hulk burns
+    await page.evaluate(() => window.__setTarget({ kind: 'panzer', rangeYd: 200 }));
+    await page.evaluate(() => { window.__panzer3d.explode(); window.__panzer3d.setFire(true); });
+    await page.waitForFunction(() => { const d = window.__panzer3d.debris(); return d.length > 5 && d.every((p) => p.rest); }, null, { timeout: 30000 }).catch(() => bad.push('the blown-up parts did not come to rest'));
+    const parts = await page.evaluate(() => window.__panzer3d.debris());
+    const gy = await page.evaluate(() => window.__plates()[0].c[1] - 0);   // plate heights are above the ground: use the lowest part instead
+    if (Math.max(...parts.map((p) => Math.hypot(p.x - parts[0].x, p.z - parts[0].z))) < 2) bad.push('the parts were not scattered');
+    if (Math.min(...parts.map((p) => p.y)) < -1.2 || Math.min(...parts.map((p) => p.y)) > 1) bad.push('parts did not come to rest on the ground: ' + Math.min(...parts.map((p) => p.y)).toFixed(2)); void gy;
+    if (!(await page.evaluate(() => window.__panzer3d.burning))) bad.push('the wreck should burn');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
@@ -435,13 +444,23 @@ const checks = [
     if (/Replay matches/.test(await page.textContent('#msg'))) bad.push('a matching replay should not show a message');
     if (await page.evaluate(() => document.querySelector('#controls').dataset.replay !== '1')) bad.push('replay did not switch the controls to replay mode');
     if (await page.evaluate(() => !!document.querySelector('.ctl-bar').offsetParent || !!document.querySelector('.tabs').offsetParent)) bad.push('the gun controls are still visible in replay mode');
-    if (!(await page.isVisible('#replay-again')) || !(await page.isVisible('[data-view=crew]')) && !(await page.isVisible('[data-view=sight]'))) bad.push('replay mode lacks Play again or the View controls');
+    if (!(await page.isVisible('#replay-again')) || (await page.locator('#controls [data-speed]:visible').count()) !== 3 || !(await page.isVisible('#replay-trace'))) bad.push('replay mode lacks Play, the three speeds or Trace');
+    if (await page.locator('#controls button.view:visible').count()) bad.push('replay mode should not offer camera buttons');
     await page.evaluate(() => { document.querySelector('#msg').textContent = ''; }); await page.click('#replay-again');
     await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('Play again did not replay the shot'));
     await page.evaluate(() => { location.reload(); }); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
     await page.evaluate(() => window.__ordFire(10, 0)); await page.waitForFunction(() => !document.getElementById('card').hidden, null, { timeout: 40000 }).catch(() => bad.push('the shot report did not open'));
     await page.click('#card-replay').catch(() => bad.push('the shot report has no Replay button'));
     await page.waitForFunction(() => window.__replayMatch === true && document.querySelector('#controls').dataset.replay === '1', null, { timeout: 15000 }).catch(() => bad.push('Replay on the shot report did not start the replay'));
+    await page.waitForFunction(() => !window.__fx.flying, null, { timeout: 30000 });
+    await page.evaluate(() => window.__replay(window.__shotLog()[0], { wait: true }));   // from the menu: it waits on the crew camera for Play
+    await page.waitForTimeout(1500);
+    if (await page.evaluate(() => window.__camera.position.z) < 3 || (await page.evaluate(() => window.__fx.flying))) bad.push('a replay should wait on the crew camera until Play');
+    if ((await page.textContent('#replay-again')) !== 'Play') bad.push('the waiting replay button should say Play');
+    await page.click('#replay-again');
+    await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('Play did not fire the replayed shot'));
+    if ((await page.evaluate(() => document.body.dataset.view)) !== 'shell') bad.push('a replay should ride the shell');
+    await page.waitForFunction(() => document.body.dataset.view === 'impact', null, { timeout: 40000 }).catch(() => bad.push('a replay should turn to the target after the shell lands'));
     const link = await page.evaluate(async () => { const m = await import('/sim/shotlog.js'); return { code: m.encodeLink(window.__shotLog()[0]), csv: m.toCsv(window.__shotLog()) }; });
     if (link.csv.trim().split('\n').length !== 3) bad.push('csv rows: ' + link.csv);
     await page.evaluate(() => window.__openLog());
@@ -612,13 +631,19 @@ const checks = [
       const pump = () => {
         while (running < jobs && next < queue.length) {
           const name = queue[next++], k = next; running++;
-          const ch = spawn(process.execPath, [__filename, '--only', name], { env: { ...process.env, ORDNANCE_LOCK: path.join(os.tmpdir(), `ordnance-check-${process.pid}-${k}.lock`) } });
-          let out = ''; ch.stdout.on('data', (d) => { out += d; }); ch.stderr.on('data', (d) => { out += d; });
-          ch.on('close', (code) => {
-            for (const line of out.split('\n')) if (/^(pass|FAIL)  /.test(line)) { console.log(line); if (line.startsWith('FAIL')) bad++; }
-            if (code && !/^(FAIL)  /m.test(out)) { console.log(`FAIL  ${name}  worker exited ${code}: ${out.trim().slice(-300)}`); bad++; }
-            running--; if (next >= queue.length && !running) done(); else pump();
-          });
+          const run = (attempt) => {
+            const ch = spawn(process.execPath, [__filename, '--only', name], { env: { ...process.env, ORDNANCE_LOCK: path.join(os.tmpdir(), `ordnance-check-${process.pid}-${k}.lock`) } });
+            let out = '', timedOut = false; ch.stdout.on('data', (d) => { out += d; }); ch.stderr.on('data', (d) => { out += d; });
+            const timer = setTimeout(() => { timedOut = true; ch.kill('SIGKILL'); }, 4 * 60 * 1000);   // a worker that hangs (a stuck browser launch) is killed and tried once more
+            ch.on('close', (code) => {
+              clearTimeout(timer);
+              if (timedOut && attempt < 2) { console.log(`retry  ${name}  (the worker hung)`); return run(attempt + 1); }
+              for (const line of out.split('\n')) if (/^(pass|FAIL)  /.test(line)) { console.log(line); if (line.startsWith('FAIL')) bad++; }
+              if (timedOut || (code && !/^(FAIL)  /m.test(out))) { console.log(`FAIL  ${name}  worker ${timedOut ? 'hung' : 'exited ' + code}: ${out.trim().slice(-300)}`); bad++; }
+              running--; if (next >= queue.length && !running) done(); else pump();
+            });
+          };
+          run(1);
         }
       };
       pump();

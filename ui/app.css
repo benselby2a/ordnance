@@ -214,10 +214,12 @@ body[data-mode="portrait-phone"] .app-units .pw-btn { margin-top: 3px; }
 body .pw-panel { box-shadow: 0 6px 14px rgba(0,0,0,.45); }
 
 /* replay mode: only the View tab and the replay bar */
-.app-controls[data-replay] .tabs, .app-controls[data-replay] .ctl-bar, .app-controls[data-replay] .hint { display: none; }
-.replay-bar { display: flex; gap: 6px; margin-top: 8px; }
+.app-controls[data-replay] .tabs, .app-controls[data-replay] .ctl-bar, .app-controls[data-replay] .hint, .app-controls[data-replay] .page, .app-controls[data-replay] .round-desc { display: none; }
+.replay-bar { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.replay-bar .row { display: flex; gap: 6px; margin: 0; }
 .replay-bar[hidden] { display: none; }
-.replay-bar .pw-btn { flex: 1 1 0; width: auto; margin: 0; min-height: 48px; }
+.replay-bar .pw-btn { flex: 1 1 0; width: auto; margin: 0; min-height: 48px; padding: 4px 2px; }
+.replay-bar .chip[aria-checked="true"] { background: var(--ink); color: var(--paper-light); }
 .replay-bar .ctl-again { background: var(--stamp); color: var(--paper-light); }
 
 /* start menu screens */

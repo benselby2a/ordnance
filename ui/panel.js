@@ -14,7 +14,7 @@ const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { typ
  * @param {{rounds:{id:string,label:string}[], onStep:(id:string,args?:object)=>void, onAim:(aim:{elev:number,trav:number})=>void,
  *          onView:(name:string)=>void, onFire:()=>void}} cb
  */
-export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onFire, onLevel, sound = true, onSound, year = 1944, onSlow = () => {}, onFollow = () => {}, onTrace = () => {}, follow: follow0 = false, slow: slow0 = false, trace: trace0 = false, report = true, onReport = () => {}, settingsRoot = null, tod: tod0 = 'afternoon', onTod = () => {}, quality: quality0 = 'high', onQuality = () => {}, metric: metric0 = false, onUnits = () => {}, onGunDate = () => {}, onCheckUpdate = null, buildLabel = '' }) {
+export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onFire, onLevel, sound = true, onSound, year = 1944, onSpeed = () => {}, speed: speed0 = 'slow', onFollow = () => {}, onTrace = () => {}, follow: follow0 = false, trace: trace0 = false, report = true, onReport = () => {}, settingsRoot = null, tod: tod0 = 'afternoon', onTod = () => {}, quality: quality0 = 'high', onQuality = () => {}, metric: metric0 = false, onUnits = () => {}, onGunDate = () => {}, onCheckUpdate = null, buildLabel = '' }) {
   let aim = newAim();
   const tabs = el('div', 'tabs', null, { role: 'tablist' }), body = el('div', 'tab-body');
   const pages = {};
@@ -74,9 +74,9 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   // Follow shell is in the View tab and in Settings: one setting, two switches
   const followSwitches = [];
   const followToggle = () => { const b = toggle('Follow shell', follow0, (v) => { followSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); x.textContent = 'Follow shell: ' + (v ? 'on' : 'off'); }); onFollow(v); }); b.dataset.follow = '1'; followSwitches.push(b); return b; };
-  const slowSwitches = [];
-  const slowToggle = () => { const b = toggle('Slow-mo', slow0, (v) => { slowSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); x.textContent = 'Slow-mo: ' + (v ? 'on' : 'off'); }); onSlow(v); }); b.dataset.slow = '1'; slowSwitches.push(b); return b; };
-  vfollow.append(followToggle(), slowToggle(), toggle('Trace', trace0, (v) => onTrace(v)));
+  const traceSwitches = [];   // Trace is in the View tab and in the replay bar: one setting, two switches
+  const traceToggle = () => { const b = toggle('Trace', trace0, (v) => { traceSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); x.textContent = 'Trace: ' + (v ? 'on' : 'off'); }); onTrace(v); }); traceSwitches.push(b); return b; };
+  vfollow.append(followToggle(), traceToggle());
   const dateBtn = btn('End scenario', 'chip', { id: 'set-date' }); dateBtn.addEventListener('click', () => onGunDate());
   if (settingsRoot) settingsRoot.append(
     (() => { const r = el('div', 'row'); r.append(toggle('Sound', sound, (v) => onSound?.(v)), toggle('Shot report', report, onReport)); return r; })(),
@@ -88,8 +88,13 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   // replay mode (a shot played back from the log): only the View tab, and a bar with Play again and Exit
   const replayBar = el('div', 'replay-bar'); replayBar.hidden = true;
   const again = btn('Play again', 'ctl-again', { id: 'replay-again' }), exit = btn('Exit replay', '', { id: 'replay-exit' });
-  const replaySlow = slowToggle(); replaySlow.id = 'replay-slow'; replaySlow.className = 'pw-btn';
-  replayBar.append(again, replaySlow, exit);
+  // in a replay: the speed (normal, slow, slower), the trace, and Play / Exit; no camera or gun controls
+  const speedRow = el('div', 'row replay-speed', null, { role: 'radiogroup', 'aria-label': 'Replay speed' });
+  const speedBtns = [['normal', 'Normal'], ['slow', 'Slow'], ['slower', 'Slower']].map(([v, text]) => { const b = btn(text, 'chip', { role: 'radio', 'aria-checked': String(v === speed0), 'data-speed': v }); b.addEventListener('click', () => { speedBtns.forEach((x) => x.setAttribute('aria-checked', String(x === b))); onSpeed(v); }); speedRow.append(b); return b; });
+  const replayTrace = traceToggle(); replayTrace.id = 'replay-trace'; replayTrace.className = 'pw-btn';
+  const goRow = el('div', 'row'); goRow.append(again, exit);
+  const optRow = el('div', 'row'); optRow.append(replayTrace);
+  replayBar.append(speedRow, optRow, goRow);
   const ROUND_INFO = {
     ap: 'AP: solid steel shot. Simple and accurate, but can shatter on hard or sloped armour.',
     apcbc: 'APCBC: capped, with a ballistic cap. Bites into hard plate at an angle and keeps its speed at range.',
@@ -134,7 +139,6 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     setReplay(on, { onAgain = () => {}, onExit = () => {}, again: againText = 'Play again' } = {}) {
       root.dataset.replay = on ? '1' : ''; if (!on) delete root.dataset.replay; replayBar.hidden = !on;
       again.onclick = onAgain; exit.onclick = onExit; again.textContent = againText;
-      if (on) select('view');
     },
     setView(name) { for (const n in viewBtns) viewBtns[n].setAttribute('aria-pressed', String(n === name)); },
   };

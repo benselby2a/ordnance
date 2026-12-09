@@ -12,6 +12,7 @@ import { buildTerrain } from './range/terrain.js';
 import { buildProps } from './range/props.js';
 import { buildScatter } from './range/scatter.js';
 import { buildBackdrop } from './range/backdrop.js';
+import { flyCase, poseAt, duration } from './range/casephys.js';
 import range from './data/range.js';
 import { buildQF6 } from './gun/qf6pdr.js';
 import gunData from './data/guns/qf6pdr.js';
@@ -118,7 +119,8 @@ const toRadDeg = (d) => d * Math.PI / 180;   // display only
 const muzzleFx = createMuzzleFx(scene, terrain.groundAt);
 const display = createBus();
 let held = [];
-const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { knockDown(p); if (cams.view === 'shell') applyView(viewBeforeShell); blast.bang({ power: lastHe ? 1.6 : 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; clearTimeout(reportTimer); reportTimer = setTimeout(() => { if (reportShown) showReport(); }, 2000); engine.invalidate(); } });
+const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { knockDown(p); if (cams.view === 'shell' && !inReplay) applyView(viewBeforeShell); blast.bang({ power: lastHe ? 1.6 : 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; if (inReplay) { cams.autoOrbit(false); applyView(cams.hasImpact ? 'impact' : 'crew', true); cams.autoOrbit(true); }   // after the shell lands a replay circles the target
+ clearTimeout(reportTimer); reportTimer = setTimeout(() => { if (reportShown) showReport(); }, 2000); engine.invalidate(); } });
 // ---- armour plates
 const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
@@ -190,7 +192,7 @@ display.on(EVENTS.shotResult, (r) => {
   if (r.armour) {
     if (r.armour.outcome !== 'burst') plates3d.mark(r.armour);
     { const at = plates3d.damage(r.armour.plateId, r.armour.u, r.he ? Math.min(3, Math.max(0.8, r.he.blastRadius * 0.3)) : 0.35); if (at) fx.debris(at, r.armour.material === 'brick' ? 0x9a4a35 : 0xa89868); }   // a wall comes down where it is hit
-    if (r.armour.tank) { tankState = r.armour.tank.state; panzer3d.setFire(tankState.fire || tankState.ammoBlown); }
+    if (r.armour.tank) { tankState = r.armour.tank.state; panzer3d.setFire(tankState.fire || tankState.ammoBlown); if (tankState.ammoBlown && !panzer3d.exploded) { panzer3d.explode(); blast.bang({ power: 2.4, ears: false }); } }   // fire: a burning wreck; ammunition: it blows apart
     const pl = platesNow.find((q) => q.id === r.armour.plateId);
     if (pl && r.armour.outcome !== 'burst') aimAtTarget(pl);   // the Target view turns to the last target hit
     if (r.armour.outcome !== 'burst') section.draw(r.armour, pl);
@@ -217,16 +219,20 @@ const tween = (dur, fn, done) => { anims.push({ t0: performance.now(), dur, fn, 
 const ease = (k) => k * k * (3 - 2 * k);
 function setBreech(k) { breechK = k; gun.setBreech(k); }
 let cartBusy = 0;   // while the round or case is being animated, refresh() leaves the cartridge alone
-// spent cases thrown out of the breech stay where they land, piled up: rows of parallel cases, each row one fewer, new piles beside the old
-const caseGeo = new THREE.CylinderGeometry(0.031, 0.026, 0.3, 14), caseMat = new THREE.MeshStandardMaterial({ color: 0x9e7330, roughness: 0.4, metalness: 0.85 });
-const caseGroup = new THREE.Group(); scene.add(caseGroup); let casePile = null, caseCount = 0;
-function dropCase() {
-  const land = gun.ejectPoint(new THREE.Vector3());
-  if (!casePile || caseCount >= 10) { casePile = { x: land.x - 0.3 + (casePile ? 0.55 : 0), z: land.z + 0.4 }; caseCount = 0; }
-  const n = caseCount++, row = n < 4 ? 0 : n < 7 ? 1 : n < 9 ? 2 : 3, col = n < 4 ? n : n < 7 ? n - 4 : n < 9 ? n - 7 : 0, inRow = [4, 3, 2, 1][row];
-  const x = casePile.x + (col - (inRow - 1) / 2) * 0.066 + (Math.sin(n * 7.1) * 0.006), z = casePile.z + Math.sin(n * 3.3) * 0.03, y = terrain.groundAt(x, z) + 0.027 + row * 0.052;
-  const m = new THREE.Mesh(caseGeo, caseMat); m.rotation.set(0, Math.PI / 2 + Math.sin(n * 5.7) * 0.12, Math.PI / 2); m.position.set(x, y, z); m.castShadow = true; caseGroup.add(m); engine.invalidate();
+// spent cases thrown out of the breech are flown with real physics (range/casephys.js): gravity, a dead bounce on sand, friction, rolling, and
+// contact with the cases already on the ground, so they land, roll, nest and pile up where they fall, and stay
+const caseGeo = new THREE.CylinderGeometry(0.031, 0.026, 0.3, 14).rotateX(Math.PI / 2), caseMat = new THREE.MeshStandardMaterial({ color: 0x9e7330, roughness: 0.4, metalness: 0.85 });
+const caseGroup = new THREE.Group(); scene.add(caseGroup); const caseRest = []; let caseN = 0;
+function throwCase() {
+  const p = gun.casePose(), n = caseN++, j = (k) => Math.sin(n * 12.9898 + k * 78.233) * 0.5;   // a repeatable scatter from case to case
+  const vel = new THREE.Vector3().addScaledVector(p.back, 1.7 + j(1) * 0.5).addScaledVector(p.left, 1.0 + j(2) * 0.6); vel.y += 0.35 + j(3) * 0.3;
+  const spin = new THREE.Vector3(7 + j(4) * 6, j(5) * 6, 2 + j(6) * 4);
+  const flight = flyCase({ pos: p.pos, quat: p.quat, vel, spin }, terrain.groundAt, caseRest); caseRest.push(flight.rest);
+  const m = new THREE.Mesh(caseGeo, caseMat); m.castShadow = true; caseGroup.add(m); poseAt(flight, 0, m.position, m.quaternion);
+  const dur = duration(flight) * 1000; anims.push({ t0: performance.now(), dur: dur / slowK(), fn(k) { poseAt(flight, k * duration(flight), m.position, m.quaternion); engine.invalidate(); }, done() { poseAt(flight, duration(flight), m.position, m.quaternion); engine.invalidate(); } });
+  engine.kick();
 }
+function ejectCase(delay) { cartBusy++; setTimeout(() => { throwCase(); cartBusy--; refresh(); }, delay); }
 function cartAnim(kind, dur, opts, delay = 0, onDone = null) {
   cartBusy++; gun.animateCartridge(kind, 0, opts);
   const go = () => tween(Math.max(80, dur * 1000) / slowK(), (k) => { gun.animateCartridge(kind, k, opts); engine.invalidate(); }, () => { cartBusy--; if (onDone) onDone(); refresh(); });
@@ -234,8 +240,10 @@ function cartAnim(kind, dur, opts, delay = 0, onDone = null) {
 }
 function moveBreech(to, dur) { const from = breechK; tween(dur * 1000, (k) => setBreech(from + (to - from) * ease(k))); }
 // Recoil plays back the physics history (core/recoil.js): the gun goes out, is caught by the buffer, and runs out.
-let slowMo = prefs.slow === true;
-const slowK = () => (slowMo ? 0.2 : 1);   // slow motion: the shot, smoke and recoil run at a fifth of the speed
+let inReplay = false;
+const SPEEDS = { normal: 1, slow: 0.2, slower: 0.06 };
+let replaySpeed = SPEEDS[prefs.speed] ? prefs.speed : 'slow';
+const slowK = () => (inReplay ? SPEEDS[replaySpeed] : 1);   // a replay can run slowed: the shot, smoke and recoil at a fifth or a sixteenth of the speed
 function recoilAnim(rc) {
   const T = rc.t, X = rc.x, normal = gunSI.recoil.normalLength;
   anims.push({ t0: performance.now(), dur: Math.max(60, 1000 * T[T.length - 1]) / slowK(), fn(k) {
@@ -269,7 +277,7 @@ function hintFor(st) {
 const ch = scn.challenge ?? null;
 let chUsed = 0, chMet = false, chBusy = false, tutorDone = false, coachNote = '';
 const tutorCtx = { chosen: false, laid: false, fired: false };
-let inReplay = false, lastTutorStep = 0;
+let lastTutorStep = 0;
 let best = (() => { try { return parseBest(localStorage.getItem('ord-best') || '{}'); } catch { return {}; } })();
 const freeGoal = ['truck', 'halftrack'].includes(scn.target.kind) ? 'knockout' : 'perforate';
 function markDone(stars = 1) { if ((best[scn.id] || 0) >= stars) return; best = { ...best, [scn.id]: stars }; try { localStorage.setItem('ord-best', JSON.stringify(best)); } catch { /* ignore */ } }
@@ -328,7 +336,7 @@ let logChanged = () => {};
 function replayShot(rec, { wait = false, fromMenu = false } = {}) {
   if (!ROUNDS[rec.round]) { say('This gun does not have that round.'); return false; }
   if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
-  window.__replayMatch = undefined; inReplay = true; coach(); panel.setReplay(true, { again: wait ? 'Play' : 'Play again', onAgain: () => replayShot(rec, { fromMenu }), onExit: () => { if (fromMenu) { try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-openlog', '1'); } catch { /* ignore */ } } location.reload(); } });
+  window.__replayMatch = undefined; inReplay = true; coach(); cams.locked = true; cams.autoOrbit(false); applyView('crew', true); /* a replay opens on the crew camera */ panel.setReplay(true, { again: wait ? 'Play' : 'Play again', onAgain: () => replayShot(rec, { fromMenu }), onExit: () => { if (fromMenu) { try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-openlog', '1'); } catch { /* ignore */ } } location.reload(); } });
   Object.assign(weather, rec.weather);
   if (rec.target) placePlates(rec.target);
   if (rec.tank && tankNow) tankState = JSON.parse(JSON.stringify(rec.tank));
@@ -378,8 +386,8 @@ function shoot(roundId, replay = null) {
     else if (rec.out.plate != null) {   // only shots that hit the target are kept
       shotLog = append(shotLog, rec); try { localStorage.setItem('ord-log', JSON.stringify(shotLog)); } catch { /* storage full or off: the log lives for this visit */ } logChanged(); } }
   if (fired.result.armour?.tank) { const st = fired.result.armour.tank.state; if (route.speed > 0 && (st.engineOut || st.fire || st.ammoBlown || st.tracks.length || st.dead.includes('driver'))) route.frozen = offUsed; }   // a vehicle that is knocked out stops where the shell found it
-  if (fired.result.armour?.tank) { tankState = fired.result.armour.tank.state; panzer3d.setFire(tankState.fire || tankState.ammoBlown); }   // damage counts from the moment of the hit, not when the shell is seen to land
-  if (followShell) { if (cams.view !== 'shell') viewBeforeShell = cams.view; applyView('shell'); }   // ride the shell; it returns when the shell stops
+  if (fired.result.armour?.tank) tankState = fired.result.armour.tank.state;   // damage counts from the moment of the hit, not when the shell is seen to land
+  if (followShell || replay) { if (cams.view !== 'shell') viewBeforeShell = cams.view; applyView('shell'); }   // a replay always rides the shell   // ride the shell; it returns when the shell stops
   blast.bang({ power: roundId === 'apcbc' ? 1.1 : 1, ears: level !== 'recruit' });
   if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(level === 'recruit' ? 25 : 45);   // a thump in the hand where the browser allows it
   recoilAnim(rc);
@@ -401,7 +409,7 @@ function runStep(id, args = {}) {
   const st = drill.state;
   if (id === 'openBreech') {
     moveBreech(1, res.duration);
-    if (before && before.kind === 'case') cartAnim('eject', 0.5, { live: false, home: true }, res.duration * 600, dropCase);   // the case is flung out as the block drops
+    if (before && before.kind === 'case') ejectCase(res.duration * 600 / slowK());   // the case is flung out as the block drops
     if (hadCase || res.events.some((e) => e.type === 'caseEjected')) {   // opened on a fired case: the gas that is left curls out
       const b = gun.breechFace(), m = gun.muzzle(), back = new THREE.Vector3().subVectors(b, m).normalize();
       muzzleFx.breechSmoke(b, back, { amount: 1 }); engine.kick();
@@ -421,13 +429,13 @@ function runStep(id, args = {}) {
 
 const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() }, shellPose: (a, b) => fx.pose(a, b) });
 let followShell = prefs.follow === true, viewBeforeShell = 'crew';
-function applyView(n) { cams.setView(n); if (cams.view !== 'shell') savePref('view', cams.view); const v = cams.view; panel.setView(v); document.body.dataset.view = v; engine.kick(); }
+function applyView(n, force = false) { cams.setView(n, false, force); if (cams.view !== 'shell') savePref('view', cams.view); const v = cams.view; panel.setView(v); document.body.dataset.view = v; engine.kick(); }
 const updates = setupUpdates({ onReady: (restart) => { const bar = $('update-bar'); bar.hidden = false; $('update-go').onclick = restart; $('update-later').onclick = () => { bar.hidden = true; }; } });
 const panel = buildPanel($('controls'), {
   settingsRoot: $('settings-body'),
   onGunDate: () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); },
   year: gunYear,
-  onSlow: (on) => { slowMo = on; savePref('slow', on); }, onTrace: (on) => { fx.setTrace(on); savePref('trace', on); engine.invalidate(); }, slow: slowMo, trace: prefs.trace === true, follow: followShell,
+  onSpeed: (v) => { replaySpeed = v; savePref('speed', v); }, speed: replaySpeed, onTrace: (on) => { fx.setTrace(on); savePref('trace', on); engine.invalidate(); }, trace: prefs.trace === true, follow: followShell,
   levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
   onLevel: (id) => { setLevel(id); refresh(); },
   sound: soundOn, onSound: (on) => { blast.setEnabled(on); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), sound: on })); } catch { /* ignore */ } },
@@ -468,7 +476,7 @@ const hooks = {
     if (route.speed > 0) { const o = offAt(wclock); mover.position.set(o.dz, 0, -o.dx); }   // render x is across (ballistic z), render -z is downrange (ballistic x)
     const blast = muzzleFx.update(sdt) | camFxUpdate(sdt);
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
-    const flying = fx.update(sdt, camera.position) | panzer3d.update(dtMs);   // both always update: no short-circuit
+    const flying = fx.update(sdt, camera.position) | panzer3d.update(sdt);   // both always update: no short-circuit
     return moving || blast || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
   },
   focusPoint: focus,

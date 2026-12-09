@@ -280,3 +280,8 @@ Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the tar
 - `node tools/check.cjs` now runs the checks in 3 worker processes (CPUs - 1, up to 3), each with its own Chromium and its own lock file, under one suite-wide `.browser.lock`: about 3.3 minutes instead of 8. `--jobs N` changes the count (`--jobs 1` runs one after another in one browser); `--only name` runs one check.
 - Trace: starts 50 yd from the gun; its width is set in the shader from the distance to the camera, so it stays thin up close.
 - Removed: drill hint line, Check for updates button (the update bar still shows when a build is ready), Follow and Slow-mo from the in-game settings (they are in the View tab).
+
+## Replay flow, shell physics, tank destruction
+- Replay opens on the crew camera, waits for Play, then rides the shell and auto-orbits the target. Controls: speed (Normal/Slow/Slower), Trace, Play/Exit. Slow-mo removed outside replays.
+- `range/casephys.js`: deterministic spent-case physics (gravity, bounce, slide/roll, toppling, case-to-case contact) so ejected cases pile up.
+- `panzer3d.explode()`: ammunition kills blow the tank apart (scattered parts, fireball, then burn); fire kills leave a burning wreck.
