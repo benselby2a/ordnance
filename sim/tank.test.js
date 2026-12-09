@@ -1,0 +1,58 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildPanzer, traceInside, applyDamage, freshState, statusOf } from './tank.js';
+import { firstPlateHit, resolveHit } from './plates.js';
+import { load } from '../data/load.js';
+import panzer from '../data/panzer3.js';
+import armour from '../data/armour.js';
+
+const pz = load(panzer, 'panzer'), A = load(armour, 'armour');
+const model = { K: A.K, a: A.thicknessExponent, n: A.obliquityExponent, plugDensity: A.plugDensity, critAngleAp: A.criticalAngleAp, critAngleCapped: A.criticalAngleCapped, shatterSpeed: A.shatterSpeed, shatterFactor: A.shatterFactor };
+const straight = (y, z, v) => ({ t: Float64Array.from([0, 1]), r: Float64Array.from([0, y, z, 400, y, z]), v: Float64Array.from([v, 0, 0, v, 0, 0]) });
+const rnd = { diameter: 0.057, mass: 2.86, capped: false };
+const pen = { d: rnd.diameter, m: rnd.mass, capped: false };
+
+test('a Panzer III has plates for every area, and thicknesses by version', () => {
+  const j = buildPanzer(pz, { version: 'J', range: 200, yaw: 0 }), e = buildPanzer(pz, { version: 'E', range: 200 });
+  assert.ok(j.plates.length >= 14);
+  assert.equal(j.plates.find((p) => p.id === 'nose-upper').e, 0.05);
+  assert.equal(e.plates.find((p) => p.id === 'nose-upper').e, 0.03);
+});
+
+test('head-on, the nose is struck first; side-on, the running gear then the hull side', () => {
+  const t0 = buildPanzer(pz, { version: 'J', range: 200, yaw: 0 });
+  const h0 = firstPlateHit(straight(1.27, 0, 800), t0.plates); assert.ok(h0); assert.equal(h0.plate.id, 'nose-upper');
+  const t90 = buildPanzer(pz, { version: 'J', range: 200, yaw: 90 });
+  const h90 = firstPlateHit(straight(1.0, 0, 800), t90.plates); assert.ok(h90); assert.ok(h90.plate.id.startsWith('hull-') || h90.plate.id.startsWith('track-'));
+  const low = firstPlateHit(straight(0.4, 0, 800), t90.plates); assert.ok(low.plate.running);
+});
+
+test('a hull-side shot on an Ausf. E gets in and the inside trace is deterministic', () => {
+  const t = buildPanzer(pz, { version: 'E', range: 200, yaw: 90 });
+  const h = firstPlateHit(straight(1.0, 0.3, 700), t.plates);
+  const a = resolveHit(model, pen, h);
+  assert.equal(a.outcome, 'perforated');
+  const r1 = traceInside(t, h, a, 7), r2 = traceInside(t, h, a, 7);
+  assert.deepEqual(r1, r2);
+  assert.ok(r1.hits.length > 0);
+  const d = applyDamage(freshState(), h.plate, a, r1, 7);
+  assert.ok(d.effects.length > 0);
+  assert.ok(typeof statusOf(d.state) === 'string');
+});
+
+test('a thick front plate stops a slow shot and no damage follows', () => {
+  const t = buildPanzer(pz, { version: 'L', range: 200, yaw: 0 });
+  const h = firstPlateHit(straight(1.27, 0, 300), t.plates);
+  const a = resolveHit(model, pen, h);
+  assert.notEqual(a.outcome, 'perforated');
+  const d = applyDamage(freshState(), h.plate, a, null, 1);
+  assert.equal(statusOf(d.state), 'Fighting fit');
+});
+
+test('a track hit immobilises without perforating the hull', () => {
+  const t = buildPanzer(pz, { version: 'J', range: 200, yaw: 90 });
+  const h = firstPlateHit(straight(0.4, 0.2, 700), t.plates);
+  const a = resolveHit(model, pen, h);
+  const d = applyDamage(freshState(), h.plate, a, null, 1);
+  assert.match(statusOf(d.state), /mmobilised/);
+});
