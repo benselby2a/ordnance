@@ -239,3 +239,9 @@ Sky reflections on metal (render/env.js, the PMREM sky map now actually applied)
 
 ## Start menu and offline app (built, awaiting try-out)
 Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the target, range and weather), difficulty and gun date, remembered between visits; Settings no longer holds difficulty or gun date and has "Back to the start menu". Installable offline app (Phase 7 lane B, part): manifest.webmanifest, generated icons (tools/make-icons.mjs), service worker sw.js with the whole app precached from precache.json (written by tools/stamp.mjs), a check every half hour, on return to the app and when the network returns, and a "new version is ready: Restart" bar (ui/update.js); nothing switches until the player taps Restart. Settings has Check for updates. Test tools load with ?sw=0; the offline-update check covers offline start and the update flow. Still to do for Phase 7: shot log, CSV, replays, share links, tutorial and challenges.
+
+
+## Shot log and share links (built, awaiting try-out)
+- sim/shotlog.js: a shot record (round, muzzle velocity, aim, weather, seed, target and its damage) plus a result summary and hash; CSV; share links (`#s=` base64url JSON).
+- Settings, Shot log: every shot kept (last 200, localStorage `ord-log`), Replay (same inputs, must give the same hash; the toast says whether it matched), Share (copies a link; opening it replays the shot and skips the start menu), Download CSV, Clear.
+- Not done: the target and weather tabs do not update to show a replayed shot's settings; Phase 7 tutorial and challenges still to build.

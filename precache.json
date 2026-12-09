@@ -1,5 +1,5 @@
 {
- "build": 113,
+ "build": 114,
  "files": [
   "./",
   "app.js",
@@ -72,6 +72,7 @@
   "sim/plates.js",
   "sim/realism.js",
   "sim/recoilsys.js",
+  "sim/shotlog.js",
   "sim/sim.js",
   "sim/soft.js",
   "sim/solve.js",
@@ -82,6 +83,7 @@
   "ui/conditions.js",
   "ui/format.js",
   "ui/layout.js",
+  "ui/logview.js",
   "ui/menu.js",
   "ui/numbers.js",
   "ui/palette.js",

@@ -367,6 +367,28 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // The shot log: each shot is kept, a replay gives the same result hash, a share link opens in a fresh browser and replays to the same hash, CSV has a row.
+  ['shot-log', async (c) => {
+    const q = B.STD_QUERY + '&misfire=0&hangfire=0&year=1944';
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: q, timeout: 60000 });
+    const bad = [];
+    await page.evaluate(() => window.__ordFire(10, 0));
+    await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 30000 });
+    await page.evaluate(() => { window.__ordStep(200); });
+    await page.evaluate(() => window.__replay(window.__shotLog()[0]));
+    await page.waitForFunction(() => /Replay matches/.test(document.querySelector('#msg').textContent), null, { timeout: 15000 }).catch(() => bad.push('replay did not match: ' + '' ));
+    const link = await page.evaluate(async () => { const m = await import('/sim/shotlog.js'); return { code: m.encodeLink(window.__shotLog()[0]), csv: m.toCsv(window.__shotLog()) }; });
+    if (link.csv.trim().split('\n').length !== 2) bad.push('csv rows: ' + link.csv);
+    await page.click('#cog'); await page.click('#open-log');
+    if (!(await page.textContent('#shotlog-body')).includes('#1')) bad.push('log dialog has no row');
+    await page.context().close();
+    const p2 = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: q, timeout: 60000 });
+    await p2.goto(`${c.base}/index.html?${q}&fresh=1&menu=0&sw=0#s=${link.code}`);   // a fresh visit by the link
+    await p2.waitForFunction(() => /Replay matches/.test(document.querySelector('#msg').textContent), null, { timeout: 30000 }).catch(() => bad.push('shared link did not replay to the same result'));
+    if (p2.errors.length) bad.push(p2.errors.join('; '));
+    await p2.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // An HE round bursts, reports its radii and leaves a crater; no armour rows for it.
   ['he-shot', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });

@@ -50,6 +50,8 @@ import BUILD from './version.js';
 import { SCENARIOS, GUNS, scenarioById, menuChoices } from './ui/scenarios.js';
 import { buildMenu } from './ui/menu.js';
 import { setupUpdates } from './ui/update.js';
+import { makeRecord, append, parseLog, toCsv, encodeLink, decodeLink, verify } from './sim/shotlog.js';
+import { renderLog } from './ui/logview.js';
 
 const $ = (id) => document.getElementById(id);
 // the gun's date is chosen on the start menu (or remembered from last time); ?menu=0 skips the menu
@@ -116,8 +118,9 @@ const plates3d = createPlates(scene, trunnion);
 const panzer3d = createPanzer3d(scene, trunnion);
 const panzerSI = load(panzerData, 'panzer'), softSI = load(softData, 'soft'), structSI = load(structureData, 'structure');
 let tankNow = null, tankState = null;
-let platesNow = [];
+let platesNow = [], targetSpec = null;
 function placePlates(spec) {
+  targetSpec = spec;
   const D = spec.rangeYd * 0.9144, e = spec.thicknessMm / 1000, ground = () => -trunnion.y;   // plates stand on a levelled pad at the firing point's ground level (the posts reach down to the dunes)
   const mk = (i, z, slope, thick) => makePlate({ id: 'p' + i, range: D, z, width: 2.0, height: 1.5, e: thick, slope, faceHardened: spec.faceHardened }, ground(D, z));
   tankNow = null; tankState = null; panzer3d.set(null); cams.clearImpact();
@@ -223,19 +226,35 @@ function handle(ev) {
     default: break;
   }
 }
-function shoot(roundId) {
+let shotLog = (() => { try { return parseLog(localStorage.getItem('ord-log') || '[]'); } catch { return []; } })();
+let logChanged = () => {};
+/** Fire a logged shot again: the same round, aim, weather, target and seed, so the result must come out the same. */
+function replayShot(rec) {
+  if (!ROUNDS[rec.round]) { say('This gun does not have that round.'); return false; }
+  if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
+  Object.assign(weather, rec.weather);
+  if (rec.target) placePlates(rec.target);
+  if (rec.tank && tankNow) tankState = JSON.parse(JSON.stringify(rec.tank));
+  layGun({ elev: rec.elev, trav: rec.trav }, false);
+  shoot(rec.round, rec); return true;
+}
+function shoot(roundId, replay = null) {
   const round = ROUNDS[roundId] ?? ROUNDS.ap;
   for (const [n, e] of held) display.emit(n, e);   // a shot still in the air reports first, so its marks and the tank's damage are not lost
   held = []; numbers.clear(); plates3d.clearMarks(); section.clear(); cams.clearImpact();
-  let trajectory, shotRound, fired;
+  let trajectory, shotRound, fired, seedUsed, tankBefore;
   try {
     // the powder: a cold charge burns slower and the shot leaves slower (core/interior.js)
     bore.advance(performance.now() / 1000);
-    shotRound = { ...round, muzzleVelocity: muzzleVelocity(gunSI, round.mass, round.muzzleVelocity, { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() }) };
-    fired = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: shotSeed++, plates: platesNow, tank: tankNow, tankState, armourModel, groundAtRender: terrain.groundAt });
+    shotRound = { ...round, muzzleVelocity: replay ? replay.mv : muzzleVelocity(gunSI, round.mass, round.muzzleVelocity, { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() }) };
+    tankBefore = tankState ? JSON.parse(JSON.stringify(tankState)) : null; seedUsed = replay ? replay.seed : shotSeed++;
+    fired = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: seedUsed, plates: platesNow, tank: tankNow, tankState, armourModel, groundAtRender: terrain.groundAt });
     trajectory = fired.trajectory;
   } catch (err) { say(err.message); return; }
   say(''); clearTimeout(reportTimer); hideReport(); fx.launch(trajectory, camera.position);
+  { const rec = makeRecord({ year: gunYear, round: roundId, muzzleVelocity: shotRound.muzzleVelocity, elev: aimNow.elev, trav: aimNow.trav, weather, seed: seedUsed, target: targetSpec, tank: tankBefore, result: fired.result });
+    if (replay) say(verify(replay, fired.result) ? `Replay matches the log: same result, check ${fired.result.hash}.` : `Replay differs from the log (${replay.out.hash} then, ${fired.result.hash} now).`);
+    else { shotLog = append(shotLog, rec); try { localStorage.setItem('ord-log', JSON.stringify(shotLog)); } catch { /* storage full or off: the log lives for this visit */ } logChanged(); } }
   if (fired.result.armour?.tank) { tankState = fired.result.armour.tank.state; panzer3d.setFire(tankState.fire || tankState.ammoBlown); }   // damage counts from the moment of the hit, not when the shell is seen to land
   if (followShell) { if (cams.view !== 'shell') viewBeforeShell = cams.view; applyView('shell'); }   // ride the shell; it returns when the shell stops
   const powder = { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() };
@@ -243,7 +262,7 @@ function shoot(roundId) {
   bore.shot(performance.now() / 1000, 1);   // heat and wear for the next shot
   report.set({ muzzleVelocity: shotRound.muzzleVelocity, peakPressure: inside.pMax, barrelTime: inside.tBarrel, recoil: rc.maxRecoil, heat: bore.heat, efc: Math.round(bore.efc) });
   blast.bang({ power: roundId === 'apcbc' ? 1.1 : 1, ears: level !== 'recruit' });
-  if (navigator.vibrate) navigator.vibrate(level === 'recruit' ? 25 : 45);   // a thump in the hand where the browser allows it
+  if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(level === 'recruit' ? 25 : 45);   // a thump in the hand where the browser allows it
   recoilAnim(rc);
   { const e = toRad(aimNow.elev), t = toRad(aimNow.trav), c = Math.cos(e);
     muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { power: roundId === 'apcbc' ? 1.1 : 1, sabot: roundId === 'apds', wind: (() => { const w = weather.windMph * 0.44704, a = toRadDeg(weather.windDeg); return { x: w * Math.sin(a), z: -w * Math.cos(a) }; })() }); }
@@ -486,7 +505,8 @@ engine.resize(innerWidth, innerHeight);
 refresh();
 { const v = document.getElementById('version'); if (v) v.textContent = `v${BUILD.version} · build ${BUILD.build} · ${BUILD.time.replace('T', ' ').replace(/:\d\dZ$/, ' UTC')}`; }
 { const ld = document.getElementById('loading'); if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 500); } }
-if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.getItem('ord-started')) {   // the start menu: scenario, difficulty, gun; scenario and gun apply on a reload
+const sharedShot = /^#s=/.test(location.hash) ? decodeLink(location.hash) : null;   // a share link: skip the start menu and replay the shot
+if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.getItem('ord-started') && !sharedShot) {   // the start menu: scenario, difficulty, gun; scenario and gun apply on a reload
   const menu = $('menu');
   buildMenu($('mn-box'), {
     scenarios: SCENARIOS, guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
@@ -500,11 +520,28 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   });
   menu.hidden = false;
 }
+{
+  const dlg = $('shotlog'), body = $('shotlog-body'), sb = $('settings-body');
+  const draw = () => renderLog(body, { log: shotLog, metric,
+    onReplay: (r) => { dlg.hidden = true; $('settings').hidden = true; replayShot(r); },
+    onShare: (r) => { const url = location.origin + location.pathname + '#s=' + encodeLink(r); (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => say('Link copied.'), () => { prompt('Copy this link', url); }); },
+    onCsv: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toCsv(shotLog)], { type: 'text/csv' })); a.download = 'ordnance-shots.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); },
+    onClear: () => { shotLog = []; try { localStorage.removeItem('ord-log'); } catch { /* ignore */ } draw(); } });
+  logChanged = () => { if (!dlg.hidden) draw(); };
+  const h = document.createElement('h2'); h.className = 'set-h'; h.textContent = 'Shot log';
+  const open = document.createElement('button'); open.type = 'button'; open.className = 'pw-btn'; open.id = 'open-log'; open.textContent = 'Open the shot log…';
+  open.addEventListener('click', () => { draw(); dlg.hidden = false; $('settings').hidden = true; engine.invalidate(); });
+  sb.append(h, open);
+  $('shotlog-close').addEventListener('click', () => { dlg.hidden = true; engine.invalidate(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') dlg.hidden = true; });
+}
 // (updates: ui/update.js asks the service worker for a new build and shows the Restart bar; with no service worker the page just stays as it is)
 window.__plates3d = plates3d; window.__panzer3d = panzer3d; window.__fx = fx; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
 { const t = { kind: 'panzer', set: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false, version: 'J', yawDeg: 30, turretDeg: 0, layers: 1, ...scn.target };   // the scenario's target, same as the Target tab shows
   placePlates({ ...t, layout: t.kind === 'plate' ? t.set : t.kind }); }
 window.__ready = true;
+if (sharedShot) { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => replayShot(sharedShot), 600); }
+window.__replay = replayShot; window.__shotLog = () => shotLog;
 
 // the settings dialog: opened by the cog, closed by its button, the cog again, or Escape
 {
