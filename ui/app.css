@@ -82,3 +82,6 @@ body[data-view="sight"] .collapse.float { display: none; }
 .app-card { max-height: calc(100vh - 16px); overflow-y: auto; }
 .app-report { border-top: 2px solid var(--ink-soft, #6b6650); }
 .app-report th { color: var(--ink-soft, #6b6650); }
+
+.app-controls .sound { width: 100%; margin-top: 6px; padding: 4px 2px; font-size: 12px; letter-spacing: .02em; }
+.app-controls .sound[aria-pressed="false"] { opacity: .65; }

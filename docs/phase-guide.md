@@ -31,7 +31,7 @@ Standing caveat for every phase: many numbers are estimates (confidence E) until
 
 **Not real yet:** most dimensions are estimates; the sight is US M69C-like, not the British No. 22c; no sound, flash, smoke; recoil is a simple slide; the model is blocky up close.
 
-## Phase 3: Firing for real (planned)
+## Phase 3: Firing for real (built, live; awaiting your try-out. Details: `docs/tryouts/phase-3.md`)
 **You get:** interior ballistics and real recoil; flash, blast dust, smoke, camera shake; the blast can hide the target; muffled hearing and vibration; wear and heat; loading errors; Recruit, Gunner and Expert levels; a shell camera and a report panel; materials (paint, wear, weld beads) on the gun; better lighting (shadows, ambient occlusion, smooth edges on moving parts).
 
 **Try:**

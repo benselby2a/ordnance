@@ -156,7 +156,7 @@ Order: flight-critical data first, so the lead can start fitting drag.
 - **2.L5 done when:** every dimension in the geometry equals its data-file value (Node, three.js geometry without WebGL); closeup views of the breech, sight and shield are looked at (marked `review`).
 - **2.L6 done when:** synthetic pointer events complete the whole drill in a browser check.
 
-## Phase 3: Firing for real (in progress)
+## Phase 3: Firing for real (built, awaiting try-out: `docs/tryouts/phase-3.md`)
 
 **Try-out:** the full shot, with fire, blast and recoil, failures and realism levels.
 
@@ -168,9 +168,9 @@ Research (done, `data/research.md` "Phase 3 research"): mostly US 57 mm M1 value
 | 3.L1 | Interior ballistics, `core/interior.js` (physics §4), fitted to 853 m/s and 46,000 psi; powder temperature changes muzzle velocity in the app (`sim/muzzle.js`) | done |
 | 3.L2 | Recoil, `core/recoil.js` (physics §5): replaces the simple slide | todo |
 | 3.B1 | Barrel heat and wear (`sim/realism.js`), Recruit / Gunner / Expert levels (Weather tab) | done |
-| 3.A2 | Blast hiding the target, muffled hearing, vibration | todo |
+| 3.A2 | Wind-carried smoke, procedural bang with echo, muffled hearing and ringing, vibration (`audio/blast.js`) | done |
 | 3.C1 | Shell camera (View tab) and gun report under the range card | done |
-| 3.L3 | Close-up shadow map, TAA for moving parts, material system on the gun | todo |
+| 3.L3 | Procedural paint and metal wear on the gun (`gun/wear.js`). Close-up shadow map already in the engine. TAA for moving parts and GTAO: not done | partly done |
 
 ## Phase 4: Armour plates (outline)
 

@@ -8,6 +8,7 @@
 //      `- cradle (elevates about the trunnion axis): trough, recoil cylinders, sight
 //         `- recoiling (slides back along the bore axis): barrel, breech ring, block, lever
 import * as THREE from 'three';
+import { wornPaintTexture, brushedTexture } from './wear.js';
 import { makeLitMaterial } from '../render/materials.js';
 
 const BREECH_BACK = 0.45;   // m, trunnion axis to the breech face (placeholder until measured)
@@ -21,8 +22,10 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   const own = [];
   const geo = (g) => { own.push(g); return g; };
   const mat = (c, p = {}) => { const m = makeLitMaterial({ color: new THREE.Color(...c), roughness: 0.7, metalness: 0.2, ...p }); own.push(m); return m; };
-  const paint = mat([0.20, 0.23, 0.14], { roughness: 0.82, metalness: 0.05 });
-  const steel = mat([0.42, 0.43, 0.45], { roughness: 0.35, metalness: 0.9 });
+  const wearTex = wornPaintTexture(7), brushTex = brushedTexture(3); own.push(wearTex, brushTex);
+  wearTex.repeat.set(2, 2); brushTex.repeat.set(2, 2);
+  const paint = mat([0.20, 0.23, 0.14], { roughness: 0.82, metalness: 0.05, map: wearTex });
+  const steel = mat([0.42, 0.43, 0.45], { roughness: 0.35, metalness: 0.9, map: brushTex });
   const gunmetal = mat([0.11, 0.115, 0.12], { roughness: 0.45, metalness: 0.8 });
   const rubber = mat([0.035, 0.035, 0.035], { roughness: 0.95, metalness: 0 });
   const brass = mat([0.62, 0.45, 0.18], { roughness: 0.4, metalness: 0.85 });
