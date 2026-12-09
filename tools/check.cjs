@@ -473,6 +473,7 @@ const checks = [
     await page.evaluate(() => document.querySelector('[data-step=openBreech]').click()); await page.waitForTimeout(2500);
     if (await page.evaluate(() => window.__cases.children.length) !== 1) bad.push('the spent case should stay on the ground after the breech opens');
     const boreBefore = await page.evaluate(() => JSON.stringify([window.__bore.efc, window.__bore.heat]));
+    await page.evaluate(() => { window.__marker = 7; window.__lay(25, 0); });
     await page.evaluate(() => window.__replay(window.__shotLog()[0]));
     await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('replay did not match: ' + '' ));
     if (await page.evaluate(() => JSON.stringify([window.__bore.efc, window.__bore.heat])) !== boreBefore) bad.push('a replay changed the barrel (heat or rounds fired)');
@@ -483,6 +484,11 @@ const checks = [
     if (await page.locator('#controls button.view:visible').count()) bad.push('replay mode should not offer camera buttons');
     await page.evaluate(() => { document.querySelector('#msg').textContent = ''; }); await page.click('#replay-again');
     await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('Play again did not replay the shot'));
+    await page.waitForFunction(() => !window.__fx.flying, null, { timeout: 40000 });
+    await page.click('#replay-exit'); await page.waitForTimeout(500);   // leaving a replay inside a game: no reload, everything as it was
+    { const o = await page.evaluate(() => ({ marker: window.__marker, aim: window.__ordAim(), replay: document.querySelector('#controls').dataset.replay, view: document.body.dataset.view, tabs: !!document.querySelector('.tabs').offsetParent }));
+      if (o.marker !== 7 || o.replay || !o.tabs || o.view !== 'crew' || Math.abs(o.aim.elev - 25) > 1e-6) bad.push('exiting a replay should restore the game: ' + JSON.stringify(o)); }
+    await page.evaluate(() => window.__replay(window.__shotLog()[0], { wait: true })); await page.waitForTimeout(300);
     await page.evaluate(() => { location.reload(); }); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
     await page.evaluate(() => window.__ordFire(10, 0)); await page.waitForFunction(() => !document.getElementById('card').hidden, null, { timeout: 40000 }).catch(() => bad.push('the shot report did not open'));
     await page.click('#card-replay').catch(() => bad.push('the shot report has no Replay button'));

@@ -141,7 +141,7 @@ function buildVehicle(spec, off) {
 }
 const panzerSI = load(panzerData, 'panzer'), softSI = load(softData, 'soft'), structSI = load(structureData, 'structure');
 let tankNow = null, tankState = null;
-let platesNow = [], targetSpec = null;
+let platesNow = [], targetSpec = null, damageLog = [], lastHit = null;   // what the real shots did to this target, so a replay can be undone
 /** The Target camera: stands off the target and looks at it; with several plates it looks at the one last hit (a vehicle or wall is taken whole). */
 function aimAtTarget(hit) {
   if (!platesNow.length) { cams.clearImpact(); return; }
@@ -159,7 +159,7 @@ function placePlates(spec) {
   route = { speed: MOVERS.includes(spec.layout) ? (spec.speedMph || 0) * MPH : 0, dir: spec.dir === -1 ? -1 : 1, t0: wclock, frozen: null, course: spec.course === 'along' ? 'along' : 'across', once: spec.route === 'once' }; mover.position.set(0, 0, 0);
   const D = spec.rangeYd * 0.9144, e = spec.thicknessMm / 1000, ground = () => -trunnion.y;   // plates stand on a levelled pad at the firing point's ground level (the posts reach down to the dunes)
   const mk = (i, z, slope, thick) => makePlate({ id: 'p' + i, range: D, z, width: 2.0, height: 1.5, e: thick, slope, faceHardened: spec.faceHardened }, ground(D, z));
-  tankNow = null; tankState = null; panzer3d.set(null);
+  tankNow = null; tankState = null; panzer3d.set(null); damageLog = []; lastHit = null;
   if (spec.layout === 'panzer') {
     tankNow = buildPanzer(panzerSI, { version: spec.version, range: D, yaw: spec.yawDeg, turretYaw: spec.turretDeg || 0, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
   } else if (spec.layout === 'truck' || spec.layout === 'halftrack') {
@@ -192,7 +192,7 @@ display.on(EVENTS.shotResult, (r) => {
   }
   if (r.armour) {
     if (r.armour.outcome !== 'burst') plates3d.mark(r.armour);
-    { const at = plates3d.damage(r.armour.plateId, r.armour.u, r.he ? Math.min(3, Math.max(0.8, r.he.blastRadius * 0.3)) : 0.35); if (at) fx.debris(at, r.armour.material === 'brick' ? 0x9a4a35 : 0xa89868); }   // a wall comes down where it is hit
+    { const dr = r.he ? Math.min(3, Math.max(0.8, r.he.blastRadius * 0.3)) : 0.35; if (!inReplay) { damageLog.push([r.armour.plateId, r.armour.u, dr]); lastHit = r.armour; } const at = plates3d.damage(r.armour.plateId, r.armour.u, dr); if (at) fx.debris(at, r.armour.material === 'brick' ? 0x9a4a35 : 0xa89868); }   // a wall comes down where it is hit
     if (r.armour.tank) { tankState = r.armour.tank.state; { const ip = toRender(r.armour.pos, trunnion); panzer3d.react(r.armour.tank.effects ?? [], tankState, ip); } panzer3d.setFire(tankState.fire || tankState.ammoBlown); if (tankState.ammoBlown && !panzer3d.exploded) { panzer3d.explode(); blast.bang({ power: 2.4, ears: false }); } }   // fire: a burning wreck; ammunition: it blows apart
     const pl = platesNow.find((q) => q.id === r.armour.plateId);
     if (pl && r.armour.outcome !== 'burst') aimAtTarget(pl);   // the Target view turns to the last target hit
@@ -334,10 +334,26 @@ let lastRec = null, lastLead = null, openShotLog = () => {};
 let shotLog = (() => { try { return parseLog(localStorage.getItem('ord-log') || '[]'); } catch { return []; } })();
 let logChanged = () => {};
 /** Fire a logged shot again: the same round, aim, weather, target and seed, so the result must come out the same. */
+let beforeReplay = null;
+/** Leave a replay inside a game: the aim, weather, target and its damage, the camera and the panel go back as they were. */
+function endReplay() {
+  const b = beforeReplay; beforeReplay = null; inReplay = false; clearTimeout(reportTimer); hideReport(); fx.clear(); numbers.clear();
+  cams.autoOrbit(false); cams.locked = false; panel.setReplay(false); window.__replayMatch = undefined;
+  if (b) {
+    Object.assign(weather, b.weather); placePlates(b.target ?? { kind: 'none' }); route.frozen = b.frozen;
+    damageLog = b.damageLog; lastHit = b.lastHit; plates3d.clearMarks();
+    for (const [id, u, r] of damageLog) plates3d.damage(id, u, r);
+    if (lastHit && lastHit.outcome !== 'burst') plates3d.mark(lastHit);
+    if (b.tank && tankNow) { tankState = b.tank; const tr = tankState.tracks.map((id) => platesNow.find((q) => q.id.startsWith(id))).filter(Boolean).map((q) => { const v = toRender({ x: q.c[0], y: q.c[1], z: q.c[2] }, trunnion); return new THREE.Vector3(v.x, v.y, v.z); }); panzer3d.restore(tankState, tr); }
+    layGun(b.aim, false); applyView(b.view, true); if (b.pose) cams.setPose(b.pose);
+  }
+  coach(); refresh(); engine.invalidate();
+}
 function replayShot(rec, { wait = false, fromMenu = false } = {}) {
   if (!ROUNDS[rec.round]) { say('This gun does not have that round.'); return false; }
   if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
-  window.__replayMatch = undefined; inReplay = true; coach(); cams.locked = false; cams.autoOrbit(false);   /* the camera can be panned in a replay */  applyView('crew', true); /* a replay opens on the crew camera */ panel.setReplay(true, { again: wait ? 'Play' : 'Play again', onAgain: () => replayShot(rec, { fromMenu }), onExit: () => { if (fromMenu) { try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-openlog', '1'); } catch { /* ignore */ } } location.reload(); } });
+  if (!inReplay) beforeReplay = { weather: { ...weather }, target: targetSpec ? { ...targetSpec } : null, frozen: route.frozen, tank: tankState ? JSON.parse(JSON.stringify(tankState)) : null, aim: { ...aimNow }, view: cams.view === 'shell' ? viewBeforeShell : cams.view, pose: cams.getPose(), damageLog: [...damageLog], lastHit };
+  window.__replayMatch = undefined; inReplay = true; coach(); cams.locked = false; cams.autoOrbit(false);   /* the camera can be panned in a replay */  applyView('crew', true); /* a replay opens on the crew camera */ panel.setReplay(true, { again: wait ? 'Play' : 'Play again', onAgain: () => replayShot(rec, { fromMenu }), onExit: () => { if (fromMenu || !beforeReplay) { try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-openlog', '1'); } catch { /* ignore */ } location.reload(); } else endReplay(); } });
   Object.assign(weather, rec.weather);
   if (rec.target) placePlates(rec.target);
   if (rec.tank && tankNow) tankState = JSON.parse(JSON.stringify(rec.tank));
@@ -640,6 +656,7 @@ window.__ordView = (pos, tgt) => { camera.position.set(...pos); camera.lookAt(..
 window.__ordDrill = () => drill.state;
 window.__ordScreenOf = (name) => screenOf(gun.parts[name]);   // pixel position of a gun part, for gesture tests
 window.__ordAim = () => ({ ...aimNow });
+window.__lay = (e, t = 0) => layGun({ elev: e, trav: t }, false);
 // Serve one round through the whole drill with no waiting, then fire it. Returns true if it fired.
 window.__ordFire = (elevMin = 0, travMin = 0, roundId = 'ap') => {
   layGun({ elev: elevMin, trav: travMin }, false);
