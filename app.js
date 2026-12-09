@@ -17,6 +17,7 @@ import { createShotFx } from './range/shotfx.js';
 import { createMuzzleFx } from './range/muzzlefx.js';
 import { createSim } from './sim/sim.js';
 import { createBus, EVENTS } from './sim/events.js';
+import { shotRecoil } from './sim/recoilsys.js';
 import { muzzleVelocity } from './sim/muzzle.js';
 import { trunnionRender } from './sim/frames.js';
 import { ROUNDS } from './sim/defaults.js';
@@ -74,9 +75,14 @@ const tween = (dur, fn, done) => { anims.push({ t0: performance.now(), dur, fn, 
 const ease = (k) => k * k * (3 - 2 * k);
 function setBreech(k) { breechK = k; gun.setBreech(k); }
 function moveBreech(to, dur) { const from = breechK; tween(dur * 1000, (k) => setBreech(from + (to - from) * ease(k))); }
-function recoilAnim() {
-  const out = 70, back = gunSI.recoil.runOutTime * 1000;
-  tween(out, (k) => gun.setRecoil(k), () => tween(back, (k) => gun.setRecoil(1 - ease(k))));
+// Recoil plays back the physics history (core/recoil.js): the gun goes out, is caught by the buffer, and runs out.
+function recoilAnim(rc) {
+  const T = rc.t, X = rc.x, normal = gunSI.recoil.normalLength;
+  anims.push({ t0: performance.now(), dur: Math.max(60, 1000 * T[T.length - 1]), fn(k) {
+    const t = k * T[T.length - 1]; let i = 1; while (i < T.length - 1 && T[i] < t) i++;
+    const f = (t - T[i - 1]) / ((T[i] - T[i - 1]) || 1), x = X[i - 1] + f * (X[i] - X[i - 1]);
+    gun.setRecoil(Math.min(1.2, x / normal)); engine.invalidate();
+  }, done() { gun.setRecoil(0); } });
 }
 
 let aimNow = { elev: 0, trav: 0 };   // minutes of arc, may be fractional (handwheels)
@@ -118,13 +124,14 @@ function handle(ev) {
 function shoot(roundId) {
   const round = ROUNDS[roundId] ?? ROUNDS.ap;
   held = []; numbers.clear();
-  let trajectory;
+  let trajectory, shotRound;
   try {
     // the powder: a cold charge burns slower and the shot leaves slower (core/interior.js)
-    const shotRound = { ...round, muzzleVelocity: muzzleVelocity(gunSI, round.mass, round.muzzleVelocity, { chargeTempC: weather.tempC }) };
+    shotRound = { ...round, muzzleVelocity: muzzleVelocity(gunSI, round.mass, round.muzzleVelocity, { chargeTempC: weather.tempC }) };
     ({ trajectory } = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: shotSeed++, groundAtRender: terrain.groundAt }));
   } catch (err) { say(err.message); return; }
-  say(''); fx.launch(trajectory, camera.position); recoilAnim();
+  say(''); fx.launch(trajectory, camera.position);
+  recoilAnim(shotRecoil(gunSI, { mass: round.mass, muzzleVelocity: shotRound.muzzleVelocity, charge: gunSI.interior.chargeMass, elevation: toRad(aimNow.elev) }));
   { const e = toRad(aimNow.elev), t = toRad(aimNow.trav), c = Math.cos(e);
     muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { power: roundId === 'apcbc' ? 1.1 : 1 }); }
   engine.kick();

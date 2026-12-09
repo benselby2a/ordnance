@@ -13,6 +13,8 @@ const FACTOR = {
   kg: 1, g: 0.001, lb: LB, grain: 64.79891e-6, cwt: 112 * LB, ton: 2240 * LB, // long ton
   // speed (m/s)
   'm/s': 1, 'ft/s': 0.3048, 'km/h': 1000 / 3600, mph: 1609.344 / 3600,
+  // force (N) and spring rate (N/m)
+  N: 1, kN: 1000, 'N/m': 1,
   // area (m2) and volume (m3)
   in2: IN * IN, cm2: 1e-4, in3: IN * IN * IN, cm3: 1e-6,
   // pressure (Pa)

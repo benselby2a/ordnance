@@ -55,6 +55,14 @@ export default {
     shotStartPressure: E(20e6, '', 'Pa'), energyLossFraction: E(0.1, '', 'heat, friction and engraving as a fraction of the shot energy'),
     temperatureCoefficient: E(0.004, '', 'burn rate change per degree C of powder temperature'), referenceTemperature: { v: 15, u: '', src: 'EST', conf: 'E', note: 'deg C' },
   },
+  // Recoil system (docs/physics.md section 5). K and Kr are FITTED by core/recoil.js fitRecoil so level-ground recoil is
+  // the normal length and run-out takes runOutTime. The rest are estimates (the British figures are not found).
+  recoilSystem: {
+    recoilingMass: E(408, 'kg', 'about 900 lb: barrel, breech ring, block and cradle slide; the research lane found no figure'),
+    gasFactor: E(1.5, '', 'momentum of the powder gas as a multiple of the charge times the muzzle velocity; sources quote 1.5 to 1.75'),
+    springPreload: E(4000, 'N'), springRate: E(30000, 'N/m'),
+    bufferOut: { v: 165.322, u: '', src: 'EST', conf: 'E', note: 'N s2/m2, fitted' }, bufferReturn: { v: 9357.28, u: '', src: 'EST', conf: 'E', note: 'N s2/m2, fitted' },
+  },
   firing: { misfireProbability: E(0.004, ''), hangfireProbability: E(0.002, ''), hangfireDelay: E(2.0, 's', 'a hangfire fires up to this long late'), safeWait: E(60, 's', 'wait after a failure before opening the breech') },
   // The drill. Each step: the conditions that must hold, how long it takes, the gestures that
   // trigger it (touch, key), and how it can go wrong. The state machine (drill/machine.js)
