@@ -28,7 +28,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   const wearTex = wornPaintTexture(7), brushTex = brushedTexture(3), mm = metalMaps(5), mm2 = metalMaps(9); own.push(wearTex, brushTex, mm.bump, mm.rough, mm2.bump, mm2.rough);
   mm.bump.repeat.set(3, 3); mm.rough.repeat.set(3, 3); mm2.bump.repeat.set(4, 4); mm2.rough.repeat.set(4, 4);
   wearTex.repeat.set(2, 2); brushTex.repeat.set(2, 2);
-  const paint = mat([0.20, 0.23, 0.14], { roughness: 0.6, metalness: 0.25, map: wearTex, env: 0.22, bumpMap: mm.bump, bumpScale: 0.6 });
+  const paint = mat([0.002, 0.045, 0.018], { roughness: 0.2, metalness: 0.2, map: wearTex, env: 0.5, bumpMap: mm.bump, bumpScale: 0.15 });   // glossy British racing green
   const steel = mat([0.5, 0.52, 0.55], { roughness: 0.3, metalness: 1, env: 0.7, map: brushTex, bumpMap: mm2.bump, bumpScale: 0.5, roughnessMap: mm2.rough });
   const gunmetal = mat([0.2, 0.21, 0.23], { roughness: 0.34, metalness: 1, env: 0.8, bumpMap: mm2.bump, bumpScale: 0.4, roughnessMap: mm2.rough });
   const rubber = mat([0.035, 0.035, 0.035], { roughness: 0.95, metalness: 0 });
