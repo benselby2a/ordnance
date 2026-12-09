@@ -140,10 +140,12 @@ const numbers = bindNumbers(display, $('numbers'));
 const report = bindReport($('report'));
 const section = createSection($('section'));
 let metric = false, shotSeed = num('seed', 1);
-$('units').addEventListener('click', () => {
-  metric = !metric; numbers.setMetric(metric); report.setMetric(metric);
+const setMetric = (m) => {
+  metric = m; numbers.setMetric(metric); report.setMetric(metric);
   $('units').textContent = metric ? 'Units: m, m/s' : 'Units: yd, ft/s'; $('units').setAttribute('aria-pressed', String(metric));
-});
+  panel?.setUnits(metric);
+};
+$('units').addEventListener('click', () => setMetric(!metric));
 
 // ---- the drill, the animations and the weather
 const drill = createDrill(gunSI, { seed: shotSeed, rounds: Object.keys(ROUNDS), selected: Object.keys(ROUNDS)[0] });
@@ -257,6 +259,8 @@ const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trun
 let followShell = false, viewBeforeShell = 'crew';
 function applyView(n) { cams.setView(n); const v = cams.view; panel.setView(v); document.body.dataset.view = v; engine.kick(); }
 const panel = buildPanel($('controls'), {
+  settingsRoot: $('settings-body'), metric, onUnits: (m) => setMetric(m),
+  onGunDate: () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); },
   year: gunYear,
   onTarget: placePlates,
   onSlow: (on) => { slowMo = on; },
@@ -460,6 +464,14 @@ window.__plates3d = plates3d; window.__camera = camera; window.__plates = () => 
 placePlates({ layout: 'panzer', version: 'J', rangeYd: 100, yawDeg: 30, turretDeg: 0, thicknessMm: 50, slopeDeg: 0, faceHardened: false });   // the default target, same as the Target tab shows
 window.__ready = true;
 
+// the settings dialog: opened by the cog, closed by its button, the cog again, or Escape
+{
+  const dlg = $('settings'), show = (on) => { dlg.hidden = !on; $('cog').setAttribute('aria-expanded', String(on)); engine.invalidate(); };
+  $('cog').addEventListener('click', () => show(dlg.hidden));
+  $('settings-close').addEventListener('click', () => show(false));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') show(false); });
+}
+
 // A fixed screen on a phone: no pinch zoom, no double-tap zoom, no page scroll (Safari ignores the viewport lock).
 for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, (e) => e.preventDefault());
-document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || !e.target.closest?.('.app-controls, .app-card')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || !e.target.closest?.('.app-controls, .app-card, #settings')) e.preventDefault(); }, { passive: false });

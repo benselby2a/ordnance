@@ -219,5 +219,5 @@ Slice A done: core/he.js (blast, Gurney, Mott, lethal radius), data/he.js, sim/b
 - **Lane A:** moving targets and routes. **Lane B:** quality setting, accessibility. **Lane C:** help and the polish list.
 
 
-### Planned: settings menu
-A small cog that opens a settings menu for Sound, Slow-mo, Follow, Shot report, realism level and units (the View tab toggles move there). Not built.
+### Settings menu (built)
+A cog at the top left opens a Settings dialog: Realism level, Sound, Slow-mo, Follow, Shot report, Units (yards or metres) and Change gun date (back to the start screen). The View and Weather tabs no longer hold these. Add future options in buildPanel's settings block in ui/panel.js.

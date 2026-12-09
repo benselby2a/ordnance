@@ -184,7 +184,7 @@ const checks = [
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
     const bad = [];
     await page.click('[data-tab="target"]'); await page.click('.chip:text-is("None")'); 
-    await page.click('[data-tab="view"]'); await page.click('button:text-is("Follow: off")');
+    await page.click('#cog'); await page.click('button:text-is("Follow: off")'); await page.click('#settings-close');
     await page.evaluate(() => window.__ordFire(30, 0));
     await page.waitForTimeout(300);
     if ((await page.evaluate(() => document.body.dataset.view)) !== 'shell') bad.push('did not ride the shell');
@@ -249,7 +249,7 @@ const checks = [
     const dt = Date.now() - t0; if (dt < 1200 || dt > 4500) bad.push('report opened after ' + dt + ' ms');
     if (!(await page.evaluate(() => { const s = document.querySelector('#section'); return !s.hidden && getComputedStyle(s).display !== 'none'; }))) bad.push('no section image in the short report');
     await page.click('#card-close');
-    await page.click('button[data-tab="view"]'); await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /Shot report: on/.test(b.textContent)).click());
+    await page.click('#cog'); await page.click('button:text-is("Shot report: on")'); await page.click('#settings-close');
     await page.evaluate(() => window.__ordFire(4, 0));
     await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Plate'), null, { timeout: 30000 });
     await page.waitForTimeout(3000);
@@ -259,6 +259,26 @@ const checks = [
     const off = await page.evaluate(() => { const bs = [...document.querySelectorAll('.ctl-bar button')].filter((b) => !b.hidden); bs[0].click(); return [...document.querySelectorAll('.ctl-bar button')].filter((b) => !b.hidden).map((b) => b.disabled); });
     if (!off.length || !off.every(Boolean)) bad.push('buttons were not disabled while the gun moved: ' + off.join());
     await page.waitForFunction(() => [...document.querySelectorAll('.ctl-bar button')].filter((b) => !b.hidden).every((b) => !b.disabled), null, { timeout: 8000 });
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // Settings: the cog opens the dialog; units and realism are set there; the gun date button goes back to the start screen.
+  ['settings', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 844, query: B.STD_QUERY, timeout: 60000 });
+    const bad = [];
+    if (!(await page.evaluate(() => document.querySelector('#settings').hidden))) bad.push('settings open at start');
+    await page.click('#cog');
+    if (await page.evaluate(() => document.querySelector('#settings').hidden)) bad.push('the cog did not open settings');
+    const r = await page.evaluate(() => { const d = document.querySelector('#settings').getBoundingClientRect(); return { l: d.left, r: d.right, t: d.top, b: d.bottom, w: innerWidth, h: innerHeight, small: [...document.querySelectorAll('#settings button')].filter((b) => { const q = b.getBoundingClientRect(); return q.height < 43.5; }).map((b) => b.textContent) }; });
+    if (r.l < 0 || r.r > r.w + 1 || r.t < 0 || r.b > r.h + 1) bad.push('settings outside the screen ' + JSON.stringify(r));
+    if (r.small.length) bad.push('small buttons: ' + r.small.join(', '));
+    for (const need of ['Sound: on', 'Slow-mo: off', 'Follow: off', 'Shot report: on', 'Gunner', 'Metres, m/s']) if (!(await page.locator('#settings button', { hasText: need }).count())) bad.push('missing ' + need);
+    await page.click('#settings button:has-text("Metres, m/s")');
+    if ((await page.textContent('#units')) !== 'Units: m, m/s') bad.push('units did not change');
+    await page.click('#settings-close');
+    if (!(await page.evaluate(() => document.querySelector('#settings').hidden))) bad.push('Close did not close');
+    if (await page.evaluate(() => [...document.querySelectorAll('#controls button')].some((b) => /Sound:|Follow:|Shot report:/.test(b.textContent)))) bad.push('toggles still in the panel');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');

@@ -16,7 +16,7 @@ const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { typ
  * @param {{rounds:{id:string,label:string}[], onStep:(id:string,args?:object)=>void, onAim:(aim:{elev:number,trav:number})=>void,
  *          onView:(name:string)=>void, onWeather:(form:object)=>void, onFire:()=>void}} cb
  */
-export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onWeather, onFire, onLevel, sound = true, onSound, year = 1944, onSlow = () => {}, onFollow = () => {}, report = true, onReport = () => {}, onTarget = () => {}, target: target0 = {} }) {
+export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onWeather, onFire, onLevel, sound = true, onSound, year = 1944, onSlow = () => {}, onFollow = () => {}, report = true, onReport = () => {}, settingsRoot = null, metric: metric0 = false, onUnits = () => {}, onGunDate = () => {}, onTarget = () => {}, target: target0 = {} }) {
   let aim = newAim();
   const tabs = el('div', 'tabs', null, { role: 'tablist' }), body = el('div', 'tab-body');
   const pages = {};
@@ -64,17 +64,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const viewBtns = {};
   const vrow = el('div', 'row');
   for (const [n, label] of [['crew', 'Crew'], ['breech', 'Breech'], ['sight', 'Sight'], ['impact', 'Hit']]) { const b = btn(label, 'view', { 'data-view': n, 'aria-pressed': 'false' }); b.addEventListener('click', () => onView(n)); viewBtns[n] = b; vrow.append(b); }
-  const snd = btn('Sound: ' + (sound ? 'on' : 'off'), 'sound', { 'aria-pressed': String(sound) });
-  snd.addEventListener('click', () => { const on = snd.getAttribute('aria-pressed') !== 'true'; snd.setAttribute('aria-pressed', String(on)); snd.textContent = 'Sound: ' + (on ? 'on' : 'off'); onSound?.(on); });
-  const slow = btn('Slow-mo: off', 'sound', { 'aria-pressed': 'false' });
-  slow.addEventListener('click', () => { const on = slow.getAttribute('aria-pressed') !== 'true'; slow.setAttribute('aria-pressed', String(on)); slow.textContent = 'Slow-mo: ' + (on ? 'on' : 'off'); onSlow(on); });
-  const follow = btn('Follow: off', 'sound', { 'aria-pressed': 'false' });
-  follow.addEventListener('click', () => { const on = follow.getAttribute('aria-pressed') !== 'true'; follow.setAttribute('aria-pressed', String(on)); follow.textContent = 'Follow: ' + (on ? 'on' : 'off'); onFollow(on); });
-  const rep = btn('Shot report: ' + (report ? 'on' : 'off'), 'sound', { 'aria-pressed': String(report) });
-  rep.addEventListener('click', () => { const on = rep.getAttribute('aria-pressed') !== 'true'; rep.setAttribute('aria-pressed', String(on)); rep.textContent = 'Shot report: ' + (on ? 'on' : 'off'); onReport(on); });
-  const srow = el('div', 'row'); srow.append(snd, slow, follow);
-  const rrow = el('div', 'row'); rrow.append(rep);
-  pages.view.append(vrow, srow, rrow, el('p', 'note', 'Drag to look around. In the sight, drag to lay finely. Follow: when you fire, the camera rides behind the shell, then returns to the view you had.'));
+  pages.view.append(vrow, el('p', 'note', 'Drag to look around. In the sight, drag to lay finely. Sound, slow-motion, follow-the-shell and the shot report are in Settings (the cog).'));
 
   // ---- Weather
   const form = { ...DEFAULT_FORM }, inputs = {};
@@ -90,7 +80,25 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     const b = btn(l.label, 'chip', { role: 'radio', 'aria-checked': String(l.id === level0), 'data-level': l.id, title: l.note });
     b.addEventListener('click', () => { lvBtns.forEach((x) => x.setAttribute('aria-checked', String(x === b))); onLevel(l.id); }); lvRow.append(b); return b;
   });
-  pages.weather.append(...(levels.length ? [lvRow] : []), grid, el('p', 'note', 'Wind direction: 0 tail wind, 90 from the left, 180 head wind, 270 from the right.'), reset);
+
+  // ---- Settings (the cog): options that are not part of firing the gun
+  const toggle = (label, on, cb) => {
+    const b = btn(label + ': ' + (on ? 'on' : 'off'), 'sound', { 'aria-pressed': String(on) });
+    b.addEventListener('click', () => { const v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(v)); b.textContent = label + ': ' + (v ? 'on' : 'off'); cb(v); });
+    return b;
+  };
+  const unitBtns = [[false, 'Yards, ft/s'], [true, 'Metres, m/s']].map(([m, text]) => { const b = btn(text, 'chip', { role: 'radio', 'aria-checked': String(m === metric0), 'data-metric': String(m) }); b.addEventListener('click', () => { onUnits(m); }); return b; });
+  const unitRow = el('div', 'row', null, { role: 'radiogroup', 'aria-label': 'Units' }); unitRow.append(...unitBtns);
+  const dateBtn = btn('Change gun date…', 'chip', { id: 'set-date' }); dateBtn.addEventListener('click', () => onGunDate());
+  const h = (t) => el('h2', 'set-h', t);
+  if (settingsRoot) settingsRoot.append(
+    h('Realism'), ...(levels.length ? [lvRow] : []),
+    h('Sound and camera'), (() => { const r = el('div', 'row'); r.append(toggle('Sound', sound, (v) => onSound?.(v)), toggle('Slow-mo', false, onSlow)); return r; })(),
+    (() => { const r = el('div', 'row'); r.append(toggle('Follow', false, onFollow), toggle('Shot report', report, onReport)); return r; })(),
+    el('p', 'note', 'Follow: when you fire, the camera rides behind the shell, then returns to the view you had. Shot report: the pop up that opens after each shot.'),
+    h('Units'), unitRow,
+    h('Gun'), dateBtn, el('p', 'note', 'The gun date is chosen on the start screen: this takes you back to it.'));
+  pages.weather.append(grid, el('p', 'note', 'Wind direction: 0 tail wind, 90 from the left, 180 head wind, 270 from the right.'), reset);
 
   // ---- Target: nothing, a test plate, or a Panzer III. Only the controls for the chosen target show.
   const tg = { kind: 'panzer', set: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false, version: 'J', yawDeg: 30, turretDeg: 0, layers: 1, ...target0 };
@@ -160,6 +168,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
       open.textContent = st.breech === 'open' ? 'Close breech' : 'Open breech'; open.dataset.step = st.breech === 'open' ? 'closeBreech' : 'openBreech';
       chipBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.round === st.selected)));
     },
+    setUnits(m) { unitBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.metric === String(m)))); },
     setView(name) { for (const n in viewBtns) viewBtns[n].setAttribute('aria-pressed', String(n === name)); },
   };
 }
