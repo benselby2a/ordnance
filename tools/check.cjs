@@ -388,8 +388,11 @@ const checks = [
     const r = await page.evaluate(() => { const d = document.querySelector('#settings').getBoundingClientRect(); return { l: d.left, r: d.right, t: d.top, b: d.bottom, w: innerWidth, h: innerHeight, small: [...document.querySelectorAll('#settings button')].filter((b) => { const q = b.getBoundingClientRect(); return q.height < 43.5; }).map((b) => b.textContent) }; });
     if (r.l < 0 || r.r > r.w + 1 || r.t < 0 || r.b > r.h + 1) bad.push('settings outside the screen ' + JSON.stringify(r));
     if (r.small.length) bad.push('small buttons: ' + r.small.join(', '));
-    for (const need of ['Sound: on', 'Shot report: on', 'End scenario']) if (!(await page.locator('#settings button', { hasText: need }).count())) bad.push('missing ' + need);
-    if (await page.locator('#settings button', { hasText: /Metres|Low|Updates|Sound lab|How to play|Shot log|Slow-mo|Follow/ }).count()) bad.push('units, quality, updates, help and the shot log belong on the start menu');
+    for (const need of ['Sound: on', 'Shot report: on', 'Shot log for this scenario', 'End scenario']) if (!(await page.locator('#settings button', { hasText: need }).count())) bad.push('missing ' + need);
+    if (await page.locator('#settings button', { hasText: /Metres|Low|Updates|Sound lab|How to play|Slow-mo|Follow/ }).count()) bad.push('units, quality, updates, help and the shot log belong on the start menu');
+    await page.click('#set-log');
+    if (await page.evaluate(() => document.querySelector('#shotlog').hidden || !document.querySelector('#settings').hidden || !/Shots in/.test(document.querySelector('#shotlog-body').textContent))) bad.push('the settings shot log link did not open this scenario\'s log');
+    await page.click('#shotlog-close'); await page.click('#cog');
     await page.click('#settings-close');
     if (!(await page.evaluate(() => document.querySelector('#settings').hidden))) bad.push('Close did not close');
     if (await page.evaluate(() => [...document.querySelectorAll('#controls button')].some((b) => /Sound:|Follow:|Shot report:/.test(b.textContent)))) bad.push('toggles still in the panel');

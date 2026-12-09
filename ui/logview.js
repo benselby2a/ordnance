@@ -6,9 +6,11 @@ const OUTCOME = { perforation: 'Through', ricochet: 'Ricochet', shatter: 'Shatte
  * @param {HTMLElement} body  where the rows go (rebuilt on every call)
  * @param {{log:object[], metric:boolean, onReplay:(r:object)=>void, onShare:(r:object)=>void, onCsv:()=>void, onClear:()=>void}} o
  */
-export function renderLog(body, { log, metric, titleOf = (id) => id, onReplay, onShare, onCsv, onClear }) {
+export function renderLog(body, { log: all, only = null, metric, titleOf = (id) => id, onReplay, onShare, onCsv, onClear }) {
   body.textContent = '';
-  if (!log.length) { body.append(el('p', 'note', 'No shots yet. Every shot that hits the target is kept here, with what it took to repeat it.')); return; }
+  const log = only ? all.filter((r) => r.scn === only) : all;
+  if (only) body.append(el('p', 'note', 'Shots in ' + titleOf(only)));
+  if (!log.length) { body.append(el('p', 'note', only ? 'No shots in this scenario yet.' : 'No shots yet. Every shot that hits the target is kept here, with what it took to repeat it.')); return; }
   const list = el('ol', 'log-list');
   for (const r of [...log].reverse()) {
     const li = el('li', 'log-row');

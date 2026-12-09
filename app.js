@@ -433,6 +433,7 @@ function applyView(n, force = false) { cams.setView(n, false, force); if (cams.v
 const updates = setupUpdates({ onReady: (restart) => { const bar = $('update-bar'); bar.hidden = false; $('update-go').onclick = restart; $('update-later').onclick = () => { bar.hidden = true; }; } });
 const panel = buildPanel($('controls'), {
   settingsRoot: $('settings-body'),
+  onShotLog: () => { $('settings').hidden = true; openShotLog(scn.id); },
   onGunDate: () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); },
   year: gunYear,
   onSpeed: (v) => { replaySpeed = v; savePref('speed', v); }, speed: replaySpeed, onTrace: (on) => { fx.setTrace(on); savePref('trace', on); engine.invalidate(); }, trace: prefs.trace === true, follow: followShell,
@@ -657,13 +658,14 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
 }
 {
   const dlg = $('shotlog'), body = $('shotlog-body');
-  const draw = () => renderLog(body, { log: shotLog, metric, titleOf: (id) => scenarioById(id).title.replace(/\s+[★☆]+$/, ''),
+  let only = null;
+  const draw = () => renderLog(body, { log: shotLog, only, metric, titleOf: (id) => scenarioById(id).title.replace(/\s+[★☆]+$/, ''),
     onReplay: (r) => { dlg.hidden = true; $('settings').hidden = true; const fromMenu = !$('menu').hidden; if (fromMenu) { $('menu').hidden = true; try { sessionStorage.setItem('ord-started', '1'); } catch { /* ignore */ } } replayShot(r, { wait: fromMenu, fromMenu }); },
     onShare: (r) => { const url = location.origin + location.pathname + '#s=' + encodeLink(r); (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => say('Link copied.'), () => { prompt('Copy this link', url); }); },
     onCsv: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toCsv(shotLog)], { type: 'text/csv' })); a.download = 'ordnance-shots.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); },
     onClear: () => { shotLog = []; try { localStorage.removeItem('ord-log'); } catch { /* ignore */ } draw(); } });
   logChanged = () => { if (!dlg.hidden) draw(); };
-  openShotLog = () => { draw(); dlg.hidden = false; engine.invalidate(); };
+  openShotLog = (scnId = null) => { only = scnId; draw(); dlg.hidden = false; engine.invalidate(); };
   $('help-close').addEventListener('click', () => { $('help').hidden = true; engine.invalidate(); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') $('help').hidden = true; });
   $('shotlog-close').addEventListener('click', () => { dlg.hidden = true; engine.invalidate(); });
