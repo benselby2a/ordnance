@@ -87,7 +87,7 @@ const toRadDeg = (d) => d * Math.PI / 180;   // display only
 const muzzleFx = createMuzzleFx(scene, terrain.groundAt);
 const display = createBus();
 let held = [];
-const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { blast.bang({ power: 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; engine.invalidate(); } });
+const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { if (followShell && cams.view === 'shell') applyView(viewBeforeShell); blast.bang({ power: 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; engine.invalidate(); } });
 // ---- armour plates
 const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
@@ -196,6 +196,7 @@ function shoot(roundId) {
     ({ trajectory } = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: shotSeed++, plates: platesNow, tank: tankNow, tankState, armourModel, groundAtRender: terrain.groundAt }));
   } catch (err) { say(err.message); return; }
   say(''); fx.launch(trajectory, camera.position);
+  if (followShell) { if (cams.view !== 'shell') viewBeforeShell = cams.view; applyView('shell'); }   // ride the shell; it returns when the shell stops
   const powder = { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() };
   const inside = interiorShot(gunSI, round.mass, powder), rc = shotRecoil(gunSI, { mass: round.mass, muzzleVelocity: shotRound.muzzleVelocity, charge: gunSI.interior.chargeMass, elevation: toRad(aimNow.elev) });
   bore.shot(performance.now() / 1000, 1);   // heat and wear for the next shot
@@ -231,6 +232,8 @@ function runStep(id, args = {}) {
 }
 
 const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() }, shellPose: (a, b) => fx.pose(a, b) });
+let followShell = false, viewBeforeShell = 'crew';
+function applyView(n) { cams.setView(n); panel.setView(n); document.body.dataset.view = n; engine.kick(); }
 const panel = buildPanel($('controls'), {
   onTarget: placePlates,
   onSlow: (on) => { slowMo = on; },
@@ -240,7 +243,8 @@ const panel = buildPanel($('controls'), {
   rounds: Object.entries(ROUNDS).map(([id, r]) => ({ id, label: r.label, from: r.from })),
   onStep: runStep,
   onAim: (a) => layGun(a),
-  onView: (n) => { cams.setView(n); panel.setView(n); document.body.dataset.view = n; engine.kick(); },
+  onView: (n) => { applyView(n); },
+  onFollow: (on) => { followShell = on; },
   onWeather: (f) => { weather = f; },
   onFire: () => runStep('fire'),
 });

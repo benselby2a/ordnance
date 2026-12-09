@@ -1,4 +1,4 @@
-# Phase 5 try-out (first slice): a Panzer III to shoot at
+# Phase 5 try-out: a Panzer III to shoot at
 
 Live page: https://benselby2a.github.io/ordnance/ (check the build number top right)
 
@@ -9,6 +9,7 @@ Live page: https://benselby2a.github.io/ordnance/ (check the build number top ri
 4. **Fire.** A fuel fire or an ammunition explosion puts smoke and flame on the tank.
 5. **Compare versions.** Ausf. E has 30 mm all round; H adds a face-hardened 30 mm on the front and rear; J has 50 mm on the front; L adds a spaced 20 mm. Try the 6-pounder against each at 500 yd, head-on and side-on.
 6. **Hit view** shows the hole in the plate.
+7. **Follow** (View tab): switch it on, and when you fire the camera rides behind the shell, then returns to the view you had. (The old permanent Shell view is gone.)
 
 ## What to judge
 - Does the tank look like a Panzer III from the sight and the crew view? What is most wrong?
@@ -20,7 +21,8 @@ Live page: https://benselby2a.github.io/ordnance/ (check the build number top ri
 - The crew, ammunition and fuel chances (how likely a fragment kills or ignites) are my numbers.
 - The tank is made of boxes and cylinders, with fenders, tool boxes, a stowage bin, a hatch and spare tracks added; no weathering.
 - Holes are marks painted on the plate, not cuts through it.
-- Not yet: a damage drawing of the inside (the section drawing shows the plate only).
+- Not yet: a damage drawing of the inside (the section drawing shows the plate only), weathering, and a true cut-through hole. These go to the Phase 8 polish list.
+- The phase-end code review has not been run for Phases 3 to 5; ask if you want it before Phase 6.
 
 ## Checks that passed
 `npm test` (new tank tests), `node tools/check.cjs` (new panzer-shot), `node tools/shots.cjs`.

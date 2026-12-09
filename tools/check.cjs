@@ -133,13 +133,14 @@ const checks = [
     const e1 = (await page.evaluate(() => window.__ordAim())).elev;
     if (!(e1 > e0)) bad.push(`handwheel drag did not raise the elevation (${e0} -> ${e1})`);
     // the lever: a long downward drag opens the breech
+    await page.click('[data-tab="lay"]');   // the shorter tab keeps the panel off the lever
     await B.waitSettled(page, 20000); await page.waitForTimeout(800);
     const [lx, ly] = await page.evaluate(() => window.__ordScreenOf('leverHit'));
     await page.mouse.move(lx, ly); await page.mouse.down(); await page.mouse.move(lx, ly + 40, { steps: 4 }); await page.mouse.move(lx, ly + 110, { steps: 4 }); await page.mouse.up();
     await page.waitForFunction(() => window.__ordDrill().breech === 'open', null, { timeout: 4000 }).catch(() => {});
-    if ((await st()).breech !== 'open') bad.push('lever drag did not open the breech: ' + JSON.stringify(await st()));
+    if ((await st()).breech !== 'open') bad.push('lever drag did not open the breech at ' + [lx, ly].map(Math.round) + ' over ' + (await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? e.tagName + '#' + e.id + '.' + e.className : 'none'; }, [lx, ly])) + ' msg ' + (await page.textContent('#msg')) + ': ' + JSON.stringify(await st()));
     // the sight view draws the graticule
-    await page.click('[data-view="sight"]'); await page.waitForTimeout(400);
+    await page.click('[data-tab="view"]'); await page.click('[data-view="sight"]'); await page.waitForTimeout(400);
     if (!(await page.evaluate(() => { const r = document.getElementById('reticle'); return !!r && r.style.display === 'block'; }))) bad.push('sight view has no graticule');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
@@ -160,6 +161,21 @@ const checks = [
     if ((await page.evaluate(() => window.__plates3d.group.children[0].children.filter((c) => c.userData.mat).length)) !== 1) bad.push('no hit mark on the plate');
     if (await page.$eval('#section', (e) => e.hidden)) bad.push('no section drawing');
     await page.click('[data-view="impact"]'); await page.waitForTimeout(1200);
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // Follow: the camera rides the shell while it flies, then goes back to the view it had.
+  ['follow-shell', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
+    const bad = [];
+    await page.click('[data-tab="view"]'); await page.click('button:text-is("Follow: off")');
+    await page.evaluate(() => window.__ordFire(30, 0));
+    await page.waitForTimeout(300);
+    if ((await page.evaluate(() => document.body.dataset.view)) !== 'shell') bad.push('did not ride the shell');
+    await page.waitForFunction(() => !document.querySelector('#numbers').textContent.includes('--'), null, { timeout: 30000 });
+    await B.waitSettled(page, 60000);
+    if ((await page.evaluate(() => document.body.dataset.view)) !== 'crew') bad.push('did not return to the crew view: ' + await page.evaluate(() => document.body.dataset.view));
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');

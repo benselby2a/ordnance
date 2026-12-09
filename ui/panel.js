@@ -16,7 +16,7 @@ const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { typ
  * @param {{rounds:{id:string,label:string}[], onStep:(id:string,args?:object)=>void, onAim:(aim:{elev:number,trav:number})=>void,
  *          onView:(name:string)=>void, onWeather:(form:object)=>void, onFire:()=>void}} cb
  */
-export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onWeather, onFire, onLevel, sound = true, onSound, onSlow = () => {}, onTarget = () => {}, target: target0 = {} }) {
+export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onWeather, onFire, onLevel, sound = true, onSound, onSlow = () => {}, onFollow = () => {}, onTarget = () => {}, target: target0 = {} }) {
   let aim = newAim();
   const tabs = el('div', 'tabs', null, { role: 'tablist' }), body = el('div', 'tab-body');
   const pages = {};
@@ -62,13 +62,15 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   // ---- View
   const viewBtns = {};
   const vrow = el('div', 'row');
-  for (const [n, label] of [['crew', 'Crew'], ['breech', 'Breech'], ['sight', 'Sight'], ['shell', 'Shell'], ['impact', 'Hit']]) { const b = btn(label, 'view', { 'data-view': n, 'aria-pressed': 'false' }); b.addEventListener('click', () => onView(n)); viewBtns[n] = b; vrow.append(b); }
+  for (const [n, label] of [['crew', 'Crew'], ['breech', 'Breech'], ['sight', 'Sight'], ['impact', 'Hit']]) { const b = btn(label, 'view', { 'data-view': n, 'aria-pressed': 'false' }); b.addEventListener('click', () => onView(n)); viewBtns[n] = b; vrow.append(b); }
   const snd = btn('Sound: ' + (sound ? 'on' : 'off'), 'sound', { 'aria-pressed': String(sound) });
   snd.addEventListener('click', () => { const on = snd.getAttribute('aria-pressed') !== 'true'; snd.setAttribute('aria-pressed', String(on)); snd.textContent = 'Sound: ' + (on ? 'on' : 'off'); onSound?.(on); });
   const slow = btn('Slow-mo: off', 'sound', { 'aria-pressed': 'false' });
   slow.addEventListener('click', () => { const on = slow.getAttribute('aria-pressed') !== 'true'; slow.setAttribute('aria-pressed', String(on)); slow.textContent = 'Slow-mo: ' + (on ? 'on' : 'off'); onSlow(on); });
-  const srow = el('div', 'row'); srow.append(snd, slow);
-  pages.view.append(vrow, srow, el('p', 'note', 'Drag to look around. In the sight, drag to lay finely. Shell: fire, and ride behind the round.'));
+  const follow = btn('Follow: off', 'sound', { 'aria-pressed': 'false' });
+  follow.addEventListener('click', () => { const on = follow.getAttribute('aria-pressed') !== 'true'; follow.setAttribute('aria-pressed', String(on)); follow.textContent = 'Follow: ' + (on ? 'on' : 'off'); onFollow(on); });
+  const srow = el('div', 'row'); srow.append(snd, slow, follow);
+  pages.view.append(vrow, srow, el('p', 'note', 'Drag to look around. In the sight, drag to lay finely. Follow: when you fire, the camera rides behind the shell, then returns to the view you had.'));
 
   // ---- Weather
   const form = { ...DEFAULT_FORM }, inputs = {};

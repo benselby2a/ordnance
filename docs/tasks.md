@@ -187,7 +187,7 @@ Research (done, `data/research.md` "Phase 4 research"): the NDRC text (archive.o
 | 4.C1 | Gun sounds with distance delay; impact sound | done (impact only; the gun report is local) |
 | 4.R | Refit the armour constants to the research (ricochet angles, K) | done |
 
-## Phase 5: Panzer III (in progress)
+## Phase 5: Panzer III (built, awaiting try-out)
 
 | ID | Task | Status |
 |----|------|--------|
@@ -195,9 +195,10 @@ Research (done, `data/research.md` "Phase 4 research"): the NDRC text (archive.o
 | 5.A | Tank as plates (hull, turret, running gear), inside parts, fragment trace, damage state | done |
 | 5.B | Tank in the range: plates, barrel, wheels, cupola; Target tab Panzer layout, version and turn | done |
 | 5.C | Fire and smoke on a burning tank; effect and status rows on the card | done |
-| 5.E | Holes cut through the model (the hit marks show on the plate; no real cut-through) | todo |
-| 5.F | Hull details (fenders, tool boxes, stowage bin, hatch, spare tracks) and turret rotation done; weathering and a damage section drawing todo | partly done |
-| 5.G | Real slopes, plate layout and crew places (Panzer Tracts not found online) | blocked on sources |
+| 5.E | Holes cut through the model (the hit marks show on the plate; no real cut-through) | deferred to Phase 8 polish |
+| 5.F | Hull details and turret rotation done; weathering and a damage section drawing of the inside | partly done; rest deferred to Phase 8 polish |
+| 5.G | Real slopes, plate layout and crew places (Panzer Tracts not found online) | blocked on sources; ask the owner for a scan |
+| 5.H | Camera: Follow toggle in the View tab (rides the shell, then returns to the previous view); simpler Target tab | done |
 
 ## Phase 6: HE, soft targets, structures (outline)
 
