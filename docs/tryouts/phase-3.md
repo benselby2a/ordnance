@@ -30,3 +30,7 @@ Live page: https://benselby2a.github.io/ordnance/ (check the build number top ri
 ## Decisions for you
 - **Decided by the owner: Mk II, no muzzle brake** (the build already is). Mk IV can be added later as a variant.
 - Keep the failure odds as they are, or tune them?
+
+
+## Shot report changes
+The popup now opens 2 seconds after the shell stops, and shows the section image (for armour hits) even in the short view. View tab: Shot report on/off (kept between visits). The drill buttons are greyed out while the gun is moving. A settings menu behind a small cog is planned to hold these options.

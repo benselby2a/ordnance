@@ -233,6 +233,36 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // The shot report: opens about 2 s after the shell stops, shows the section image, can be switched off in the View tab;
+  // the drill buttons cannot be pressed while the gun is moving.
+  ['report-popup', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
+    const bad = [];
+    await page.click('button[data-tab="target"]'); await page.click('.chip:text-is("Test plate")');
+    await page.fill('#t-rangeYd', '100'); await page.dispatchEvent('#t-rangeYd', 'change');
+    await page.click('button[data-tab="view"]');
+    await page.evaluate(() => window.__ordFire(4, 0));
+    await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Plate'), null, { timeout: 30000 });
+    const t0 = Date.now();
+    if (!(await page.evaluate(() => document.querySelector('#card').hidden))) bad.push('the report was open before the delay');
+    await page.waitForFunction(() => !document.querySelector('#card').hidden, null, { timeout: 8000 });
+    const dt = Date.now() - t0; if (dt < 1200 || dt > 4500) bad.push('report opened after ' + dt + ' ms');
+    if (!(await page.evaluate(() => { const s = document.querySelector('#section'); return !s.hidden && getComputedStyle(s).display !== 'none'; }))) bad.push('no section image in the short report');
+    await page.click('#card-close');
+    await page.click('button[data-tab="view"]'); await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /Shot report: on/.test(b.textContent)).click());
+    await page.evaluate(() => window.__ordFire(4, 0));
+    await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Plate'), null, { timeout: 30000 });
+    await page.waitForTimeout(3000);
+    if (!(await page.evaluate(() => document.querySelector('#card').hidden))) bad.push('the report opened though it was switched off');
+    // busy: right after a step the drill buttons are disabled, and free again after it
+    await page.waitForFunction(() => [...document.querySelectorAll('.ctl-bar button')].filter((b) => !b.hidden).every((b) => !b.disabled), null, { timeout: 8000 });
+    const off = await page.evaluate(() => { const bs = [...document.querySelectorAll('.ctl-bar button')].filter((b) => !b.hidden); bs[0].click(); return [...document.querySelectorAll('.ctl-bar button')].filter((b) => !b.hidden).map((b) => b.disabled); });
+    if (!off.length || !off.every(Boolean)) bad.push('buttons were not disabled while the gun moved: ' + off.join());
+    await page.waitForFunction(() => [...document.querySelectorAll('.ctl-bar button')].filter((b) => !b.hidden).every((b) => !b.disabled), null, { timeout: 8000 });
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // Walls and sandbags: a shot is resolved by depth in the wall; people behind may be hit; HE bursts on the face.
   ['wall-shot', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });

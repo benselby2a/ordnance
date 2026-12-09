@@ -217,3 +217,7 @@ Slice A done: core/he.js (blast, Gurney, Mott, lethal radius), data/he.js, sim/b
 
 - **Lead:** leading a moving target, checked against the graticule; the final visual review.
 - **Lane A:** moving targets and routes. **Lane B:** quality setting, accessibility. **Lane C:** help and the polish list.
+
+
+### Planned: settings menu
+A small cog that opens a settings menu for Sound, Slow-mo, Follow, Shot report, realism level and units (the View tab toggles move there). Not built.

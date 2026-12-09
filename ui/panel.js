@@ -16,7 +16,7 @@ const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { typ
  * @param {{rounds:{id:string,label:string}[], onStep:(id:string,args?:object)=>void, onAim:(aim:{elev:number,trav:number})=>void,
  *          onView:(name:string)=>void, onWeather:(form:object)=>void, onFire:()=>void}} cb
  */
-export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onWeather, onFire, onLevel, sound = true, onSound, year = 1944, onSlow = () => {}, onFollow = () => {}, onTarget = () => {}, target: target0 = {} }) {
+export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onWeather, onFire, onLevel, sound = true, onSound, year = 1944, onSlow = () => {}, onFollow = () => {}, report = true, onReport = () => {}, onTarget = () => {}, target: target0 = {} }) {
   let aim = newAim();
   const tabs = el('div', 'tabs', null, { role: 'tablist' }), body = el('div', 'tab-body');
   const pages = {};
@@ -59,6 +59,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   }
   function nudge(axis, d) { aim = stepAim({ elev: Math.round(aim.elev), trav: Math.round(aim.trav) }, axis, d); show(); onAim(aim); }
 
+  let busy = false, lastCan = () => ({ ok: true });
   // ---- View
   const viewBtns = {};
   const vrow = el('div', 'row');
@@ -69,8 +70,11 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   slow.addEventListener('click', () => { const on = slow.getAttribute('aria-pressed') !== 'true'; slow.setAttribute('aria-pressed', String(on)); slow.textContent = 'Slow-mo: ' + (on ? 'on' : 'off'); onSlow(on); });
   const follow = btn('Follow: off', 'sound', { 'aria-pressed': 'false' });
   follow.addEventListener('click', () => { const on = follow.getAttribute('aria-pressed') !== 'true'; follow.setAttribute('aria-pressed', String(on)); follow.textContent = 'Follow: ' + (on ? 'on' : 'off'); onFollow(on); });
+  const rep = btn('Shot report: ' + (report ? 'on' : 'off'), 'sound', { 'aria-pressed': String(report) });
+  rep.addEventListener('click', () => { const on = rep.getAttribute('aria-pressed') !== 'true'; rep.setAttribute('aria-pressed', String(on)); rep.textContent = 'Shot report: ' + (on ? 'on' : 'off'); onReport(on); });
   const srow = el('div', 'row'); srow.append(snd, slow, follow);
-  pages.view.append(vrow, srow, el('p', 'note', 'Drag to look around. In the sight, drag to lay finely. Follow: when you fire, the camera rides behind the shell, then returns to the view you had.'));
+  const rrow = el('div', 'row'); rrow.append(rep);
+  pages.view.append(vrow, srow, rrow, el('p', 'note', 'Drag to look around. In the sight, drag to lay finely. Follow: when you fire, the camera rides behind the shell, then returns to the view you had.'));
 
   // ---- Weather
   const form = { ...DEFAULT_FORM }, inputs = {};
@@ -145,10 +149,13 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     select,
     setHint(text) { hint.textContent = text; },
     /** Reflect the drill state: labels, which buttons make sense, the chosen round. */
+    /** While the gun is still moving, the drill buttons cannot be pressed. */
+    setBusy(on) { busy = on; for (const b of [open, load, unload, recock, ram, fire]) b.disabled = on; chipBtns.forEach((b) => { b.disabled = on || !lastCan('chooseRound').ok; }); },
     setState(st, can = () => ({ ok: true })) {
-      const set = (b, id) => { const c = can(id); b.hidden = !c.ok; b.disabled = false; };
+      lastCan = can;
+      const set = (b, id) => { const c = can(id); b.hidden = !c.ok; b.disabled = busy; };
       set(open, st.breech === 'open' ? 'closeBreech' : 'openBreech'); set(load, 'load'); set(unload, 'unload'); set(recock, 'recock'); set(ram, 'ram'); set(fire, 'fire');
-      chipBtns.forEach((b) => { b.disabled = !can('chooseRound').ok; });
+      chipBtns.forEach((b) => { b.disabled = busy || !can('chooseRound').ok; });
       visibleRounds();
       open.textContent = st.breech === 'open' ? 'Close breech' : 'Open breech'; open.dataset.step = st.breech === 'open' ? 'closeBreech' : 'openBreech';
       chipBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.round === st.selected)));
