@@ -18,6 +18,7 @@ function armourRows(a, metric) {
     ['Limit speed', speed(a.vLimit, metric)],
     ...(a.outcome === 'perforated' ? [['Speed through', speed(a.vResidual, metric)]] : []),
     ['Angle to normal', angleDeg(a.theta)],
+    ...(a.tank ? [['Area hit', a.tank.area], ['Effect', a.tank.effects.join(', ')], ['Tank', a.tank.status]] : []),
   ];
 }
 

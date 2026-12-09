@@ -187,10 +187,17 @@ Research (done, `data/research.md` "Phase 4 research"): the NDRC text (archive.o
 | 4.C1 | Gun sounds with distance delay; impact sound | done (impact only; the gun report is local) |
 | 4.R | Refit the armour constants to the research (ricochet angles, K) | done |
 
-## Phase 5: Panzer III (outline)
+## Phase 5: Panzer III (in progress)
 
-- **Lead:** internal parts and fragment tracing; holes cut through the model; damage states.
-- **Lane A:** hull areas by version. **Lane B:** turret, running gear, tracks. **Lane C:** weathering, fire and smoke, the damage section of the report.
+| ID | Task | Status |
+|----|------|--------|
+| 5.D | Panzer III data by version (thickness by area, slopes, estimates marked) | done |
+| 5.A | Tank as plates (hull, turret, running gear), inside parts, fragment trace, damage state | done |
+| 5.B | Tank in the range: plates, barrel, wheels, cupola; Target tab Panzer layout, version and turn | done |
+| 5.C | Fire and smoke on a burning tank; effect and status rows on the card | done |
+| 5.E | Holes cut through the model (the hit marks show on the plate; no real cut-through) | todo |
+| 5.F | Weathering, hull details (hatches, tools, stowage), turret rotation, damage section drawing | todo |
+| 5.G | Real slopes, plate layout and crew places (Panzer Tracts not found online) | blocked on sources |
 
 ## Phase 6: HE, soft targets, structures (outline)
 

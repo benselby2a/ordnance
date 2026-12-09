@@ -36,6 +36,8 @@ export function createPlates(scene, origin) {
   const mats = {
     plain: new THREE.MeshStandardMaterial({ color: 0x7c817e, roughness: 0.55, metalness: 0.7, map: brush }),
     hard: new THREE.MeshStandardMaterial({ color: 0x5e6a76, roughness: 0.4, metalness: 0.8, map: brush }),
+    tank: new THREE.MeshStandardMaterial({ color: 0x6d6c5c, roughness: 0.75, metalness: 0.45 }),
+    track: new THREE.MeshStandardMaterial({ color: 0x3a3733, roughness: 0.9, metalness: 0.3 }),
     frame: new THREE.MeshStandardMaterial({ color: 0xe8561c, roughness: 0.6, emissive: 0x8a2a08, emissiveIntensity: 0.6 }),
     stand: new THREE.MeshStandardMaterial({ color: 0x5a4a38, roughness: 0.9, metalness: 0 }),
   }; own.push(...Object.values(mats));
@@ -51,11 +53,11 @@ export function createPlates(scene, origin) {
       const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3(t1.x, t1.y, t1.z), new THREE.Vector3(up.x, up.y, up.z), new THREE.Vector3(n.x, n.y, n.z));
       const q = new THREE.Quaternion().setFromRotationMatrix(basis);
       const node = new THREE.Group(); node.position.set(c.x - n.x * p.e / 2, c.y - n.y * p.e / 2, c.z - n.z * p.e / 2); node.quaternion.copy(q);
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(p.width, p.height, p.e), p.faceHardened ? mats.hard : mats.plain); slab.castShadow = slab.receiveShadow = true; node.add(slab);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(p.width, p.height, p.e), p.tankId ? (p.running ? mats.track : mats.tank) : p.faceHardened ? mats.hard : mats.plain); slab.castShadow = slab.receiveShadow = true; node.add(slab);
       // a bright painted border so the target reads against the dunes at range
-      for (const [w, h, x, y] of [[p.width + 0.3, 0.12, 0, p.height / 2 + 0.06], [p.width + 0.3, 0.12, 0, -p.height / 2 - 0.06], [0.12, p.height, -p.width / 2 - 0.06, 0], [0.12, p.height, p.width / 2 + 0.06, 0]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, p.e + 0.02), mats.frame); f.position.set(x, y, 0); node.add(f); }
+      if (!p.tankId) for (const [w, h, x, y] of [[p.width + 0.3, 0.12, 0, p.height / 2 + 0.06], [p.width + 0.3, 0.12, 0, -p.height / 2 - 0.06], [0.12, p.height, -p.width / 2 - 0.06, 0], [0.12, p.height, p.width / 2 + 0.06, 0]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, p.e + 0.02), mats.frame); f.position.set(x, y, 0); node.add(f); }
       // a stand: two posts behind the plate
-      for (const sx of [-0.35, 0.35]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, p.height * 0.9 + 1.6, 0.12), mats.stand); post.position.set(sx * p.width, -p.height * 0.05 - 0.8, -p.e / 2 - 0.1); post.castShadow = true; node.add(post); }
+      if (!p.tankId) for (const sx of [-0.35, 0.35]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, p.height * 0.9 + 1.6, 0.12), mats.stand); post.position.set(sx * p.width, -p.height * 0.05 - 0.8, -p.e / 2 - 0.1); post.castShadow = true; node.add(post); }
       group.add(node);
       const it = { plate: p, node }; items.push(it); byId.set(p.id, it);
     }

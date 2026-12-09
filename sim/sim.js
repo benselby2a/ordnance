@@ -1,6 +1,7 @@
 // The glue: takes a shot, runs the physics core, and announces what happened through
 // events (sim/events.js). Features (renderer, report card, sounds) listen to events and
 // never reach into the core. Task 1.L6.
+import { traceInside, applyDamage, freshState, statusOf } from './tank.js';
 import { fly } from '../core/exterior.js';
 import { sin, cos, atan2 } from '../core/dmath.js';
 import { createBus, EVENTS } from './events.js';
@@ -64,6 +65,12 @@ export function createSim({ range, bus = createBus() }) {
           const T = Array.from(flight.t.subarray(0, h.i + 1)), R = Array.from(flight.r.subarray(0, 3 * (h.i + 1))), V = Array.from(flight.v.subarray(0, 3 * (h.i + 1)));
           T.push(h.t); R.push(...h.pos); V.push(...h.vel);
           let impact = { t: h.t, pos: h.pos, vel: [0, 0, 0] };
+          if (h.plate.tankId && spec.tank) {   // a tank: what the shot and its fragments do inside, folded into the tank's state
+            const rep = armour.outcome === 'perforated' ? traceInside(spec.tank, h, armour, seed) : null;
+            const d = applyDamage(spec.tankState ?? freshState(), h.plate, armour, rep, seed);
+            armour.tank = { area: h.plate.area, effects: d.effects, state: d.state, status: statusOf(d.state), hits: rep ? rep.hits : [] };
+            if (rep) { const L = Math.min(rep.depth, 3), sp = Math.sqrt(armour.out[0] ** 2 + armour.out[1] ** 2 + armour.out[2] ** 2); impact = { t: h.t + L / sp, pos: h.pos.map((q, k) => q + armour.out[k] / sp * L), vel: [0, 0, 0] }; T.push(impact.t); R.push(...impact.pos); V.push(0, 0, 0); armour.out = null; }
+          }
           if (armour.out) {   // through it or off it: fly on from the hit with what is left
             const rest = fly(round, { pos: h.pos, vel: armour.out }, conditions, { baseHeight: origin.y, groundAt, spin: false });
             for (let k = 1; k < rest.t.length; k++) { T.push(h.t + rest.t[k]); R.push(rest.r[3 * k], rest.r[3 * k + 1], rest.r[3 * k + 2]); V.push(rest.v[3 * k], rest.v[3 * k + 1], rest.v[3 * k + 2]); }
@@ -88,7 +95,7 @@ export function createSim({ range, bus = createBus() }) {
       });
       const result = {
         elevation, traverse, timeOfFlight: hit.t, rangeFlat, remainingVelocity: speed, apex,
-        armour: armour && { plateId: armour.plateId, outcome: armour.outcome, vLimit: armour.vLimit, vResidual: armour.vResidual, theta: armour.theta, u: armour.u, w: armour.w, eEff: armour.eEff, shattered: armour.shattered, spall: armour.spall, energyFraction: armour.energyFraction, speed: armour.speed, pos: { x: armour.pos[0], y: armour.pos[1], z: armour.pos[2] }, t: armour.t },
+        armour: armour && { plateId: armour.plateId, outcome: armour.outcome, vLimit: armour.vLimit, vResidual: armour.vResidual, theta: armour.theta, u: armour.u, w: armour.w, eEff: armour.eEff, shattered: armour.shattered, spall: armour.spall, energyFraction: armour.energyFraction, speed: armour.speed, pos: { x: armour.pos[0], y: armour.pos[1], z: armour.pos[2] }, t: armour.t, tank: armour.tank ?? null },
         hash: hashNumbers([elevation, traverse, round.muzzleVelocity, hit.t, ...hit.pos, ...hit.vel, ...(armour ? [armour.vLimit, armour.vResidual, armour.theta] : [])]),
       };
       bus.emit(EVENTS.shotResult, result);

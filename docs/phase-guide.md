@@ -49,7 +49,7 @@ Standing caveat for every phase: many numbers are estimates (confidence E) until
 - Compare AP and APCBC; switch the date and see the round change.
 - Open the cutaway after a hit; stand at different distances and listen for the delay.
 
-## Phase 5: Panzer III (planned)
+## Phase 5: Panzer III (first slice built; see docs/tryouts/phase-5.md)
 **You get:** a Panzer III by version; internal parts and fragment tracing; holes cut through the model; damage states; hull, turret, running gear, tracks; weathering, fire and smoke; a damage section in the report.
 
 **Try:**

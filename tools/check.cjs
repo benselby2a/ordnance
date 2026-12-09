@@ -163,6 +163,23 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // A Panzer III: the shot meets an armour area, the card names it and the tank's state.
+  ['panzer-shot', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
+    const bad = [];
+    await page.click('[data-tab="target"]'); await page.click('.chip:text-is("Panzer")'); await page.click('.chip:text-is("E")');
+    await page.fill('#t-rangeYd', '100'); await page.dispatchEvent('#t-rangeYd', 'change');
+    await page.click('[data-tab="view"]');
+    await page.evaluate(() => window.__ordFire(4, 0));
+    await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Area hit'), null, { timeout: 30000 });
+    const txt = await page.textContent('#numbers');
+    if (!/Tank/.test(txt) || !/Effect/.test(txt)) bad.push('no tank rows: ' + txt.slice(0, 200));
+    if ((await page.evaluate(() => window.__plates().length)) < 12) bad.push('the tank has too few plates');
+    await page.click('[data-view="impact"]'); await page.waitForTimeout(1200);
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // The app's panels and link never overlap, and stay inside the viewport, at the three sizes.
   ['app-layout', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { timeout: 60000 });

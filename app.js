@@ -20,6 +20,9 @@ import { createBus, EVENTS } from './sim/events.js';
 import { createBore, scaledOdds, LEVELS } from './sim/realism.js';
 import { shotRecoil } from './sim/recoilsys.js';
 import { createPlates } from './range/plates3d.js';
+import { createPanzer3d } from './range/panzer3d.js';
+import { buildPanzer, freshState } from './sim/tank.js';
+import panzerData from './data/panzer3.js';
 import { makePlate } from './sim/plates.js';
 import armourData from './data/armour.js';
 import { ballisticGround, toRender } from './sim/frames.js';
@@ -84,10 +87,17 @@ const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { blast.bang(
 const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
 const plates3d = createPlates(scene, trunnion);
+const panzer3d = createPanzer3d(scene, trunnion);
+const panzerSI = load(panzerData, 'panzer');
+let tankNow = null, tankState = null;
 let platesNow = [];
 function placePlates(spec) {
   const D = spec.rangeYd * 0.9144, e = spec.thicknessMm / 1000, ground = () => -trunnion.y;   // plates stand on a levelled pad at the firing point's ground level (the posts reach down to the dunes)
   const mk = (i, z, slope, thick) => makePlate({ id: 'p' + i, range: D, z, width: 2.0, height: 1.5, e: thick, slope, faceHardened: spec.faceHardened }, ground(D, z));
+  tankNow = null; tankState = null; panzer3d.set(null);
+  if (spec.layout === 'panzer') {
+    tankNow = buildPanzer(panzerSI, { version: spec.version, range: D, yaw: spec.yawDeg, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
+  } else
   platesNow = spec.layout === 'one' ? [mk(1, 0, spec.slopeDeg, e)]
     : spec.layout === 'slopes' ? [mk(1, -2.4, 0, e), mk(2, 0, 30, e), mk(3, 2.4, 60, e)]
     : spec.layout === 'ladder' ? [mk(1, -2.4, spec.slopeDeg, e * 0.6), mk(2, 0, spec.slopeDeg, e), mk(3, 2.4, spec.slopeDeg, e * 1.5)] : [];
@@ -97,6 +107,7 @@ const sim = createSim({ range });
 display.on(EVENTS.shotResult, (r) => {
   if (r.armour) {
     plates3d.mark(r.armour);
+    if (r.armour.tank) { tankState = r.armour.tank.state; panzer3d.setFire(tankState.fire || tankState.ammoBlown); }
     const pl = platesNow.find((q) => q.id === r.armour.plateId);
     if (pl) { const at = toRender(r.armour.pos, trunnion), n = toRender({ x: pl.n[0], y: pl.n[1], z: pl.n[2] }, trunnion, true); cams.setImpact(new THREE.Vector3(at.x, at.y, at.z), new THREE.Vector3(n.x, n.y, n.z)); }
     section.draw(r.armour, pl);
@@ -177,7 +188,7 @@ function shoot(roundId) {
     // the powder: a cold charge burns slower and the shot leaves slower (core/interior.js)
     bore.advance(performance.now() / 1000);
     shotRound = { ...round, muzzleVelocity: muzzleVelocity(gunSI, round.mass, round.muzzleVelocity, { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() }) };
-    ({ trajectory } = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: shotSeed++, plates: platesNow, armourModel, groundAtRender: terrain.groundAt }));
+    ({ trajectory } = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: shotSeed++, plates: platesNow, tank: tankNow, tankState, armourModel, groundAtRender: terrain.groundAt }));
   } catch (err) { say(err.message); return; }
   say(''); fx.launch(trajectory, camera.position);
   const powder = { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() };
@@ -253,7 +264,7 @@ const hooks = {
     const sdt = dtMs * slowK();
     const blast = muzzleFx.update(sdt);
     if (blast || muzzleFx.shake.x !== lastShake) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
-    const flying = fx.update(sdt, camera.position);   // both always update: no short-circuit
+    const flying = fx.update(sdt, camera.position) | panzer3d.update(dtMs);   // both always update: no short-circuit
     return blast || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
   },
   focusPoint: focus,

@@ -87,21 +87,22 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   pages.weather.append(...(levels.length ? [lvRow] : []), grid, el('p', 'note', 'Wind direction: 0 tail wind, 90 from the left, 180 head wind, 270 from the right.'), reset);
 
   // ---- Target: armour plates to shoot at
-  const tg = { layout: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false, ...target0 };
+  const tg = { layout: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false, version: 'J', yawDeg: 0, ...target0 };
   const tgChips = (cls, items, key, label) => {
     const row = el('div', 'row', null, { role: 'radiogroup', 'aria-label': label });
     const bs = items.map(([v, text]) => { const b = btn(text, 'chip', { role: 'radio', 'aria-checked': String(tg[key] === v) }); b.addEventListener('click', () => { tg[key] = v; bs.forEach((x, i) => x.setAttribute('aria-checked', String(items[i][0] === v))); onTarget({ ...tg }); }); row.append(b); return b; });
     return row;
   };
   const tgGrid = el('div', 'wgrid'), tgInputs = {};
-  for (const [k, label, lo, hi, step] of [['rangeYd', 'Range yd', 50, 2000, 50], ['thicknessMm', 'Thick mm', 10, 150, 5], ['slopeDeg', 'Slope °', 0, 70, 5]]) {
+  for (const [k, label, lo, hi, step] of [['rangeYd', 'Range yd', 50, 2000, 50], ['thicknessMm', 'Thick mm', 10, 150, 5], ['slopeDeg', 'Slope °', 0, 70, 5], ['yawDeg', 'Tank turn °', 0, 180, 15]]) {
     const id = 't-' + k, i = el('input', 'pw-field', null, { id, type: 'number', inputmode: 'numeric', step: String(step), min: String(lo), max: String(hi) });
     i.value = String(tg[k]); i.addEventListener('change', () => { tg[k] = Math.max(lo, Math.min(hi, Number(i.value) || lo)); i.value = String(tg[k]); onTarget({ ...tg }); }); tgGrid.append(el('label', null, label, { for: id }), i); tgInputs[k] = i;
   }
   pages.target.append(
-    tgChips('layout', [['none', 'None'], ['one', 'One'], ['slopes', 'Slopes'], ['ladder', 'Ladder']], 'layout', 'Layout'),
+    tgChips('layout', [['none', 'None'], ['one', 'One'], ['slopes', 'Slopes'], ['ladder', 'Ladder'], ['panzer', 'Panzer']], 'layout', 'Layout'),
+    tgChips('version', [['E', 'E'], ['G', 'G'], ['H', 'H'], ['J', 'J'], ['L', 'L']], 'version', 'Panzer III version'),
     tgChips('type', [[false, 'Soft'], [true, 'Face-hard']], 'faceHardened', 'Plate type'), tgGrid,
-    el('p', 'note', 'One plate; Slopes: three plates at 0, 30 and 60 degrees; Ladder: thin, middle and thick. Aim with Lay, then fire.'));
+    el('p', 'note', 'One plate; Slopes: three plates at 0, 30 and 60 degrees; Ladder: thin, middle and thick. Panzer: a Panzer III of the chosen Ausf., turned by Tank turn (0 nose on, 90 side on). Aim with Lay, then fire.'));
 
   const fire = btn('Fire', 'ctl-fire'); fire.addEventListener('click', () => onFire());
   // the drill bar: only the buttons that make sense now, in line, FIRE last
