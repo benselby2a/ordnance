@@ -48,11 +48,12 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     for (let i = 0; i < n - 1; i++) for (let s = 0; s < SEG; s++) { const a = i * SEG + s, b = i * SEG + (s + 1) % SEG, c = a + SEG, d = b + SEG; idx.push(a, b, c, b, d, c); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('off', new THREE.BufferAttribute(off, 3)); g.setIndex(idx); return g;
   };
+  const fovU = { value: 1 };   // the ribbons stay a thin line: their width follows the field of view, so they are not fat through the sight
   const ribbonMat = (colour, opacity, k) => {
     const m = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), uK = { value: k }; m.userData.k = uK;
     m.onBeforeCompile = (sh) => {
-      sh.uniforms.uK = uK;
-      sh.vertexShader = 'attribute vec3 off;\nuniform float uK;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3(position);\n{ float d = length((modelViewMatrix * vec4(position, 1.0)).xyz); transformed += off * uK * (0.002 + 0.0012 * d); }');
+      sh.uniforms.uK = uK; sh.uniforms.uFov = fovU;
+      sh.vertexShader = 'attribute vec3 off;\nuniform float uK;\nuniform float uFov;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3(position);\n{ float d = length((modelViewMatrix * vec4(position, 1.0)).xyz); transformed += off * uK * uFov * (0.002 + 0.0012 * d); }');
     };
     return m;
   };
@@ -166,6 +167,8 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       if (trace) { addTrace(traj.pos, traj.t, lastCam); const h = history[history.length - 1]; if (h) h.live = true; } reveal(0, false);
     },
     clear,
+    /** Tell the trace the camera's field of view (degrees): a narrow one, as in the sight, draws it thinner. */
+    setFov(deg) { fovU.value = Math.tan(deg * Math.PI / 360) / Math.tan(25 * Math.PI / 180); },
     /** A shower of chips at p, in colour (hex): for something knocked down. */
     debris(p, colour) { throwDebris(p, colour); },
     /** Show earlier shots' paths as ribbons (the latest vivid and thick, older ones fainter and thinner), or not. */

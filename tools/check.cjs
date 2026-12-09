@@ -492,10 +492,11 @@ const checks = [
     await page.waitForTimeout(1500);
     if (await page.evaluate(() => window.__camera.position.z) < 3 || (await page.evaluate(() => window.__fx.flying))) bad.push('a replay should wait on the crew camera until Play');
     if ((await page.textContent('#replay-again')) !== 'Play') bad.push('the waiting replay button should say Play');
+    await page.evaluate(() => { window.__views = [document.body.dataset.view]; setInterval(() => { const v = document.body.dataset.view; if (window.__views[window.__views.length - 1] !== v) window.__views.push(v); }, 20); });
     await page.click('#replay-again');
     await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('Play did not fire the replayed shot'));
-    if ((await page.evaluate(() => document.body.dataset.view)) !== 'shell') bad.push('a replay should ride the shell');
-    await page.waitForFunction(() => document.body.dataset.view === 'impact', null, { timeout: 40000 }).catch(() => bad.push('a replay should turn to the target after the shell lands'));
+    await page.waitForFunction(() => window.__views.includes('impact'), null, { timeout: 40000 }).catch(() => bad.push('a replay should turn to the target after the shell lands'));
+    { const v = (await page.evaluate(() => window.__views)).join('>'); if (!/^crew>shell>impact/.test(v)) bad.push('a replay should watch the gun from the crew view, ride the shell, then circle the target: ' + v); }
     const link = await page.evaluate(async () => { const m = await import('/sim/shotlog.js'); return { code: m.encodeLink(window.__shotLog()[0]), csv: m.toCsv(window.__shotLog()) }; });
     if (link.csv.trim().split('\n').length !== 3) bad.push('csv rows: ' + link.csv);
     await page.evaluate(() => window.__openLog());

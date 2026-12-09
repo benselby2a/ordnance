@@ -337,7 +337,7 @@ let logChanged = () => {};
 function replayShot(rec, { wait = false, fromMenu = false } = {}) {
   if (!ROUNDS[rec.round]) { say('This gun does not have that round.'); return false; }
   if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
-  window.__replayMatch = undefined; inReplay = true; coach(); cams.locked = true; cams.autoOrbit(false); applyView('crew', true); /* a replay opens on the crew camera */ panel.setReplay(true, { again: wait ? 'Play' : 'Play again', onAgain: () => replayShot(rec, { fromMenu }), onExit: () => { if (fromMenu) { try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-openlog', '1'); } catch { /* ignore */ } } location.reload(); } });
+  window.__replayMatch = undefined; inReplay = true; coach(); cams.locked = false; cams.autoOrbit(false);   /* the camera can be panned in a replay */  applyView('crew', true); /* a replay opens on the crew camera */ panel.setReplay(true, { again: wait ? 'Play' : 'Play again', onAgain: () => replayShot(rec, { fromMenu }), onExit: () => { if (fromMenu) { try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-openlog', '1'); } catch { /* ignore */ } } location.reload(); } });
   Object.assign(weather, rec.weather);
   if (rec.target) placePlates(rec.target);
   if (rec.tank && tankNow) tankState = JSON.parse(JSON.stringify(rec.tank));
@@ -388,7 +388,10 @@ function shoot(roundId, replay = null) {
       shotLog = append(shotLog, rec); try { localStorage.setItem('ord-log', JSON.stringify(shotLog)); } catch { /* storage full or off: the log lives for this visit */ } logChanged(); } }
   if (fired.result.armour?.tank) { const st = fired.result.armour.tank.state; if (route.speed > 0 && (st.engineOut || st.fire || st.ammoBlown || st.tracks.length || st.dead.includes('driver'))) route.frozen = offUsed; }   // a vehicle that is knocked out stops where the shell found it
   if (fired.result.armour?.tank) tankState = fired.result.armour.tank.state;   // damage counts from the moment of the hit, not when the shell is seen to land
-  if (followShell || replay) { if (cams.view !== 'shell') viewBeforeShell = cams.view; applyView('shell'); }   // a replay always rides the shell   // ride the shell; it returns when the shell stops
+  if (replay) {   // a replay starts on the crew camera, watches the gun fire, then rides the shell
+    if (cams.view !== 'crew') applyView('crew', true); viewBeforeShell = 'crew';
+    setTimeout(() => { if (inReplay && fx.flying) applyView('shell'); }, Math.min(3000, 1000 * Math.min(0.35, 0.3 * fired.result.timeOfFlight) / slowK()));   // 0.35 s of the shot's own time, less for a short flight
+  } else if (followShell) { if (cams.view !== 'shell') viewBeforeShell = cams.view; applyView('shell'); }   // a replay always rides the shell   // ride the shell; it returns when the shell stops
   blast.bang({ power: roundId === 'apcbc' ? 1.1 : 1, ears: level !== 'recruit' });
   if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(level === 'recruit' ? 25 : 45);   // a thump in the hand where the browser allows it
   recoilAnim(rc);
@@ -494,7 +497,7 @@ const hooks = {
     if (route.speed > 0) { const o = offAt(wclock); mover.position.set(o.dz, 0, -o.dx); }   // render x is across (ballistic z), render -z is downrange (ballistic x)
     const blast = muzzleFx.update(sdt) | camFxUpdate(sdt);
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
-    const flying = fx.update(sdt, camera.position) | panzer3d.update(sdt);   // both always update: no short-circuit
+    fx.setFov(camera.fov); const flying = fx.update(sdt, camera.position) | panzer3d.update(sdt);   // both always update: no short-circuit
     return moving || blast || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
   },
   focusPoint: focus,
@@ -585,7 +588,7 @@ canvas.addEventListener('pointerdown', (e) => {
   ptrs.set(e.pointerId, [e.clientX, e.clientY]);
   engine.moving = true; canvas.setPointerCapture(e.pointerId); engine.kick();
   if (ptrs.size === 2) { if (gesture?.type === 'lever') moveBreech(gesture.open ? 1 : 0, 0.2); pinch = spread(); gesture = null; return; }
-  const hit = cams.view === 'sight' ? null : pick(e);
+  const hit = cams.view === 'sight' || inReplay ? null : pick(e);   // in a replay the gun's controls are dead: a drag only looks round
   if (hit === 'elev' || hit === 'trav') {
     const c = screenOf(hit === 'elev' ? gun.parts.elevHandwheel : gun.parts.travHandwheel);
     gesture = { type: 'wheel', which: hit, c, a: Math.atan2(e.clientY - c[1], e.clientX - c[0]) };
