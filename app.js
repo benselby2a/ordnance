@@ -87,7 +87,7 @@ const toRadDeg = (d) => d * Math.PI / 180;   // display only
 const muzzleFx = createMuzzleFx(scene, terrain.groundAt);
 const display = createBus();
 let held = [];
-const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { if (followShell && cams.view === 'shell') applyView(viewBeforeShell); blast.bang({ power: 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; engine.invalidate(); } });
+const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { if (followShell && cams.view === 'shell') applyView(viewBeforeShell); blast.bang({ power: 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; showReport(); engine.invalidate(); } });
 // ---- armour plates
 const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
@@ -195,7 +195,7 @@ function shoot(roundId) {
     shotRound = { ...round, muzzleVelocity: muzzleVelocity(gunSI, round.mass, round.muzzleVelocity, { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() }) };
     ({ trajectory } = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: shotSeed++, plates: platesNow, tank: tankNow, tankState, armourModel, groundAtRender: terrain.groundAt }));
   } catch (err) { say(err.message); return; }
-  say(''); fx.launch(trajectory, camera.position);
+  say(''); hideReport(); fx.launch(trajectory, camera.position);
   if (followShell) { if (cams.view !== 'shell') viewBeforeShell = cams.view; applyView('shell'); }   // ride the shell; it returns when the shell stops
   const powder = { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() };
   const inside = interiorShot(gunSI, round.mass, powder), rc = shotRecoil(gunSI, { mass: round.mass, muzzleVelocity: shotRound.muzzleVelocity, charge: gunSI.interior.chargeMass, elevation: toRad(aimNow.elev) });
@@ -286,11 +286,13 @@ cams.setView('crew', true);
 
 // ---- HUD placement
 const card = $('card');
+// the shot report is a pop up: it opens when the shell lands and closes with its button, Escape, or the next shot
+const showReport = () => { card.hidden = false; engine.invalidate(); };
+const hideReport = () => { if (!card.hidden) { card.hidden = true; engine.invalidate(); } };
+$('card-close').addEventListener('click', hideReport);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') hideReport(); });
 function placeCard() {
-  const l = layout(innerWidth, innerHeight);
-  document.body.dataset.mode = l.mode;
-  const r = l.panels.card;
-  card.style.left = r.x + 'px'; card.style.top = r.y + (innerWidth < 560 ? 16 : 0) + 'px';   // clear of the version label card.style.width = Math.min(r.w, 230) + 'px';
+  document.body.dataset.mode = layout(innerWidth, innerHeight).mode;
 }
 
 // ---- collapsible windows: a button on each hides all but the title (card) or all but FIRE (controls)
@@ -310,12 +312,6 @@ function collapsible(panel, key, label, floating = false) {
   };
   b.addEventListener('click', () => set(!panel.classList.contains('collapsed')));
   set(saved[key] === undefined ? (key === 'card' && innerHeight < 460) : saved[key] === true);   // short landscape screens start with the card folded
-}
-collapsible(card, 'card', 'range card');
-{   // the folded card still shows the last shot: range and flight time, from the numbers table
-  const sum = document.createElement('div'); sum.className = 'summary'; sum.setAttribute('aria-hidden', 'true'); card.append(sum);
-  const upd = () => { const v = [...document.querySelectorAll('#numbers tr')].slice(0, 2).map((r) => r.lastElementChild?.textContent.trim()); sum.textContent = v[0] && v[0] !== '--' ? v.join(' · ') : ''; };
-  new MutationObserver(upd).observe($('numbers'), { childList: true, subtree: true, characterData: true }); upd();
 }
 collapsible($('controls'), 'controls', 'controls', true);
 

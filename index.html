@@ -18,12 +18,12 @@
 <div id="loading" role="status" aria-live="polite"><div class="ld-box"><div class="ld-title">ORDNANCE</div><div class="ld-bar"><i></i></div><div class="ld-txt">Loading the gun and the range…</div></div></div>
 <canvas id="gl"></canvas>
 <div id="version" aria-label="Version"></div>
-<section class="pw-panel app-card" id="card" aria-label="Range card">
-  <h1 class="pw-title">Ordnance</h1>
+<section class="pw-panel app-card" id="card" aria-label="Shot report" role="dialog" hidden>
+  <h1 class="pw-title">Shot report</h1>
   <p class="pw-sub">Proving ground</p>
   <table class="pw-form app-numbers"><tbody id="numbers"></tbody><tbody id="report" class="app-report"></tbody></table>
   <canvas id="section" class="app-section" hidden aria-label="Section through the plate"></canvas>
-  <div class="app-units"><button class="pw-btn" id="units" type="button" aria-pressed="false">Units: yd, ft/s</button></div>
+  <div class="app-units"><button class="pw-btn" id="units" type="button" aria-pressed="false">Units: yd, ft/s</button><button class="pw-btn" id="card-close" type="button">Close</button></div>
 </section>
 <section class="pw-panel app-controls" id="controls" aria-label="Gun controls"></section>
 <div id="msg" class="app-msg" role="alert"></div>

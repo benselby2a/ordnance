@@ -37,7 +37,6 @@ canvas#gl { display: block; position: fixed; inset: 0; touch-action: none; }
 .ctl-bar > button { flex: 1; }
 .ctl-bar > [hidden] { display: none; }
 .ctl-fire { margin-top: 0; background: var(--stamp); color: var(--paper-light); letter-spacing: .3em; font-size: 16px; }
-body[data-view="sight"] #card { display: none; }
 body[data-mode="landscape-phone"] .app-controls { left: auto; right: 8px; transform: none; width: 340px; padding: 6px 8px 8px; bottom: 6px; }
 body[data-mode="landscape-phone"] .app-controls { max-height: calc(100vh - 62px); }
 body[data-mode="landscape-phone"] .app-controls .page { min-height: 0; }
@@ -114,3 +113,8 @@ body[data-mode="portrait-phone"] .app-card .app-numbers { margin-top: 2px; font-
 body[data-mode="portrait-phone"] .app-card .app-numbers th, body[data-mode="portrait-phone"] .app-card .app-numbers td { padding: 1px 2px; }
 body[data-mode="portrait-phone"] .app-units .pw-btn { margin-top: 3px; }
 .app-controls [hidden] { display: none !important; }
+
+/* The shot report: a pop up in the middle of the screen */
+#card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; width: min(360px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; box-shadow: 0 8px 30px rgba(0,0,0,.55); }
+#card[hidden] { display: none; }
+#card-close { width: 100%; margin-top: 6px; }
