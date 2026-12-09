@@ -124,7 +124,8 @@ function placePlates(spec) {
 }
 const sim = createSim({ range });
 let lastHe = false;
-sim.bus.on(EVENTS.shotResult, (r) => { lastHe = !!r.he; fx.setBurst(r.he || r.armour?.material ? { craterRadius: r.he ? r.he.craterRadius : 0, big: !!r.he, debris: r.armour?.material === 'brick' ? 0x9a4a35 : r.armour?.material === 'sandbags' ? 0xa89868 : 0 } : null); });
+const hitNormal = (r) => { const pl = r.armour && platesNow.find((q) => q.id === r.armour.plateId); if (!pl) return null; const n = toRender({ x: pl.n[0], y: pl.n[1], z: pl.n[2] }, trunnion, true); return { x: n.x, y: n.y, z: n.z }; };
+sim.bus.on(EVENTS.shotResult, (r) => { lastHe = !!r.he; fx.setBurst(r.he || r.armour ? { craterRadius: r.he ? r.he.craterRadius : 0, big: !!r.he, hit: !!r.armour && !r.armour.material && r.armour.outcome !== 'burst', normal: hitNormal(r), at: r.armour && r.armour.outcome !== 'burst' ? toRender(r.armour.pos, trunnion) : null, debris: r.armour?.material === 'brick' ? 0x9a4a35 : r.armour?.material === 'sandbags' ? 0xa89868 : 0 } : null); });
 display.on(EVENTS.shotResult, (r) => {
   if (r.armour) {
     if (r.armour.outcome !== 'burst') plates3d.mark(r.armour);

@@ -5,28 +5,33 @@ import { masonryTextures } from './paint.js';
 import { toRender } from '../sim/frames.js';
 import { brushedTexture } from '../gun/wear.js';
 
-function markTexture(kind) {   // 64x64 RGBA drawn in code
-  const N = 64, d = new Uint8Array(N * N * 4);
+const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+/** Smooth angular noise: a ragged edge round a hole. */
+const ragged = (th, seed, k = 6) => { const p = (th + Math.PI) / (2 * Math.PI) * k, i = Math.floor(p), f = p - i, e = f * f * (3 - 2 * f); return hash(seed + (i % k)) * (1 - e) + hash(seed + ((i + 1) % k)) * e; };
+function markTexture(kind) {   // 128x128 RGBA drawn in code: a torn hole, a dished dent, a bright gouge
+  const N = 128, d = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const u = (x + 0.5) / N * 2 - 1, v = (y + 0.5) / N * 2 - 1, i = 4 * (y * N + x);
+    const u = (x + 0.5) / N * 2 - 1, v = (y + 0.5) / N * 2 - 1, i = 4 * (y * N + x), rr = Math.hypot(u, v), th = Math.atan2(v, u);
     let r = 0, g = 0, b = 0, a = 0;
     if (kind === 'hole') {
-      const rr = Math.hypot(u, v);
-      if (rr < 0.5) { r = g = b = 5; a = 255; }                                          // the hole
-      else if (rr < 0.72) { const k = (rr - 0.5) / 0.22; r = 170 - 60 * k; g = 160 - 60 * k; b = 150 - 60 * k; a = 255 * (1 - k * 0.5); }   // the torn bright lip
-      else if (rr < 1) { r = g = b = 20; a = 140 * (1 - (rr - 0.72) / 0.28); }           // scorch
+      const edge = 0.26 + 0.12 * ragged(th, 3, 7), petal = 0.52 + 0.2 * ragged(th, 17, 7);          // a ragged hole, then petals of torn metal bent outward
+      const soot = Math.max(0, 1 - rr) * (0.55 + 0.45 * ragged(th * 3, 29, 12));                       // black streaks thrown out round the hole
+      if (rr < edge) { r = g = b = 3; a = 255; }
+      else if (rr < petal) { const k = (rr - edge) / (petal - edge), lit = 0.55 + 0.45 * Math.cos(th * 3.5 + 1); r = (200 - 80 * k) * lit; g = (188 - 80 * k) * lit; b = (172 - 80 * k) * lit; a = 255 * (1 - k * 0.35); }
+      else if (rr < 1) { const k = (rr - petal) / (1 - petal); r = g = b = 16; a = 190 * soot * (1 - k * 0.6); }
     } else if (kind === 'dent') {
-      const rr = Math.hypot(u, v);
-      if (rr < 0.45) { r = 35; g = 33; b = 30; a = 235; }                                // the crater
-      else if (rr < 0.75) { const k = (rr - 0.45) / 0.3; r = 190 - 80 * k; g = 185 - 80 * k; b = 175 - 80 * k; a = 255 * (1 - k * 0.4); }   // the bright rim
-      else if (rr < 1) { r = g = b = 15; a = 120 * (1 - (rr - 0.75) / 0.25); }
-    } else {   // skid: a long bright gouge along u
-      const w = Math.abs(v) * 5, along = Math.abs(u);
-      if (w < 1 && along < 0.98) { const k = 1 - w; r = 215; g = 205; b = 190; a = 230 * k * (1 - along * 0.6); }
+      const shade = Math.cos(th - 0.8);   // lit from the upper left: a bright rim on one side, shadow on the other
+      if (rr < 0.4) { const k = rr / 0.4; r = 50 + 60 * (1 - k) * (-shade * 0.5 + 0.5); g = r * 0.97; b = r * 0.93; a = 230; }
+      else if (rr < 0.62) { const k = (rr - 0.4) / 0.22, lit = 0.35 + 0.65 * (shade * 0.5 + 0.5); r = 215 * lit * (1 - 0.3 * k); g = 208 * lit * (1 - 0.3 * k); b = 195 * lit * (1 - 0.3 * k); a = 255 * (1 - k * 0.5); }
+      else if (rr < 1) { r = g = b = 28; a = 120 * (1 - (rr - 0.62) / 0.38) * (0.6 + 0.4 * ragged(th * 2, 41, 9)); }
+    } else {   // skid: a bright gouge along u, a dark soot smear beside it, and a few flecks
+      const w = Math.abs(v) * (3.5 + 2 * ragged(u * 3, 5, 10)), along = Math.abs(u);
+      if (w < 1 && along < 0.98) { const k = 1 - w; r = 225; g = 214; b = 196; a = 245 * k * (1 - along * 0.55); }
+      else if (Math.abs(v) < 0.55 && along < 0.95) { r = g = b = 22; a = 90 * (1 - Math.abs(v) / 0.55) * (1 - along * 0.5); }
     }
     d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = Math.max(0, Math.min(255, a));
   }
-  const t = new THREE.DataTexture(d, N, N); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(d, N, N); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
 /** @param {THREE.Scene} scene @param {{x:number,y:number,z:number}} origin the trunnion in the render frame */
@@ -80,10 +85,10 @@ export function createPlates(scene, origin) {
   function mark(armour) {
     const it = byId.get(armour.plateId); if (!it) return;
     const kind = armour.outcome === 'perforated' ? 'hole' : armour.outcome === 'ricochet' ? 'skid' : 'dent';
-    const size = kind === 'skid' ? 0.34 : 0.1 + 0.05 * Math.min(2, armour.energyFraction);
+    const size = kind === 'skid' ? 0.36 : 0.16 + 0.07 * Math.min(2, armour.energyFraction);
     const m = new THREE.MeshBasicMaterial({ map: tex[kind], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(size * (kind === 'skid' ? 1 : 1), size * (kind === 'skid' ? 0.3 : 1)), m); plane.userData.mat = m;
-    plane.position.set(armour.u, armour.w, it.plate.e / 2 + 0.002);
+    plane.position.set(armour.u, armour.w, it.plate.e / 2 + (it.plate.hideSlab ? 0.03 : 0.002));   // the visible model stands a little proud of the plate plane
     it.node.add(plane);
   }
   function clearMarks() { for (const it of items) for (const ch of [...it.node.children]) if (ch.userData.mat) { it.node.remove(ch); ch.geometry.dispose(); ch.userData.mat.dispose(); } }
