@@ -51,6 +51,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     // the tube: everything outside a circle is dark
     g.fillStyle = 'rgba(8,8,6,0.94)'; g.beginPath(); g.rect(0, 0, W, H); g.arc(cx, cy, R, 0, Math.PI * 2, true); g.fill('evenodd');
     g.strokeStyle = 'rgba(15,14,10,.9)'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+    if (!grat) grat = graticule(gunData, round);
     if (leadYd !== leadDone) { grat.lead = leadMarks(gunData, round, leadYd); leadDone = leadYd; }   // the lead marks are for the range the gun is laid for
     const px = markPixels(grat, camera.fov * Math.PI / 180, H);
     g.strokeStyle = 'rgba(10,10,8,.92)'; g.fillStyle = 'rgba(10,10,8,.95)'; g.lineWidth = 1.4; g.font = '11px "Courier New", monospace'; g.textBaseline = 'middle';
@@ -119,7 +120,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
       engine.invalidate();
     },
     /** Where the close-up camera stands after an armour hit: `at` the hit point, `along` the plate normal (render frame). */
-    setImpact(at, along) { const pos = at.clone().addScaledVector(along, 4.5); pos.y += 0.9; /* far back enough to see the whole target around the hole */ impactPose = { pos, at: at.clone(), ...lookAngles(pos, at) }; },
+    setImpact(at, along, dist = 4.5) { const pos = at.clone().addScaledVector(along, dist); pos.y += 0.9; /* far back enough to see the whole target around the hole */ impactPose = { pos, at: at.clone(), ...lookAngles(pos, at) }; },
     /** What the depth of field should keep sharp in the views that look at something: the hit, or the shell. */
     get focusTarget() { return view === 'impact' && impactPose ? impactPose.at : view === 'shell' ? shellT : null; },
     clearImpact() { impactPose = null; },

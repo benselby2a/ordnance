@@ -14,7 +14,7 @@ const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { typ
  * @param {{rounds:{id:string,label:string}[], onStep:(id:string,args?:object)=>void, onAim:(aim:{elev:number,trav:number})=>void,
  *          onView:(name:string)=>void, onFire:()=>void}} cb
  */
-export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onFire, onLevel, sound = true, onSound, year = 1944, onSlow = () => {}, onFollow = () => {}, onTrace = () => {}, report = true, onReport = () => {}, settingsRoot = null, tod: tod0 = 'afternoon', onTod = () => {}, quality: quality0 = 'high', onQuality = () => {}, metric: metric0 = false, onUnits = () => {}, onGunDate = () => {}, onCheckUpdate = null, buildLabel = '' }) {
+export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onFire, onLevel, sound = true, onSound, year = 1944, onSlow = () => {}, onFollow = () => {}, onTrace = () => {}, follow: follow0 = false, slow: slow0 = false, trace: trace0 = false, report = true, onReport = () => {}, settingsRoot = null, tod: tod0 = 'afternoon', onTod = () => {}, quality: quality0 = 'high', onQuality = () => {}, metric: metric0 = false, onUnits = () => {}, onGunDate = () => {}, onCheckUpdate = null, buildLabel = '' }) {
   let aim = newAim();
   const tabs = el('div', 'tabs', null, { role: 'tablist' }), body = el('div', 'tab-body');
   const pages = {};
@@ -61,7 +61,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   // ---- View
   const viewBtns = {};
   const vrow = el('div', 'row');
-  for (const [n, label] of [['crew', 'Crew'], ['breech', 'Breech'], ['sight', 'Sight'], ['impact', 'Hit']]) { const b = btn(label, 'view', { 'data-view': n, 'aria-pressed': 'false' }); b.addEventListener('click', () => onView(n)); viewBtns[n] = b; vrow.append(b); }
+  for (const [n, label] of [['crew', 'Crew'], ['breech', 'Breech'], ['sight', 'Sight'], ['impact', 'Target']]) { const b = btn(label, 'view', { 'data-view': n, 'aria-pressed': 'false' }); b.addEventListener('click', () => onView(n)); viewBtns[n] = b; vrow.append(b); }
   const vfollow = el('div', 'row');
   pages.view.append(vrow, vfollow, el('p', 'note', 'Drag to circle the gun (or the hit, in the hit view); scroll or pinch to move in and out. In the sight, drag to lay finely.'));
 
@@ -73,10 +73,10 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   };
   // Follow shell is in the View tab and in Settings: one setting, two switches
   const followSwitches = [];
-  const followToggle = () => { const b = toggle('Follow shell', false, (v) => { followSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); x.textContent = 'Follow shell: ' + (v ? 'on' : 'off'); }); onFollow(v); }); b.dataset.follow = '1'; followSwitches.push(b); return b; };
+  const followToggle = () => { const b = toggle('Follow shell', follow0, (v) => { followSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); x.textContent = 'Follow shell: ' + (v ? 'on' : 'off'); }); onFollow(v); }); b.dataset.follow = '1'; followSwitches.push(b); return b; };
   const slowSwitches = [];
-  const slowToggle = () => { const b = toggle('Slow-mo', false, (v) => { slowSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); x.textContent = 'Slow-mo: ' + (v ? 'on' : 'off'); }); onSlow(v); }); b.dataset.slow = '1'; slowSwitches.push(b); return b; };
-  vfollow.append(followToggle(), slowToggle(), toggle('Trace', false, (v) => onTrace(v)));
+  const slowToggle = () => { const b = toggle('Slow-mo', slow0, (v) => { slowSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); x.textContent = 'Slow-mo: ' + (v ? 'on' : 'off'); }); onSlow(v); }); b.dataset.slow = '1'; slowSwitches.push(b); return b; };
+  vfollow.append(followToggle(), slowToggle(), toggle('Trace', trace0, (v) => onTrace(v)));
   const dateBtn = btn('End scenario', 'chip', { id: 'set-date' }); dateBtn.addEventListener('click', () => onGunDate());
   if (settingsRoot) settingsRoot.append(
     (() => { const r = el('div', 'row'); r.append(toggle('Sound', sound, (v) => onSound?.(v)), slowToggle()); return r; })(),

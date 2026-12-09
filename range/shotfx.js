@@ -45,14 +45,20 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     for (let i = 0; i < n - 1; i++) for (let s = 0; s < SEG; s++) { const a = i * SEG + s, b = i * SEG + (s + 1) % SEG, c = a + SEG, d = b + SEG; idx.push(a, b, c, b, d, c); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); return g;
   };
-  const decim = (P) => { const n = P.length / 3, step = Math.max(1, Math.floor(n / 90)), out = []; for (let i = 0; i < n; i += step) out.push(P[3 * i], P[3 * i + 1], P[3 * i + 2]); out.push(P[3 * n - 3], P[3 * n - 2], P[3 * n - 1]); return out; };
+  const decim = (P, Tt) => { const n = P.length / 3, step = Math.max(1, Math.floor(n / 90)), out = [], ts = []; for (let i = 0; i < n; i += step) { out.push(P[3 * i], P[3 * i + 1], P[3 * i + 2]); ts.push(Tt[i]); } out.push(P[3 * n - 3], P[3 * n - 2], P[3 * n - 1]); ts.push(Tt[n - 1]); return { out, ts }; };
   const clearHistory = () => { for (const h of history) { group.remove(h.mesh); h.mesh.geometry.dispose(); h.mesh.material.dispose(); } history.length = 0; };
   const restyle = () => history.forEach((h, i) => { const newest = i === history.length - 1, age = history.length - 1 - i; h.mesh.geometry.dispose(); h.mesh.geometry = ribbonGeo(h.pts, h.cam, newest ? 1 : 0.6); h.mesh.material.opacity = newest ? 0.95 : Math.max(0.1, 0.35 - 0.05 * age); h.mesh.material.color.setHex(newest ? 0xffe14a : 0xffb866); });
   const addTrace = (P, cam) => {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), pts = decim(P);
-    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); mesh.frustumCulled = false; group.add(mesh); history.push({ mesh, pts, cam: cam.clone() });
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), d = decim(P, traj.t), pts = d.out;
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); mesh.frustumCulled = false; group.add(mesh); history.push({ mesh, pts, ts: d.ts, cam: cam.clone() });
     while (history.length > 10) { const h = history.shift(); group.remove(h.mesh); h.mesh.geometry.dispose(); h.mesh.material.dispose(); }
     restyle();
+  };
+  // the path is drawn only as far as the shell has flown, so it trails the shell and never runs ahead of it
+  const reveal = (t, whole) => {
+    if (path && traj) { const T = traj.t; let k = T.length; if (!whole) { k = 0; while (k < T.length && T[k] <= t) k++; k = Math.max(2, k); } path.geometry.setDrawRange(0, k); }
+    const h = history[history.length - 1];
+    if (h && traj && h.live) { let k = h.ts.length; if (!whole) { k = 0; while (k < h.ts.length && h.ts[k] <= t) k++; } h.mesh.geometry.setDrawRange(0, Math.max(0, k - 1) * 24); }
   };
   let traj = null, clock = 0, puffAge = -1, puffBase = 1, flying = false;
   const at = new THREE.Vector3();
@@ -144,13 +150,13 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       const n = traj.t.length, line = new THREE.BufferGeometry();
       line.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(traj.pos), 3));
       path = new THREE.Line(line, pathMat); path.frustumCulled = false; group.add(path);
-      tracer.visible = true; if (trace) addTrace(traj.pos, lastCam);
+      tracer.visible = true; if (trace) { addTrace(traj.pos, lastCam); history[history.length - 1].live = true; } reveal(0, false);
     },
     clear,
     /** A shower of chips at p, in colour (hex): for something knocked down. */
     debris(p, colour) { throwDebris(p, colour); },
     /** Show earlier shots' paths as ribbons (the latest vivid and thick, older ones fainter and thinner), or not. */
-    setTrace(on) { trace = !!on; if (!trace) clearHistory(); else if (traj) addTrace(traj.pos, lastCam); },
+    setTrace(on) { trace = !!on; if (!trace) clearHistory(); else if (traj) { addTrace(traj.pos, lastCam); history[history.length - 1].live = true; reveal(clock, !flying); } },
     get trace() { return trace; },
     /** Remove the craters left by earlier shots. */
     clearCraters() { for (const c of craters) c.visible = false; nextCrater = 0; },
@@ -173,10 +179,10 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
         clock += dtMs / 1000;
         const end = traj.t[traj.t.length - 1];
         const p = sampleAt(Math.min(clock, end));
-        tracer.position.copy(p);
+        tracer.position.copy(p); reveal(clock, false);
         const dist = Math.hypot(p.x - lastCam.x, p.y - lastCam.y, p.z - lastCam.z);
         tracer.scale.setScalar(0.04 + 0.0035 * dist);
-        if (clock >= end) { flying = false; tracer.visible = false; impactAt(p); onLand?.(p, dist); } else moving = true;
+        if (clock >= end) { flying = false; tracer.visible = false; reveal(0, true); impactAt(p); onLand?.(p, dist); } else moving = true;
       }
       if (flashAge >= 0) {
         flashAge += dtMs / 1000; const k = flashAge / 0.14;

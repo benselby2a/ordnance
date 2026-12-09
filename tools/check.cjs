@@ -200,6 +200,31 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // Switches and the camera view are remembered; the sight keeps its lines when the round changes; the Target view turns to the target.
+  ['remembered', async (c) => {
+    const q = B.STD_QUERY + '&year=1944';
+    let page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 960, height: 540, query: q, timeout: 60000 });
+    const bad = [];
+    await page.click('[data-tab="view"]');
+    for (const w of ['Slow-mo', 'Trace', 'Follow shell']) await page.evaluate((w) => [...document.querySelectorAll('#controls button')].find((b) => b.textContent.startsWith(w)).click(), w);
+    await page.click('button.view[data-view=breech]');
+    await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+    await page.click('[data-tab="view"]');
+    for (const w of ['Slow-mo: on', 'Trace: on', 'Follow shell: on']) if (!(await page.evaluate((w) => [...document.querySelectorAll('#controls button')].some((b) => b.textContent === w), w))) bad.push('not remembered: ' + w);
+    if ((await page.evaluate(() => document.querySelector('button.view[data-view=breech]').getAttribute('aria-pressed'))) !== 'true') bad.push('the camera view was not remembered');
+    await page.click('button.view[data-view=sight]'); await page.waitForTimeout(500);
+    await page.click('[data-tab="ammo"]'); await page.click('[data-round="apcbc"]'); await page.waitForTimeout(500);
+    const ink = await page.evaluate(() => { const r = document.getElementById('reticle'); if (!r) return -1; const g = r.getContext('2d'), x = Math.round(r.width / 2), y = Math.round(r.height / 2); return g.getImageData(x, y + 30, 1, 1).data[3] + g.getImageData(x + 30, y, 1, 1).data[3]; });
+    if (!(ink > 100)) bad.push('the sight lines vanished after changing the round (' + ink + ')');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.evaluate(() => window.__setTarget({ kind: 'plate', rangeYd: 200, set: 'slopes' }));
+    await page.click('[data-tab="view"]'); await page.click('button.view[data-view=crew]');
+    if (await page.evaluate(() => document.querySelector('button.view[data-view=impact]').textContent) !== 'Target') bad.push('the hit camera should be called Target');
+    await page.evaluate(() => document.querySelector('button.view[data-view=impact]').click()); await page.waitForTimeout(1200);
+    if ((await page.evaluate(() => document.querySelector('button.view[data-view=impact]').getAttribute('aria-pressed'))) !== 'true') bad.push('the Target view is not available before a hit');
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // Scenery and walls are breakable: a hit brings part of a wall down; shells and bursts knock down cacti, stones and boards.
   ['destructible', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });

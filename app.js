@@ -140,12 +140,23 @@ function buildVehicle(spec, off) {
 const panzerSI = load(panzerData, 'panzer'), softSI = load(softData, 'soft'), structSI = load(structureData, 'structure');
 let tankNow = null, tankState = null;
 let platesNow = [], targetSpec = null;
+/** The Target camera: stands off the target and looks at it; with several plates it looks at the one last hit (a vehicle or wall is taken whole). */
+function aimAtTarget(hit) {
+  if (!platesNow.length) { cams.clearImpact(); return; }
+  const pl = hit ?? platesNow[Math.floor(platesNow.length / 2)], whole = pl.tankId ? platesNow.filter((q) => q.tankId === pl.tankId) : [pl];
+  const c = [0, 1, 2].map((k) => whole.reduce((a, q) => a + q.c[k], 0) / whole.length), at = toRender({ x: c[0], y: c[1], z: c[2] }, trunnion);
+  const A = new THREE.Vector3(at.x, at.y, at.z);
+  let along;
+  if (pl.tankId) along = new THREE.Vector3(trunnion.x - A.x, 0, trunnion.z - A.z).normalize();   // a vehicle or wall: seen from the gun's side
+  else { const n = toRender({ x: pl.n[0], y: pl.n[1], z: pl.n[2] }, trunnion, true); along = new THREE.Vector3(n.x, n.y, n.z); }
+  cams.setImpact(A, along, pl.tankId ? 9 : 4.5);
+}
 function placePlates(spec) {
   targetSpec = spec;
   route = { speed: MOVERS.includes(spec.layout) ? (spec.speedMph || 0) * MPH : 0, dir: spec.dir === -1 ? -1 : 1, t0: wclock, frozen: null, course: spec.course === 'along' ? 'along' : 'across', once: spec.route === 'once' }; mover.position.set(0, 0, 0);
   const D = spec.rangeYd * 0.9144, e = spec.thicknessMm / 1000, ground = () => -trunnion.y;   // plates stand on a levelled pad at the firing point's ground level (the posts reach down to the dunes)
   const mk = (i, z, slope, thick) => makePlate({ id: 'p' + i, range: D, z, width: 2.0, height: 1.5, e: thick, slope, faceHardened: spec.faceHardened }, ground(D, z));
-  tankNow = null; tankState = null; panzer3d.set(null); cams.clearImpact();
+  tankNow = null; tankState = null; panzer3d.set(null);
   if (spec.layout === 'panzer') {
     tankNow = buildPanzer(panzerSI, { version: spec.version, range: D, yaw: spec.yawDeg, turretYaw: spec.turretDeg || 0, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
   } else if (spec.layout === 'truck' || spec.layout === 'halftrack') {
@@ -156,7 +167,7 @@ function placePlates(spec) {
   platesNow = spec.layout === 'one' ? [mk(1, 0, spec.slopeDeg, e)]
     : spec.layout === 'slopes' ? [mk(1, -2.4, 0, e), mk(2, 0, 30, e), mk(3, 2.4, 60, e)]
     : spec.layout === 'ladder' ? [mk(1, -2.4, spec.slopeDeg, e * 0.6), mk(2, 0, spec.slopeDeg, e), mk(3, 2.4, spec.slopeDeg, e * 1.5)] : [];
-  plates3d.set(platesNow); engine.invalidate();
+  plates3d.set(platesNow); aimAtTarget(null); engine.invalidate();
 }
 const sim = createSim({ range });
 let lastHe = false, lastTraj = null, lastBurst = null;
@@ -181,7 +192,7 @@ display.on(EVENTS.shotResult, (r) => {
     { const at = plates3d.damage(r.armour.plateId, r.armour.u, r.he ? Math.min(3, Math.max(0.8, r.he.blastRadius * 0.3)) : 0.35); if (at) fx.debris(at, r.armour.material === 'brick' ? 0x9a4a35 : 0xa89868); }   // a wall comes down where it is hit
     if (r.armour.tank) { tankState = r.armour.tank.state; panzer3d.setFire(tankState.fire || tankState.ammoBlown); }
     const pl = platesNow.find((q) => q.id === r.armour.plateId);
-    if (pl && r.armour.outcome !== 'burst') { const at = toRender(r.armour.pos, trunnion), n = toRender({ x: pl.n[0], y: pl.n[1], z: pl.n[2] }, trunnion, true); cams.setImpact(new THREE.Vector3(at.x, at.y, at.z), new THREE.Vector3(n.x, n.y, n.z)); }
+    if (pl && r.armour.outcome !== 'burst') aimAtTarget(pl);   // the Target view turns to the last target hit
     if (r.armour.outcome !== 'burst') section.draw(r.armour, pl);
   }
   engine.invalidate();
@@ -223,7 +234,7 @@ function cartAnim(kind, dur, opts, delay = 0, onDone = null) {
 }
 function moveBreech(to, dur) { const from = breechK; tween(dur * 1000, (k) => setBreech(from + (to - from) * ease(k))); }
 // Recoil plays back the physics history (core/recoil.js): the gun goes out, is caught by the buffer, and runs out.
-let slowMo = false;
+let slowMo = prefs.slow === true;
 const slowK = () => (slowMo ? 0.2 : 1);   // slow motion: the shot, smoke and recoil run at a fifth of the speed
 function recoilAnim(rc) {
   const T = rc.t, X = rc.x, normal = gunSI.recoil.normalLength;
@@ -328,7 +339,7 @@ function replayShot(rec, { wait = false, fromMenu = false } = {}) {
 function shoot(roundId, replay = null) {
   const round = ROUNDS[roundId] ?? ROUNDS.ap;
   for (const [n, e] of held) display.emit(n, e);   // a shot still in the air reports first, so its marks and the tank's damage are not lost
-  held = []; numbers.clear(); plates3d.clearMarks(); section.clear(); cams.clearImpact();
+  held = []; numbers.clear(); plates3d.clearMarks(); section.clear();
   let trajectory, shotRound, fired, seedUsed, tankBefore, offUsed = { dx: 0, dz: 0 };
   try {
     // the powder: a cold charge burns slower and the shot leaves slower (core/interior.js)
@@ -409,14 +420,14 @@ function runStep(id, args = {}) {
 }
 
 const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() }, shellPose: (a, b) => fx.pose(a, b) });
-let followShell = false, viewBeforeShell = 'crew';
-function applyView(n) { cams.setView(n); const v = cams.view; panel.setView(v); document.body.dataset.view = v; engine.kick(); }
+let followShell = prefs.follow === true, viewBeforeShell = 'crew';
+function applyView(n) { cams.setView(n); if (cams.view !== 'shell') savePref('view', cams.view); const v = cams.view; panel.setView(v); document.body.dataset.view = v; engine.kick(); }
 const updates = setupUpdates({ onReady: (restart) => { const bar = $('update-bar'); bar.hidden = false; $('update-go').onclick = restart; $('update-later').onclick = () => { bar.hidden = true; }; } });
 const panel = buildPanel($('controls'), {
   settingsRoot: $('settings-body'),
   onGunDate: () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); },
   year: gunYear,
-  onSlow: (on) => { slowMo = on; }, onTrace: (on) => { fx.setTrace(on); engine.invalidate(); },
+  onSlow: (on) => { slowMo = on; savePref('slow', on); }, onTrace: (on) => { fx.setTrace(on); savePref('trace', on); engine.invalidate(); }, slow: slowMo, trace: prefs.trace === true, follow: followShell,
   levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
   onLevel: (id) => { setLevel(id); refresh(); },
   sound: soundOn, onSound: (on) => { blast.setEnabled(on); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), sound: on })); } catch { /* ignore */ } },
@@ -424,7 +435,7 @@ const panel = buildPanel($('controls'), {
   onStep: runStep,
   onAim: (a) => layGun(a),
   onView: (n) => { applyView(n); },
-  onFollow: (on) => { followShell = on; },
+  onFollow: (on) => { followShell = on; savePref('follow', on); },
   report: reportOn, onReport: (on) => { reportShown = on; if (!on) hideReport(); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), report: on })); } catch { /* ignore */ } },
   onFire: () => runStep('fire'),
 });
@@ -657,6 +668,8 @@ window.__cases = caseGroup; window.__breakAll = () => breakers().reduce((n, f) =
 window.__setTarget = (o) => { const t = { ...targetFor(scn), ...(targetSpec || {}), ...o }; placePlates({ ...t, layout: layoutOf(t) }); };
 window.__setWeather = (o) => { Object.assign(weather, o); };
 window.__mover = mover; window.__route = () => ({ ...route, wclock });
+if (prefs.trace === true) fx.setTrace(true);
+if (['breech', 'sight', 'impact'].includes(prefs.view) && !sharedShot) applyView(prefs.view);   // the camera view and the switches (slow-mo, follow, trace) are remembered
 window.__ready = true;
 if (sharedShot) { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => replayShot(sharedShot), 600); }
 window.__replay = replayShot; window.__shotLog = () => shotLog;
