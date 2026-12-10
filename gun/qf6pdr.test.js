@@ -66,3 +66,15 @@ test('the sight looks down the bore direction and the eyepiece is behind the bre
   near(dir.y, Math.sin(0.05), 1e-9, 'sight elevation'); assert.ok(dir.z < 0);
   assert.ok(pos.z > g.muzzle().z + 1);
 });
+
+test('the detail pass: barrel profile is continuous and tapers, details are merged into few meshes, the shield details sit with the shield', async () => {
+  const { barrelRadius } = await import('./detail2.js');
+  const L = 43 * gun.calibre;
+  let prev = barrelRadius(0, L);
+  for (let s = 0.005; s <= L; s += 0.005) { const r = barrelRadius(s, L); assert.ok(Math.abs(r - prev) < 0.009, `jump at ${s}`); assert.ok(r > gun.calibre / 2, 'bore stays inside the wall'); prev = r; }
+  assert.ok(barrelRadius(0.5, L) > barrelRadius(1.5, L), 'tapers');
+  const g = build(); let meshes = 0, tris = 0;
+  g.group.traverse((o) => { if (o.isMesh) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.count || 1); } });
+  assert.ok(tris > 60000, `the model has detail: ${tris} triangles`); assert.ok(meshes < 260, `few draw calls: ${meshes} meshes`);
+  assert.ok(g.parts.shieldDetail && Math.abs(g.parts.shieldDetail.position.z + 0.5) < 1e-9, 'shield details are in a group at the shield z (hidden with it in the sight view)');
+});

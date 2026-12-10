@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { wornPaintTexture, brushedTexture, metalMaps } from './wear.js';
 import { makeLitMaterial } from '../render/materials.js';
 import { addDetail } from './detail.js';
+import { addDetail2, barrelRadius } from './detail2.js';
 import { rbox } from './rbox.js';
 import { contactBlob } from '../render/contact.js';
 
@@ -69,7 +70,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
     }
     for (let i = 0; i < 6; i++) {   // stiffening ribs on the disc
       const a = (i / 6) * Math.PI * 2, r = (wr - 0.1) * 0.55;
-      const rib = add(w, geo(rbox(0.02, 0.06, wr - 0.2)), paint, sx * 0.02, Math.cos(a) * r, Math.sin(a) * r); rib.rotation.x = -a;
+      const rib = add(w, geo(rbox(0.02, 0.06, wr - 0.2)), paint, sx * 0.02, Math.cos(a) * r, Math.sin(a) * r); rib.rotation.x = a - Math.PI / 2;   // radial
     }
   }
   // split trails: from the axle back to the spades, with a spade plate on the end
@@ -142,9 +143,9 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
 
   // ---------------------------------------------------------------- recoiling parts: barrel, breech ring, block, lever
   const rec = group(cradle, 'recoiling');
-  const prof = [[0.095, 0], [0.095, 0.02], [0.08, 0.35], [0.062, 0.7], [0.047, 1.4], [0.04, Lbarrel * 0.85], [0.043, Lbarrel * 0.95], [0.046, Lbarrel]]
-    .map(([r, y]) => new THREE.Vector2(r, y));
-  const barrel = add(rec, geo(new THREE.LatheGeometry(prof, 36)), gunmetal, 0, 0, BREECH_BACK, 'barrel'); barrel.rotation.x = -Math.PI / 2;
+  const stations = [0, 0.02, 0.9, 0.93, 0.85 * Lbarrel, Lbarrel]; for (let i = 1; i < 56; i++) stations.push(i / 56 * Lbarrel);
+  const prof = [...new Set(stations)].sort((u, v) => u - v).map((y) => new THREE.Vector2(barrelRadius(y, Lbarrel), y));   // jacket, shoulder, taper, muzzle swell
+  const barrel = add(rec, geo(new THREE.LatheGeometry(prof, 48)), gunmetal, 0, 0, BREECH_BACK, 'barrel'); barrel.rotation.x = -Math.PI / 2;
   const muzzleZ = BREECH_BACK - Lbarrel;
   add(rec, geo(new THREE.RingGeometry(cal / 2, 0.046, 32)), steel, 0, 0, muzzleZ - 0.001, 'muzzleRing').rotation.y = Math.PI;
   add(rec, geo(new THREE.CircleGeometry(cal / 2, 24)), mat([0.01, 0.01, 0.01], { roughness: 1 }), 0, 0, muzzleZ + 0.02).rotation.y = Math.PI;
@@ -198,7 +199,8 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
 
   hit(elevWheel.parent, 0.2, 'elevHit', 'elev'); hit(travWheel.parent, 0.2, 'travHit', 'trav');
   hit(lever, 0.14, 'leverHit', 'lever', 0, -0.25, 0.02);
-  addDetail({ add, geo, group, bar, lower, top, cradle, rec, blockG, parts, gun, H, wr, axleZ, Lbarrel, BREECH_BACK, trailEnd, M: { paint, steel, gunmetal, rubber, brass } });
+  const ctx = { add, geo, group, bar, lower, top, cradle, rec, blockG, parts, gun, H, wr, axleZ, Lbarrel, BREECH_BACK, trailEnd, M: { paint, steel, gunmetal, rubber, brass } };
+  addDetail(ctx); addDetail2(ctx);
   // contact shadows under the tyres and spades, so the gun sits on the ground
   for (const sx of [-1, 1]) {
     root.add(contactBlob(0.5, 0.9, sx * gun.carriage.track / 2, 0, axleZ, 0, 0.6));

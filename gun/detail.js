@@ -4,6 +4,7 @@
 // own bounding boxes, and every extra part is its own mesh.
 import * as THREE from 'three';
 import { rbox } from './rbox.js';
+import { barrelRadius } from './detail2.js';
 
 /** @param {object} c  the builder's context: helpers and materials from buildQF6 */
 export function addDetail(c) {
@@ -75,7 +76,7 @@ export function addDetail(c) {
   // ---- barrel: bands, a muzzle swell and a second ring at the breech end; all separate meshes sitting on the lathe
   for (const f of [0.18, 0.4, 0.62]) {
     const bz = BREECH_BACK - Lbarrel * f;
-    const r = 0.047 + (1 - f) * 0.02;
+    const r = barrelRadius(Lbarrel * f, Lbarrel);
     const b = add(rec, geo(new T.TorusGeometry(r + 0.002, 0.004, 6, 28)), steel, 0, 0, bz); b.name = 'band' + f;
   }
   add(rec, geo(new T.TorusGeometry(0.048, 0.006, 8, 28)), gunmetal, 0, 0, BREECH_BACK - Lbarrel + 0.03, 'muzzleLip');
