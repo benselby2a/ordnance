@@ -130,6 +130,7 @@ body[data-mode="portrait-phone"] .app-units .pw-btn { margin-top: 3px; }
 /* the start menu and scenario picker stand alone over the scene: every other control is hidden until a scenario is chosen */
 body:has(#menu:not([hidden])) > *:not(#gl):not(#menu):not(#loading):not(#shotlog):not(#help):not(script):not(style):not(link) { display: none !important; }
 #menu .mn-box { width: min(420px, 92vw); max-height: 92vh; max-height: 92dvh; overflow-y: auto; padding: 18px 16px 16px; background: var(--paper-light); color: var(--ink); border: 2px solid var(--ink); box-shadow: 4px 4px 0 rgba(0,0,0,.35); text-align: center; -webkit-overflow-scrolling: touch; }
+#menu .mn-logo { display: block; width: 96px; height: 96px; margin: 0 auto 8px; border-radius: 20px; box-shadow: 0 2px 0 rgba(0,0,0,.35); }
 #menu .mn-title { letter-spacing: .3em; font-weight: 700; font-size: 22px; }
 #menu .mn-sub { margin: 4px 0 14px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }
 #menu .mn-label { font: bold 12px var(--type); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); text-align: left; }

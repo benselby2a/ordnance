@@ -29,7 +29,8 @@ export function buildMenu(box, { scenarios, levels, guns, choice, onStart, setup
   views.main = el('div', 'mn-view', null, { 'data-view': 'main' });
   const pick = btn('Pick Scenario', 'mn-pick', 'mn-main'), settings = btn('Settings', 'mn-settings', 'mn-main'), log = btn('Shot Log', 'mn-log', 'mn-main');
   pick.addEventListener('click', () => go('weapon')); settings.addEventListener('click', () => go('settings')); log.addEventListener('click', () => onLog());
-  views.main.append(el('div', 'mn-title', 'ORDNANCE'), el('div', 'mn-sub', 'QF 6-pounder 7 cwt'), pick, settings, log);
+  const logo = el('img', 'mn-logo'); logo.src = 'icons/icon-192.png'; logo.alt = ''; logo.width = logo.height = 96;
+  views.main.append(logo, el('div', 'mn-title', 'ORDNANCE'), el('div', 'mn-sub', 'QF 6-pounder 7 cwt'), pick, settings, log);
 
   // ---- weapon (and year)
   views.weapon = el('div', 'mn-view', null, { 'data-view': 'weapon' });
