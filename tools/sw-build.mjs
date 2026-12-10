@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
-const KEEP = /\.(js|css|html|png|webmanifest)$/;
+const KEEP = /\.(js|css|html|png|svg|webmanifest)$/;
 const SKIP_DIRS = new Set(['.git', '.claude', 'node_modules', 'shots', 'docs', 'tools', 'validation']);
 
 export function listFiles(root) {

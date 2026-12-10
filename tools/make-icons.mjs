@@ -1,18 +1,16 @@
-// Draws the app icons with no image files as input: a gun-sight reticle on dark paper, written as PNG (zlib is in Node).
+// Draws the app icons with no image files as input: a bold gun-sight on dark paper, written as PNG (zlib is in Node).
 // Run: node tools/make-icons.mjs   -> icons/icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon.png
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { deflateSync, crc32 } from 'node:zlib';
 
 const BG = [47, 45, 38], PAPER = [232, 223, 196], RED = [179, 38, 30], INK = [28, 26, 23];
 
-/** Colour at (u, v) in -1..1 (art box), or null for the background. */
+/** Colour at (u, v) in -1..1 (art box), or null for the background. Design "A": thick sight ring, four ticks, red dot (same as icons/favicon.svg). */
 function art(u, v) {
   const r = Math.hypot(u, v);
-  if (r < 0.1) return RED;
-  if (Math.abs(r - 0.62) < 0.05) return PAPER;                                  // the sight's tube
-  if (Math.abs(r - 0.3) < 0.018) return PAPER;                                  // inner ring
-  if ((Math.abs(u) < 0.022 && r < 0.62 && r > 0.14) || (Math.abs(v) < 0.022 && r < 0.62 && r > 0.14)) return PAPER;   // crosshair
-  for (const k of [0.38, 0.46, 0.54]) if (Math.abs(u) < 0.045 && Math.abs(v - k) < 0.012) return PAPER;               // range ticks below
+  if (r < 0.156) return RED;
+  if (Math.abs(r - 0.656) < 0.039) return PAPER;                                // the sight's tube
+  if ((Math.abs(u) < 0.0625 || Math.abs(v) < 0.0625) && r > 0.375 && r < 0.8125) return PAPER;   // four ticks across the ring
   return null;
 }
 
