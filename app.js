@@ -257,7 +257,7 @@ function moveBreech(to, dur) { const from = breechK; tween(dur * 1000, (k) => se
 // Recoil plays back the physics history (core/recoil.js): the gun goes out, is caught by the buffer, and runs out.
 let inReplay = false;
 const SPEEDS = { normal: 1, slow: 0.2, slower: 0.06 };
-let replaySpeed = SPEEDS[prefs.speed] ? prefs.speed : 'slow';
+const replaySpeed = 'slow';   // replays always run the same sequence: no saved speed is used
 let impactStage = 0;   // a replay shows the hit three ways: slow motion circling the target, then the last half second in real time from the side, then circling again
 let replayPhase = 'fire';   // a replay: the gun fires slowly, the flight is followed a little faster, and the last moments before the hit crawl
 const PHASE_K = { fire: 0.3, flight: 0.6, final: 0.25 };
@@ -307,12 +307,12 @@ function flagOver(stars) {
   try { localStorage.setItem('ord-results', JSON.stringify(results)); } catch { /* storage full or off */ }
   if (card.hidden) setTimeout(tryGameOver, 700);   // otherwise the report's closing starts it
 }
-let goReplay = false, goSpeed = null, goTimer = 0;
+let goReplay = false, goTimer = 0;
 function tryGameOver() {
   if (!goPending || !card.hidden || shellUp || chBusy || inReplay) return;
   goPending = false;
   if (killRec) {   // the report is gone: the killing shot plays again in slower motion, and the card follows when the replay ends
-    goReplay = true; goSpeed = replaySpeed; replaySpeed = 'slow'; replayShot(killRec); return;
+    goReplay = true; replayShot(killRec); return;
   }
   showGameOver();
 }
@@ -337,7 +337,7 @@ function killReport() {
   for (const [k, v] of rows) { const row = body.insertRow(); row.insertCell().textContent = k; row.insertCell().textContent = v; }
 }
 $('go-show').addEventListener('click', () => { const rp = $('go-report'); if (rp.hidden) killReport(); rp.hidden = !rp.hidden; $('go-show').setAttribute('aria-expanded', String(!rp.hidden)); });
-$('go-replay').addEventListener('click', () => { if (!killRec) return; $('gameover').hidden = true; goReplay = true; goSpeed = replaySpeed; replayShot(killRec); });
+$('go-replay').addEventListener('click', () => { if (!killRec) return; $('gameover').hidden = true; goReplay = true; replayShot(killRec); });
 $('go-link').addEventListener('click', () => { if (!killRec) return; const url = location.origin + location.pathname + '#s=' + encodeLink(killRec); (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => { $('go-link').textContent = 'Link copied'; setTimeout(() => { $('go-link').textContent = 'Copy replay link'; }, 2500); }, () => { prompt('Copy this link', url); }); });
 $('go-continue').addEventListener('click', () => { $('gameover').hidden = true; if (ch) challengeReset(); engine.invalidate(); });
 $('go-menu').addEventListener('click', () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); });
@@ -401,7 +401,7 @@ let beforeReplay = null, replayCuts = null, cutTimers = [];
 const stopCuts = () => { cutTimers.forEach(clearTimeout); cutTimers = []; replayCuts = null; };
 /** Leave a replay inside a game: the aim, weather, target and its damage, the camera and the panel go back as they were. */
 function endReplay() {
-  if (goReplay) { goReplay = false; clearTimeout(goTimer); replaySpeed = goSpeed; setTimeout(showGameOver, 300); }
+  if (goReplay) { goReplay = false; clearTimeout(goTimer); setTimeout(showGameOver, 300); }
   const b = beforeReplay; beforeReplay = null; inReplay = false; stopCuts(); clearTimeout(reportTimer); hideReport(); fx.clear(); numbers.clear();
   cams.autoOrbit(false); cams.locked = false; panel.setReplay(false); window.__replayMatch = undefined;
   if (b) {
@@ -571,7 +571,7 @@ const panel = buildPanel($('controls'), {
   onShotLog: () => { $('settings').hidden = true; openShotLog(scn.id); },
   onGunDate: () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); },
   year: gunYear,
-  onSpeed: (v) => { replaySpeed = v; savePref('speed', v); }, speed: replaySpeed, onTrace: (on) => { fx.setTrace(on); savePref('trace', on); say('Trace: ' + (on ? 'on' : 'off')); engine.invalidate(); }, trace: prefs.trace === true, follow: followShell,
+  onTrace: (on) => { fx.setTrace(on); savePref('trace', on); say('Trace: ' + (on ? 'on' : 'off')); engine.invalidate(); }, trace: prefs.trace === true, follow: followShell,
   levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
   onLevel: (id) => { setLevel(id); refresh(); },
   sound: soundOn, onSound: (on) => { blast.setEnabled(on); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), sound: on })); } catch { /* ignore */ } },
@@ -613,7 +613,7 @@ const hooks = {
     else focus.copy(camera.position).addScaledVector(fwd, 60);
     if (inReplay && replayPhase === 'flight' && fx.flying && fx.duration > 0) {
       const u = Math.min(1, Math.max(0, fx.remaining / fx.duration)), g = 0.12 + 1.88 * Math.pow(u, 1.5);   // 2.0 at the gun, 0.12 at the target
-      flightK = Math.max(0.02, fx.duration * g * 2.2 / 6 * (SPEEDS[replaySpeed] / SPEEDS.slow));
+      flightK = Math.max(0.02, fx.duration * g * 2.2 / 6);
     }
     const sdt = dtMs * slowK();
     wclock += sdt / 1000;
