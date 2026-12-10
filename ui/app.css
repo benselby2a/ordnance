@@ -250,12 +250,12 @@ body .pw-panel { box-shadow: 0 6px 14px rgba(0,0,0,.45); }
 body[data-mode="portrait-phone"] .app-controls, body[data-mode="landscape-phone"] .app-controls { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
 body[data-mode="portrait-phone"] .app-controls, body[data-mode="landscape-phone"] .app-controls { max-height: calc(100dvh - 80px - env(safe-area-inset-bottom, 0px)); }
 
-/* the sight pad: fine laying and zoom while looking through the sight, down the left edge */
-.sight-pad { display: none; position: fixed; left: calc(8px + env(safe-area-inset-left, 0px)); top: 50%; transform: translateY(-50%); z-index: 6; flex-direction: column; gap: 8px; }
+/* the sight pad: a strip along the top of the controls panel while looking through the sight */
+.sight-pad { display: none; gap: 6px; margin-bottom: 6px; }
 body[data-view="sight"] .sight-pad { display: flex; }
-.sp-group { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px; background: rgba(30,30,24,.6); border-radius: 6px; }
-.sp-name { font: bold 10px "Courier New", monospace; letter-spacing: .08em; text-transform: uppercase; color: #f0e6c0; }
-.sp-out { font: bold 12px "Courier New", monospace; color: #f0e6c0; min-width: 52px; text-align: center; }
-.sp-btn { width: 46px; height: 40px; padding: 0; font-size: 18px; line-height: 1; touch-action: none; user-select: none; -webkit-user-select: none; }
-@media (max-height: 460px) { .sight-pad { flex-direction: row; top: auto; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); transform: none; gap: 4px; } .sp-group { flex-direction: row; } .sp-name { display: none; } .sp-out { min-width: 44px; } .sp-btn { width: 40px; } }
-#menu .mn-h { margin-top: 14px; font: bold 12px var(--type); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+.app-controls[data-replay] .sight-pad { display: none; }
+.sp-group { flex: 1 1 0; display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
+.sp-name { font: bold 10px "Courier New", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); text-align: center; }
+.sp-row { display: flex; align-items: center; gap: 2px; }
+.sp-out { flex: 1 1 auto; min-width: 0; text-align: center; font: bold 10px "Courier New", monospace; color: var(--ink); white-space: nowrap; }
+.sp-btn { flex: 0 0 30px; width: 30px; min-width: 0; height: 38px; padding: 0; font-size: 16px; line-height: 1; touch-action: none; user-select: none; -webkit-user-select: none; }

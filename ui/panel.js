@@ -54,16 +54,15 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fire(); } });
     return b;
   };
-  const group = (name, ...kids) => { const g = el('div', 'sp-group'); g.append(el('span', 'sp-name', name), ...kids); return g; };
+  const group = (name, a, out, b) => { const g = el('div', 'sp-group'), r = el('div', 'sp-row'); r.append(a, out, b); g.append(el('span', 'sp-name', name), r); return g; };
   pad.append(
-    group('Elev', holdBtn('▲', 'Elevation up one minute', () => onSightNudge('elev', 1)), padOut.elev, holdBtn('▼', 'Elevation down one minute', () => onSightNudge('elev', -1))),
+    group('Elev', holdBtn('▼', 'Elevation down one minute', () => onSightNudge('elev', -1)), padOut.elev, holdBtn('▲', 'Elevation up one minute', () => onSightNudge('elev', 1))),
     group('Trav', holdBtn('◀', 'Traverse left one minute', () => onSightNudge('trav', -1)), padOut.trav, holdBtn('▶', 'Traverse right one minute', () => onSightNudge('trav', 1))),
-    group('Zoom', holdBtn('+', 'Zoom in', () => onSightZoom(1 / 1.12)), padOut.zoom, holdBtn('−', 'Zoom out', () => onSightZoom(1.12))));
-  root.parentElement.append(pad);
+    group('Zoom', holdBtn('−', 'Zoom out', () => onSightZoom(1.12)), padOut.zoom, holdBtn('+', 'Zoom in', () => onSightZoom(1 / 1.12))));
   function show() {
     readout.elev.textContent = arc(aim.elev);
     readout.trav.textContent = (aim.trav < -0.5 ? 'L ' : aim.trav > 0.5 ? 'R ' : '') + arc(Math.abs(aim.trav));
-    padOut.elev.textContent = readout.elev.textContent; padOut.trav.textContent = readout.trav.textContent;
+    padOut.elev.textContent = readout.elev.textContent.replace(/ /g, ''); padOut.trav.textContent = readout.trav.textContent.replace(/ /g, '');   // compact: the strip is narrow
   }
   function nudge(axis, d) { aim = stepAim({ elev: Math.round(aim.elev), trav: Math.round(aim.trav) }, axis, d); show(); onAim(aim); }
 
@@ -113,7 +112,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     apds: 'APDS: light tungsten dart in a discarding sabot. Fastest and best penetration, but fades at long range.',
   };
   const desc = el('p', 'round-desc', ''); desc.hidden = true;
-  root.replaceChildren(tabs, body, desc, bar, replayBar);   // the one-line drill hints are gone (the tutorial coaches instead)
+  root.replaceChildren(pad, tabs, body, desc, bar, replayBar);   // the sight pad is a strip along the top of the panel, shown in the sight   // the one-line drill hints are gone (the tutorial coaches instead)
   select('ammo'); visibleRounds(); show();
 
   addEventListener('keydown', (e) => {
