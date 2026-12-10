@@ -124,6 +124,7 @@ const muzzleFx = createMuzzleFx(scene, terrain.groundAt);
 const display = createBus();
 let held = [];
 const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { shellUp = false; knockDown(p); if (cams.view === 'shell' && !inReplay) applyView(viewBeforeShell); blast.bang({ power: lastHe ? 1.6 : 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; if (inReplay) { const go = () => { cams.autoOrbit(false); applyView(cams.hasImpact ? 'impact' : 'crew', true); cams.autoOrbit(true); }; if (replayCuts) replayCuts.after = go; else go(); }   // after the shell lands a replay circles the target
+ if (goReplay) { clearTimeout(goTimer); goTimer = setTimeout(() => { if (goReplay) endReplay(); }, 5000); }
  clearTimeout(reportTimer); reportTimer = setTimeout(() => { if (inReplay) return; if (reportWanted && reportShown) showReport(); else if (!reportWanted) say(missText); if (!(reportWanted && reportShown)) setTimeout(tryGameOver, 700); }, 2000); engine.invalidate(); } });
 // ---- armour plates
 const armourSI = load(armourData, 'armour');
@@ -299,9 +300,16 @@ function flagOver(stars) {
   try { localStorage.setItem('ord-results', JSON.stringify(results)); } catch { /* storage full or off */ }
   if (card.hidden) setTimeout(tryGameOver, 700);   // otherwise the report's closing starts it
 }
+let goReplay = false, goSpeed = null, goTimer = 0;
 function tryGameOver() {
   if (!goPending || !card.hidden || shellUp || chBusy || inReplay) return;
   goPending = false;
+  if (lastRec) {   // the report is gone: the killing shot plays again in slower motion, and the card follows when the replay ends
+    goReplay = true; goSpeed = replaySpeed; replaySpeed = 'slower'; replayShot(lastRec); return;
+  }
+  showGameOver();
+}
+function showGameOver() {
   const r = results[results.length - 1], box = $('gameover');
   $('go-title').textContent = ch ? 'Challenge complete' : 'Target destroyed';
   $('go-sub').textContent = r.title;
@@ -371,6 +379,7 @@ let beforeReplay = null, replayCuts = null, cutTimers = [];
 const stopCuts = () => { cutTimers.forEach(clearTimeout); cutTimers = []; replayCuts = null; };
 /** Leave a replay inside a game: the aim, weather, target and its damage, the camera and the panel go back as they were. */
 function endReplay() {
+  if (goReplay) { goReplay = false; clearTimeout(goTimer); replaySpeed = goSpeed; setTimeout(showGameOver, 300); }
   const b = beforeReplay; beforeReplay = null; inReplay = false; stopCuts(); clearTimeout(reportTimer); hideReport(); fx.clear(); numbers.clear();
   cams.autoOrbit(false); cams.locked = false; panel.setReplay(false); window.__replayMatch = undefined;
   if (b) {
