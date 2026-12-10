@@ -585,7 +585,7 @@ const hooks = {
     toGun.set(trunnion.x, trunnion.y, trunnion.z).sub(camera.position);
     if (cams.focusTarget) focus.copy(cams.focusTarget);
     else if (cams.view === 'sight') focus.copy(camera.position).addScaledVector(fwd, 400);
-    else if (toGun.length() < 25 && toGun.normalize().dot(fwd) > 0.6) focus.set(trunnion.x, trunnion.y, trunnion.z);
+    else if (toGun.length() < 25 && (cams.view === 'menu' || toGun.normalize().dot(fwd) > 0.6)) focus.set(trunnion.x, trunnion.y, trunnion.z);
     else focus.copy(camera.position).addScaledVector(fwd, 60);
     const sdt = dtMs * slowK();
     wclock += sdt / 1000;
@@ -775,6 +775,30 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
     },
   });
   menu.hidden = false;
+  // behind the menu the camera drifts slowly round the gun, cutting between close and wide shots
+  if (!reduceMotion && new URLSearchParams(location.search).get('showcase') !== '0') {
+    const T = trunnion, V = (x, y, z) => new THREE.Vector3(T.x + x, T.y + y, T.z + z);
+    const shots = [   // [from, to, looking at, field of view]
+      [V(-3.4, 0.0, -4.2), V(-2.4, 0.1, -4.6), V(0, -0.1, -0.8), 36],      // low three-quarter front
+      [V(4.8, 0.4, 0.2), V(4.8, 0.4, -1.6), V(0, 0.0, -0.6), 30],        // side profile
+      [V(0.7, 0.45, 2.6), V(-0.4, 0.4, 1.9), V(0, 0.1, 0.0), 40],        // breech and layer's seat
+      [V(-1.7, 0.3, -5.2), V(-1.0, 0.4, -5.6), V(0, 0.2, -2.0), 28],     // the muzzle, close
+      [V(1.9, -0.3, 0.5), V(1.6, -0.3, -0.4), V(0.9, -0.4, 0), 38],         // a wheel and the shield edge
+    ];
+    let i = 0, t0 = performance.now(), live = true, raf = 0;
+    const L = 8000, tmp = new THREE.Vector3(), aim = new THREE.Vector3();
+    const frame = () => {
+      raf = 0; if (!live) return;
+      const now = performance.now(); if (now - t0 > L) { i = (i + 1) % shots.length; t0 = now; }
+      const [a, b, at, fov] = shots[i], k = Math.min(1, (now - t0) / L);
+      tmp.lerpVectors(a, b, k); aim.copy(at);
+      if (innerHeight > innerWidth * 0.8) aim.y -= tmp.distanceTo(at) * Math.tan(fov * Math.PI / 360) * 0.55;   // the menu fills the middle: frame the gun in the strip above it
+      cams.lookFrom(tmp, aim, fov, 'menu');
+      raf = requestAnimationFrame(frame);
+    };
+    frame();
+    new MutationObserver(() => { if (menu.hidden && live) { live = false; cancelAnimationFrame(raf); applyView('crew', true); } }).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
+  }
   try { if (sessionStorage.getItem('ord-openlog')) { sessionStorage.removeItem('ord-openlog'); setTimeout(() => openShotLog(), 0); } } catch { /* ignore */ }
 }
 {
@@ -831,6 +855,25 @@ function takePhoto() {
 }
 // the phone can take the graphics memory back while the app is in the background: reload at once (the dark loading page shows, not a white one)
 renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
+// coming back to the app: iOS can leave the canvas black without telling us. Redraw everything, and if the frame
+// is still blank (or the context is gone) reload, which shows the dark loading page and rebuilds the graphics.
+{
+  const wake = () => {
+    if (document.visibilityState === 'hidden') return;
+    const gl = renderer.getContext();
+    if (gl.isContextLost()) { location.reload(); return; }
+    engine.resize(innerWidth, innerHeight); cams.redraw(); engine.invalidate();
+    setTimeout(() => {
+      try {
+        engine.renderWorld();
+        const px = new Uint8Array(4 * 9), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight; let lit = 0;
+        for (let j = 0; j < 9; j++) { gl.readPixels((W * (1 + (j % 3) * 2) / 6) | 0, (H * (1 + ((j / 3) | 0) * 2) / 6) | 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px.subarray(4 * j, 4 * j + 4)); lit += px[4 * j] + px[4 * j + 1] + px[4 * j + 2]; }
+        if (lit === 0) location.reload();   // nine points all pure black: the sky alone is never that
+      } catch { /* a read that fails proves nothing */ }
+    }, 250);
+  };
+  document.addEventListener('visibilitychange', wake); addEventListener('pageshow', wake);
+}
 // the settings dialog: opened by the cog, closed by its button, the cog again, or Escape
 {
   const dlg = $('settings'), show = (on) => { dlg.hidden = !on; $('cog').setAttribute('aria-expanded', String(on)); engine.invalidate(); };
