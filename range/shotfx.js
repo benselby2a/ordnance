@@ -169,6 +169,8 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   return {
     group, get flying() { return flying; },
     /** Seconds of flight left (simulation time); Infinity when nothing is flying. */
+    /** Seconds of flight in all (simulation time). */
+    get duration() { return traj ? traj.t[traj.t.length - 1] : 0; },
     get remaining() { return flying && traj ? traj.t[traj.t.length - 1] - clock : Infinity; },
     /** Start playback of a trajectory {t: Float64Array, pos: Float64Array (x,y,z per sample)}. */
     launch(trajectory, cameraPos) {
