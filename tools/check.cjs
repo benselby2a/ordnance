@@ -220,7 +220,7 @@ const checks = [
     await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
     await page.click('[data-tab="view"]');
     for (const w of ['Trace: on', 'Follow shell: on']) if (!(await page.evaluate((w) => [...document.querySelectorAll('#controls button')].some((b) => b.textContent === w), w))) bad.push('not remembered: ' + w);
-    if ((await page.evaluate(() => document.querySelector('button.view[data-view=sight]').getAttribute('aria-pressed'))) !== 'true') bad.push('the camera view was not remembered');
+    if ((await page.evaluate(() => document.querySelector('button.view[data-view=crew]').getAttribute('aria-pressed'))) !== 'true') bad.push('the game did not start on the crew view');
     await page.click('button.view[data-view=sight]'); await page.waitForTimeout(500);
     await page.click('[data-tab="ammo"]'); await page.click('[data-round="apcbc"]'); await page.waitForTimeout(500);
     const ink = await page.evaluate(() => { const r = document.getElementById('reticle'); if (!r) return -1; const g = r.getContext('2d'), x = Math.round(r.width / 2), y = Math.round(r.height / 2); return g.getImageData(x, y + 30, 1, 1).data[3] + g.getImageData(x + 30, y, 1, 1).data[3]; });
@@ -603,6 +603,10 @@ const checks = [
     const b = await page.evaluate(() => JSON.parse(localStorage.getItem('ord-best')));
     if (b.proving !== 1) bad.push('stars changed after game over: ' + JSON.stringify(b));
     if ((await page.evaluate(() => JSON.parse(localStorage.getItem('ord-results')).length)) !== 1) bad.push('a second result was stored for the same visit');
+    if (!(await page.evaluate(() => document.querySelector('button.view[data-view=crew]').getAttribute('aria-pressed') === 'true'))) bad.push('game over did not go to the crew view');
+    await page.evaluate(() => localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), view: 'sight' })));
+    await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+    if (!(await page.evaluate(() => document.querySelector('button.view[data-view=crew]').getAttribute('aria-pressed') === 'true'))) bad.push('a reload did not start on the crew view');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');

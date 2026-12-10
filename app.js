@@ -310,6 +310,7 @@ function tryGameOver() {
   showGameOver();
 }
 function showGameOver() {
+  applyView('crew', true);   // the end of the game is seen from the crew view
   const r = results[results.length - 1], box = $('gameover');
   $('go-title').textContent = ch ? 'Challenge complete' : 'Target destroyed';
   $('go-sub').textContent = r.title;
@@ -781,7 +782,7 @@ window.__mover = mover; window.__route = () => ({ ...route, wclock });
 if (prefs.trace === true) fx.setTrace(true);
 { let t = 0; cams.onChange = () => { clearTimeout(t); t = setTimeout(() => { const p = cams.getPose(); if (p) savePref('pose', p); }, 250); }; }   // where you left the camera is remembered too
 
-if (['sight', 'impact'].includes(prefs.view) && !sharedShot) applyView(prefs.view);
+if (!sharedShot) applyView('crew');   /* the game always opens on the crew view */
 if (!sharedShot && prefs.pose) cams.setPose(prefs.pose);   // the camera view and the switches (slow-mo, follow, trace) are remembered
 window.__ready = true;
 if (sharedShot) { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => replayShot(sharedShot), 600); }
