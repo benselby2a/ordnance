@@ -459,6 +459,18 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // On a phone the menu must scroll: the page cancels touchmoves outside its scrolling panels, so each panel must be on the allow-list.
+  ['menu-scroll', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 500, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
+    const bad = [];
+    const probe = (sel) => page.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return 'missing'; const t = new Touch({ identifier: 1, target: el, clientX: 100, clientY: 200 }); const ev = new TouchEvent('touchmove', { touches: [t], targetTouches: [t], changedTouches: [t], bubbles: true, cancelable: true }); el.dispatchEvent(ev); return { prevented: ev.defaultPrevented, scrolls: el.scrollHeight > el.clientHeight }; }, sel);
+    for (const sel of ['#menu .mn-box']) { const r = await probe(sel); if (r === 'missing' || r.prevented) bad.push(sel + ' touchmove is cancelled, so it cannot scroll on a phone'); }
+    await page.click('#mn-settings').catch(() => {});
+    const r2 = await probe('#menu .mn-box'); if (r2 !== 'missing' && r2.prevented) bad.push('settings view cancels touchmove');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // The sound lab loads, and playing every action and part makes no errors.
   ['sound-lab', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/audio/lab.html', { width: 480, height: 800, query: '', timeout: 30000 });
