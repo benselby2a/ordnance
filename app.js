@@ -259,7 +259,7 @@ let inReplay = false;
 const SPEEDS = { normal: 1, slow: 0.2, slower: 0.06 };
 let replaySpeed = SPEEDS[prefs.speed] ? prefs.speed : 'slow';
 let replayPhase = 'fire';   // a replay: the gun fires slowly, the flight is followed a little faster, and the last moments before the hit crawl
-const PHASE_K = { fire: 0.5, flight: 1, final: 0.3 };
+const PHASE_K = { fire: 0.3, flight: 0.6, final: 0.25 };
 const slowK = () => (inReplay ? Math.min(1, SPEEDS[replaySpeed] * PHASE_K[replayPhase]) : 1);   // a replay can run slowed: the shot, smoke and recoil at a fifth or a sixteenth of the speed
 function recoilAnim(rc) {
   const T = rc.t, X = rc.x, normal = gunSI.recoil.normalLength;
@@ -412,12 +412,12 @@ function endReplay() {
   }
   coach(); refresh(); engine.invalidate();
 }
-/** A replay: the gun fires three times, each from a different angle and very slowly, then the fourth firing is followed along the shell to the target. */
+/** A replay: the gun fires twice from different angles, very slowly, then the third firing is followed along the shell to the target. */
 function replayShow(rec) {
-  let n = new URLSearchParams(location.search).get('cine') === '0' ? 3 : 0; const round = ROUNDS[rec.round] ?? ROUNDS.ap;   // cine=0 (tests) skips the three extra firings
+  let n = new URLSearchParams(location.search).get('cine') === '0' ? 2 : 0; const round = ROUNDS[rec.round] ?? ROUNDS.ap;   // cine=0 (tests) skips the two extra firings
   const next = () => {
     if (!inReplay) return;
-    if (n >= 3) { say(''); replayPhase = 'fire'; shoot(rec.round, rec); return; }
+    if (n >= 2) { say(''); replayPhase = 'fire'; shoot(rec.round, rec); return; }
     const M = gun.muzzle().clone(), Bk = gun.breechFace().clone(), fwd = M.clone().sub(Bk).normalize(), right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
     const at = (v, ...k) => { const o = v.clone(); for (const [d, m] of k) o.addScaledVector(d, m); o.y = Math.max(0.4, o.y); return o; };
     const angles = [
@@ -432,7 +432,7 @@ function replayShow(rec) {
     muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { power: rec.round === 'apcbc' ? 1.1 : 1, sabot: rec.round === 'apds', smoke: 2, wind: (() => { const w = weather.windMph * 0.44704, a = toRadDeg(weather.windDeg); return { x: w * Math.sin(a), z: -w * Math.cos(a) }; })() });
     if (!reduceMotion) camFx.t = 0; camFx.k = 2.2; camFx.p.copy(gun.muzzle()); camFx.d.set(Math.sin(t), Math.sin(e), -Math.cos(t));
     engine.kick();
-    cutTimers.push(setTimeout(next, 5200));
+    cutTimers.push(setTimeout(next, 7000));
   };
   next();
 }
@@ -504,8 +504,8 @@ function shoot(roundId, replay = null) {
     const M = gun.muzzle().clone(), Bk = gun.breechFace().clone(), fwd = M.clone().sub(Bk).normalize(), right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3(0, 1, 0);
     const at = (v, ...k) => { const o = v.clone(); for (const [d, m] of k) o.addScaledVector(d, m); o.y = Math.max(0.4, o.y); return o; };
     const cut = (p, a, f) => { cams.lookFrom(p, a, f); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick(); };
-    cut(at(M, [fwd, -1.0], [right, 3.0], [up, 0.4]), at(M, [fwd, -0.6]), 42);   // the fourth firing, from the side, then the shell
-    const d = Math.min(2600, Math.max(400, 1000 * 0.4 * fired.result.timeOfFlight / slowK()));   // the close-up ends while the shell is still in the air to follow
+    cut(at(M, [fwd, -1.0], [right, 3.0], [up, 0.4]), at(M, [fwd, -0.6]), 42);   // the third firing, from the side, then the shell
+    const d = Math.min(3600, Math.max(400, 1000 * 0.4 * fired.result.timeOfFlight / slowK()));   // the close-up ends while the shell is still in the air to follow
     cutTimers = [setTimeout(() => {
       if (!inReplay) return; const after = replayCuts?.after; replayCuts = null;
       replayPhase = 'flight'; if (fx.flying) applyView('shell'); else after?.();
