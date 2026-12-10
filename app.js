@@ -38,6 +38,7 @@ import { ballisticGround, toRender } from './sim/frames.js';
 import { createSection } from './ui/section.js';
 import { createBlast } from './audio/blast.js';
 import { bindReport } from './ui/report.js';
+import { parseResults, addResult, summarise } from './ui/results.js';
 import { muzzleVelocity, interiorShot } from './sim/muzzle.js';
 import { trunnionRender } from './sim/frames.js';
 import { ROUNDS } from './sim/defaults.js';
@@ -120,8 +121,8 @@ const toRadDeg = (d) => d * Math.PI / 180;   // display only
 const muzzleFx = createMuzzleFx(scene, terrain.groundAt);
 const display = createBus();
 let held = [];
-const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { knockDown(p); if (cams.view === 'shell' && !inReplay) applyView(viewBeforeShell); blast.bang({ power: lastHe ? 1.6 : 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; if (inReplay) { const go = () => { cams.autoOrbit(false); applyView(cams.hasImpact ? 'impact' : 'crew', true); cams.autoOrbit(true); }; if (replayCuts) replayCuts.after = go; else go(); }   // after the shell lands a replay circles the target
- clearTimeout(reportTimer); reportTimer = setTimeout(() => { if (inReplay) return; if (reportWanted && reportShown) showReport(); else if (!reportWanted) say(missText); }, 2000); engine.invalidate(); } });
+const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { shellUp = false; knockDown(p); if (cams.view === 'shell' && !inReplay) applyView(viewBeforeShell); blast.bang({ power: lastHe ? 1.6 : 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; if (inReplay) { const go = () => { cams.autoOrbit(false); applyView(cams.hasImpact ? 'impact' : 'crew', true); cams.autoOrbit(true); }; if (replayCuts) replayCuts.after = go; else go(); }   // after the shell lands a replay circles the target
+ clearTimeout(reportTimer); reportTimer = setTimeout(() => { if (inReplay) return; if (reportWanted && reportShown) showReport(); else if (!reportWanted) say(missText); if (!(reportWanted && reportShown)) setTimeout(tryGameOver, 700); }, 2000); engine.invalidate(); } });
 // ---- armour plates
 const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
@@ -286,9 +287,31 @@ const ch = scn.challenge ?? null;
 let chUsed = 0, chMet = false, chBusy = false, tutorDone = false, coachNote = '';
 const tutorCtx = { chosen: false, laid: false, fired: false };
 let lastTutorStep = 0;
+// ---- game over: when the target is destroyed the result is stored, the stars are locked for the rest of the visit, and a card offers the menu or carrying on
+let finished = false, goPending = false, shellUp = false, sessionShots = 0, sessionHits = 0, results = (() => { try { return parseResults(localStorage.getItem('ord-results') || '[]'); } catch { return []; } })();
+let goStars = 0;
+function flagOver(stars) {
+  if (finished || scn.tutorial) return;
+  finished = true; goPending = true; goStars = stars;
+  results = addResult(results, { scn: scn.id, title: scn.title.replace(/\s+[★☆]+$/, ''), t: Date.now(), shots: sessionShots, hits: sessionHits, stars: ch ? stars : 0, year: gunYear });
+  try { localStorage.setItem('ord-results', JSON.stringify(results)); } catch { /* storage full or off */ }
+  if (card.hidden) setTimeout(tryGameOver, 700);   // otherwise the report's closing starts it
+}
+function tryGameOver() {
+  if (!goPending || !card.hidden || shellUp || chBusy || inReplay) return;
+  goPending = false;
+  const r = results[results.length - 1], box = $('gameover');
+  $('go-title').textContent = ch ? 'Challenge complete' : 'Target destroyed';
+  $('go-sub').textContent = r.title;
+  const body = $('go-body'); body.textContent = '';
+  for (const [k, v] of summarise(r, !!ch, goStars)) { const row = body.insertRow(); row.insertCell().textContent = k; row.insertCell().textContent = v; }
+  box.hidden = false; engine.invalidate();
+}
+$('go-continue').addEventListener('click', () => { $('gameover').hidden = true; if (ch) challengeReset(); engine.invalidate(); });
+$('go-menu').addEventListener('click', () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); });
 let best = (() => { try { return parseBest(localStorage.getItem('ord-best') || '{}'); } catch { return {}; } })();
 const freeGoal = ['truck', 'halftrack'].includes(scn.target.kind) ? 'knockout' : 'perforate';
-function markDone(stars = 1) { if ((best[scn.id] || 0) >= stars) return; best = { ...best, [scn.id]: stars }; try { localStorage.setItem('ord-best', JSON.stringify(best)); } catch { /* ignore */ } }
+function markDone(stars = 1) { if (finished || (best[scn.id] || 0) >= stars) return; best = { ...best, [scn.id]: stars }; try { localStorage.setItem('ord-best', JSON.stringify(best)); } catch { /* ignore */ } }
 const GOALS = { perforate: 'Get a round through the armour.', knockout: 'Set it on fire or kill two of its crew.' };
 function coach() {
   const box = $('coach'), txt = $('coach-text'), btn = $('coach-btn');
@@ -313,7 +336,8 @@ function challengeShot(rec, tof, tankAfter) {
   chUsed++; chMet = achieved(ch.goal, rec.out.outcome, tankAfter); chBusy = true; coach();
   setTimeout(() => {   // the verdict waits for the shell to land
     chBusy = false; const st = chStatus(ch, chUsed, chMet);
-    if (st.state === 'won' && st.stars > (best[scn.id] || 0)) { best = { ...best, [scn.id]: st.stars }; try { localStorage.setItem('ord-best', JSON.stringify(best)); } catch { /* ignore */ } }
+    if (st.state === 'won' && !finished && st.stars > (best[scn.id] || 0)) { best = { ...best, [scn.id]: st.stars }; try { localStorage.setItem('ord-best', JSON.stringify(best)); } catch { /* ignore */ } }
+    if (st.state === 'won') flagOver(st.stars);
     coach();
   }, 3500 + tof * 1000);
 }
@@ -394,7 +418,7 @@ function shoot(roundId, replay = null) {
     reportWanted = !!fired.result.armour; { const r = fired.result.rangeFlat; missText = `No hit: the shell landed ${metric ? Math.round(r) + ' m' : Math.round(r / 0.9144) + ' yd'} from the gun.`; }
     trajectory = fired.trajectory; lastTraj = trajectory; lastBurst = fired.result.he ?? null;
   } catch (err) { say(err.message); return; }
-  say(''); clearTimeout(reportTimer); hideReport(); fx.launch(trajectory, camera.position);
+  say(''); clearTimeout(reportTimer); hideReport(); shellUp = true; fx.launch(trajectory, camera.position);
   const repFig = replay?.rep;   // the gun's figures: recorded with the shot, so a replay shows them as they were and does not heat the barrel or count a round
   const rc = shotRecoil(gunSI, { mass: round.mass, muzzleVelocity: shotRound.muzzleVelocity, charge: gunSI.interior.chargeMass, elevation: toRad(aimNow.elev) });
   let inside;
@@ -404,9 +428,9 @@ function shoot(roundId, replay = null) {
   report.set({ muzzleVelocity: shotRound.muzzleVelocity, peakPressure: fig.pMax, barrelTime: fig.tBarrel, recoil: fig.recoil, heat: fig.heat, efc: fig.efc });
   { const rec = makeRecord({ scn: scn.id, t: Date.now(), year: gunYear, round: roundId, muzzleVelocity: shotRound.muzzleVelocity, elev: aimNow.elev, trav: aimNow.trav, weather, seed: seedUsed, target: targetSpec, tank: tankBefore, dx: offUsed.dx, dz: offUsed.dz, rep: repFig ?? fig, result: fired.result });
     if (!replay) {
-      lastRec = rec; tutorCtx.fired = true; const tankAfter = fired.result.armour?.tank?.state ?? tankState;
+      lastRec = rec; tutorCtx.fired = true; sessionShots++; if (rec.out.plate != null) sessionHits++; const tankAfter = fired.result.armour?.tank?.state ?? tankState;
       if (ch) challengeShot(rec, fired.result.timeOfFlight, tankAfter);
-      else if (!scn.tutorial && achieved(freeGoal, rec.out.outcome, tankAfter)) markDone();   // a free scenario is done the first time its goal is met
+      else if (!scn.tutorial && achieved(freeGoal, rec.out.outcome, tankAfter)) { markDone(); flagOver(1); }   // a free scenario is done the first time its goal is met
     }
     if (replay) { window.__replayMatch = verify(replay, fired.result); if (!window.__replayMatch) say(`Replay differs from the log (${replay.out.hash} then, ${fired.result.hash} now).`); }   // a match needs no message
     else if (rec.out.plate != null) {   // only shots that hit the target are kept
@@ -580,7 +604,7 @@ const toastStart = () => { clearTimeout(toastTimer); if (!card.hidden && !toastH
 card.addEventListener('pointerenter', () => { toastHeld = true; clearTimeout(toastTimer); }); card.addEventListener('pointerleave', () => { toastHeld = false; toastStart(); });
 card.addEventListener('pointerdown', () => { toastHeld = true; clearTimeout(toastTimer); });
 const showReport = () => { clearTimeout(toastHide); setMore(false); $('card-replay').hidden = inReplay || !lastRec; toastHeld = false; card.classList.remove('in'); card.hidden = false; void card.offsetWidth; card.classList.add('in'); toastStart(); engine.invalidate(); };
-function hideReport() { clearTimeout(toastTimer); if (card.hidden) return; card.classList.remove('in'); clearTimeout(toastHide); toastHide = setTimeout(() => { card.hidden = true; engine.invalidate(); }, reduceMotion ? 0 : 350); engine.invalidate(); }
+function hideReport() { clearTimeout(toastTimer); if (card.hidden) return; card.classList.remove('in'); clearTimeout(toastHide); toastHide = setTimeout(() => { card.hidden = true; engine.invalidate(); setTimeout(tryGameOver, 400); }, reduceMotion ? 0 : 350); engine.invalidate(); }
 $('card-replay').addEventListener('click', () => { if (lastRec) { hideReport(); replayShot(lastRec); } });
 $('card-close').addEventListener('click', hideReport);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') hideReport(); });
@@ -741,6 +765,7 @@ window.__cases = caseGroup; window.__breakAll = () => breakers().reduce((n, f) =
 // test hooks: set the target or weather without the start menu
 window.__setTarget = (o) => { const t = { ...targetFor(scn), ...(targetSpec || {}), ...o }; placePlates({ ...t, layout: layoutOf(t) }); };
 window.__setWeather = (o) => { Object.assign(weather, o); };
+window.__gameOver = (stars = 1) => flagOver(stars); window.__markDone = markDone;   // test hooks for the game over card and the star lock
 window.__mover = mover; window.__route = () => ({ ...route, wclock });
 if (prefs.trace === true) fx.setTrace(true);
 { let t = 0; cams.onChange = () => { clearTimeout(t); t = setTimeout(() => { const p = cams.getPose(); if (p) savePref('pose', p); }, 250); }; }   // where you left the camera is remembered too

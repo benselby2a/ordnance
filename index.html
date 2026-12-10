@@ -33,6 +33,12 @@
   <canvas id="section" class="app-section" hidden aria-label="Section through the plate"></canvas>
   <div class="app-units"><button class="pw-btn" id="card-replay" type="button">Replay</button><button class="pw-btn" id="card-more" type="button" aria-expanded="false">More</button><button class="pw-btn" id="card-close" type="button">Close</button></div>
 </section>
+<div id="gameover" role="dialog" aria-label="Game over" aria-modal="true" hidden><div class="go-box pw-panel">
+  <h1 class="pw-title" id="go-title">Target destroyed</h1><p class="pw-sub" id="go-sub"></p>
+  <table class="pw-form app-numbers"><tbody id="go-body"></tbody></table>
+  <p class="go-note">Your result is saved. Shots from here on will not change this scenario's stars.</p>
+  <div class="app-units"><button class="pw-btn" id="go-menu" type="button">Scenario menu</button><button class="pw-btn" id="go-continue" type="button">Continue</button></div>
+</div></div>
 <div id="coach" role="status" hidden><span id="coach-text"></span><button class="pw-btn" id="coach-btn" type="button" hidden></button></div>
 <button class="pw-btn app-cog" id="cog" type="button" aria-label="Settings" aria-haspopup="dialog" title="Settings">&#9881;</button>
 <section class="pw-panel app-settings" id="settings" aria-label="Settings" role="dialog" hidden>

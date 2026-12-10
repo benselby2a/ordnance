@@ -21,5 +21,5 @@ test('bad files are refused with a reason and change nothing', () => {
 test('unknown keys are dropped and only the known keys are written', () => {
   const r = parseBackup(JSON.stringify({ app: 'ordnance', data: { 'ord-ui': '{}', evil: '1', 'ord-started': '1' } }));
   assert.ok(r.ok); assert.deepEqual(Object.keys(r.data), ['ord-ui']);
-  const s = fake(); applyBackup(s, r.data); assert.deepEqual(Object.keys(s.all()), ['ord-ui']); assert.deepEqual(KEYS, ['ord-ui', 'ord-best', 'ord-log']);
+  const s = fake(); applyBackup(s, r.data); assert.deepEqual(Object.keys(s.all()), ['ord-ui']); assert.deepEqual(KEYS, ['ord-ui', 'ord-best', 'ord-log', 'ord-results']);
 });

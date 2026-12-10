@@ -586,6 +586,27 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // Game over: the card opens after the report, the result is stored, stars are locked from then on, and the buttons work.
+  ['game-over', async (c) => {
+    const bad = [];
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
+    await page.evaluate(() => localStorage.setItem('ord-best', JSON.stringify({ proving: 1 })));
+    await page.evaluate(() => window.__gameOver(1));
+    await page.waitForFunction(() => !document.querySelector('#gameover').hidden, null, { timeout: 10000 }).catch(() => bad.push('the game over card did not open'));
+    const r = await page.evaluate(() => JSON.parse(localStorage.getItem('ord-results') || '[]'));
+    if (r.length !== 1 || r[0].scn !== 'proving') bad.push('result not stored: ' + JSON.stringify(r));
+    if (!/Target destroyed/.test(await page.textContent('#go-title'))) bad.push('title: ' + await page.textContent('#go-title'));
+    await page.evaluate(() => { window.__markDone(3); });
+    await page.click('#go-continue');
+    if (await page.isVisible('#gameover')) bad.push('Continue left the card open');
+    await page.evaluate(() => { window.__markDone(3); window.__gameOver(3); });
+    const b = await page.evaluate(() => JSON.parse(localStorage.getItem('ord-best')));
+    if (b.proving !== 1) bad.push('stars changed after game over: ' + JSON.stringify(b));
+    if ((await page.evaluate(() => JSON.parse(localStorage.getItem('ord-results')).length)) !== 1) bad.push('a second result was stored for the same visit');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // Moving targets: the vehicle drives across, a shot aimed with the right lead hits it where it will be, the replay matches, and the help opens.
   ['moving-target', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=moving', { width: 640, height: 360, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
@@ -707,7 +728,7 @@ const checks = [
     const { spawn } = require('child_process'), os = require('os'), path = require('path');
     const release = await B.acquireLock();   // one suite at a time on this machine; the workers use locks of their own
     const names = checks.map(([n]) => n).filter((n) => n !== 'kit-loads' && n !== 'layout');
-    const slow = ['shot-log', 'no-truncation', 'drill-flow', 'coach', 'fire-shot', 'offline-update', 'report-popup', 'remembered', 'follow-shell', 'start-menu'];   // longest first, so the end of the run is not one long straggler
+    const slow = ['shot-log', 'no-truncation', 'drill-flow', 'coach', 'fire-shot', 'offline-update', 'report-popup', 'remembered', 'follow-shell', 'start-menu', 'game-over'];   // longest first, so the end of the run is not one long straggler
     const queue = [...slow.filter((n) => names.includes(n)), ...names.filter((n) => !slow.includes(n)), 'kit-loads', 'layout'];
     let running = 0, next = 0, bad = 0;
     await new Promise((done) => {
