@@ -92,7 +92,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const replayTrace = traceToggle(); replayTrace.id = 'replay-trace'; replayTrace.className = 'pw-btn';
   const goRow = el('div', 'row'); goRow.append(again, exit);
   const optRow = el('div', 'row'); optRow.append(replayTrace);
-  replayBar.append(speedRow, optRow, goRow);
+  replayBar.append(goRow);   // a replay shows only Play again and Exit (the speed and trace rows are not shown; replays run their own slow-motion sequence)
   // the ammunition menu: a button at the top next to the camera button opens the list of rounds
   const ammoTop = el('div', 'ammo-top'), ammoBtn = btn('AP', 'ammo-btn', { id: 'ammo-btn', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-label': 'Choose the round' });
   const roundMenu = el('div', 'ammo-menu'); roundMenu.hidden = true;

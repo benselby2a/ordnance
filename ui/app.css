@@ -282,7 +282,7 @@ body[data-view="sight"] .sight-pad { display: flex; }
 .ammo-menu .chip { flex: 1 1 40%; min-height: 44px; margin: 0; }
 .ammo-menu .chip[aria-checked="true"] { background: var(--ink); color: var(--paper-light); }
 .ammo-menu .round-desc { margin: 0; }
-.app-controls[data-replay] ~ .ammo-top, body:has(.app-controls[data-replay]) .ammo-top, body:has(.app-controls[data-replay]) .follow-btn, body:has(.app-controls[data-replay]) .trace-btn { display: none !important; }
+.app-controls[data-replay] ~ .ammo-top, body:has(.app-controls[data-replay]) .ammo-top, body:has(.app-controls[data-replay]) .follow-btn, body:has(.app-controls[data-replay]) .trace-btn, body:has(.app-controls[data-replay]) #snap { display: none !important; }
 .follow-btn, .trace-btn { position: fixed; bottom: calc(var(--ctl-h, 90px) + 8px); z-index: 8; width: 44px; height: 44px; padding: 0; }
 .follow-btn { right: calc(60px + env(safe-area-inset-right, 0px)); bottom: calc(var(--ctl-h, 90px) + 8px); z-index: 8; width: 44px; height: 44px; padding: 0; }
 .trace-btn { right: calc(112px + env(safe-area-inset-right, 0px)); }
