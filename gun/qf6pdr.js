@@ -26,10 +26,11 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   const own = [];
   const geo = (g) => { own.push(g); return g; };
   const mat = (c, p = {}) => { const m = makeLitMaterial({ color: new THREE.Color(...c), roughness: 0.7, metalness: 0.2, ...p }); own.push(m); return m; };
-  const wearTex = wornPaintTexture(7), brushTex = brushedTexture(3), mm = metalMaps(5), mm2 = metalMaps(9); own.push(wearTex, brushTex, mm.bump, mm.rough, mm2.bump, mm2.rough);
+  const wearTex = wornPaintTexture(7, 128, { camo: true }), brushTex = brushedTexture(3), mm = metalMaps(5), mm2 = metalMaps(9); own.push(wearTex, brushTex, mm.bump, mm.rough, mm2.bump, mm2.rough);
   mm.bump.repeat.set(3, 3); mm.rough.repeat.set(3, 3); mm2.bump.repeat.set(4, 4); mm2.rough.repeat.set(4, 4);
-  wearTex.repeat.set(2, 2); brushTex.repeat.set(2, 2);
-  const paint = mat([0.002, 0.045, 0.018], { roughness: 0.2, metalness: 0.2, map: wearTex, env: 0.5, bumpMap: mm.bump, bumpScale: 0.15 });   // glossy British racing green
+  wearTex.repeat.set(1, 1); brushTex.repeat.set(2, 2);
+  const paint = mat([0.5, 0.4, 0.23], { roughness: 0.7, metalness: 0.05, map: wearTex, env: 0.22, bumpMap: mm.bump, bumpScale: 0.2 });   // desert sand (Light Stone) with a disruptive mud-brown pattern, matt like the surviving guns
+  const sandMetal = mat([0.46, 0.37, 0.21], { roughness: 0.62, metalness: 0.15, map: wearTex, env: 0.25, bumpMap: mm2.bump, bumpScale: 0.25 });   // barrel, breech ring and sleeve: painted the same sand
   const steel = mat([0.5, 0.52, 0.55], { roughness: 0.3, metalness: 1, env: 0.7, map: brushTex, bumpMap: mm2.bump, bumpScale: 0.5, roughnessMap: mm2.rough });
   const gunmetal = mat([0.2, 0.21, 0.23], { roughness: 0.34, metalness: 1, env: 0.8, bumpMap: mm2.bump, bumpScale: 0.4, roughnessMap: mm2.rough });
   const rubber = mat([0.035, 0.035, 0.035], { roughness: 0.95, metalness: 0 });
@@ -138,14 +139,14 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   }
   add(cradle, geo(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 24, 1, false, 0, Math.PI)), paint, 0, -0.2, 0.34).rotation.z = Math.PI / 2;   // elevating arc
   for (const sx of [-1, 1]) add(cradle, geo(rbox(0.02, 0.16, cl * 0.9)), paint, sx * (cw / 2 - 0.01), -0.03, -0.1 + 0.05, sx < 0 ? 'cradleSideL' : 'cradleSideR');
-  const sleeve = add(cradle, geo(new THREE.CylinderGeometry(0.074, 0.074, 0.5, 24, 1, true)), gunmetal, 0, 0, -0.3, 'sleeve'); sleeve.rotation.x = Math.PI / 2;
+  const sleeve = add(cradle, geo(new THREE.CylinderGeometry(0.074, 0.074, 0.5, 24, 1, true)), sandMetal, 0, 0, -0.3, 'sleeve'); sleeve.rotation.x = Math.PI / 2;
   add(cradle, geo(new THREE.TorusGeometry(0.076, 0.009, 8, 24)), steel, 0, 0, -0.55);
 
   // ---------------------------------------------------------------- recoiling parts: barrel, breech ring, block, lever
   const rec = group(cradle, 'recoiling');
   const stations = [0, 0.02, 0.9, 0.93, 0.85 * Lbarrel, Lbarrel]; for (let i = 1; i < 56; i++) stations.push(i / 56 * Lbarrel);
   const prof = [...new Set(stations)].sort((u, v) => u - v).map((y) => new THREE.Vector2(barrelRadius(y, Lbarrel), y));   // jacket, shoulder, taper, muzzle swell
-  const barrel = add(rec, geo(new THREE.LatheGeometry(prof, 48)), gunmetal, 0, 0, BREECH_BACK, 'barrel'); barrel.rotation.x = -Math.PI / 2;
+  const barrel = add(rec, geo(new THREE.LatheGeometry(prof, 48)), sandMetal, 0, 0, BREECH_BACK, 'barrel'); barrel.rotation.x = -Math.PI / 2;
   const muzzleZ = BREECH_BACK - Lbarrel;
   add(rec, geo(new THREE.RingGeometry(cal / 2, 0.046, 32)), steel, 0, 0, muzzleZ - 0.001, 'muzzleRing').rotation.y = Math.PI;
   add(rec, geo(new THREE.CircleGeometry(cal / 2, 24)), mat([0.01, 0.01, 0.01], { roughness: 1 }), 0, 0, muzzleZ + 0.02).rotation.y = Math.PI;
@@ -155,7 +156,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   }
   // breech ring and the vertical sliding block
   const rl = gun.breech.ringLength, rw = gun.breech.ringWidth;
-  add(rec, geo(rbox(rw, rw * 1.15, rl)), gunmetal, 0, 0, BREECH_BACK - rl / 2 + 0.06, 'ring');
+  add(rec, geo(rbox(rw, rw * 1.15, rl)), sandMetal, 0, 0, BREECH_BACK - rl / 2 + 0.06, 'ring');
   const blockG = group(rec, 'block', 0, 0, BREECH_BACK + 0.03);
   add(blockG, geo(rbox(rw * 0.82, rw * 1.1, 0.07)), steel, 0, 0, 0, 'blockSlab');
   const lever = group(blockG, 'lever', rw * 0.5, 0.0, 0.0);
@@ -199,7 +200,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
 
   hit(elevWheel.parent, 0.2, 'elevHit', 'elev'); hit(travWheel.parent, 0.2, 'travHit', 'trav');
   hit(lever, 0.14, 'leverHit', 'lever', 0, -0.25, 0.02);
-  const ctx = { add, geo, group, bar, lower, top, cradle, rec, blockG, parts, gun, H, wr, axleZ, Lbarrel, BREECH_BACK, trailEnd, M: { paint, steel, gunmetal, rubber, brass } };
+  const ctx = { add, geo, group, bar, lower, top, cradle, rec, blockG, parts, gun, H, wr, axleZ, Lbarrel, BREECH_BACK, trailEnd, M: { paint, sandMetal, steel, gunmetal, rubber, brass } };
   addDetail(ctx); addDetail2(ctx);
   // contact shadows under the tyres and spades, so the gun sits on the ground
   for (const sx of [-1, 1]) {

@@ -19,13 +19,18 @@ function fbm(x, y, size, grids) {   // tiling value noise, three octaves; x and 
 }
 
 /** Worn paint: white-ish mottle, dark grime that runs down, and chips that show bare metal (lighter) or rust (darker, warm). */
-export function wornPaintTexture(seed = 7, size = 128) {
+export function wornPaintTexture(seed = 7, size = 128, { camo = false } = {}) {
   const grids = [lattice(8, seed), lattice(16, seed + 1), lattice(32, seed + 2)], chips = lattice(size, seed + 9);
+  const cg = camo ? [lattice(8, seed + 40), lattice(16, seed + 41)] : null;
   const d = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const u = x / size, v = y / size, n = fbm(u, v, size, grids);
     let r = 0.84 + 0.22 * n, g = r, b = r;
     const streak = fbm(u * 3 % 1, v * 0.4, size, grids); r -= 0.11 * streak; g -= 0.11 * streak; b -= 0.13 * streak;   // grime running down
+    if (cg) {   // disruptive camouflage: wavy ribbons of a darker mud-brown along the contours of a second noise field, soft edged
+      const m = fbm(u, v, size, cg), k = 1 - smooth(Math.min(1, Math.max(0, (Math.abs(m - 0.5) - 0.09) / 0.03)));
+      r *= 1 - 0.27 * k; g *= 1 - 0.32 * k; b *= 1 - 0.4 * k;
+    }
     const c = chips[y * size + x];
     if (c > 0.985 && n > 0.45) { r = 1.0; g = 0.97; b = 0.92; }                    // chip to bare metal
     else if (c > 0.972 && n > 0.5) { r = 0.95; g = 0.55; b = 0.32; }              // rust bloom
