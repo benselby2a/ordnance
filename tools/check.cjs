@@ -638,12 +638,12 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
-  // The camera button sits beside the cog and cycles the views (crew, sight, target); the photo is in Settings.
+  // The camera button sits at the bottom right beside the ammo button and cycles the views (crew, sight, target); the photo is in Settings.
   ['camera-button', async (c) => {
     const bad = [];
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 390, height: 780, query: B.STD_QUERY, timeout: 60000 });
-    const r = await page.evaluate(() => { const a = document.querySelector('#snap').getBoundingClientRect(), b = document.querySelector('#cog').getBoundingClientRect(); return { sameRow: Math.abs(a.top - b.top) < 2, right: a.left >= b.right, w: a.width, h: a.height, svg: !!document.querySelector('#snap svg') }; });
-    if (!r.sameRow || !r.right) bad.push('the camera button is not next to the cog: ' + JSON.stringify(r));
+    const r = await page.evaluate(() => { const a = document.querySelector('#snap').getBoundingClientRect(), b = document.querySelector('#ammo-btn').getBoundingClientRect(), k = document.querySelector('#controls').getBoundingClientRect(); return { sameRow: Math.abs(a.top - b.top) < 2, right: a.left >= b.right && a.right > innerWidth - 20 && a.bottom <= k.top, w: a.width, h: a.height, svg: !!document.querySelector('#snap svg') }; });
+    if (!r.sameRow || !r.right) bad.push('the camera button is not at the bottom right beside the ammo button, above the controls: ' + JSON.stringify(r));
     if (r.w < 44 || r.h < 44 || !r.svg) bad.push('the camera button is too small or has no icon');
     const view = () => page.evaluate(() => document.body.dataset.view);
     const seen = [await view()];
