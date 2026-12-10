@@ -1,5 +1,5 @@
 {
- "build": 176,
+ "build": 177,
  "files": [
   "./",
   "app.js",
@@ -51,6 +51,7 @@
   "range/heightfield.js",
   "range/muzzlefx.js",
   "range/oasis.js",
+  "range/pacer.js",
   "range/paint.js",
   "range/panzer-model.js",
   "range/panzer3d.js",
