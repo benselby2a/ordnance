@@ -258,7 +258,9 @@ function moveBreech(to, dur) { const from = breechK; tween(dur * 1000, (k) => se
 let inReplay = false;
 const SPEEDS = { normal: 1, slow: 0.2, slower: 0.06 };
 let replaySpeed = SPEEDS[prefs.speed] ? prefs.speed : 'slow';
-const slowK = () => (inReplay ? SPEEDS[replaySpeed] : 1);   // a replay can run slowed: the shot, smoke and recoil at a fifth or a sixteenth of the speed
+let replayPhase = 'fire';   // a replay: the gun fires slowly, the flight is followed a little faster, and the last moments before the hit crawl
+const PHASE_K = { fire: 0.5, flight: 1, final: 0.3 };
+const slowK = () => (inReplay ? Math.min(1, SPEEDS[replaySpeed] * PHASE_K[replayPhase]) : 1);   // a replay can run slowed: the shot, smoke and recoil at a fifth or a sixteenth of the speed
 function recoilAnim(rc) {
   const T = rc.t, X = rc.x, normal = gunSI.recoil.normalLength;
   anims.push({ t0: performance.now(), dur: Math.max(60, 1000 * T[T.length - 1]) / slowK(), fn(k) {
@@ -308,7 +310,7 @@ function tryGameOver() {
   if (!goPending || !card.hidden || shellUp || chBusy || inReplay) return;
   goPending = false;
   if (killRec) {   // the report is gone: the killing shot plays again in slower motion, and the card follows when the replay ends
-    goReplay = true; goSpeed = replaySpeed; replaySpeed = 'slower'; replayShot(killRec); return;
+    goReplay = true; goSpeed = replaySpeed; replaySpeed = 'slow'; replayShot(killRec); return;
   }
   showGameOver();
 }
@@ -410,16 +412,40 @@ function endReplay() {
   }
   coach(); refresh(); engine.invalidate();
 }
+/** A replay: the gun fires three times, each from a different angle and very slowly, then the fourth firing is followed along the shell to the target. */
+function replayShow(rec) {
+  let n = new URLSearchParams(location.search).get('cine') === '0' ? 3 : 0; const round = ROUNDS[rec.round] ?? ROUNDS.ap;   // cine=0 (tests) skips the three extra firings
+  const next = () => {
+    if (!inReplay) return;
+    if (n >= 3) { say(''); replayPhase = 'fire'; shoot(rec.round, rec); return; }
+    const M = gun.muzzle().clone(), Bk = gun.breechFace().clone(), fwd = M.clone().sub(Bk).normalize(), right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+    const at = (v, ...k) => { const o = v.clone(); for (const [d, m] of k) o.addScaledVector(d, m); o.y = Math.max(0.4, o.y); return o; };
+    const angles = [
+      [at(M, [fwd, -1.2], [right, 3.4]), at(M, [fwd, -0.8]), 42],                            // from the side, the whole gun
+      [at(M, [fwd, 4.2], [right, -2.2]), at(M, [fwd, -0.4]), 40],                            // low in front, the muzzle blast coming at the camera
+      [at(Bk, [fwd, -3.4], [right, 1.4], [new THREE.Vector3(0, 1, 0), 1.4]), at(M, [fwd, 2.5]), 46],   // high behind, looking down the barrel
+    ][n++];
+    cams.lookFrom(angles[0], angles[1], angles[2]); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick();
+    replayPhase = 'fire';
+    const e = toRad(rec.elev), t = toRad(rec.trav), c = Math.cos(e), rc = shotRecoil(gunSI, { mass: round.mass, muzzleVelocity: rec.mv, charge: gunSI.interior.chargeMass, elevation: e });
+    blast.bang({ power: rec.round === 'apcbc' ? 1.1 : 1, ears: false }); recoilAnim(rc);
+    muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { power: rec.round === 'apcbc' ? 1.1 : 1, sabot: rec.round === 'apds', smoke: 2, wind: (() => { const w = weather.windMph * 0.44704, a = toRadDeg(weather.windDeg); return { x: w * Math.sin(a), z: -w * Math.cos(a) }; })() });
+    if (!reduceMotion) camFx.t = 0; camFx.k = 2.2; camFx.p.copy(gun.muzzle()); camFx.d.set(Math.sin(t), Math.sin(e), -Math.cos(t));
+    engine.kick();
+    cutTimers.push(setTimeout(next, 5200));
+  };
+  next();
+}
 function replayShot(rec, { wait = false, fromMenu = false } = {}) {
   if (!ROUNDS[rec.round]) { say('This gun does not have that round.'); return false; }
   if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
   if (!inReplay) beforeReplay = { weather: { ...weather }, target: targetSpec ? { ...targetSpec } : null, route: { ...route }, tank: tankState ? JSON.parse(JSON.stringify(tankState)) : null, aim: { ...aimNow }, view: cams.view === 'shell' ? viewBeforeShell : cams.view, pose: cams.getPose(), damageLog: [...damageLog], lastHit };
-  stopCuts(); window.__replayMatch = undefined; inReplay = true; coach(); cams.locked = false; cams.autoOrbit(false);   /* the camera can be panned in a replay */  applyView('crew', true); /* a replay opens on the crew camera */ panel.setReplay(true, { again: wait ? 'Play' : 'Play again', onAgain: () => replayShot(rec, { fromMenu }), onExit: () => { if (fromMenu || !beforeReplay) { try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-openlog', '1'); } catch { /* ignore */ } location.reload(); } else endReplay(); } });
+  stopCuts(); window.__replayMatch = undefined; inReplay = true; replayPhase = 'fire'; coach(); cams.locked = false; cams.autoOrbit(false);   /* the camera can be panned in a replay */  applyView('crew', true); /* a replay opens on the crew camera */ panel.setReplay(true, { again: wait ? 'Play' : 'Play again', onAgain: () => replayShot(rec, { fromMenu }), onExit: () => { if (fromMenu || !beforeReplay) { try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-openlog', '1'); } catch { /* ignore */ } location.reload(); } else endReplay(); } });
   Object.assign(weather, rec.weather);
   if (rec.target) placePlates(rec.target);
   if (rec.tank && tankNow) tankState = JSON.parse(JSON.stringify(rec.tank));
   layGun({ elev: rec.elev, trav: rec.trav }, false);
-  if (!wait) { say('Replay'); cutTimers.push(setTimeout(() => { say(''); shoot(rec.round, rec); }, 2400)); } else {   // a couple of seconds of the gun standing ready before it fires
+  if (!wait) { say('Replay'); cutTimers.push(setTimeout(() => { say(''); replayShow(rec); }, 2400)); } else {   // a couple of seconds of the gun standing ready before it fires
      numbers.clear(); say('Press Play to fire the shot again.'); engine.invalidate(); }
   return true;
 }
@@ -478,11 +504,11 @@ function shoot(roundId, replay = null) {
     const M = gun.muzzle().clone(), Bk = gun.breechFace().clone(), fwd = M.clone().sub(Bk).normalize(), right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3(0, 1, 0);
     const at = (v, ...k) => { const o = v.clone(); for (const [d, m] of k) o.addScaledVector(d, m); o.y = Math.max(0.4, o.y); return o; };
     const cut = (p, a, f) => { cams.lookFrom(p, a, f); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick(); };
-    cut(at(M, [fwd, -0.4], [right, 2.1], [up, 0.3]), at(M, [fwd, -0.6]), 38);   // one close-up of the muzzle from the side, then the shell
-    const d = Math.min(2500, Math.max(400, 1000 * 0.3 * fired.result.timeOfFlight / slowK()));   // the close-up takes 30% of the flight, so the shell is still in the air to follow
+    cut(at(M, [fwd, -1.0], [right, 3.0], [up, 0.4]), at(M, [fwd, -0.6]), 42);   // the fourth firing, from the side, then the shell
+    const d = Math.min(2600, Math.max(400, 1000 * 0.4 * fired.result.timeOfFlight / slowK()));   // the close-up ends while the shell is still in the air to follow
     cutTimers = [setTimeout(() => {
       if (!inReplay) return; const after = replayCuts?.after; replayCuts = null;
-      if (fx.flying) applyView('shell'); else after?.();
+      replayPhase = 'flight'; if (fx.flying) applyView('shell'); else after?.();
     }, d)];
   } else if (followShell) { if (cams.view !== 'shell') viewBeforeShell = cams.view; applyView('shell'); }   // a replay always rides the shell   // ride the shell; it returns when the shell stops
   blast.bang({ power: roundId === 'apcbc' ? 1.1 : 1, ears: level !== 'recruit' });
@@ -587,6 +613,7 @@ const hooks = {
     else if (cams.view === 'sight') focus.copy(camera.position).addScaledVector(fwd, 400);
     else if (toGun.length() < 25 && (cams.view === 'menu' || toGun.normalize().dot(fwd) > 0.6)) focus.set(trunnion.x, trunnion.y, trunnion.z);
     else focus.copy(camera.position).addScaledVector(fwd, 60);
+    if (inReplay && replayPhase === 'flight' && fx.remaining < 0.15) replayPhase = 'final';   // the last moments before the hit: slowest of all
     const sdt = dtMs * slowK();
     wclock += sdt / 1000;
     const moving = route.speed > 0 && route.frozen == null && !(route.coast && wclock > route.coast.t0 + route.coast.T);
