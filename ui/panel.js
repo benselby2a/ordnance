@@ -68,7 +68,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   };
   // Follow shell is in the View tab and in Settings: one setting, two switches
   const followSwitches = [];
-  const followToggle = () => { const b = toggle('Follow shell', follow0, (v) => { followSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); x.textContent = 'Follow shell: ' + (v ? 'on' : 'off'); }); onFollow(v); }); b.dataset.follow = '1'; followSwitches.push(b); return b; };
+  const followToggle = () => { const b = toggle('Follow shell', follow0, (v) => { followSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); if (!x.dataset.icon) x.textContent = 'Follow shell: ' + (v ? 'on' : 'off'); }); onFollow(v); }); b.dataset.follow = '1'; followSwitches.push(b); return b; };
   const traceSwitches = [];   // Trace is in the View tab and in the replay bar: one setting, two switches
   const traceToggle = () => { const b = toggle('Trace', trace0, (v) => { traceSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); x.textContent = 'Trace: ' + (v ? 'on' : 'off'); }); onTrace(v); }); traceSwitches.push(b); return b; };
   vfollow.append(followToggle(), traceToggle());
@@ -97,10 +97,12 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const roundMenu = el('div', 'ammo-menu'); roundMenu.hidden = true;
   const closeMenu = () => { roundMenu.hidden = true; ammoBtn.setAttribute('aria-expanded', 'false'); };
   for (const b of chipBtns) b.addEventListener('click', closeMenu);
-  const sightTop = el('div', 'sight-top'), exitSight = btn('Crew', 'sight-exit', { id: 'sight-exit', 'aria-label': 'Leave the sight' });
+  // the follow button: the same setting as Follow shell in the bar, as an icon beside the ammo and camera buttons
+  const followBtn = btn('', 'follow-btn', { id: 'follow-btn', 'aria-label': 'Follow the shell', title: 'Follow the shell', 'aria-pressed': String(follow0) }); followBtn.dataset.icon = '1'; followBtn.dataset.follow = '1'; followSwitches.push(followBtn);
+  followBtn.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="12" r="3" fill="currentColor"/><path d="M2 12h9M4 7h7M4 17h7"/></svg>';
+  followBtn.addEventListener('click', () => { const v = followBtn.getAttribute('aria-pressed') !== 'true'; followSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); if (!x.dataset.icon) x.textContent = 'Follow shell: ' + (v ? 'on' : 'off'); }); onFollow(v); });
   ammoBtn.addEventListener('click', () => { roundMenu.hidden = !roundMenu.hidden; ammoBtn.setAttribute('aria-expanded', String(!roundMenu.hidden)); });
-  exitSight.addEventListener('click', () => { closeMenu(); onView('crew'); });
-  sightTop.append(exitSight); ammoTop.append(ammoBtn, roundMenu); document.body.append(ammoTop, sightTop);
+  ammoTop.append(ammoBtn, roundMenu); document.body.append(ammoTop, followBtn);
   const ROUND_INFO = {
     ap: 'AP: solid steel shot. Simple and accurate, but can shatter on hard or sloped armour.',
     apcbc: 'APCBC: capped, with a ballistic cap. Bites into hard plate at an angle and keeps its speed at range.',

@@ -84,7 +84,7 @@ const checks = [
     await toView(page, 'sight');
     await page.click('#sight-pad [aria-label="Elevation up one minute"]');
     if (Math.abs((await page.evaluate(() => window.__ordAim())).elev - 1) > 1e-6 || !(await page.textContent('#sight-pad .sp-out')).startsWith('0')) bad.push('the sight pad did not lay one minute');
-    await page.click('#sight-exit');
+    await toView(page, 'crew');
     await page.evaluate(() => window.__ordFire(30, 0));
     await page.waitForFunction(() => !document.querySelector('#numbers').textContent.includes('--'), null, { timeout: 30000 });
     const first = await card();
@@ -226,7 +226,7 @@ const checks = [
     if (!(ink > 100)) bad.push('the sight lines vanished after changing the round (' + ink + ')');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.evaluate(() => window.__setTarget({ kind: 'plate', rangeYd: 200, set: 'slopes' }));
-    await page.click('#sight-exit');
+    await toView(page, 'crew');
     await toView(page, 'impact'); await page.waitForTimeout(1200);
     if ((await page.evaluate(() => document.body.dataset.view)) !== 'impact') bad.push('the Target view is not available before a hit');
     await page.context().close();
@@ -430,7 +430,7 @@ const checks = [
     const f1 = await page.evaluate(() => window.__camera.fov);
     if (!(f1 < f0 * 0.3 && f1 > f0 * 0.2)) bad.push('zoom should end near a quarter of the field: ' + f0 + ' -> ' + f1);
     if (!/×4/.test(await page.textContent('#sight-pad .sp-group:last-child .sp-out'))) bad.push('zoom readout');
-    await page.click('#sight-exit'); await page.waitForTimeout(500);
+    await toView(page, 'crew'); await page.waitForTimeout(500);
     if (await vis()) bad.push('the sight pad stays after leaving the sight');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
@@ -568,7 +568,7 @@ const checks = [
     await page.evaluate(() => document.querySelector('#snap').click()); await page.waitForTimeout(800);   // the tips and the cog stay on top of the sight
     if (!(await page.isVisible('#coach')) || !(await page.isVisible('#cog'))) bad.push('the tutorial tip or the cog is hidden in the sight view');
     if (await page.evaluate(() => { const r = document.querySelector('#coach').getBoundingClientRect(), e = document.elementFromPoint(r.left + 10, r.top + 10); return !e.closest('#coach'); })) bad.push('the tutorial tip is under the sight');
-    await page.evaluate(() => document.querySelector('#sight-exit').click());
+    await toView(page, 'crew');
     await page.evaluate(() => window.__ordFire(10, 0));
     await page.waitForFunction(() => /first shot/.test(document.querySelector('#coach-text').textContent), null, { timeout: 30000 }).catch(() => bad.push('tutorial did not finish'));
     await page.context().close();
@@ -631,7 +631,7 @@ const checks = [
     await page.click('#ammo-btn'); await page.click('[data-round="he"]');
     await page.waitForFunction(() => document.querySelector('#ammo-btn').textContent.startsWith('HE'), null, { timeout: 5000 }).catch(() => bad.push('choosing HE did not change the ammo button'));
     if (await page.isVisible('.ammo-menu')) bad.push('the round list should close after a choice');
-    await page.click('#sight-exit'); await page.waitForTimeout(400);
+    await toView(page, 'crew'); await page.waitForTimeout(400);
     if (!(await page.isVisible('#ammo-btn'))) bad.push('the ammo menu should stay outside the sight');
     if (!(await page.isVisible('.app-controls .tab-body'))) bad.push('the follow and trace row should return outside the sight');
     if (page.errors.length) bad.push(page.errors.join('; '));
@@ -649,7 +649,7 @@ const checks = [
     const seen = [await view()];
     for (let i = 0; i < 4; i++) { await page.click('#snap'); await page.waitForTimeout(500); seen.push(await view()); }
     if (seen.join('>') !== 'crew>sight>impact>crew>sight') bad.push('the camera button did not cycle crew, sight, target: ' + seen.join('>'));
-    await page.click('#sight-exit'); await page.click('#cog');
+    await toView(page, 'crew'); await page.click('#cog');
     const dl = page.waitForEvent('download', { timeout: 20000 }).catch(() => null);
     await page.click('#set-photo');
     const d = await dl;

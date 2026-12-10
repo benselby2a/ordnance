@@ -7,7 +7,7 @@ canvas#gl { display: block; position: fixed; inset: 0; touch-action: none; }
 .app-units .pw-btn { width: 100%; margin-top: 6px; font-size: 12px; }
 .app-card .pw-title { font-size: 18px; }
 .app-card .pw-sub { font-size: 12px; }
-.app-msg { position: fixed; top: calc(30px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); z-index: 7; max-width: min(300px, 70vw); padding: 7px 11px; background: var(--paper-light); color: var(--ink); border: 1px solid var(--ink-soft); box-shadow: 0 2px 6px rgba(0,0,0,.35); font: bold 12px var(--type); pointer-events: none; opacity: 0; transform: translateY(-6px); transition: opacity .2s, transform .2s; }
+.app-msg { position: fixed; top: auto; bottom: calc(var(--ctl-h, 90px) + 62px); right: calc(8px + env(safe-area-inset-right, 0px)); z-index: 7; max-width: min(300px, 70vw); padding: 7px 11px; background: var(--paper-light); color: var(--ink); border: 1px solid var(--ink-soft); box-shadow: 0 2px 6px rgba(0,0,0,.35); font: bold 12px var(--type); pointer-events: none; opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; }
 .app-msg.show { opacity: 1; transform: none; }
 
 .app-controls { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); padding: 8px 10px 10px; width: min(420px, calc(100vw - 16px)); }
@@ -274,19 +274,18 @@ body[data-view="sight"] .sight-pad { display: flex; }
 .app-snap svg { display: block; margin: auto; }
 
 /* the sight: the bottom of the screen is only the lay controls and the drill buttons; the round is chosen from the top right */
-.sight-top { display: none; position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); z-index: 8; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 130px); }
-body[data-view="sight"] .sight-top { display: flex; }
-.ammo-top { position: fixed; top: auto; left: auto; right: calc(60px + env(safe-area-inset-right, 0px)); bottom: calc(var(--ctl-h, 90px) + 8px); z-index: 9; display: flex; flex-direction: column-reverse; gap: 6px; align-items: flex-end; }
+.ammo-top { position: fixed; top: auto; left: auto; right: calc(112px + env(safe-area-inset-right, 0px)); bottom: calc(var(--ctl-h, 90px) + 8px); z-index: 9; display: flex; flex-direction: column-reverse; gap: 6px; align-items: flex-end; }
 .ammo-top .pw-btn { width: auto; margin: 0; height: 44px; min-width: 44px; padding: 0 12px; }
-.ammo-menu { display: flex; flex-direction: column; gap: 6px; width: min(300px, calc(100vw - 72px)); padding: 8px; background: var(--paper-light); border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(0,0,0,.3); }
+.ammo-menu { position: fixed; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(var(--ctl-h, 90px) + 60px); display: flex; flex-direction: column; gap: 6px; width: min(300px, calc(100vw - 72px)); padding: 8px; background: var(--paper-light); border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(0,0,0,.3); }
 .ammo-menu[hidden] { display: none; }
 .ammo-menu .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ammo-menu .chip { flex: 1 1 40%; min-height: 44px; margin: 0; }
 .ammo-menu .chip[aria-checked="true"] { background: var(--ink); color: var(--paper-light); }
 .ammo-menu .round-desc { margin: 0; }
-.app-controls[data-replay] ~ .ammo-top, body:has(.app-controls[data-replay]) .ammo-top { display: none !important; }
-.sight-top .pw-btn { width: auto; margin: 0; height: 44px; min-width: 44px; padding: 0 12px; }
+.app-controls[data-replay] ~ .ammo-top, body:has(.app-controls[data-replay]) .ammo-top, body:has(.app-controls[data-replay]) .follow-btn { display: none !important; }
+.follow-btn { position: fixed; right: calc(60px + env(safe-area-inset-right, 0px)); bottom: calc(var(--ctl-h, 90px) + 8px); z-index: 8; width: 44px; height: 44px; padding: 0; }
+.follow-btn svg { display: block; margin: auto; }
+.follow-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper-light); }
 body[data-view="sight"] .app-controls .tab-body { display: none; }
-.app-controls[data-replay] ~ .sight-top, body:has(.app-controls[data-replay]) .sight-top { display: none !important; }
 #gameover .go-extra { margin-bottom: 8px; flex-wrap: wrap; }
 #gameover .go-extra .pw-btn { flex: 1 1 40%; }
