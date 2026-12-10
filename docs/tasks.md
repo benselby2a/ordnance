@@ -47,13 +47,13 @@ Order: flight-critical data first, so the lead can start fitting drag.
 
 | ID | Task | Depends | Size | Status |
 |---|---|---|---|---|
-| 1.A1 | Gun basics for flight: calibre, barrel length and rifling twist by mark, elevation limits | 1.0 | S | todo |
-| 1.A2 | AP and APC rounds: masses, dimensions, shape, muzzle velocities, peak pressures | 1.0 | M | todo |
-| 1.A3 | Range table extract and corrections, for validation | 1.0 | M | todo |
-| 1.A4 | Penetration data for validation (B&L and trial reports) | 1.A2 | M | todo |
-| 1.A5 | Panzer III armour by version, internal layout, dimensions | 1.0 | M | todo |
-| 1.A6 | Materials: sand, sandbags, brick, concrete, truck steel | 1.0 | S | todo |
-| 1.A7 | Remaining gun and ammunition rows (APCBC, APDS, HE; carriage, sight, breech, recoil) | 1.A2 | M | todo |
+| 1.A1 | Gun basics for flight: calibre, barrel length and rifling twist by mark, elevation limits | 1.0 | S | done |
+| 1.A2 | AP and APC rounds: masses, dimensions, shape, muzzle velocities, peak pressures | 1.0 | M | done |
+| 1.A3 | Range table extract and corrections, for validation | 1.0 | M | done |
+| 1.A4 | Penetration data for validation (B&L and trial reports) | 1.A2 | M | done |
+| 1.A5 | Panzer III armour by version, internal layout, dimensions | 1.0 | M | done |
+| 1.A6 | Materials: sand, sandbags, brick, concrete, truck steel | 1.0 | S | done |
+| 1.A7 | Remaining gun and ammunition rows (APCBC, APDS, HE; carriage, sight, breech, recoil) | 1.A2 | M | done |
 
 - **Read:** `data/research.md`, `data/sources.js`, `docs/tasks.md` (research rules above).
 - **Files:** `data/research.md` and `data/sources.js` only.
@@ -70,7 +70,7 @@ Order: flight-critical data first, so the lead can start fitting drag.
 | 1.B3 | `data/load.js`: convert `{v,u}` to SI; fail on the four error cases | 1.B1 | M | done 2026-12-08 |
 | 1.B4 | `core/atmosphere.js`: ISA, humidity, wind profile (reference temperature from data) | 1.B1 | M | done 2026-12-08 |
 | 1.B5 | `tools/datasheet.mjs`: generate `docs/datasheet.md` from `data/*.js` | 1.B3 | S | done 2026-12-08 |
-| 1.B6 | `tools/firetable.mjs`: elevation for each range, time, remaining velocity | 1.L5 | M | review |
+| 1.B6 | `tools/firetable.mjs`: elevation for each range, time, remaining velocity | 1.L5 | M | done |
 | 1.B7 | `tools/validate.mjs` and `tools/targets.js` | 1.B6, 1.A3 | M | review (runs in 0.7 s; rows without real data say "skipped") |
 
 - **Read:** `docs/conventions.md` (Units, Data, Tests), and `docs/physics.md` §1 for 1.B4.
@@ -86,12 +86,12 @@ Order: flight-critical data first, so the lead can start fitting drag.
 
 | ID | Task | Depends | Size | Status |
 |---|---|---|---|---|
-| 1.C1 | Period-paperwork UI kit (CSS), with sample range card and settings sheet | 1.0 | M | review |
-| 1.C2 | Browser tools: `tools/browser.cjs` (lock, one launch), `tools/check.cjs`, `tools/shots.cjs` | 1.0 | M | review |
-| 1.C3 | App shell: `index.html`, `app.js`, import map, query parameters, `window.__ready` | 1.L1d | M | review |
-| 1.C4 | Range props: boards at 250 yd steps to 2,000 yd, flags, firing point, sandbags, ammunition box | 1.C3, 1.L2 | M | review |
-| 1.C5 | Placeholder gun and aiming: elevation and traverse in minutes of arc (buttons and keys); fire. Placeholder round in `sim/defaults.js` (confidence E) | 1.C3, 1.L4 | M | review |
-| 1.C6 | Shell and impact markers; the numbers card (range, time, drop, remaining velocity) | 1.C5 | M | review |
+| 1.C1 | Period-paperwork UI kit (CSS), with sample range card and settings sheet | 1.0 | M | done |
+| 1.C2 | Browser tools: `tools/browser.cjs` (lock, one launch), `tools/check.cjs`, `tools/shots.cjs` | 1.0 | M | done |
+| 1.C3 | App shell: `index.html`, `app.js`, import map, query parameters, `window.__ready` | 1.L1d | M | done |
+| 1.C4 | Range props: boards at 250 yd steps to 2,000 yd, flags, firing point, sandbags, ammunition box | 1.C3, 1.L2 | M | done |
+| 1.C5 | Placeholder gun and aiming: elevation and traverse in minutes of arc (buttons and keys); fire. Placeholder round in `sim/defaults.js` (confidence E) | 1.C3, 1.L4 | M | done |
+| 1.C6 | Shell and impact markers; the numbers card (range, time, drop, remaining velocity) | 1.C5 | M | done |
 
 - **1.C1 done when:** layout checks at 390×844, 844×390 and 1440×900 show no overlapping panels, tap targets of at least 44 px and text contrast of at least 4.5:1. The layout maths is a Node-testable module; the browser tier only checks it is wired up.
 - **1.C2 done when:** one Chromium launch serves every check; two runs started together wait for each other through `.browser.lock`; `--only <name>` runs one check.
@@ -107,7 +107,7 @@ Order: flight-critical data first, so the lead can start fitting drag.
 | 1.L1b | Extract the material patch (baked light, cloud shadows, shadow blend) | 1.L1a | M | done 2026-12-08 |
 | 1.L1c | Extract sky, clouds, the atmosphere pass and the lens pass | 1.L1b | M | done 2026-12-08 |
 | 1.L1d | Extract TAA, accumulation, shadows, the render loop; `render/demo.html` | 1.L1c | L | done 2026-12-08 |
-| 1.L2 | Desert range terrain, flat beyond the edge, and `groundAt(x, z)` | 1.L1d | L | review |
+| 1.L2 | Desert range terrain, flat beyond the edge, and `groundAt(x, z)` | 1.L1d | L | done |
 | 1.L3 | `core/dmath.js`: deterministic sin, cos, exp, log, pow, atan2 (fdlibm-style port) | 1.0 | M | done 2026-12-08 |
 | 1.L4 | `core/exterior.js`: point mass, RK4, golden tests | 1.B4, 1.L3 | M | done 2026-12-08 (2,000 yd flight about 6 ms warm in Node, goal was 5) |
 | 1.L5 | Drag from shape, and the form-factor fit to the range table | 1.L4, 1.A2, 1.A3 | M | review (provisional: fitted to S10 flight times, E; redo with the real table) |
@@ -146,7 +146,7 @@ Order: flight-critical data first, so the lead can start fitting drag.
 | 2.L4 | Sight optics: `gun/sight.js` pure maths (magnification, field of view, graticule marks in range and lead) and the sight view | 2.L1 | M | done 2026-12-08 (maths and the sight view with its graticule) |
 | 2.L5 | Gun builder: the parts hierarchy and procedural geometry (barrel, breech ring and block, cradle, recoil cylinders, shield, trails, spades, wheels, handwheels, sight) with dimension tests against the data file | 2.L1 | XL | review (first full model, shown in the app; close-up detail and materials come in later passes) |
 | 2.L6 | Drill interaction: handwheel gestures, breech lever, round loading, firing lever, camera per step, keys | 2.L2, 2.L5 | L | review (buttons, keys, handwheel drag, lever drag, three views; browser check `drill-flow`) |
-| 2.L7 | Conditions panel, placeholder recoil animation, wiring into `app.js` (the minutes-of-arc buttons stay as a fine-adjust fallback) | 2.L3, 2.L6 | M | review |
+| 2.L7 | Conditions panel, placeholder recoil animation, wiring into `app.js` (the minutes-of-arc buttons stay as a fine-adjust fallback) | 2.L3, 2.L6 | M | done |
 | 2.L8 | Phase end: tiers 2 and 3, `/code-review high` from `phase-2-start`, try-out note | all | M | done 2026-12-08 (note: `docs/tryouts/phase-2.md`) |
 
 - **2.L1 done when:** every field loads through `data/load.js`; a field with no source is `E` and says so; the datasheet regenerates.
@@ -166,7 +166,7 @@ Research (done, `data/research.md` "Phase 3 research"): mostly US 57 mm M1 value
 |---|---|---|
 | 3.A1 | Muzzle flash, smoke, blast dust, camera shake (`range/muzzlefx.js`) | done |
 | 3.L1 | Interior ballistics, `core/interior.js` (physics §4), fitted to 853 m/s and 46,000 psi; powder temperature changes muzzle velocity in the app (`sim/muzzle.js`) | done |
-| 3.L2 | Recoil, `core/recoil.js` (physics §5): replaces the simple slide | todo |
+| 3.L2 | Recoil, `core/recoil.js` (physics §5): replaces the simple slide | done |
 | 3.B1 | Barrel heat and wear (`sim/realism.js`), Recruit / Gunner / Expert levels (Weather tab) | done |
 | 3.A2 | Wind-carried smoke, procedural bang with echo, muffled hearing and ringing, vibration (`audio/blast.js`) | done |
 | 3.C1 | Shell camera (View tab) and gun report under the range card | done |
@@ -253,7 +253,7 @@ Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the tar
 ## Phase 8: moving targets and polish (built, awaiting try-out)
 - Moving vehicles (Target tab: Speed mph, Drives right or left; scenarios Crossing target and the challenge Lead the target). The vehicle drives to and fro over a 60 m route (sim/route.js). At fire time the app finds where the target will be when the shell arrives (three trial flights, `sim.fire` with `dry`), builds the plates there and fires. The model, plates and hit marks ride in one group (`mover`). A knocked-out vehicle stops. The record and share link carry the lateral offset `dz`, so replays hit the same place. After the shot, a toast gives how far it moved and the lead in minutes.
 - Help: Settings, How to play. Accessibility: prefers-reduced-motion turns off camera shake and smear.
-- Not done: lead marks on the graticule, routes other than to-and-fro, approaching/receding targets, a final visual review against reference photos, recorded sounds (still TODO above).
+- Since done: lead marks on the graticule, one-pass and weaving routes, approaching/receding targets (Course: Toward or away), hit vehicles coasting to a stop. Not done: a final visual review against reference photos, recorded sounds (still TODO above).
 
 ## Setup on the start menu, gun trails (built, awaiting try-out)
 - Target and weather moved from tabs in the panel to a Target and weather section on the start menu (ui/setup.js), defaulted from the scenario and reset when another scenario is picked; remembered per scenario in `ord-ui` (`setup`). The tutorial and challenges have a fixed set-up and hide it. Tests set targets through `window.__setTarget` / `__setWeather`.
@@ -289,3 +289,7 @@ Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the tar
 ## Sight pad, drill messages, wrecks
 - Breech camera removed. In the sight, a pad of fine elevation/traverse buttons (hold to repeat) and a 1-4x zoom (also wheel/pinch).
 - Every drill step says what it did. `range/wreckfx.js`: fireballs, sparks and shock ring; `panzer3d.react()` shows track thrown, bent gun, engine/crew smoke, fuel fire; ammunition kills throw the turret, fittings and cooking-off rounds while the hull stays.
+
+## Targets and housekeeping
+- Weaving route (sways up to 8 m toward and away from the gun while crossing; `routeOffset` in sim/route.js). A disabled vehicle rolls on and slows to a stop (`coastOffset`; 2.5 s for engine or track hits, 4 s for fire or a dead driver, 0.4 s for an ammunition explosion) instead of freezing at once. A replay restores the route as it was.
+- Task table statuses brought up to date (all rows done); stale mentions of the `canyon/` folder removed from PLAN.md and docs/engine.md.

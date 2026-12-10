@@ -56,7 +56,7 @@ import { setupUpdates } from './ui/update.js';
 import { makeRecord, append, parseLog, toCsv, encodeLink, decodeLink, verify } from './sim/shotlog.js';
 import { renderLog } from './ui/logview.js';
 import { shoot as shootRange0 } from './sim/solve.js';
-import { routeZ, leadAngle, MPH } from './sim/route.js';
+import { routeOffset, coastOffset, leadAngle, MPH } from './sim/route.js';
 import { achieved, status as chStatus, starText, parseBest } from './ui/challenges.js';
 import { tutorialStep } from './ui/tutorial.js';
 
@@ -130,9 +130,15 @@ const panzer3d = createPanzer3d(scene, trunnion);
 const mover = new THREE.Group(); scene.add(mover); mover.add(plates3d.group, panzer3d.group);
 let wclock = 0;   // world seconds: advances with the shot's own (slow-motion) time, so a slow shot and a slow target stay together
 const MOVERS = ['panzer', 'truck', 'halftrack'];
-let route = { speed: 0, dir: 1, t0: 0, frozen: null, course: 'across', once: false };
+let route = { speed: 0, dir: 1, t0: 0, frozen: null, coast: null, course: 'across', kind: 'fro' };
 /** Where the target is (metres across the range and along it from its starting place) at world time t. */
-const offAt = (t) => { if (route.frozen) return route.frozen; const s = routeZ(t - route.t0, route.speed, route.dir, undefined, route.once); return route.course === 'along' ? { dx: s, dz: 0 } : { dx: 0, dz: s }; };
+const routeAt = (t) => routeOffset(t - route.t0, route);
+// a vehicle that is hit and disabled does not stop dead: it rolls on and slows over `T` seconds from where the shell found it (route.coast)
+const offAt = (t) => {
+  if (route.frozen) return route.frozen;
+  const c = route.coast; if (!c || t < c.t0) return routeAt(t);
+  return coastOffset(c, t);
+};
 function buildVehicle(spec, off) {
   const D = spec.rangeYd * 0.9144 + off.dx, z = off.dz, groundY = -trunnion.y;
   if (spec.layout === 'panzer') return buildPanzer(panzerSI, { version: spec.version, range: D, z, yaw: spec.yawDeg, turretYaw: spec.turretDeg || 0, groundY });
@@ -156,7 +162,7 @@ function aimAtTarget(hit) {
 }
 function placePlates(spec) {
   targetSpec = spec;
-  route = { speed: MOVERS.includes(spec.layout) ? (spec.speedMph || 0) * MPH : 0, dir: spec.dir === -1 ? -1 : 1, t0: wclock, frozen: null, course: spec.course === 'along' ? 'along' : 'across', once: spec.route === 'once' }; mover.position.set(0, 0, 0);
+  route = { speed: MOVERS.includes(spec.layout) ? (spec.speedMph || 0) * MPH : 0, dir: spec.dir === -1 ? -1 : 1, t0: wclock, frozen: null, course: spec.course === 'along' ? 'along' : 'across', kind: ['once', 'weave'].includes(spec.route) ? spec.route : 'fro', coast: null }; mover.position.set(0, 0, 0);
   const D = spec.rangeYd * 0.9144, e = spec.thicknessMm / 1000, ground = () => -trunnion.y;   // plates stand on a levelled pad at the firing point's ground level (the posts reach down to the dunes)
   const mk = (i, z, slope, thick) => makePlate({ id: 'p' + i, range: D, z, width: 2.0, height: 1.5, e: thick, slope, faceHardened: spec.faceHardened }, ground(D, z));
   tankNow = null; tankState = null; panzer3d.set(null); damageLog = []; lastHit = null;
@@ -341,7 +347,7 @@ function endReplay() {
   const b = beforeReplay; beforeReplay = null; inReplay = false; stopCuts(); clearTimeout(reportTimer); hideReport(); fx.clear(); numbers.clear();
   cams.autoOrbit(false); cams.locked = false; panel.setReplay(false); window.__replayMatch = undefined;
   if (b) {
-    Object.assign(weather, b.weather); placePlates(b.target ?? { kind: 'none' }); route.frozen = b.frozen;
+    Object.assign(weather, b.weather); placePlates(b.target ?? { kind: 'none' }); if (b.route) route = b.route;
     damageLog = b.damageLog; lastHit = b.lastHit; plates3d.clearMarks();
     for (const [id, u, r] of damageLog) plates3d.damage(id, u, r);
     if (lastHit && lastHit.outcome !== 'burst') plates3d.mark(lastHit);
@@ -353,7 +359,7 @@ function endReplay() {
 function replayShot(rec, { wait = false, fromMenu = false } = {}) {
   if (!ROUNDS[rec.round]) { say('This gun does not have that round.'); return false; }
   if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
-  if (!inReplay) beforeReplay = { weather: { ...weather }, target: targetSpec ? { ...targetSpec } : null, frozen: route.frozen, tank: tankState ? JSON.parse(JSON.stringify(tankState)) : null, aim: { ...aimNow }, view: cams.view === 'shell' ? viewBeforeShell : cams.view, pose: cams.getPose(), damageLog: [...damageLog], lastHit };
+  if (!inReplay) beforeReplay = { weather: { ...weather }, target: targetSpec ? { ...targetSpec } : null, route: { ...route }, tank: tankState ? JSON.parse(JSON.stringify(tankState)) : null, aim: { ...aimNow }, view: cams.view === 'shell' ? viewBeforeShell : cams.view, pose: cams.getPose(), damageLog: [...damageLog], lastHit };
   stopCuts(); window.__replayMatch = undefined; inReplay = true; coach(); cams.locked = false; cams.autoOrbit(false);   /* the camera can be panned in a replay */  applyView('crew', true); /* a replay opens on the crew camera */ panel.setReplay(true, { again: wait ? 'Play' : 'Play again', onAgain: () => replayShot(rec, { fromMenu }), onExit: () => { if (fromMenu || !beforeReplay) { try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-openlog', '1'); } catch { /* ignore */ } location.reload(); } else endReplay(); } });
   Object.assign(weather, rec.weather);
   if (rec.target) placePlates(rec.target);
@@ -404,7 +410,13 @@ function shoot(roundId, replay = null) {
     if (replay) { window.__replayMatch = verify(replay, fired.result); if (!window.__replayMatch) say(`Replay differs from the log (${replay.out.hash} then, ${fired.result.hash} now).`); }   // a match needs no message
     else if (rec.out.plate != null) {   // only shots that hit the target are kept
       shotLog = append(shotLog, rec); try { localStorage.setItem('ord-log', JSON.stringify(shotLog)); } catch { /* storage full or off: the log lives for this visit */ } logChanged(); } }
-  if (fired.result.armour?.tank) { const st = fired.result.armour.tank.state; if (route.speed > 0 && (st.engineOut || st.fire || st.ammoBlown || st.tracks.length || st.dead.includes('driver'))) route.frozen = offUsed; }   // a vehicle that is knocked out stops where the shell found it
+  if (fired.result.armour?.tank) {   // a vehicle that is knocked out rolls on and slows to a stop (an ammunition explosion stops it almost at once)
+    const st = fired.result.armour.tank.state, T = st.ammoBlown ? 0.4 : st.fire || st.dead.includes('driver') ? 4 : 2.5;
+    if (route.speed > 0 && !route.coast && !route.frozen && (st.engineOut || st.fire || st.ammoBlown || st.tracks.length || st.dead.includes('driver'))) {
+      const a = wclock + fired.result.timeOfFlight, p0 = offUsed, q = routeAt(a + 0.05), q0 = routeAt(a - 0.05), n = Math.hypot(q.dx - q0.dx, q.dz - q0.dz) || 1;
+      route.coast = { t0: a, p0, ux: (q.dx - q0.dx) / n, uz: (q.dz - q0.dz) / n, v: route.speed, T };
+    }
+  }
   if (fired.result.armour?.tank) tankState = fired.result.armour.tank.state;   // damage counts from the moment of the hit, not when the shell is seen to land
   if (replay) {   // a replay cuts between close-up angles on the gun as it fires, then rides the shell, then circles the target
     viewBeforeShell = 'crew'; stopCuts(); replayCuts = { after: null };
@@ -524,7 +536,7 @@ const hooks = {
     else focus.copy(camera.position).addScaledVector(fwd, 60);
     const sdt = dtMs * slowK();
     wclock += sdt / 1000;
-    const moving = route.speed > 0 && route.frozen == null;
+    const moving = route.speed > 0 && route.frozen == null && !(route.coast && wclock > route.coast.t0 + route.coast.T);
     if (route.speed > 0) { const o = offAt(wclock); mover.position.set(o.dz, 0, -o.dx); }   // render x is across (ballistic z), render -z is downrange (ballistic x)
     const blast = muzzleFx.update(sdt) | camFxUpdate(sdt);
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }

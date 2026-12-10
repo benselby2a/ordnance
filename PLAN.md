@@ -2,7 +2,7 @@
 
 Ordnance is an artillery simulator. You serve the gun by hand and fire it at a proving ground. The physics is accurate and checked against historical data, and hits damage targets according to that physics. It starts with the British **Ordnance, QF 6-pounder 7 cwt** anti-tank gun. More guns from other eras come later.
 
-The project reuses the engine and graphics built for Canyon Run (the `canyon/` folder in this repo) and stays **fully procedural**: no model, texture or audio files.
+The project reuses the engine and graphics built for Canyon Run (an earlier project; its code was extracted into `render/` and the original folder is no longer in this repo) and stays **fully procedural**: no model, texture or audio files.
 
 ---
 

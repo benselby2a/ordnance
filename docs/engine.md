@@ -1,6 +1,6 @@
 # The rendering engine (from Canyon Run)
 
-Ordnance renders with the engine built for Canyon Run. The original is `canyon/scene.js`, about 2,700 lines, and it still runs at `/canyon/`. Phase 1 extracted the reusable parts into `render/` (see Modules below).
+Ordnance renders with the engine built for Canyon Run. The original was a single `canyon/scene.js` of about 2,700 lines; it is no longer in this repo. Phase 1 extracted the reusable parts into `render/` (see Modules below).
 
 This file explains how the engine works and the traps it has already fallen into, so a session can change it safely. **Read it before touching rendering.**
 
