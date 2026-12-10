@@ -11,6 +11,7 @@ import { num, qualityName, Q } from './render/params.js';
 import { buildTerrain } from './range/terrain.js';
 import { buildProps } from './range/props.js';
 import { buildScatter } from './range/scatter.js';
+import { buildOasis } from './range/oasis.js';
 import { buildBackdrop } from './range/backdrop.js';
 import { flyCase, poseAt, duration } from './range/casephys.js';
 import range from './data/range.js';
@@ -88,9 +89,10 @@ const sunDir = sunDirection(num('elev', TOD[todName][0]), num('az', TOD[todName]
 setEnv(addSky(scene, renderer, sunDir).envTex);
 const dome = addClouds(scene, sunDir, { cover: 0.52, offset: [4000, 9000] });
 const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400 });
-const terrain = buildTerrain(scene);
+const terrain = buildTerrain(scene, { sunDir });
 const props = buildProps(scene, { range, groundAt: terrain.groundAt });
-const scatters = [buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), seed: 3 }), buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), seed: 9, radius: 380, pebbles: 1, scrub: 60, cacti: 70, rocks: 90 })];
+const scatters = [buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), seed: 3 }), buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), seed: 9, radius: 380, pebbles: 1, scrub: 60, rocks: 90 })];
+const oasis = buildOasis(scene, { groundAt: terrain.groundAt }); window.__oasis = oasis;
 buildBackdrop(scene, { seed: 5 });
 
 const gunSI = load(gunData, 'gun');
@@ -182,8 +184,8 @@ function placePlates(spec) {
 }
 const sim = createSim({ range });
 let lastHe = false, lastTraj = null, lastBurst = null;
-// scenery is breakable: whatever the shell passes through, or lands on or bursts beside, is knocked down (cacti, stones, boards, flags)
-const breakers = () => [...scatters.map((x) => x.destroyNear), props.destroyNear];
+// scenery is breakable: whatever the shell passes through, or lands on or bursts beside, is knocked down (palms, stones, boards, flags)
+const breakers = () => [...scatters.map((x) => x.destroyNear), oasis.destroyNear, props.destroyNear];
 function knockDown(p) {
   const r = lastBurst ? Math.min(10, Math.max(1.5, lastBurst.blastRadius * 0.5)) : 0.35, out = [];
   if (lastTraj) { const P = lastTraj.pos; for (let i = 0; i < P.length; i += 3) { if (P[i + 1] > terrain.groundAt(P[i], P[i + 2]) + 3.5) continue; for (const f of breakers()) out.push(...f(P[i], P[i + 2], 0.25)); } }
@@ -430,7 +432,7 @@ function shoot(roundId, replay = null) {
     if (!replay) {
       lastRec = rec; tutorCtx.fired = true; sessionShots++; if (rec.out.plate != null) sessionHits++; const tankAfter = fired.result.armour?.tank?.state ?? tankState;
       if (ch) challengeShot(rec, fired.result.timeOfFlight, tankAfter);
-      else if (!scn.tutorial && achieved(freeGoal, rec.out.outcome, tankAfter)) { markDone(); flagOver(1); }   // a free scenario is done the first time its goal is met
+      else if (!scn.tutorial && achieved(freeGoal, rec.out.outcome, tankAfter)) { markDone(); if (achieved('knockout', rec.out.outcome, tankAfter)) flagOver(1); }   // game over only when a vehicle is really knocked out   // a free scenario is done the first time its goal is met
     }
     if (replay) { window.__replayMatch = verify(replay, fired.result); if (!window.__replayMatch) say(`Replay differs from the log (${replay.out.hash} then, ${fired.result.hash} now).`); }   // a match needs no message
     else if (rec.out.plate != null) {   // only shots that hit the target are kept

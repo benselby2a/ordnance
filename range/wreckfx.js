@@ -3,8 +3,8 @@
 // anything is still moving, so the engine keeps drawing exactly that long.
 import * as THREE from 'three';
 
-/** @param {THREE.Group} group where the effects are added  @param {THREE.Texture} tex a soft round sprite texture */
-export function createWreckFx(group, tex) {
+/** @param {THREE.Group} group where the effects are added  @param {THREE.Texture} tex a fireball texture (additive)  @param {THREE.Texture} [smokeTex] a smoke texture (normal blending) */
+export function createWreckFx(group, tex, smokeTex = tex) {
   const pops = [], NP = 28;
   for (let i = 0; i < NP; i++) {
     const m = new THREE.SpriteMaterial({ map: tex, color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false });
@@ -13,7 +13,19 @@ export function createWreckFx(group, tex) {
   /** A fireball or flash at p: `size` metres across at its largest, lasting `dur` s, drifting up by `rise` m. */
   function pop(p, size, dur, { rise = 0, hot = 0xffd070, cool = 0xd8501a, delay = 0 } = {}) {
     const q = pops.find((o) => !o.on) ?? pops[0];
-    q.on = true; q.age = -delay; q.dur = dur; q.size = size; q.rise = rise; q.hot = hot; q.cool = cool; q.s.position.copy(p); q.y0 = p.y; q.s.visible = false;
+    q.s.material.rotation = Math.random() * 6.283; q.on = true; q.age = -delay; q.dur = dur; q.size = size; q.rise = rise; q.hot = hot; q.cool = cool; q.s.position.copy(p); q.y0 = p.y; q.s.visible = false;
+  }
+
+  // smoke and dust: normal-blended puffs that grow, drift and thin out; they start dense and dark (or pale for dust) and fade
+  const puffs = [], NPF = 44;
+  for (let i = 0; i < NPF; i++) {
+    const m = new THREE.SpriteMaterial({ map: smokeTex, color: 0x222222, transparent: true, depthWrite: false, opacity: 0 });
+    const s = new THREE.Sprite(m); s.visible = false; group.add(s); puffs.push({ s, on: false, age: 0, dur: 1, size: 1, grow: 3, rise: 0, vx: 0, vz: 0, op: 0.8, c0: 0x111111, c1: 0x666666, spin: 0, p: new THREE.Vector3() });
+  }
+  /** A smoke or dust puff at p: starts `size` m across, grows to size*grow over `dur` s while rising `rise` m and drifting (vx, vz) m/s. */
+  function puff(p, size, dur, { rise = 4, vx = 0, vz = 0, grow = 3.2, color = 0x141312, color2 = 0x6a6762, opacity = 0.8, delay = 0 } = {}) {
+    const q = puffs.find((o) => !o.on) ?? puffs[0];
+    q.on = true; q.age = -delay; q.dur = dur; q.size = size; q.grow = grow; q.rise = rise; q.vx = vx; q.vz = vz; q.op = opacity; q.c0 = color; q.c1 = color2; q.p.copy(p); q.spin = (Math.random() - 0.5) * 0.6; q.s.material.rotation = Math.random() * 6.283; q.s.visible = false;
   }
 
   const NS = 160, sp = { pos: new Float32Array(NS * 3), vel: new Float32Array(NS * 3), life: new Float32Array(NS), n: 0 };
@@ -48,6 +60,15 @@ export function createWreckFx(group, tex) {
       q.s.scale.setScalar(q.size * (0.25 + 0.75 * Math.sqrt(k))); q.s.position.y = q.y0 + q.rise * k;
       q.s.material.opacity = Math.min(1, 1.6 * (1 - k)); q.s.material.color.copy(c1.set(q.hot).lerp(c2.set(q.cool), Math.min(1, k * 1.6)));
     }
+    for (const q of puffs) {
+      if (!q.on) continue;
+      q.age += dt; if (q.age < 0) { moving = true; continue; }
+      const k = q.age / q.dur; if (k >= 1) { q.on = false; q.s.visible = false; q.s.material.opacity = 0; continue; }
+      moving = true; q.s.visible = true; const e = 1 - Math.pow(1 - k, 2);   // quick at first, slowing as it spreads
+      q.s.position.set(q.p.x + q.vx * q.age, q.p.y + q.rise * e, q.p.z + q.vz * q.age);
+      q.s.scale.setScalar(q.size * (1 + (q.grow - 1) * e)); q.s.material.rotation += q.spin * dt;
+      q.s.material.opacity = q.op * Math.min(1, k * 8) * Math.pow(1 - k, 1.4); q.s.material.color.copy(c1.set(q.c0).lerp(c2.set(q.c1), Math.min(1, k * 1.8)));
+    }
     if (sparks.visible) {
       let live = 0;
       for (let i = 0; i < NS; i++) {
@@ -67,8 +88,9 @@ export function createWreckFx(group, tex) {
   }
   function clear() {
     for (const q of pops) { q.on = false; q.s.visible = false; q.s.material.opacity = 0; }
+    for (const q of puffs) { q.on = false; q.s.visible = false; q.s.material.opacity = 0; }
     sp.life.fill(0); sparks.visible = false; ringAge = -1; ring.visible = false;
   }
-  function dispose() { clear(); for (const q of pops) { group.remove(q.s); q.s.material.dispose(); } group.remove(sparks); sg.dispose(); sm.dispose(); group.remove(ring); ring.geometry.dispose(); ringMat.dispose(); }
-  return { pop, spray, shock, update, clear, dispose };
+  function dispose() { clear(); for (const q of pops) { group.remove(q.s); q.s.material.dispose(); } for (const q of puffs) { group.remove(q.s); q.s.material.dispose(); } group.remove(sparks); sg.dispose(); sm.dispose(); group.remove(ring); ring.geometry.dispose(); ringMat.dispose(); }
+  return { pop, puff, spray, shock, update, clear, dispose };
 }

@@ -1,4 +1,4 @@
-// The far horizon: ringed mesas, buttes and jagged ranges in banded red and ochre rock, 6 to 12 km out, so the range has a skyline
+// The far horizon: rows of long dune ridges in pale gold, with a few dark rock outcrops, 3 to 12 km out, so the range has a skyline
 // of its own. Pure decoration (the haze pass fades it with distance); placed from a seed, no image files.
 import * as THREE from 'three';
 import { makeLitMaterial } from '../render/materials.js';
@@ -24,19 +24,40 @@ function mass(rnd, w, h, peaked) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
+/** A distant dune ridge: a long, low, rounded swell with a sharper lee crest, in pale gold with a darker lee face. */
+function duneRidge(rnd, len, h) {
+  const SEG = 28, ROWS = 6, pos = [], col = [], idx = [], phase = rnd() * 6, lean = 0.3 + rnd() * 0.4;
+  for (let r = 0; r <= ROWS; r++) {
+    const t = r / ROWS * 2 - 1;   // across the ridge, -1..1; the crest is shifted to one side (wind side gentle, lee side steep)
+    const prof = Math.max(0, 1 - Math.abs(t - lean * 0.4) ** (t > lean * 0.4 ? 1.1 : 1.8)), lee = t > lean * 0.4;
+    for (let s = 0; s <= SEG; s++) {
+      const u = s / SEG, along = Math.sin(Math.PI * u) ** 0.7 * (0.75 + 0.25 * Math.sin(u * 9 + phase));   // the ridge swells and dips along its length
+      pos.push((u - 0.5) * len, h * along * prof, t * h * 4.5);
+      const k = lee ? 0.82 : 1.05, sh = 0.9 + 0.1 * prof;
+      col.push(0.78 * k * sh, 0.62 * k * sh, 0.38 * k * sh);
+    }
+  }
+  const W = SEG + 1;
+  for (let r = 0; r < ROWS; r++) for (let s = 0; s < SEG; s++) { const a = r * W + s, b = a + 1, c = a + W, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+
 export function buildBackdrop(scene, { seed = 5 } = {}) {
   const rnd = mulberry32(seed), group = new THREE.Group(), own = [];
   const mat = makeLitMaterial({ vertexColors: true, roughness: 1 }); own.push(mat);
-  const N = 46;
-  for (let i = 0; i < N; i++) {
-    const a = (i + rnd() * 0.8) / N * Math.PI * 2, dist = 6500 + rnd() * 5500, big = rnd();
-    const w = 500 + big * 1500, h = 260 + big * 700 + rnd() * 250, g = mass(rnd, w, h, rnd() < 0.35); own.push(g);
-    const m = new THREE.Mesh(g, mat); m.position.set(Math.sin(a) * dist, -30, -Math.cos(a) * dist); m.rotation.y = rnd() * 6; m.scale.set(1 + rnd() * 0.8, 1, 1);
-    group.add(m);
+  const sand = makeLitMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }); own.push(sand);
+  // the Sahara's horizon: a sea of long dune ridges in several rows, 3 to 11 km out, the far ones taller
+  for (let row = 0; row < 4; row++) {
+    const n = 22 + row * 6;
+    for (let i = 0; i < n; i++) {
+      const a = (i + rnd() * 0.9) / n * Math.PI * 2, dist = 3400 + row * 2300 + rnd() * 1500, h = 40 + row * 38 + rnd() * 50, len = 1400 + rnd() * 1800 + row * 500;
+      const g = duneRidge(rnd, len, h); own.push(g);
+      const m = new THREE.Mesh(g, sand); m.position.set(Math.sin(a) * dist, -4, -Math.cos(a) * dist); m.rotation.y = a + Math.PI / 2 + (rnd() - 0.5) * 0.9; group.add(m);
+    }
   }
-  for (let i = 0; i < 40; i++) {   // a low jagged range between them, so the gaps are not empty
-    const a = rnd() * Math.PI * 2, dist = 5200 + rnd() * 2500, g = mass(rnd, 900 + rnd() * 900, 120 + rnd() * 220, true); own.push(g);
-    const m = new THREE.Mesh(g, mat); m.position.set(Math.sin(a) * dist, -30, -Math.cos(a) * dist); m.scale.set(1.6 + rnd(), 1, 1); m.rotation.y = rnd() * 6; group.add(m);
+  for (let i = 0; i < 7; i++) {   // a few dark rock outcrops standing out of the sand, as the Sahara has
+    const a = rnd() * Math.PI * 2, dist = 7000 + rnd() * 4500, w = 500 + rnd() * 700, h = 90 + rnd() * 160, g = mass(rnd, w, h, rnd() < 0.5); own.push(g);
+    const m = new THREE.Mesh(g, mat); m.position.set(Math.sin(a) * dist, -30, -Math.cos(a) * dist); m.rotation.y = rnd() * 6; m.scale.set(1 + rnd() * 0.8, 1, 1); group.add(m);
   }
   scene.add(group);
   return { group, dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } };

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { makeLitMaterial } from '../render/materials.js';
 import { mulberry32 } from '../render/params.js';
-import { makeGrid } from './heightfield.js';
+import { makeGrid, OASIS } from './heightfield.js';
 
 const GROUND_TILE = 6;   // metres per texture repeat
 
@@ -36,7 +36,7 @@ function groundTexture(seed) {
  * @returns {{ groundAt: (x:number, z:number) => number, mesh: THREE.Object3D, dispose: () => void }}
  *   groundAt: ground height (m) at render-frame x, z, for any point; flat (0) beyond the generated edge.
  */
-export function buildTerrain(scene, { seed = 1 } = {}) {
+export function buildTerrain(scene, { seed = 1, sunDir = null } = {}) {
   const grid = makeGrid(seed);
   const { xs, zs, h } = grid, W = xs.length, H = zs.length;
 
@@ -50,7 +50,9 @@ export function buildTerrain(scene, { seed = 1 } = {}) {
       const patch = 0.82 + 0.36 * (0.5 + 0.5 * Math.sin(xs[i] * 0.013 + zs[j] * 0.007) * Math.cos(zs[j] * 0.011 - xs[i] * 0.005));
       const speck = rnd() < 0.04 ? 0.8 : 1;
       const v = patch * speck;
-      col[3 * k] = 0.60 * v; col[3 * k + 1] = 0.43 * v; col[3 * k + 2] = 0.25 * v;
+      // pale Saharan gold; round the oasis the sand darkens and greens with damp and scrub
+      const od = Math.hypot(xs[i] - OASIS.x, zs[j] - OASIS.z), t = Math.min(1, Math.max(0, (OASIS.hollow * 1.3 - od) / (OASIS.hollow * 1.3 - OASIS.pond))), gr = t * t * (3 - 2 * t);
+      col[3 * k] = (0.70 * (1 - gr) + 0.28 * gr) * v; col[3 * k + 1] = (0.54 * (1 - gr) + 0.33 * gr) * v; col[3 * k + 2] = (0.31 * (1 - gr) + 0.14 * gr) * v;
     }
   }
   const idx = new Uint32Array((W - 1) * (H - 1) * 6);
@@ -69,6 +71,10 @@ export function buildTerrain(scene, { seed = 1 } = {}) {
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
   geo.computeVertexNormals();
+  if (sunDir) {   // dunes read from their light and shade: slopes facing the sun glow, the lee sides darken (more than plain lighting shows at this low relief)
+    const nrm = geo.attributes.normal, sl = sunDir.clone().normalize();
+    for (let k = 0; k < W * H; k++) { const f = Math.min(1.4, Math.max(0.5, 1 + 7 * (nrm.getX(k) * sl.x + nrm.getY(k) * sl.y + nrm.getZ(k) * sl.z - sl.y))); col[3 * k] *= f; col[3 * k + 1] *= f; col[3 * k + 2] *= f; }
+  }
   geo.computeBoundingSphere();
 
   const tex = groundTexture(seed), texOwn = tex ? [tex] : [];
@@ -77,7 +83,7 @@ export function buildTerrain(scene, { seed = 1 } = {}) {
   mesh.receiveShadow = true;
 
   // Beyond the grid the ground is flat at height 0, just under the mesh edge so the two never z-fight.
-  const skirtMat = makeLitMaterial({ color: new THREE.Color(0.55, 0.39, 0.22), roughness: 0.96 });
+  const skirtMat = makeLitMaterial({ color: new THREE.Color(0.64, 0.47, 0.27), roughness: 0.96 });
   const skirt = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), skirtMat);
   skirt.rotation.x = -Math.PI / 2; skirt.position.y = -0.02; skirt.receiveShadow = true;
 

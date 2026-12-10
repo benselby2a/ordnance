@@ -234,7 +234,7 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
-  // Scenery and walls are breakable: a hit brings part of a wall down; shells and bursts knock down cacti, stones and boards.
+  // Scenery and walls are breakable: a hit brings part of a wall down; shells and bursts knock down palms, stones and boards.
   ['destructible', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
     const bad = [];

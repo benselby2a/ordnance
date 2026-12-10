@@ -3,7 +3,7 @@
 // Render frame: x right, y up, -z downrange, origin on the ground at the firing point.
 //
 //   - a flat, level pad around the firing point and a level lane (|x| < 45 m) down the range
-//   - gentle dunes, a few tens of cm high, over the plain
+//   - sweeping Saharan dunes, 2 to 7 m high, either side of the lane, and a small oasis hollow with a pond
 //   - low ridges (long swells) across the far end, 2.3 to 3.3 km downrange
 //   - everything blends to height 0 at the edges, so the ground beyond is a flat plane at 0
 import { mulberry32 } from '../render/params.js';
@@ -25,17 +25,29 @@ function makeNoise(seed) {
   };
 }
 
+/** The oasis: a small pond in a shallow hollow beside the range, ringed with palms (range/oasis.js). Render frame, metres. */
+export const OASIS = { x: -72, z: -88, pond: 7, hollow: 22, depth: 0.5 };
+
 /** @returns {(x:number, z:number)=>number} ground height in metres for any point; 0 beyond the edge. */
 export function makeHeight(seed = 1) {
-  const n1 = makeNoise(seed ^ 0x1234567), n2 = makeNoise(seed ^ 0x2345678), n3 = makeNoise(seed ^ 0x3456789);
+  const n1 = makeNoise(seed ^ 0x1234567), n2 = makeNoise(seed ^ 0x2345678), n3 = makeNoise(seed ^ 0x3456789), n4 = makeNoise(seed ^ 0x4567890);
+  const cs = Math.cos(0.33), sn = Math.sin(0.33);
   return (x, z) => {
     const d = -z;                                       // distance downrange
-    const pad = Math.min(smooth(30, 90, Math.hypot(x, z)), smooth(45, 95, Math.abs(x)));   // flat pad around the firing point, and a level lane down the range so targets stand on true ground
-    const dunes = 0.8 * (n1(x / 80 + 11, z / 80 + 5) - 0.5) * 2 + 0.12 * (n2(x / 25 + 3, z / 25 + 9) - 0.5) * 2;
+    // flat pad around the firing point and a level lane down the whole range, so targets stand on true ground
+    const pad = Math.min(smooth(30, 90, Math.hypot(x, z)), smooth(45, 95, Math.abs(x)), 1);
+    // Sahara dunes: long sweeping crests (the wind runs across them), their lines bending slowly, some crests higher than others
+    const w = x * cs + z * sn, u = -x * sn + z * cs;   // along and across the crests
+    const bend = (n4(w / 420 + 7, u / 900 + 3) - 0.5) * 2 * 70 + (n2(w / 160 + 1, u / 400 + 5) - 0.5) * 2 * 14;
+    const p = n1(w / 520 + 11, (u + bend) / 190 + 5);      // 0..1 across the crests
+    const crest = 1 - Math.abs(2 * p - 1), shape = crest * crest * (3 - 2 * crest);   // a rounded crest, a broad trough
+    const amp = 2.6 + 4.6 * n3(w / 700 + 9, u / 700 + 2);  // 2.6 to 7.2 m
+    const dunes = amp * (shape - 0.35) + 0.1 * (n2(x / 25 + 3, z / 25 + 9) - 0.5) * 2;   // plus wind ripples
     const ridgeMask = smooth(2300, 2900, d);
     const ridge = ridgeMask * (12 + 40 * n3(x / 800 + 2, z / 800 + 7));   // long, low swells
     const edge = (1 - smooth(330, 480, Math.abs(x))) * (1 - smooth(3000, 3300, d)) * (1 - smooth(150, 300, z));
-    return edge * (pad * dunes + ridge);
+    const od = Math.hypot(x - OASIS.x, z - OASIS.z), hollow = od < OASIS.hollow ? OASIS.depth * (1 - smooth(OASIS.pond * 0.6, OASIS.hollow, od)) : 0;
+    return edge * (pad * dunes * (od < OASIS.hollow * 1.6 ? smooth(OASIS.hollow, OASIS.hollow * 1.6, od) : 1) + ridge) - hollow;
   };
 }
 

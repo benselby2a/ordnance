@@ -3,6 +3,7 @@
 // while anything is still moving, so the engine keeps drawing exactly that long.
 // Playback reads only a trajectory (render frame: t, pos) from the sim; it never touches sim state.
 import * as THREE from 'three';
+import { fireTexture, smokeTexture } from './firetex.js';
 
 const PUFF_N = 36, PUFF_S = 3.2;   // particles, seconds of life
 
@@ -31,7 +32,8 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = Math.round(255 * a * a * (3 - 2 * a));
   }
   const sprite = new THREE.DataTexture(px, N, N); sprite.needsUpdate = true; own.push(sprite);
-  const puffMat = new THREE.PointsMaterial({ map: sprite, color: 0xb89a70, size: 1, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false }); own.push(puffMat);
+  const smokeSprite = smokeTexture(13), fireSprite = fireTexture(17); own.push(smokeSprite, fireSprite);
+  const puffMat = new THREE.PointsMaterial({ map: smokeSprite, color: 0xb89a70, size: 1, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false }); own.push(puffMat);
   const puff = new THREE.Points(puffGeo, puffMat); puff.frustumCulled = false; puff.visible = false; group.add(puff);
 
   // trace: every earlier shot stays as a ribbon, the latest vivid and thick, older ones thinner and fainter
@@ -90,10 +92,10 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   }
 
   // a flash and a fireball (additive sprites), and sparks, for a strike on metal or a high-explosive burst
-  const glowMat = (c) => new THREE.SpriteMaterial({ map: sprite, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false });
-  const flash = new THREE.Sprite(glowMat(0xfff0c0)), ball = new THREE.Sprite(glowMat(0xff8a30)); own.push(flash.material, ball.material);
+  const glowMat = (c, map = sprite) => new THREE.SpriteMaterial({ map, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false });
+  const flash = new THREE.Sprite(glowMat(0xfff0c0)), ball = new THREE.Sprite(glowMat(0xff8a30, fireSprite)); own.push(flash.material, ball.material);
   flash.visible = ball.visible = false; group.add(flash, ball);
-  let flashAge = -1, ballAge = -1, ballSize = 3, flashSize = 1;
+  let flashAge = -1, ballAge = -1, ballSize = 3, flashSize = 1, ballY0 = 0, ballDur = 0.9;
   const SP_N = 160, spPos = new Float32Array(SP_N * 3), spVel = new Float32Array(SP_N * 3), spGeo = new THREE.BufferGeometry(); own.push(spGeo);
   spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
   const spMat = new THREE.PointsMaterial({ map: sprite, color: 0xffb060, size: 0.14, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); own.push(spMat);
@@ -132,12 +134,12 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     const d0 = Math.hypot(p.x - lastCam.x, p.z - lastCam.z);
     if (burst?.hit) {   // a strike on a plate: flash and sparks at the hit itself, and a smoke jet from a hole
       flash.position.set(p.x, p.y, p.z); flashSize = Math.max(0.9, 0.04 * d0 + 0.9); flashAge = 0; flash.visible = true;
-      ball.position.set(p.x, p.y, p.z); ballSize = flashSize * 1.8; ballAge = 0; ball.visible = true;   // and a small fireball
+      ball.position.set(p.x, p.y, p.z); ballY0 = p.y; ballDur = 0.9; ballSize = flashSize * 1.8; ballAge = 0; ball.visible = true;   // and a small fireball
       strike(p, burst.normal || upN);
     }
     if (burst?.big) {   // a high-explosive burst: a white flash, an orange fireball, and a dark column
       flash.position.set(p.x, p.y + 0.4, p.z); flashSize = 5 + burst.craterRadius * 2; flashAge = 0; flash.visible = true;
-      ball.position.set(p.x, p.y + 1.0, p.z); ballSize = 6 + burst.craterRadius * 4; ballAge = 0; ball.visible = true;
+      ball.position.set(p.x, p.y + 1.0, p.z); ballY0 = p.y + 1.0; ballDur = 1.5; ballSize = 6 + burst.craterRadius * 4; ballAge = 0; ball.visible = true;   // it climbs as it burns out
       strike(p, upN);
     }
     puffMat.color.setHex(burst?.big ? 0x40372e : 0xb89a70);
@@ -211,8 +213,8 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
         if (k >= 1) { flashAge = -1; flash.visible = false; } else moving = true;
       }
       if (ballAge >= 0) {
-        ballAge += dtMs / 1000; const k = ballAge / 0.9;
-        ball.scale.setScalar(ballSize * (0.3 + 0.9 * Math.sqrt(Math.min(1, k)))); ball.material.opacity = Math.max(0, 0.9 * (1 - k)); ball.material.color.setHex(k < 0.4 ? 0xffa040 : 0xc84a14);
+        ballAge += dtMs / 1000; const k = ballAge / ballDur; ball.position.y = ballY0 + (ballDur > 1 ? ballSize * 0.55 * Math.sqrt(Math.min(1, k)) : 0); ball.material.rotation = k * 0.8;
+        ball.scale.setScalar(ballSize * (0.3 + 0.9 * Math.sqrt(Math.min(1, k)))); ball.material.opacity = Math.max(0, 0.9 * (1 - k)); ball.material.color.setHex(k < 0.25 ? 0xffd070 : k < 0.55 ? 0xff8a30 : 0xa8380f);
         if (k >= 1) { ballAge = -1; ball.visible = false; } else moving = true;
       }
       if (spAge >= 0) {
