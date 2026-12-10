@@ -12,6 +12,7 @@ import { buildTerrain } from './range/terrain.js';
 import { buildProps } from './range/props.js';
 import { buildScatter } from './range/scatter.js';
 import { buildOasis } from './range/oasis.js';
+import { createDust, windVector, strength as dustStrength } from './range/dust.js';
 import { buildBackdrop } from './range/backdrop.js';
 import { flyCase, poseAt, duration } from './range/casephys.js';
 import range from './data/range.js';
@@ -92,6 +93,8 @@ const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, 
 const terrain = buildTerrain(scene, { sunDir });
 const props = buildProps(scene, { range, groundAt: terrain.groundAt });
 const scatters = [buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), seed: 3 }), buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), seed: 9, radius: 380, pebbles: 1, scrub: 60, rocks: 90 })];
+let dustOn = prefs.weatherFx !== false && new URLSearchParams(location.search).get('dust') !== '0' && !reduceMotion && qualityName() !== 'low';
+const dust = createDust(scene, { groundAt: terrain.groundAt }); dust.setVisible(dustOn);
 const oasis = buildOasis(scene, { groundAt: terrain.groundAt }); window.__oasis = oasis;
 buildBackdrop(scene, { seed: 5 });
 
@@ -292,10 +295,10 @@ const tutorCtx = { chosen: false, laid: false, fired: false };
 let lastTutorStep = 0;
 // ---- game over: when the target is destroyed the result is stored, the stars are locked for the rest of the visit, and a card offers the menu or carrying on
 let finished = false, goPending = false, shellUp = false, sessionShots = 0, sessionHits = 0, results = (() => { try { return parseResults(localStorage.getItem('ord-results') || '[]'); } catch { return []; } })();
-let goStars = 0;
+let goStars = 0, killRec = null;
 function flagOver(stars) {
   if (finished || scn.tutorial) return;
-  finished = true; goPending = true; goStars = stars;
+  finished = true; goPending = true; goStars = stars; killRec = lastRec;
   results = addResult(results, { scn: scn.id, title: scn.title.replace(/\s+[★☆]+$/, ''), t: Date.now(), shots: sessionShots, hits: sessionHits, stars: ch ? stars : 0, year: gunYear });
   try { localStorage.setItem('ord-results', JSON.stringify(results)); } catch { /* storage full or off */ }
   if (card.hidden) setTimeout(tryGameOver, 700);   // otherwise the report's closing starts it
@@ -304,8 +307,8 @@ let goReplay = false, goSpeed = null, goTimer = 0;
 function tryGameOver() {
   if (!goPending || !card.hidden || shellUp || chBusy || inReplay) return;
   goPending = false;
-  if (lastRec) {   // the report is gone: the killing shot plays again in slower motion, and the card follows when the replay ends
-    goReplay = true; goSpeed = replaySpeed; replaySpeed = 'slower'; replayShot(lastRec); return;
+  if (killRec) {   // the report is gone: the killing shot plays again in slower motion, and the card follows when the replay ends
+    goReplay = true; goSpeed = replaySpeed; replaySpeed = 'slower'; replayShot(killRec); return;
   }
   showGameOver();
 }
@@ -316,8 +319,22 @@ function showGameOver() {
   $('go-sub').textContent = r.title;
   const body = $('go-body'); body.textContent = '';
   for (const [k, v] of summarise(r, !!ch, goStars)) { const row = body.insertRow(); row.insertCell().textContent = k; row.insertCell().textContent = v; }
+  $('go-report').hidden = true; $('go-show').setAttribute('aria-expanded', 'false'); $('go-show').hidden = !killRec; $('go-replay').hidden = $('go-link').hidden = !killRec;
   box.hidden = false; engine.invalidate();
 }
+// the killing shot's report, replay and link, from the game over card
+const OUTCOME_TEXT = { perforation: 'Went through', ricochet: 'Ricochet', shatter: 'Shattered', failure: 'Failed', embedded: 'Stuck in the plate', ground: 'Hit the ground', burst: 'Burst' };
+function killReport() {
+  const r = killRec, body = $('go-report'); body.textContent = '';
+  if (!r) return;
+  const len = (m) => metric ? `${Math.round(m)} m` : `${Math.round(m / 0.9144)} yd`, spd = (v) => metric ? `${Math.round(v)} m/s` : `${Math.round(v / 0.3048)} ft/s`;
+  const rows = [['Round', r.round.toUpperCase()], ['Range', len(r.out.range)], ['Time of flight', r.out.tof.toFixed(2) + ' s'], ['Muzzle velocity', spd(r.mv)], ['Elevation', (r.elev / 60).toFixed(2) + '° up'], ['Outcome', OUTCOME_TEXT[r.out.outcome] ?? r.out.outcome], ['Striking speed', spd(r.out.vr)]];
+  const t = tankState; if (t) { const fx = [t.fire && 'on fire', t.ammoBlown && 'ammunition exploded', t.dead?.length && `${t.dead.length} crew killed`, t.engineOut && 'engine out'].filter(Boolean); if (fx.length) rows.push(['Target', fx.join(', ')]); }
+  for (const [k, v] of rows) { const row = body.insertRow(); row.insertCell().textContent = k; row.insertCell().textContent = v; }
+}
+$('go-show').addEventListener('click', () => { const rp = $('go-report'); if (rp.hidden) killReport(); rp.hidden = !rp.hidden; $('go-show').setAttribute('aria-expanded', String(!rp.hidden)); });
+$('go-replay').addEventListener('click', () => { if (!killRec) return; $('gameover').hidden = true; goReplay = true; goSpeed = replaySpeed; replayShot(killRec); });
+$('go-link').addEventListener('click', () => { if (!killRec) return; const url = location.origin + location.pathname + '#s=' + encodeLink(killRec); (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => { $('go-link').textContent = 'Link copied'; setTimeout(() => { $('go-link').textContent = 'Copy replay link'; }, 2500); }, () => { prompt('Copy this link', url); }); });
 $('go-continue').addEventListener('click', () => { $('gameover').hidden = true; if (ch) challengeReset(); engine.invalidate(); });
 $('go-menu').addEventListener('click', () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); });
 let best = (() => { try { return parseBest(localStorage.getItem('ord-best') || '{}'); } catch { return {}; } })();
@@ -538,6 +555,8 @@ const panel = buildPanel($('controls'), {
   onStep: runStep,
   onAim: (a) => layGun(a),
   onView: (n) => { applyView(n); },
+  onPhoto: () => { $('settings').hidden = true; setTimeout(takePhoto, 60); },
+  weatherFx: dustOn, onWeatherFx: (on) => { dustOn = on; dust.setVisible(on); savePref('weatherFx', on); engine.invalidate(); },
   onFollow: (on) => { followShell = on; savePref('follow', on); },
   report: reportOn, onReport: (on) => { reportShown = on; if (!on) hideReport(); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), report: on })); } catch { /* ignore */ } },
   onFire: () => runStep('fire'),
@@ -573,9 +592,10 @@ const hooks = {
     const moving = route.speed > 0 && route.frozen == null && !(route.coast && wclock > route.coast.t0 + route.coast.T);
     if (route.speed > 0) { const o = offAt(wclock); mover.position.set(o.dz, 0, -o.dx); }   // render x is across (ballistic z), render -z is downrange (ballistic x)
     const blast = muzzleFx.update(sdt) | camFxUpdate(sdt);
+    const dusty = dustOn && dust.update(Math.min(0.05, dtMs / 1000), camera.position, windVector(weather.windMph, weather.windDeg), dustStrength(weather.windMph));
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
     fx.setFov(camera.fov); const flying = fx.update(sdt, camera.position) | panzer3d.update(sdt);   // both always update: no short-circuit
-    return moving || blast || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
+    return moving || blast || dusty || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
   },
   focusPoint: focus,
   layoutCamera(W, H) { camera.aspect = W / H; cams.resize(W, H); },
@@ -789,8 +809,14 @@ window.__ready = true;
 if (sharedShot) { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => replayShot(sharedShot), 600); }
 window.__replay = replayShot; window.__shotLog = () => shotLog;
 
-// the camera button: a photo of what the camera sees (no controls), shared where the phone allows it, else saved as a file
+// the camera button cycles the camera: crew, then sight, then target, then crew again. (The photo is in Settings.)
+const VIEW_NAMES = { crew: 'Crew view', sight: 'Sight view', impact: 'Target view' };
 $('snap').addEventListener('click', () => {
+  const order = ['crew', 'sight', 'impact'], cur = order.indexOf(cams.view), next = order[(cur + 1) % order.length];   // from the shell or fire view, the next is sight
+  applyView(next); say(VIEW_NAMES[next]);
+});
+// a photo of what the camera sees (no controls), shared where the phone allows it, else saved as a file
+function takePhoto() {
   try {
     engine.renderWorld();
     renderer.domElement.toBlob(async (blob) => {   // taken in the same task as the draw, while the picture is still in the buffer
@@ -802,7 +828,7 @@ $('snap').addEventListener('click', () => {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.style.display = 'none'; document.body.append(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 2000); say('Photo saved.');
     }, 'image/png');
   } catch { say('Could not take the photo.'); }
-});
+}
 // the phone can take the graphics memory back while the app is in the background: reload at once (the dark loading page shows, not a white one)
 renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
 // the settings dialog: opened by the cog, closed by its button, the cog again, or Escape

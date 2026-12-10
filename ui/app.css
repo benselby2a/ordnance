@@ -280,3 +280,5 @@ body[data-view="sight"] .app-controls .tabs, body[data-view="sight"] .app-contro
 .app-controls[data-replay] ~ .sight-top, body:has(.app-controls[data-replay]) .sight-top { display: none !important; }
 .sight-rounds .chip[aria-checked="true"] { background: var(--ink); color: var(--paper-light); }
 body[data-view="sight"] #coach { top: calc(112px + env(safe-area-inset-top, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); max-width: min(300px, calc(100vw - 16px)); }
+#gameover .go-extra { margin-bottom: 8px; flex-wrap: wrap; }
+#gameover .go-extra .pw-btn { flex: 1 1 40%; }

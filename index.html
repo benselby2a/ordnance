@@ -50,6 +50,8 @@ html, body { background: #2c2c24; margin: 0; }
 <div id="gameover" role="dialog" aria-label="Game over" aria-modal="true" hidden><div class="go-box pw-panel">
   <h1 class="pw-title" id="go-title">Target destroyed</h1><p class="pw-sub" id="go-sub"></p>
   <table class="pw-form app-numbers"><tbody id="go-body"></tbody></table>
+  <table class="pw-form app-numbers" id="go-report-t"><tbody id="go-report" hidden></tbody></table>
+  <div class="app-units go-extra"><button class="pw-btn" id="go-show" type="button" aria-expanded="false">Killing shot report</button><button class="pw-btn" id="go-replay" type="button">Replay</button><button class="pw-btn" id="go-link" type="button">Copy replay link</button></div>
   <p class="go-note">Your result is saved. Shots from here on will not change this scenario's stars.</p>
   <div class="app-units"><button class="pw-btn" id="go-menu" type="button">Scenario menu</button><button class="pw-btn" id="go-continue" type="button">Continue</button></div>
 </div></div>

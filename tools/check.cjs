@@ -591,12 +591,26 @@ const checks = [
     const bad = [];
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
     await page.evaluate(() => localStorage.setItem('ord-best', JSON.stringify({ proving: 1 })));
+    page.on('dialog', (d) => d.dismiss());
+    await page.evaluate(() => window.__setTarget({ kind: 'plate', rangeYd: 100, set: 'one', thicknessMm: 30 })); await page.evaluate(() => window.__ordFire(4, 0));
+    await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 40000 }).catch(() => bad.push('no shot to report'));
+    await page.waitForTimeout(6000);
     await page.evaluate(() => window.__gameOver(1));
+    await page.waitForSelector('#replay-exit', { state: 'visible', timeout: 15000 }).catch(() => bad.push('the killing shot did not replay before the card'));   // the slower replay is long: leave it
+    await page.click('#replay-exit').catch(() => {});
     await page.waitForFunction(() => !document.querySelector('#gameover').hidden, null, { timeout: 10000 }).catch(() => bad.push('the game over card did not open'));
     const r = await page.evaluate(() => JSON.parse(localStorage.getItem('ord-results') || '[]'));
     if (r.length !== 1 || r[0].scn !== 'proving') bad.push('result not stored: ' + JSON.stringify(r));
     if (!/Target destroyed/.test(await page.textContent('#go-title'))) bad.push('title: ' + await page.textContent('#go-title'));
+    await page.click('#go-show');
+    const rows = await page.evaluate(() => document.querySelectorAll('#go-report tr').length);
+    if (rows < 6) bad.push('the killing shot report has too few rows: ' + rows);
+    await page.click('#go-link');
     await page.evaluate(() => { window.__markDone(3); });
+    await page.click('#go-replay');
+    await page.waitForFunction(() => !!document.querySelector('#replay-exit') && !document.querySelector('#replay-exit').closest('[hidden]'), null, { timeout: 15000 }).catch(() => bad.push('the replay did not start from the game over card'));
+    await page.click('#replay-exit').catch(() => {});
+    await page.waitForFunction(() => !document.querySelector('#gameover').hidden, null, { timeout: 20000 }).catch(() => bad.push('the card did not return after the replay'));
     await page.click('#go-continue');
     if (await page.isVisible('#gameover')) bad.push('Continue left the card open');
     await page.evaluate(() => { window.__markDone(3); window.__gameOver(3); });
@@ -628,17 +642,22 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
-  // The camera button sits beside the cog and saves a picture of the scene (no controls in it).
+  // The camera button sits beside the cog and cycles the views (crew, sight, target); the photo is in Settings.
   ['camera-button', async (c) => {
     const bad = [];
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 390, height: 780, query: B.STD_QUERY, timeout: 60000 });
     const r = await page.evaluate(() => { const a = document.querySelector('#snap').getBoundingClientRect(), b = document.querySelector('#cog').getBoundingClientRect(); return { sameRow: Math.abs(a.top - b.top) < 2, right: a.left >= b.right, w: a.width, h: a.height, svg: !!document.querySelector('#snap svg') }; });
     if (!r.sameRow || !r.right) bad.push('the camera button is not next to the cog: ' + JSON.stringify(r));
     if (r.w < 44 || r.h < 44 || !r.svg) bad.push('the camera button is too small or has no icon');
+    const view = () => page.evaluate(() => document.body.dataset.view);
+    const seen = [await view()];
+    for (let i = 0; i < 4; i++) { await page.click('#snap'); await page.waitForTimeout(500); seen.push(await view()); }
+    if (seen.join('>') !== 'crew>sight>impact>crew>sight') bad.push('the camera button did not cycle crew, sight, target: ' + seen.join('>'));
+    await page.click('#sight-exit'); await page.click('#cog');
     const dl = page.waitForEvent('download', { timeout: 20000 }).catch(() => null);
-    await page.click('#snap');
+    await page.click('#set-photo');
     const d = await dl;
-    if (!d) bad.push('no picture was saved'); else { const fs = require('fs'), f = await d.path(); const buf = fs.readFileSync(f); if (buf.length < 2000 || buf.readUInt32BE(0) !== 0x89504e47) bad.push('the saved file is not a PNG: ' + buf.length); }
+    if (!d) bad.push('no picture was saved from Settings'); else { const fs = require('fs'), f = await d.path(); const buf = fs.readFileSync(f); if (buf.length < 2000 || buf.readUInt32BE(0) !== 0x89504e47) bad.push('the saved file is not a PNG: ' + buf.length); }
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');

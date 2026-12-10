@@ -8,7 +8,7 @@ const { execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const WAIT_MS = 10 * 60 * 1000;
-const STD_QUERY = 'dpr=0.25&accum=3';
+const STD_QUERY = 'dpr=0.25&accum=3&dust=0';
 const ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'];
 
 // Worktrees share one machine, so the lock lives in the main checkout (the parent of the
