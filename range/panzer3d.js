@@ -75,7 +75,7 @@ export function createPanzer3d(scene, origin) {
       const q = new THREE.Mesh(new THREE.PlaneGeometry(l, w), m); q.rotation.x = -Math.PI / 2; q.position.set(x0, 0.03, z0); return q;
     };
     if (tank.id !== 'wall') {
-      ruts = new THREE.Group(); const T = rutTexture(), wide = tank.id === 'truck' ? 0.34 : 0.4, zs = tank.id === 'pz3' ? 1.38 : 1.0;
+      ruts = new THREE.Group(); const T = rutTexture(), wide = tank.id === 'truck' ? 0.34 : 0.4, zs = tank.id === 'pz3' ? 1.3 : 1.0;
       for (const sz of [-1, 1]) { const q = flat(wide, 12, -8.5, sz * zs, T, 0.55, 0x2a2118); q.material.map.repeat.set(12 / 0.16, 1); ruts.add(q); }
       ruts.matrixAutoUpdate = false; ruts.matrix.copy(body.matrix); ruts.matrixWorldNeedsUpdate = true; group.add(ruts);
     }
@@ -162,15 +162,9 @@ export function createPanzer3d(scene, origin) {
     }
     wfx.spray(P, 30, 7, null, groundY);
   }
-  function droopGun() {   // the barrel is bent down about its breech end
-    if (!turretNode) return; const a = -0.26;
-    for (const o of turretNode.children) {
-      const g = o.geometry?.parameters; if (!g || o.userData.bent || o.geometry.type !== 'CylinderGeometry') continue;
-      const barrel = Math.abs(g.height - 2.1) < 0.01 && g.radiusTop < 0.06, collar = Math.abs(g.height - 0.18) < 0.01 && g.radiusTop > 0.07; if (!barrel && !collar) continue;
-      o.userData.bent = true;
-      const from = barrel ? o.position.x - 1.05 : o.position.x - 2.1, len = barrel ? 1.05 : 2.1;
-      o.rotation.z = Math.PI / 2 + a; o.position.x = from + len * Math.cos(a); o.position.y += len * Math.sin(a);
-    }
+  function droopGun() {   // the barrel is bent down about its mounting
+    const g = turretNode?.userData.gun; if (!g || g.userData.bent) return;
+    g.userData.bent = true; g.rotation.z = -0.26;
   }
 
   function stepPieces(dt) {

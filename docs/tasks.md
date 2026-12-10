@@ -296,3 +296,9 @@ Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the tar
 
 ## Saved data and updates
 - Main menu, Settings: Export saved data (one JSON file with settings, best stars and the shot log) and Import saved data (validated in ui/backup.js; unknown keys dropped; the log is cleaned) then reloads. Applying an update (Restart) returns to the main menu.
+
+## Panzer III model from the scale drawing and photograph
+
+- `range/panzer-model.js` rebuilt from a four-view drawing and a photo of an Ausf. J/L: the stepped hull (nose box, superstructure, engine deck), fenders with stays, six road wheels (the old model had eight), three return rollers, a drilled sprocket and a spoked idler, a track loop wrapped round them (`trackPath`: convex hull of the wheel circles, links spaced along it), a faceted turret with a rounded bustle, mantlet, 5 cm gun, rear cupola with vision blocks, side doors and ports, spare wheels, tools, tow cable, spare track on the nose, lamps, mufflers, sand-and-green camouflage and the 133 number. About 82k triangles in 66 meshes (before: 8k in 125), by baking details with `range/bake.js`.
+- Dimensions are read off the drawing at its 3 m scale bar and sit within a few cm of the collision plates in `sim/tank.js`. Known gaps: the superstructure side is 0.96 m from the centre line against the plates' 1.2 m (above the fender the plate is a little outside the drawn side), and the front deck is lower than the sim's roof plate; both were left because the plates carry the tuned physics.
+- The gun is a group (`turret.userData.gun`) so a gun hit bends it as one piece; each side's track is one InstancedMesh so it can still be thrown.

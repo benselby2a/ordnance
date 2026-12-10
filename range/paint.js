@@ -10,13 +10,25 @@ const mix = (a, b, k) => { const r = (a >> 16) & 255, g = (a >> 8) & 255, bl = a
  * @param {{base:number, seed?:number, size?:number, dust?:number, dustColour?:number, rust?:number, chips?:number, streaks?:number, panels?:boolean}} o
  *   dust: 0..1 how much sand has settled; rust: orange-brown patches; chips: bare metal where the paint has gone; streaks: rain and oil runs
  */
-export function paintTextures({ base, seed = 1, size = 256, dust = 0.35, dustColour = 0xb09a6c, rust = 0.15, chips = 0.25, streaks = 0.5, panels = false } = {}) {
+export function paintTextures({ base, seed = 1, size = 256, dust = 0.35, dustColour = 0xb09a6c, rust = 0.15, chips = 0.25, streaks = 0.5, panels = false, camo = null } = {}) {
   const r = rng(seed), mk = () => { const c = document.createElement('canvas'); c.width = c.height = size; return c; };
   const col = mk(), bmp = mk(), g = col.getContext('2d'), b = bmp.getContext('2d');
   g.fillStyle = hex(base); g.fillRect(0, 0, size, size); b.fillStyle = '#808080'; b.fillRect(0, 0, size, size);
   // mottled paint: soft blotches a little lighter and darker
   for (let i = 0; i < 90; i++) { const x = r() * size, y = r() * size, rad = 8 + r() * 30, k = (r() - 0.5) * 0.18; g.fillStyle = hex(mix(base, k > 0 ? 0xffffff : 0x000000, Math.abs(k))); g.globalAlpha = 0.25; g.beginPath(); g.arc(x, y, rad, 0, 6.2832); g.fill(); }
   g.globalAlpha = 1;
+  // camouflage: wavy bands and blotches of a second colour over the base (a DAK sand-and-green scheme), with soft edges
+  if (camo) {
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (let i = 0; i < (camo.bands ?? 11); i++) {
+      const x0 = r() * size, y0 = r() * size, len = size * (0.25 + r() * 0.35), a = r() * 6.2832, w = size * (0.05 + r() * 0.07), ph = r() * 6.28;
+      g.strokeStyle = hex(mix(camo.colour, base, r() * 0.25)); g.lineWidth = w; g.globalAlpha = 0.95; g.beginPath();
+      for (let t = 0; t <= 1.001; t += 0.1) { const wob = Math.sin(t * 5 + ph) * w * 0.9, px = x0 + Math.cos(a) * len * t - Math.sin(a) * wob, py = y0 + Math.sin(a) * len * t + Math.cos(a) * wob; t === 0 ? g.moveTo(px, py) : g.lineTo(px, py); }
+      g.stroke();
+    }
+    g.globalAlpha = 0.9; for (let i = 0; i < (camo.blobs ?? 10); i++) { g.fillStyle = hex(camo.colour); g.beginPath(); g.ellipse(r() * size, r() * size, size * (0.03 + r() * 0.05), size * (0.02 + r() * 0.04), r() * 3, 0, 6.2832); g.fill(); }
+    g.globalAlpha = 1;
+  }
   if (panels) { g.strokeStyle = 'rgba(0,0,0,0.35)'; b.strokeStyle = '#404040'; g.lineWidth = b.lineWidth = 1; for (const t of [0.0, 0.5]) { g.strokeRect(t * size + 1, 1, size / 2 - 2, size - 2); b.strokeRect(t * size + 1, 1, size / 2 - 2, size - 2); } }
   // streaks: thin vertical runs of dark or pale
   for (let i = 0; i < streaks * 60; i++) { const x = r() * size, y = r() * size * 0.7, len = 20 + r() * 90, dark = r() < 0.6; g.strokeStyle = dark ? 'rgba(20,16,10,0.16)' : 'rgba(210,200,170,0.14)'; g.lineWidth = 1 + r() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 4, y + len); g.stroke(); }
