@@ -41,7 +41,7 @@ export function addDetail2(c) {
   /** A hex bolt head with its axis along 'x', 'y' or 'z' (pointing out of the face by `dir`), r the head radius. */
   const bolt = (parent, mat, x, y, z, axis, dir = 1, r = 0.009, h = 0.007) => {
     const rot = axis === 'x' ? [0, 0, -dir * PI / 2] : axis === 'z' ? [dir * PI / 2, 0, 0] : [dir > 0 ? 0 : PI, 0, 0];
-    put(parent, mat, cyl(r, h, 6), x, y, z, ...rot);
+    put(parent, mat === steel ? (M.boltSteel || steel) : mat === gunmetal ? (M.boltDark || gunmetal) : mat, cyl(r, h, 6), x, y, z, ...rot);
   };
   /** A grease nipple: a short stem and a ball. */
   const nipple = (parent, x, y, z, axis, dir = 1) => {
@@ -134,7 +134,7 @@ export function addDetail2(c) {
   };
   lipRun(-sw / 2 + 0.14, 0, sh); lipRun(0.12, sw / 2 - 0.05, sh * 0.84);
   lipRun(-sw / 2, sw / 2, 0.006);   // the bottom edge
-  const rivetG = dome(0.0085), rv = (x, y, rear) => put(sg, steel, rivetG, x, y, sweep(x) + (rear ? st : 0), rear ? PI / 2 : -PI / 2, 0, 0, 1, 1, 0.65);
+  const rivetG = dome(0.0085), rv = (x, y, rear) => put(sg, M.boltSteel || steel, rivetG, x, y, sweep(x) + (rear ? st : 0), rear ? PI / 2 : -PI / 2, 0, 0, 1, 1, 0.65);
   for (let i = 0; i < 12; i++) { const x = -sw / 2 + 0.075 + i / 11 * (sw - 0.15); rv(x, 0.075, false); rv(x, 0.075, true); }
   for (let i = 0; i < 9; i++) { const y = 0.14 + i / 8 * (sh * 0.62); rv(-sw / 2 + 0.07, y, true); rv(sw / 2 - 0.07, y, true); rv(-sw / 2 + 0.07, y, false); rv(sw / 2 - 0.07, y, false); }
   const sc = H - sb - 0.03;   // the barrel's height in the shield, the slot's frame
