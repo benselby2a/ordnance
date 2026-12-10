@@ -105,6 +105,13 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const goRow = el('div', 'row'); goRow.append(again, exit);
   const optRow = el('div', 'row'); optRow.append(replayTrace);
   replayBar.append(speedRow, optRow, goRow);
+  // the sight's own ammunition selector: in the sight the bottom of the screen is only the lay controls (and FIRE), so the round is chosen from the top right
+  const sightTop = el('div', 'sight-top'), ammoBtn = btn('AP', 'sight-ammo', { id: 'sight-ammo', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-label': 'Choose the round' });
+  const exitSight = btn('Crew', 'sight-exit', { id: 'sight-exit', 'aria-label': 'Leave the sight' }), roundMenu = el('div', 'sight-rounds', null, { role: 'radiogroup', 'aria-label': 'Round' }); roundMenu.hidden = true;
+  const menuBtns = rounds.map((r) => { const b = btn(r.label, 'chip', { role: 'radio', 'aria-checked': 'false', 'data-sight-round': r.id }); b.addEventListener('click', () => { onStep('chooseRound', { round: r.id }); roundMenu.hidden = true; ammoBtn.setAttribute('aria-expanded', 'false'); }); roundMenu.append(b); return b; });
+  ammoBtn.addEventListener('click', () => { roundMenu.hidden = !roundMenu.hidden; ammoBtn.setAttribute('aria-expanded', String(!roundMenu.hidden)); });
+  exitSight.addEventListener('click', () => { roundMenu.hidden = true; onView('crew'); });
+  sightTop.append(ammoBtn, exitSight, roundMenu); document.body.append(sightTop);
   const ROUND_INFO = {
     ap: 'AP: solid steel shot. Simple and accurate, but can shatter on hard or sloped armour.',
     apcbc: 'APCBC: capped, with a ballistic cap. Bites into hard plate at an angle and keeps its speed at range.',
@@ -135,13 +142,14 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     setHint(text) { hint.textContent = text; },
     /** Reflect the drill state: labels, which buttons make sense, the chosen round. */
     /** While the gun is still moving, the drill buttons cannot be pressed. */
-    setBusy(on) { busy = on; for (const b of [open, load, unload, recock, ram, fire]) b.disabled = on; chipBtns.forEach((b) => { b.disabled = on || !lastCan('chooseRound').ok; }); },
+    setBusy(on) { busy = on; for (const b of [open, load, unload, recock, ram, fire]) b.disabled = on; chipBtns.forEach((b, i) => { b.disabled = menuBtns[i].disabled = on || !lastCan('chooseRound').ok; }); },
     setState(st, can = () => ({ ok: true })) {
       lastCan = can;
       const set = (b, id) => { const c = can(id); b.hidden = !c.ok; b.disabled = busy; };
       set(open, st.breech === 'open' ? 'closeBreech' : 'openBreech'); set(load, 'load'); set(unload, 'unload'); set(recock, 'recock'); set(ram, 'ram'); set(fire, 'fire');
       chipBtns.forEach((b) => { b.disabled = busy || !can('chooseRound').ok; });
-      visibleRounds();
+      visibleRounds(); menuBtns.forEach((b, i) => { b.hidden = chipBtns[i].hidden; b.disabled = chipBtns[i].disabled; b.setAttribute('aria-checked', String(rounds[i].id === st.selected)); });
+      ammoBtn.textContent = (rounds.find((r) => r.id === st.selected)?.label ?? 'Round') + ' ▾'; ammoBtn.disabled = busy || !can('chooseRound').ok;
       open.textContent = st.breech === 'open' ? 'Close breech' : 'Open breech'; open.dataset.step = st.breech === 'open' ? 'closeBreech' : 'openBreech';
       chipBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.round === st.selected)));
       desc.textContent = ROUND_INFO[st.selected] || ''; desc.hidden = root.dataset.tab !== 'ammo' || !ROUND_INFO[st.selected];

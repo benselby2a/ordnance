@@ -81,7 +81,7 @@ const checks = [
     await page.click('[data-tab="view"]'); await page.click('button.view[data-view=sight]');
     await page.click('#sight-pad [aria-label="Elevation up one minute"]');
     if (Math.abs((await page.evaluate(() => window.__ordAim())).elev - 1) > 1e-6 || !(await page.textContent('#sight-pad .sp-out')).startsWith('0')) bad.push('the sight pad did not lay one minute');
-    await page.click('button.view[data-view=crew]');
+    await page.click('#sight-exit');
     await page.evaluate(() => window.__ordFire(30, 0));
     await page.waitForFunction(() => !document.querySelector('#numbers').textContent.includes('--'), null, { timeout: 30000 });
     const first = await card();
@@ -222,12 +222,12 @@ const checks = [
     for (const w of ['Trace: on', 'Follow shell: on']) if (!(await page.evaluate((w) => [...document.querySelectorAll('#controls button')].some((b) => b.textContent === w), w))) bad.push('not remembered: ' + w);
     if ((await page.evaluate(() => document.querySelector('button.view[data-view=crew]').getAttribute('aria-pressed'))) !== 'true') bad.push('the game did not start on the crew view');
     await page.click('button.view[data-view=sight]'); await page.waitForTimeout(500);
-    await page.click('[data-tab="ammo"]'); await page.click('[data-round="apcbc"]'); await page.waitForTimeout(500);
+    await page.click('#sight-ammo'); await page.click('[data-sight-round="apcbc"]'); await page.waitForTimeout(500);
     const ink = await page.evaluate(() => { const r = document.getElementById('reticle'); if (!r) return -1; const g = r.getContext('2d'), x = Math.round(r.width / 2), y = Math.round(r.height / 2); return g.getImageData(x, y + 30, 1, 1).data[3] + g.getImageData(x + 30, y, 1, 1).data[3]; });
     if (!(ink > 100)) bad.push('the sight lines vanished after changing the round (' + ink + ')');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.evaluate(() => window.__setTarget({ kind: 'plate', rangeYd: 200, set: 'slopes' }));
-    await page.click('[data-tab="view"]'); await page.click('button.view[data-view=crew]');
+    await page.click('#sight-exit'); await page.click('[data-tab="view"]');
     if (await page.evaluate(() => document.querySelector('button.view[data-view=impact]').textContent) !== 'Target') bad.push('the hit camera should be called Target');
     await page.evaluate(() => document.querySelector('button.view[data-view=impact]').click()); await page.waitForTimeout(1200);
     if ((await page.evaluate(() => document.querySelector('button.view[data-view=impact]').getAttribute('aria-pressed'))) !== 'true') bad.push('the Target view is not available before a hit');
@@ -434,7 +434,7 @@ const checks = [
     const f1 = await page.evaluate(() => window.__camera.fov);
     if (!(f1 < f0 * 0.3 && f1 > f0 * 0.2)) bad.push('zoom should end near a quarter of the field: ' + f0 + ' -> ' + f1);
     if (!/×4/.test(await page.textContent('#sight-pad .sp-group:last-child .sp-out'))) bad.push('zoom readout');
-    await page.click('button.view[data-view=crew]'); await page.waitForTimeout(500);
+    await page.click('#sight-exit'); await page.waitForTimeout(500);
     if (await vis()) bad.push('the sight pad stays after leaving the sight');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
@@ -611,6 +611,23 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // In the sight the bottom is only the lay controls and the drill buttons; the round is chosen from the top right.
+  ['sight-ammo', async (c) => {
+    const bad = [];
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 390, height: 780, query: B.STD_QUERY + '&year=1944', timeout: 60000 });
+    await page.click('[data-tab="view"]'); await page.click('button.view[data-view=sight]'); await page.waitForTimeout(500);
+    for (const sel of ['.app-controls .tabs', '.app-controls .tab-body']) if (await page.isVisible(sel)) bad.push(sel + ' should be hidden in the sight');
+    if (!(await page.isVisible('#sight-pad')) || !(await page.isVisible('#sight-ammo'))) bad.push('the lay controls or the ammo selector are missing');
+    await page.click('#sight-ammo'); await page.click('[data-sight-round="he"]');
+    await page.waitForFunction(() => document.querySelector('#sight-ammo').textContent.startsWith('HE'), null, { timeout: 5000 }).catch(() => bad.push('choosing HE did not change the selector: ' + document.title));
+    if (await page.isVisible('.sight-rounds')) bad.push('the round list should close after a choice');
+    await page.click('#sight-exit'); await page.waitForTimeout(400);
+    if (await page.isVisible('#sight-ammo')) bad.push('the ammo selector should not show outside the sight');
+    if (!(await page.isVisible('.app-controls .tabs'))) bad.push('the tabs should return outside the sight');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // The camera button sits beside the cog and saves a picture of the scene (no controls in it).
   ['camera-button', async (c) => {
     const bad = [];
@@ -747,7 +764,7 @@ const checks = [
     const { spawn } = require('child_process'), os = require('os'), path = require('path');
     const release = await B.acquireLock();   // one suite at a time on this machine; the workers use locks of their own
     const names = checks.map(([n]) => n).filter((n) => n !== 'kit-loads' && n !== 'layout');
-    const slow = ['shot-log', 'no-truncation', 'drill-flow', 'coach', 'fire-shot', 'offline-update', 'report-popup', 'remembered', 'follow-shell', 'start-menu', 'game-over', 'camera-button'];   // longest first, so the end of the run is not one long straggler
+    const slow = ['shot-log', 'no-truncation', 'drill-flow', 'coach', 'fire-shot', 'offline-update', 'report-popup', 'remembered', 'follow-shell', 'start-menu', 'game-over', 'camera-button', 'sight-ammo'];   // longest first, so the end of the run is not one long straggler
     const queue = [...slow.filter((n) => names.includes(n)), ...names.filter((n) => !slow.includes(n)), 'kit-loads', 'layout'];
     let running = 0, next = 0, bad = 0;
     await new Promise((done) => {
