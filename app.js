@@ -424,17 +424,12 @@ function shoot(roundId, replay = null) {
     const M = gun.muzzle().clone(), Bk = gun.breechFace().clone(), fwd = M.clone().sub(Bk).normalize(), right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3(0, 1, 0);
     const at = (v, ...k) => { const o = v.clone(); for (const [d, m] of k) o.addScaledVector(d, m); o.y = Math.max(0.4, o.y); return o; };
     const cut = (p, a, f) => { cams.lookFrom(p, a, f); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick(); };
-    const angles = [
-      () => cut(at(M, [fwd, -0.4], [right, 2.1], [up, 0.3]), at(M, [fwd, -0.6]), 38),   // the muzzle from the side
-      () => cut(at(M, [fwd, 2.4], [right, -1.4], [up, -0.1]), M, 45),                  // from ahead, low, at the muzzle blast
-      () => cut(at(Bk, [fwd, -1.9], [right, -1.1], [up, 0.7]), at(Bk, [fwd, 0.7]), 45),   // over the shoulder at the breech and its recoil
-    ];
-    const d = Math.min(2500, Math.max(250, 1000 * 0.2 * fired.result.timeOfFlight / slowK()));   // three cuts take 60% of the flight, so the shell is still in the air to follow
-    angles[0]();
-    cutTimers = [setTimeout(() => { if (inReplay) angles[1](); }, d), setTimeout(() => { if (inReplay) angles[2](); }, 2 * d), setTimeout(() => {
+    cut(at(M, [fwd, -0.4], [right, 2.1], [up, 0.3]), at(M, [fwd, -0.6]), 38);   // one close-up of the muzzle from the side, then the shell
+    const d = Math.min(2500, Math.max(400, 1000 * 0.3 * fired.result.timeOfFlight / slowK()));   // the close-up takes 30% of the flight, so the shell is still in the air to follow
+    cutTimers = [setTimeout(() => {
       if (!inReplay) return; const after = replayCuts?.after; replayCuts = null;
       if (fx.flying) applyView('shell'); else after?.();
-    }, 3 * d)];
+    }, d)];
   } else if (followShell) { if (cams.view !== 'shell') viewBeforeShell = cams.view; applyView('shell'); }   // a replay always rides the shell   // ride the shell; it returns when the shell stops
   blast.bang({ power: roundId === 'apcbc' ? 1.1 : 1, ears: level !== 'recruit' });
   if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(level === 'recruit' ? 25 : 45);   // a thump in the hand where the browser allows it
@@ -716,9 +711,10 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
     onStart(c) {
       savePref('scenario', c.scenario); savePref('level', c.level); savePref('year', c.year); setMetric(!!c.metric); const qChanged = c.quality !== qualityName(); if (qChanged) savePref('quality', c.quality);
       const fixed = !!(scenarioById(c.scenario).challenge || scenarioById(c.scenario).tutorial); savePref('setup', fixed ? null : { scenario: c.scenario, target: c.target, weather: c.weather });
+      savePref('view', 'crew');   /* every new scenario opens on the crew view */
       try { sessionStorage.setItem('ord-started', '1'); } catch { /* ignore */ }
       if (qChanged || c.year !== gunYear || c.scenario !== scn.id) { const u = new URL(location.href); u.searchParams.delete('year'); u.searchParams.delete('scenario'); location.replace(u); }
-      else { setLevel(c.level); if (!fixed) { weather = { ...c.weather }; placePlates({ ...c.target, layout: layoutOf(c.target) }); } refresh(); menu.hidden = true; }
+      else { setLevel(c.level); applyView('crew', true); if (!fixed) { weather = { ...c.weather }; placePlates({ ...c.target, layout: layoutOf(c.target) }); } refresh(); menu.hidden = true; }
     },
   });
   menu.hidden = false;

@@ -192,9 +192,11 @@ const checks = [
     await page.click('#mn-back-b'); await page.click('#mn-back-l'); await page.click('.mn-col-opt[data-year="1942"]');
     await page.click('#menu [aria-label="Scenario"] [data-id="duel"]'); await page.click('#menu summary');
     await page.fill('#t-rangeYd', '250'); await page.dispatchEvent('#t-rangeYd', 'change');
+    await page.evaluate(() => { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), view: 'sight' })); });
     await page.click('#mn-start');
     await page.waitForFunction(() => window.__ready === true && document.getElementById('menu').hidden, null, { timeout: 60000 });
     if (!(await page.$eval('[data-round="apds"]', (b) => b.hidden))) bad.push('APDS should not be offered in 1942');
+    if ((await page.$eval('[data-view="crew"]', (b) => b.getAttribute('aria-pressed'))) !== 'true') bad.push('a new scenario should open on the crew view');
     const d = await page.evaluate(() => Math.round(window.__plates()[0].c[0] / 0.9144));
     if (Math.abs(d - 250) > 12) bad.push('the range chosen on the menu (250 yd) was not applied: plate at ' + d + ' yd');
     if (page.errors.length) bad.push(page.errors.join('; '));

@@ -57,8 +57,8 @@ export function addDetail(c) {
   // data plate and a stencilled panel on the shield's left
   add(top, geo(rbox(0.1, 0.06, 0.003)), brass, sw * 0.38, sb + sh * 0.2, -0.5 - 0.003 + sweep(sw * 0.38), 'dataPlate');
   // gunner's seat: a bracket and pad on the left side plate
-  add(top, geo(rbox(0.02, 0.02, 0.22)), steel, -0.32, H - 0.28, 0.02);
-  add(top, geo(rbox(0.26, 0.04, 0.2)), rubber, -0.45, H - 0.3, 0.1, 'seat');
+  add(top, geo(rbox(0.02, 0.02, 0.6)), steel, -0.34, H - 0.32, 0.32);   // the seat stands clear of the elevating handwheel, behind it
+  add(top, geo(rbox(0.26, 0.04, 0.2)), rubber, -0.45, H - 0.34, 0.58, 'seat');
   // gear boxes on the carriage: elevating and traversing
   add(top, geo(rbox(0.1, 0.12, 0.14)), paint, -0.29, H - 0.2, 0.16, 'elevBox');
   add(top, geo(rbox(0.1, 0.12, 0.14)), paint, 0.29, H - 0.3, 0.1, 'travBox');

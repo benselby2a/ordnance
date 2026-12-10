@@ -188,14 +188,14 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
     add(spin, geo(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 14)), steel).rotation.z = Math.PI / 2;
     for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2, s = add(spin, geo(new THREE.CylinderGeometry(0.008, 0.008, d, 6)), gunmetal); s.rotation.x = a; }
     add(spin, geo(new THREE.CylinderGeometry(0.014, 0.014, 0.07, 8)), rubber, 0.04, d / 2, 0);   // grip
-    add(w, geo(new THREE.CylinderGeometry(0.012, 0.012, 0.12, 8)), steel, sx(x) * -0.06, 0, 0).rotation.z = Math.PI / 2;   // shaft to the carriage
+    add(w, geo(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 8)), steel, sx(x) * -0.07, 0, 0).rotation.z = Math.PI / 2;   // shaft to the carriage
     return spin;
   }
   const sx = (x) => (x < 0 ? -1 : 1);
   const hitMat = new THREE.MeshBasicMaterial({ visible: false }); own.push(hitMat);
   const hit = (parent, r, name, kind, x = 0, y = 0, z = 0) => { const h = add(parent, geo(new THREE.SphereGeometry(r, 8, 6)), hitMat, x, y, z, name); h.userData.hit = kind; h.castShadow = h.receiveShadow = false; return h; };
-  const elevWheel = handwheel('elevHandwheel', -0.34, H - 0.2, 0.18, gun.handwheels.elevation.diameter);
-  const travWheel = handwheel('travHandwheel', 0.34, H - 0.3, 0.1, gun.handwheels.traverse.diameter);
+  const elevWheel = handwheel('elevHandwheel', -0.42, H - 0.2, 0.2, gun.handwheels.elevation.diameter);
+  const travWheel = handwheel('travHandwheel', 0.42, H - 0.2, 0.1, gun.handwheels.traverse.diameter);
 
   hit(elevWheel.parent, 0.2, 'elevHit', 'elev'); hit(travWheel.parent, 0.2, 'travHit', 'trav');
   hit(lever, 0.14, 'leverHit', 'lever', 0, -0.25, 0.02);
