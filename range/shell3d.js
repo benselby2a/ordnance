@@ -1,0 +1,67 @@
+// The shell in flight, modelled as a real 57 mm projectile (lathe-turned profiles, no image files).
+// Each round has its own shape: AP solid shot, APCBC with its ballistic cap and windscreen, HE with a fuze,
+// APDS with a slim dark core inside three sabot petals. Units are metres; the nose points along +y.
+import * as THREE from 'three';
+
+const R = 0.0285;   // calibre radius, 57 mm
+
+/** Profiles as [radius, height] lists, base first. Pure data, exported for tests. */
+export const PROFILES = {
+  ap: {
+    body: [[0, 0], [0.019, 0], [0.0255, 0.004], [R * 0.97, 0.012], [R, 0.02], [R, 0.115], [R * 0.99, 0.13], [R * 0.93, 0.15], [R * 0.82, 0.172], [R * 0.64, 0.195], [R * 0.42, 0.214], [R * 0.2, 0.225], [R * 0.06, 0.229], [0, 0.23]],
+    band: [[R * 1.02, 0.028], [R * 1.07, 0.031], [R * 1.07, 0.052], [R * 1.02, 0.056]],
+  },
+  apcbc: {
+    body: [[0, 0], [0.019, 0], [0.0255, 0.004], [R * 0.97, 0.012], [R, 0.02], [R, 0.112], [R * 0.99, 0.126], [R * 0.92, 0.145], [R * 0.8, 0.165], [R * 0.7, 0.178], [R * 0.7, 0.18]],
+    cap: [[R * 0.7, 0.178], [R * 0.74, 0.185], [R * 0.6, 0.205], [R * 0.4, 0.222], [R * 0.2, 0.232], [R * 0.05, 0.2355], [0, 0.236]],
+    wind: [[0, 0.2355], [R * 0.16, 0.236], [R * 0.2, 0.248], [R * 0.12, 0.266], [R * 0.05, 0.28], [0, 0.285]],
+    band: [[R * 1.02, 0.028], [R * 1.07, 0.031], [R * 1.07, 0.052], [R * 1.02, 0.056]],
+  },
+  he: {
+    body: [[0, 0], [0.019, 0], [0.0255, 0.004], [R * 0.97, 0.012], [R, 0.02], [R, 0.1], [R * 0.98, 0.115], [R * 0.88, 0.136], [R * 0.7, 0.155], [R * 0.52, 0.168], [R * 0.4, 0.172]],
+    fuze: [[R * 0.4, 0.172], [R * 0.42, 0.178], [R * 0.42, 0.19], [R * 0.34, 0.196], [R * 0.3, 0.206], [R * 0.12, 0.214], [0, 0.216]],
+    band: [[R * 1.02, 0.026], [R * 1.07, 0.029], [R * 1.07, 0.05], [R * 1.02, 0.054]],
+    stripe: [[R * 1.003, 0.108], [R * 1.003, 0.122]],
+  },
+  apds: {
+    core: [[0, 0], [0.0105, 0], [0.0125, 0.01], [0.0125, 0.18], [0.011, 0.2], [0.007, 0.235], [0.003, 0.255], [0, 0.262]],
+    sabot: [[0.0125, 0.004], [R * 0.9, 0.006], [R, 0.02], [R, 0.1], [R * 0.94, 0.122], [R * 0.7, 0.145], [R * 0.45, 0.158], [0.0125, 0.168]],
+    band: [[R * 1.02, 0.026], [R * 1.07, 0.029], [R * 1.07, 0.046], [R * 1.02, 0.05]],
+  },
+};
+
+/** Total vertex count of a model, so tests can see the detail level. */
+export function shellVertexCount(kind) { return PROFILES[kind] ? Object.values(PROFILES[kind]).reduce((n, p) => n + p.length, 0) : 0; }
+
+/** Build the shell for a round id ('ap' | 'apcbc' | 'he' | 'apds'). Returns {group, dispose}. */
+export function buildShell(kind = 'ap') {
+  const prof = PROFILES[kind] ?? PROFILES.ap, own = [], group = new THREE.Group();
+  const mat = (c, metal, rough, extra = {}) => { const m = new THREE.MeshStandardMaterial({ color: c, metalness: metal, roughness: rough, ...extra }); own.push(m); return m; };
+  const steel = mat(0x8a8d90, 0.9, 0.28), dark = mat(0x1f2022, 0.7, 0.4), brass = mat(0xb5792f, 0.85, 0.32), cap = mat(0xbfc2c4, 0.9, 0.22), paintHE = mat(0x6b6a2c, 0.3, 0.6), yellow = mat(0xd9b73a, 0.2, 0.6);
+  const lathe = (pts, material, seg = 36, phi0 = 0, phiLen = Math.PI * 2) => {
+    const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg, phi0, phiLen); own.push(g);
+    const m = new THREE.Mesh(g, material); group.add(m); return m;
+  };
+  const centre = kind === 'apds' ? 0.13 : 0.115;
+  const bodyMat = kind === 'he' ? paintHE : kind === 'ap' ? dark : steel;
+  if (prof.body) lathe(prof.body, bodyMat);
+  if (prof.cap) lathe(prof.cap, cap);
+  if (prof.wind) lathe(prof.wind, steel, 24);
+  if (prof.fuze) lathe(prof.fuze, steel, 24);
+  if (kind === 'ap') lathe([[R * 0.2, 0.225], [R * 0.06, 0.229], [0, 0.23]], cap, 16);   // the white-painted tip
+  if (prof.stripe) lathe(prof.stripe, yellow, 36);
+  if (prof.band) lathe(prof.band, brass, 36);
+  if (prof.core) lathe(prof.core, mat(0x2a2a2c, 0.5, 0.45), 20);
+  if (prof.sabot) for (let i = 0; i < 3; i++) lathe(prof.sabot, steel, 10, i * Math.PI * 2 / 3 + 0.12, Math.PI * 2 / 3 - 0.24);
+  // a ring of knurled grooves in the driving band: thin dark rings
+  const grooveG = new THREE.TorusGeometry(R * 1.07, 0.0009, 5, 36); own.push(grooveG);
+  const gm = mat(0x3d2a12, 0.4, 0.6);
+  for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(grooveG, gm); t.rotation.x = Math.PI / 2; t.position.y = (prof.band ? prof.band[1][1] : 0.03) + 0.004 + i * 0.0045; group.add(t); }
+  // the tracer: a hot glowing disc in the base
+  const tr = new THREE.MeshBasicMaterial({ color: 0xff7a1c, toneMapped: false }); own.push(tr);
+  const trG = new THREE.CircleGeometry(0.0185, 20); own.push(trG);
+  const disc = new THREE.Mesh(trG, tr); disc.rotation.x = Math.PI / 2; disc.position.y = -0.0006; group.add(disc);
+  group.position.y = -centre;   // pivot about the middle so it tumbles around its centre of mass
+  const holder = new THREE.Group(); holder.add(group);
+  return { group: holder, spinNode: group, length: kind === 'apcbc' ? 0.285 : kind === 'apds' ? 0.262 : kind === 'he' ? 0.216 : 0.23, dispose() { own.forEach((o) => o.dispose()); } };
+}

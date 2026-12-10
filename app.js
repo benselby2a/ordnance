@@ -448,7 +448,7 @@ function shoot(roundId, replay = null) {
     reportWanted = !!fired.result.armour; { const r = fired.result.rangeFlat; missText = `No hit: the shell landed ${metric ? Math.round(r) + ' m' : Math.round(r / 0.9144) + ' yd'} from the gun.`; }
     trajectory = fired.trajectory; lastTraj = trajectory; lastBurst = fired.result.he ?? null;
   } catch (err) { say(err.message); return; }
-  say(''); clearTimeout(reportTimer); hideReport(); shellUp = true; fx.launch(trajectory, camera.position);
+  say(''); clearTimeout(reportTimer); hideReport(); shellUp = true; fx.setShell(roundId); fx.launch(trajectory, camera.position);
   const repFig = replay?.rep;   // the gun's figures: recorded with the shot, so a replay shows them as they were and does not heat the barrel or count a round
   const rc = shotRecoil(gunSI, { mass: round.mass, muzzleVelocity: shotRound.muzzleVelocity, charge: gunSI.interior.chargeMass, elevation: toRad(aimNow.elev) });
   let inside;

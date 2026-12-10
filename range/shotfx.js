@@ -4,8 +4,9 @@
 // Playback reads only a trajectory (render frame: t, pos) from the sim; it never touches sim state.
 import * as THREE from 'three';
 import { fireTexture, smokeTexture } from './firetex.js';
+import { buildShell } from './shell3d.js';
 
-const PUFF_N = 36, PUFF_S = 3.2;   // particles, seconds of life
+const PUFF_N = 180, PUFF_S = 3.2;   // particles, seconds of life
 
 /** @param {THREE.Scene} scene @param {(x:number,z:number)=>number} groundAt */
 export function createShotFx(scene, groundAt, { onLand } = {}) {
@@ -14,6 +15,13 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffa040, toneMapped: false }); own.push(tracerMat);
   const tracer = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), tracerMat); own.push(tracer.geometry);
   tracer.visible = false; group.add(tracer);
+  // the shell itself: a lathe-turned model per round, turned to face its flight and spun about its axis
+  const shells = {}; let shellKind = 'ap', shellObj = null; const _d = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+  const showShell = (kind) => { shellObj = shells[kind] ??= buildShell(kind); if (!shellObj.group.parent) { group.add(shellObj.group); own.push(shellObj); } for (const o of Object.values(shells)) o.group.visible = false; shellObj.group.visible = true; };
+  // a shock ring: the blast front racing outwards along the ground
+  const shockMat = new THREE.MeshBasicMaterial({ color: 0xfff0d0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }); own.push(shockMat);
+  const shock = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), shockMat); own.push(shock.geometry);
+  shock.rotation.x = -Math.PI / 2; shock.visible = false; group.add(shock); let shockAge = -1, shockR = 1;
 
   const pathMat = new THREE.LineBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.35, depthWrite: false }); own.push(pathMat);
   let path = null;
@@ -87,7 +95,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   }
 
   function clear() {
-    flying = false; traj = null; tracer.visible = false; ring.visible = false; puff.visible = false; puffAge = -1; debAge = -1; deb.visible = false; flashAge = ballAge = spAge = -1; flash.visible = ball.visible = sparks.visible = false;
+    flying = false; traj = null; if (shellObj) shellObj.group.visible = false; shockAge = -1; shock.visible = false; tracer.visible = false; ring.visible = false; puff.visible = false; puffAge = -1; debAge = -1; deb.visible = false; flashAge = ballAge = spAge = -1; flash.visible = ball.visible = sparks.visible = false;
     if (path) { group.remove(path); path.geometry.dispose(); path = null; }
   }
 
@@ -96,7 +104,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   const flash = new THREE.Sprite(glowMat(0xfff0c0)), ball = new THREE.Sprite(glowMat(0xff8a30, fireSprite)); own.push(flash.material, ball.material);
   flash.visible = ball.visible = false; group.add(flash, ball);
   let flashAge = -1, ballAge = -1, ballSize = 3, flashSize = 1, ballY0 = 0, ballDur = 0.9;
-  const SP_N = 160, spPos = new Float32Array(SP_N * 3), spVel = new Float32Array(SP_N * 3), spGeo = new THREE.BufferGeometry(); own.push(spGeo);
+  const SP_N = 800, spPos = new Float32Array(SP_N * 3), spVel = new Float32Array(SP_N * 3), spGeo = new THREE.BufferGeometry(); own.push(spGeo);
   spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
   const spMat = new THREE.PointsMaterial({ map: sprite, color: 0xffb060, size: 0.14, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); own.push(spMat);
   const sparks = new THREE.Points(spGeo, spMat); sparks.frustumCulled = false; sparks.visible = false; group.add(sparks);
@@ -110,7 +118,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     spGeo.attributes.position.needsUpdate = true; spAge = 0; sparks.visible = true;
   }
   // debris from a wall or parapet: small chunks thrown out and falling, brick-red or sand-coloured
-  const DEB_N = 40, debPos = new Float32Array(DEB_N * 3), debVel = new Float32Array(DEB_N * 3), debGeo = new THREE.BufferGeometry(); own.push(debGeo);
+  const DEB_N = 200, debPos = new Float32Array(DEB_N * 3), debVel = new Float32Array(DEB_N * 3), debGeo = new THREE.BufferGeometry(); own.push(debGeo);
   debGeo.setAttribute('position', new THREE.BufferAttribute(debPos, 3));
   const debMat = new THREE.PointsMaterial({ color: 0x9a4a35, size: 0.14, sizeAttenuation: true, transparent: true, opacity: 1, depthWrite: false }); own.push(debMat);
   const deb = new THREE.Points(debGeo, debMat); deb.frustumCulled = false; deb.visible = false; group.add(deb);
@@ -142,6 +150,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       ball.position.set(p.x, p.y + 1.0, p.z); ballY0 = p.y + 1.0; ballDur = 1.5; ballSize = 6 + burst.craterRadius * 4; ballAge = 0; ball.visible = true;   // it climbs as it burns out
       strike(p, upN);
     }
+    shock.position.set(p.x, (burst?.hit ? p.y : groundAt(p.x, p.z)) + 0.08, p.z); shockR = burst?.big ? 6 + (burst.craterRadius || 1) * 5 : burst?.hit ? 1.2 : 3; shockAge = 0; shock.visible = true;
     puffMat.color.setHex(burst?.big ? 0x40372e : 0xb89a70);
     if (burst?.debris) throwDebris(p, burst.debris);
     if (burst && burst.craterRadius > 0) addCrater(p.x, p.z, burst.craterRadius);
@@ -165,10 +174,12 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       const n = traj.t.length, line = new THREE.BufferGeometry();
       line.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(traj.pos), 3));
       path = new THREE.Line(line, pathMat); path.frustumCulled = false; group.add(path);
-      tracer.visible = true; recent.push({ P: traj.pos, T: traj.t, cam: lastCam.clone() }); while (recent.length > KEEP) recent.shift();
+      tracer.visible = true; showShell(shellKind); recent.push({ P: traj.pos, T: traj.t, cam: lastCam.clone() }); while (recent.length > KEEP) recent.shift();
       if (trace) { addTrace(traj.pos, traj.t, lastCam); const h = history[history.length - 1]; if (h) h.live = true; } reveal(0, false);
     },
     clear,
+    /** Which round's shell to draw in flight: 'ap' | 'apcbc' | 'he' | 'apds'. */
+    setShell(kind) { shellKind = kind; },
     /** Tell the trace the camera's field of view (degrees): a narrow one, as in the sight, draws it thinner. */
     setFov(deg) { fovU.value = Math.tan(deg * Math.PI / 360) / Math.tan(25 * Math.PI / 180); },
     /** A shower of chips at p, in colour (hex): for something knocked down. */
@@ -204,8 +215,14 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
         const p = sampleAt(Math.min(clock, end));
         tracer.position.copy(p); reveal(clock, false);
         const dist = Math.hypot(p.x - lastCam.x, p.y - lastCam.y, p.z - lastCam.z);
-        tracer.scale.setScalar(0.04 + 0.0035 * dist);
-        if (clock >= end) { flying = false; tracer.visible = false; reveal(0, true); impactAt(p); onLand?.(p, dist); } else moving = true;
+        tracer.scale.setScalar((0.04 + 0.0035 * dist) * (0.2 + 0.8 * Math.min(1, dist / 90)));   // near, only a small hot glow at the base
+        if (shellObj) {
+          const q = sampleAt(Math.min(clock + 0.02, end)); _d.set(q.x - p.x, q.y - p.y, q.z - p.z); if (_d.lengthSq() < 1e-12) _d.set(0, 0, -1);
+          shellObj.group.position.copy(p); shellObj.group.quaternion.setFromUnitVectors(_up, _d.normalize()); shellObj.group.scale.setScalar(Math.max(1, dist * 0.012));
+          shellObj.spinNode.rotation.y = clock * 180;   // the rifling spins it
+          tracer.position.copy(p).addScaledVector(_d, -0.12 * shellObj.group.scale.x);
+        }
+        if (clock >= end) { flying = false; tracer.visible = false; if (shellObj) shellObj.group.visible = false; reveal(0, true); impactAt(p); onLand?.(p, dist); } else moving = true;
       }
       if (flashAge >= 0) {
         flashAge += dtMs / 1000; const k = flashAge / 0.22;
@@ -232,6 +249,11 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
         }
         debGeo.attributes.position.needsUpdate = true; debMat.opacity = Math.min(1, 2.5 - debAge);
         if (debAge >= 2.5) { debAge = -1; deb.visible = false; } else moving = true;
+      }
+      if (shockAge >= 0) {
+        shockAge += dtMs / 1000; const k = shockAge / 0.5;
+        shock.scale.setScalar(shockR * Math.sqrt(Math.min(1, k)) + 0.1); shockMat.opacity = 0.55 * Math.max(0, 1 - k);
+        if (k >= 1) { shockAge = -1; shock.visible = false; } else moving = true;
       }
       if (puffAge >= 0) {
         puffAge += dtMs / 1000;

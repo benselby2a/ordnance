@@ -3,7 +3,7 @@
 // the page then sends 'skip', the new worker takes over and the page reloads. Every file is fetched from the network, bypassing the
 // browser's HTTP cache, and the install fails (and is retried at the next check) if the files fetched are not all from this build:
 // that guards against a host that is part way through publishing.
-const BUILD = 161;   // stamped by tools/stamp.mjs
+const BUILD = 162;   // stamped by tools/stamp.mjs
 const CACHE = 'ordnance-b' + BUILD;
 const url = (f) => new URL(f, self.registration.scope).href;
 
