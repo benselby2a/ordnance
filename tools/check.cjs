@@ -611,6 +611,21 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // The camera button sits beside the cog and saves a picture of the scene (no controls in it).
+  ['camera-button', async (c) => {
+    const bad = [];
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 390, height: 780, query: B.STD_QUERY, timeout: 60000 });
+    const r = await page.evaluate(() => { const a = document.querySelector('#snap').getBoundingClientRect(), b = document.querySelector('#cog').getBoundingClientRect(); return { sameRow: Math.abs(a.top - b.top) < 2, right: a.left >= b.right, w: a.width, h: a.height, svg: !!document.querySelector('#snap svg') }; });
+    if (!r.sameRow || !r.right) bad.push('the camera button is not next to the cog: ' + JSON.stringify(r));
+    if (r.w < 44 || r.h < 44 || !r.svg) bad.push('the camera button is too small or has no icon');
+    const dl = page.waitForEvent('download', { timeout: 20000 }).catch(() => null);
+    await page.click('#snap');
+    const d = await dl;
+    if (!d) bad.push('no picture was saved'); else { const fs = require('fs'), f = await d.path(); const buf = fs.readFileSync(f); if (buf.length < 2000 || buf.readUInt32BE(0) !== 0x89504e47) bad.push('the saved file is not a PNG: ' + buf.length); }
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // Moving targets: the vehicle drives across, a shot aimed with the right lead hits it where it will be, the replay matches, and the help opens.
   ['moving-target', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=moving', { width: 640, height: 360, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
@@ -732,7 +747,7 @@ const checks = [
     const { spawn } = require('child_process'), os = require('os'), path = require('path');
     const release = await B.acquireLock();   // one suite at a time on this machine; the workers use locks of their own
     const names = checks.map(([n]) => n).filter((n) => n !== 'kit-loads' && n !== 'layout');
-    const slow = ['shot-log', 'no-truncation', 'drill-flow', 'coach', 'fire-shot', 'offline-update', 'report-popup', 'remembered', 'follow-shell', 'start-menu', 'game-over'];   // longest first, so the end of the run is not one long straggler
+    const slow = ['shot-log', 'no-truncation', 'drill-flow', 'coach', 'fire-shot', 'offline-update', 'report-popup', 'remembered', 'follow-shell', 'start-menu', 'game-over', 'camera-button'];   // longest first, so the end of the run is not one long straggler
     const queue = [...slow.filter((n) => names.includes(n)), ...names.filter((n) => !slow.includes(n)), 'kit-loads', 'layout'];
     let running = 0, next = 0, bad = 0;
     await new Promise((done) => {

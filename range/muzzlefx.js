@@ -69,12 +69,15 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   const WISPS = 20, wisps = Array.from({ length: WISPS }, () => sprite(0xd6d2c6, false, true)), wv = wisps.map(() => new THREE.Vector3());
   let wAge = -1, wAmt = 1; const WISP_S = 5;
 
+  let emph = 1;
+
   let age = -1, shot = 0, base = 1, windX = 0, windZ = 0;
   const shake = { x: 0, y: 0, rot: 0 };
   const rng = (n) => { const x = (Math.imul(n | 0, 1103515245) + 12345 + Math.imul(shot, 2654435761)) >>> 0; return ((x ^ (x >>> 15)) % 10000) / 10000; };
 
   /** Fire at the muzzle position `p` along unit direction `d` (render frame). `big`: a stronger blast. */
-  function fire(p, d, { power = 1, wind = null, sabot = false } = {}) {
+  function fire(p, d, { power = 1, wind = null, sabot = false, smoke: smokeK = 1 } = {}) {
+    emph = smokeK;   // a replay asks for thicker, longer-lived smoke from the muzzle
     petals.forEach((m, i) => {
       m.visible = sabot;
       if (!sabot) return;
@@ -83,7 +86,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
       pv[i].copy(d).multiplyScalar(60 + rng(i + 400) * 30).add(new THREE.Vector3(Math.cos(a) * 14, Math.sin(a) * 14 + 4, Math.sin(a) * 7));
     });
     shock.position.copy(p).addScaledVector(d, 0.6); { const gx0 = p.x + d.x * 2, gz0 = p.z + d.z * 2; gring.position.set(gx0, groundAt(gx0, gz0) + 0.05, gz0); }
-    age = 0; shot++; base = power; windX = wind ? wind.x : 0; windZ = wind ? wind.z : 0;   // m/s the air moves: it carries the smoke
+    age = 0; shot++; base = power;  windX = wind ? wind.x : 0; windZ = wind ? wind.z : 0;   // m/s the air moves: it carries the smoke
     flash.position.copy(p).addScaledVector(d, 0.35); flash2.position.copy(p).addScaledVector(d, 0.9);
     light.position.copy(p).addScaledVector(d, 0.6);
     smoke.forEach((s, i) => {
@@ -140,8 +143,8 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     smoke.forEach((s, i) => {
       s.position.x += windX * dt * Math.min(1, age); s.position.z += windZ * dt * Math.min(1, age);   // a head wind blows it back over the crew
       s.position.addScaledVector(sv[i], dt); sv[i].multiplyScalar(Math.max(0, 1 - 1.6 * dt)); sv[i].y += 0.25 * dt;
-      s.scale.setScalar((0.7 + 2.4 * sk * (0.6 + rng(i + 300))) * base);
-      s.material.opacity = Math.max(0, 0.45 * (1 - sk) * Math.min(1, age * 6));
+      s.scale.setScalar((0.7 + 2.4 * sk * (0.6 + rng(i + 300))) * base * (1 + 0.45 * (emph - 1)));
+      s.material.opacity = Math.max(0, Math.min(0.85, 0.45 * emph) * (1 - sk) * Math.min(1, age * 6));
       s.material.color.setRGB(0.72 + 0.28 * Math.exp(-age * 5), 0.70 + 0.2 * Math.exp(-age * 5), 0.66 + 0.05 * Math.exp(-age * 5));   // sun-warmed and bright at first, then grey
       s.visible = sk < 1;
     });

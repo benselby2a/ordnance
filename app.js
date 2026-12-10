@@ -402,7 +402,8 @@ function replayShot(rec, { wait = false, fromMenu = false } = {}) {
   if (rec.target) placePlates(rec.target);
   if (rec.tank && tankNow) tankState = JSON.parse(JSON.stringify(rec.tank));
   layGun({ elev: rec.elev, trav: rec.trav }, false);
-  if (!wait) shoot(rec.round, rec); else { numbers.clear(); say('Press Play to fire the shot again.'); engine.invalidate(); }
+  if (!wait) { say('Replay'); cutTimers.push(setTimeout(() => { say(''); shoot(rec.round, rec); }, 2400)); } else {   // a couple of seconds of the gun standing ready before it fires
+     numbers.clear(); say('Press Play to fire the shot again.'); engine.invalidate(); }
   return true;
 }
 function shoot(roundId, replay = null) {
@@ -471,8 +472,8 @@ function shoot(roundId, replay = null) {
   if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(level === 'recruit' ? 25 : 45);   // a thump in the hand where the browser allows it
   recoilAnim(rc);
   { const e = toRad(aimNow.elev), t = toRad(aimNow.trav), c = Math.cos(e);
-    muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { power: roundId === 'apcbc' ? 1.1 : 1, sabot: roundId === 'apds', wind: (() => { const w = weather.windMph * 0.44704, a = toRadDeg(weather.windDeg); return { x: w * Math.sin(a), z: -w * Math.cos(a) }; })() }); }
-  if (!reduceMotion) camFx.t = 0; camFx.p.copy(gun.muzzle()); camFx.d.set(Math.sin(toRad(aimNow.trav)), Math.sin(toRad(aimNow.elev)), -Math.cos(toRad(aimNow.trav)));
+    muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { power: roundId === 'apcbc' ? 1.1 : 1, sabot: roundId === 'apds', smoke: inReplay ? 2 : 1, wind: (() => { const w = weather.windMph * 0.44704, a = toRadDeg(weather.windDeg); return { x: w * Math.sin(a), z: -w * Math.cos(a) }; })() }); }
+  if (!reduceMotion) camFx.t = 0; camFx.k = inReplay ? 2.2 : 1; camFx.p.copy(gun.muzzle()); camFx.d.set(Math.sin(toRad(aimNow.trav)), Math.sin(toRad(aimNow.elev)), -Math.cos(toRad(aimNow.trav)));
   engine.kick();
 }
 const st0 = () => drill.state;
@@ -580,17 +581,17 @@ const hooks = {
   layoutCamera(W, H) { camera.aspect = W / H; cams.resize(W, H); },
 };
 // camera response to a shot: exposure dips after the flash and recovers, a brief radial smear, and heat shimmer over the muzzle
-const camFx = { t: -1, p: new THREE.Vector3(), d: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3() };
+const camFx = { t: -1, k: 1, p: new THREE.Vector3(), d: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3() };
 function camFxUpdate(dtMs) {
   const u = engine.lens.uniforms;
   if (camFx.t < 0) return false;
   camFx.t += Math.min(0.05, dtMs / 1000); const t = camFx.t;
-  if (t > 4) { camFx.t = -1; u.uExpo.value = 1; u.uZoom.value = 0; u.uHeatR.value = 0; return true; }
+  if (t > 4 * camFx.k) { camFx.t = -1; u.uExpo.value = 1; u.uZoom.value = 0; u.uHeatR.value = 0; return true; }
   u.uExpo.value = 1 - 0.28 * Math.exp(-t * 2.2) * Math.min(1, t * 40);
   u.uZoom.value = (cams.view === 'sight' ? 0.5 : 1) * Math.exp(-t * 10) * Math.min(1, t * 40);
-  camFx.a.copy(camFx.p).project(camera); camFx.b.copy(camFx.p).addScaledVector(camFx.d, 3).project(camera);
+  camFx.a.copy(camFx.p).project(camera); camFx.b.copy(camFx.p).addScaledVector(camFx.d, 3 * camFx.k).project(camera);
   u.uHeat0.value.set(camFx.a.x * 0.5 + 0.5, camFx.a.y * 0.5 + 0.5, camFx.b.x * 0.5 + 0.5, camFx.b.y * 0.5 + 0.5); u.uHeat1.value.copy(u.uHeat0.value);
-  u.uHeatR.value = camFx.a.z < 1 ? 0.05 * Math.exp(-t * 0.9) * Math.min(1, t * 6) : 0;
+  u.uHeatR.value = camFx.a.z < 1 ? 0.05 * camFx.k * Math.exp(-t * 0.9 / camFx.k) * Math.min(1, t * 6) : 0;   // a replay lingers on the hot barrel: a wider, longer shimmer
   return true;
 }
 let engine;
@@ -788,6 +789,22 @@ window.__ready = true;
 if (sharedShot) { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => replayShot(sharedShot), 600); }
 window.__replay = replayShot; window.__shotLog = () => shotLog;
 
+// the camera button: a photo of what the camera sees (no controls), shared where the phone allows it, else saved as a file
+$('snap').addEventListener('click', () => {
+  try {
+    engine.renderWorld();
+    renderer.domElement.toBlob(async (blob) => {   // taken in the same task as the draw, while the picture is still in the buffer
+      if (!blob) { say('Could not take the photo.'); return; }
+      const file = new File([blob], 'ordnance-' + Date.now() + '.png', { type: 'image/png' });
+      try {
+        if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Ordnance' }); return; }
+      } catch (err) { if (err && err.name === 'AbortError') return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.style.display = 'none'; document.body.append(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 2000); say('Photo saved.');
+    }, 'image/png');
+  } catch { say('Could not take the photo.'); }
+});
+// the phone can take the graphics memory back while the app is in the background: reload at once (the dark loading page shows, not a white one)
+renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
 // the settings dialog: opened by the cog, closed by its button, the cog again, or Escape
 {
   const dlg = $('settings'), show = (on) => { dlg.hidden = !on; $('cog').setAttribute('aria-expanded', String(on)); engine.invalidate(); };
