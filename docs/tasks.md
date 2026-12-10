@@ -293,3 +293,6 @@ Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the tar
 ## Targets and housekeeping
 - Weaving route (sways up to 8 m toward and away from the gun while crossing; `routeOffset` in sim/route.js). A disabled vehicle rolls on and slows to a stop (`coastOffset`; 2.5 s for engine or track hits, 4 s for fire or a dead driver, 0.4 s for an ammunition explosion) instead of freezing at once. A replay restores the route as it was.
 - Task table statuses brought up to date (all rows done); stale mentions of the `canyon/` folder removed from PLAN.md and docs/engine.md.
+
+## Saved data and updates
+- Main menu, Settings: Export saved data (one JSON file with settings, best stars and the shot log) and Import saved data (validated in ui/backup.js; unknown keys dropped; the log is cleaned) then reloads. Applying an update (Restart) returns to the main menu.

@@ -28,6 +28,7 @@ import softData from './data/soft.js';
 import { buildSoft } from './sim/soft.js';
 import structureData from './data/structures.js';
 import { buildStructure } from './sim/structure.js';
+import { exportData, parseBackup, applyBackup } from './ui/backup.js';
 import { createPanzer3d } from './range/panzer3d.js';
 import { buildPanzer, freshState } from './sim/tank.js';
 import panzerData from './data/panzer3.js';
@@ -488,7 +489,8 @@ function runStep(id, args = {}) {
 const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() }, shellPose: (a, b) => fx.pose(a, b) });
 let followShell = prefs.follow === true, viewBeforeShell = 'crew';
 function applyView(n, force = false) { cams.setView(n, false, force); if (cams.view !== 'shell' && cams.view !== 'fire') savePref('view', cams.view); const v = cams.view; panel.setView(v); document.body.dataset.view = v; engine.kick(); }
-const updates = setupUpdates({ onReady: (restart) => { const bar = $('update-bar'); bar.hidden = false; $('update-go').onclick = restart; $('update-later').onclick = () => { bar.hidden = true; }; } });
+const updates = setupUpdates({ onReady: (restart) => { const bar = $('update-bar'); bar.hidden = false; $('update-go').onclick = () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } restart(); };   // a new version starts again from the main menu
+   $('update-later').onclick = () => { bar.hidden = true; }; } });
 const panel = buildPanel($('controls'), {
   settingsRoot: $('settings-body'),
   onSightNudge: (axis, d) => layGun(axis === 'elev' ? { ...aimNow, elev: aimNow.elev + d } : { ...aimNow, trav: aimNow.trav + d }, false),
@@ -707,6 +709,8 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   buildMenu($('mn-box'), {
     scenarios: SCENARIOS.map((s) => ({ ...s, star: s.challenge ? starText(best[s.id] || 0) : (best[s.id] ? '★' : '☆') })), guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
     onLog: () => openShotLog(), onHelp: () => { $('help').hidden = false; engine.invalidate(); },
+    onExport: () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportData(localStorage)], { type: 'application/json' })); a.download = 'ordnance-save.json'; a.style.display = 'none'; document.body.append(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 2000); return 'Saved data exported.'; } catch { return 'Could not export the saved data.'; } },
+    onImport: async (text) => { const r = parseBackup(text); if (!r.ok) return r.error; try { applyBackup(localStorage, r.data); } catch { return 'Could not store the imported data.'; } setTimeout(() => location.reload(), 900); return `Imported${r.shots ? ' (' + r.shots + ' shots)' : ''}. Reloading…`; },
     choice: (() => { const c = { ...menuChoices(prefs, LEVELS), metric, quality: qualityName() }; return prefs.scenario ? c : { ...c, scenario: 'tutorial' }; })(),   // a first visit starts on the tutorial
     setupFor: (id) => { const sc = scenarioById(id), fixed = !!(sc.challenge || sc.tutorial), r = !fixed && prefs.setup && prefs.setup.scenario === sc.id ? prefs.setup : {}; return { fixed, target: targetFor(sc, r.target), weather: weatherFor(sc, r.weather) }; },
     onStart(c) {

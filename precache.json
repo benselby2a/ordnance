@@ -1,5 +1,5 @@
 {
- "build": 144,
+ "build": 145,
  "files": [
   "./",
   "app.js",
@@ -84,6 +84,7 @@
   "sim/tank.js",
   "ui/aim.js",
   "ui/app.css",
+  "ui/backup.js",
   "ui/challenges.js",
   "ui/conditions.js",
   "ui/format.js",

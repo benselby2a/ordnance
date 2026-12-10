@@ -288,9 +288,10 @@ const checks = [
       if (await page.$eval('#update-bar', (e) => e.hidden)) bad.push('the update bar did not show');
       const before = await page.evaluate(() => caches.keys());
       if (before.length < 2) bad.push('the new build should be cached alongside the old: ' + before);
-      await page.evaluate(() => { window.__marker = 1; });
+      await page.evaluate(() => { window.__marker = 1; sessionStorage.setItem('ord-started', '1'); });
       await page.click('#update-go');
       await page.waitForFunction(() => window.__marker === undefined && window.__ready === true, null, { timeout: 60000 });
+      if (await page.evaluate(() => sessionStorage.getItem('ord-started'))) bad.push('after an update the game should go back to the main menu');
       const after = await page.evaluate(() => caches.keys());
       if (after.length !== 1 || after[0] !== 'ordnance-b' + (want.build + 1)) bad.push('after Restart the cache should be the new build only: ' + after);
       if (page.errors.length) bad.push(page.errors.join('; '));
@@ -433,6 +434,27 @@ const checks = [
     if (!/×4/.test(await page.textContent('#sight-pad .sp-group:last-child .sp-out'))) bad.push('zoom readout');
     await page.click('button.view[data-view=crew]'); await page.waitForTimeout(500);
     if (await vis()) bad.push('the sight pad stays after leaving the sight');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // Saved data: export to a file, import it back (a bad file is refused), and an applied update returns to the main menu.
+  ['save-data', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
+    const bad = [], fs = require('fs'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ord-save-'));
+    await page.evaluate(() => { localStorage.setItem('ord-best', JSON.stringify({ lead: 2 })); });
+    await page.click('#mn-settings');
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.click('#mn-export')]).catch(() => [null]);
+    if (!dl) bad.push('export gave no file'); else {
+      const f = path.join(dir, 'save.json'); await dl.saveAs(f); const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+      if (j.app !== 'ordnance' || JSON.parse(j.data['ord-best']).lead !== 2) bad.push('the exported file lacks the saved data: ' + JSON.stringify(j).slice(0, 200));
+      fs.writeFileSync(path.join(dir, 'bad.json'), '{"nope":1}');
+      await page.setInputFiles('#mn-import-file', path.join(dir, 'bad.json'));
+      await page.waitForFunction(() => /not an Ordnance save/.test(document.querySelector('#mn-data-msg').textContent), null, { timeout: 5000 }).catch(() => bad.push('a bad file should be refused with a message'));
+      j.data['ord-best'] = JSON.stringify({ lead: 3 }); fs.writeFileSync(path.join(dir, 'good.json'), JSON.stringify(j));
+      await page.setInputFiles('#mn-import-file', path.join(dir, 'good.json'));
+      await page.waitForFunction(() => window.__ready === true && JSON.parse(localStorage.getItem('ord-best')).lead === 3, null, { timeout: 20000 }).catch(() => bad.push('importing did not restore the data'));
+    }
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');

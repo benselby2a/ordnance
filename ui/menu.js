@@ -11,7 +11,7 @@ const el = (tag, cls, text, attrs = {}) => { const e = document.createElement(ta
  *          setupFor:(id:string)=>{fixed:boolean, target:object, weather:object},
  *          onStart:(choice:object)=>void, onLog:()=>void}} cfg
  */
-export function buildMenu(box, { scenarios, levels, guns, choice, onStart, setupFor, onLog = () => {}, onHelp = () => {} }) {
+export function buildMenu(box, { scenarios, levels, guns, choice, onStart, setupFor, onLog = () => {}, onHelp = () => {}, onExport = () => {}, onImport = async () => '' }) {
   const c = { ...choice };
   const btn = (text, id, cls = '') => el('button', 'pw-btn ' + cls, text, { type: 'button', id });
   const views = {};
@@ -67,11 +67,17 @@ export function buildMenu(box, { scenarios, levels, guns, choice, onStart, setup
   // ---- settings: difficulty and units
   views.settings = el('div', 'mn-view', null, { 'data-view': 'settings' });
   const helpBtn = btn('How to play…', 'mn-help', 'mn-nav'); helpBtn.addEventListener('click', () => onHelp());
+  // saved data: everything the game keeps on this device, as a file to keep or move
+  const exp = btn('Export saved data', 'mn-export', 'mn-nav'), imp = btn('Import saved data', 'mn-import', 'mn-nav'), dataMsg = el('p', 'note', ''); dataMsg.id = 'mn-data-msg'; dataMsg.setAttribute('role', 'status');
+  const file = document.createElement('input'); file.type = 'file'; file.accept = 'application/json,.json'; file.id = 'mn-import-file'; file.hidden = true;
+  exp.addEventListener('click', () => { dataMsg.textContent = onExport() || ''; });
+  imp.addEventListener('click', () => file.click());
+  file.addEventListener('change', async () => { const f = file.files?.[0]; if (!f) return; try { dataMsg.textContent = await onImport(await f.text()); } catch { dataMsg.textContent = 'That file could not be read.'; } file.value = ''; });
   const done = btn('Done', 'mn-done-g', 'mn-nav'); done.addEventListener('click', () => go('main'));
   views.settings.append(back('mn-back-g', 'main', '‹ Back to the menu'), radio('Difficulty', levels.map((l) => ({ id: l.id, label: l.label, note: l.note })), 'level', (b, l) => two(b, l.label)),
     radio('Units', [{ id: false, label: 'Yards, ft/s' }, { id: true, label: 'Metres, m/s' }], 'metric', (b, u) => two(b, u.label)),
     radio('Graphics quality', [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }], 'quality', (b, q) => two(b, q.label)),
-    el('p', 'note', 'Low and Medium are lighter on a phone. A change reloads the game when you start.'), helpBtn, done);
+    el('p', 'note', 'Low and Medium are lighter on a phone. A change reloads the game when you start.'), el('div', 'mn-h', 'Saved data'), el('p', 'note', 'Settings, best stars and the shot log. Export them to a file to keep or move to another browser; importing replaces what is saved here.'), exp, imp, file, dataMsg, helpBtn, done);
 
   box.replaceChildren(views.main, views.weapon, views.list, views.brief, views.settings);
   brief(scenarios.find((s) => s.id === c.scenario) ?? scenarios[0]);
