@@ -36,9 +36,10 @@ function groundTexture(seed) {
  * @returns {{ groundAt: (x:number, z:number) => number, mesh: THREE.Object3D, dispose: () => void }}
  *   groundAt: ground height (m) at render-frame x, z, for any point; flat (0) beyond the generated edge.
  */
-export function buildTerrain(scene, { seed = 1, sunDir = null } = {}) {
+export function buildTerrain(scene, { seed = 1, sunDir = null, detail = true } = {}) {
   const grid = makeGrid(seed);
-  const { xs, zs, h } = grid, W = xs.length, H = zs.length;
+  const { xs, zs, h } = grid, W = xs.length, H = zs.length, hf = grid.height;
+  const NE = 0.8, CE = 3;   // metres: the step for the slope, and the wider one for the curvature (crest or trough)
 
   const pos = new Float32Array(W * H * 3), col = new Float32Array(W * H * 3), uv = new Float32Array(W * H * 2);
   const rnd = mulberry32(seed ^ 0xC01025);
@@ -47,9 +48,13 @@ export function buildTerrain(scene, { seed = 1, sunDir = null } = {}) {
       const k = j * W + i;
       pos[3 * k] = xs[i]; pos[3 * k + 1] = h[k]; pos[3 * k + 2] = zs[j]; uv[2 * k] = xs[i] / GROUND_TILE; uv[2 * k + 1] = zs[j] / GROUND_TILE;
       // pale sand, varied by long and short patches, and a few dark gravel specks
-      const patch = 0.82 + 0.36 * (0.5 + 0.5 * Math.sin(xs[i] * 0.013 + zs[j] * 0.007) * Math.cos(zs[j] * 0.011 - xs[i] * 0.005));
+      const wx = xs[i] + 55 * Math.sin(zs[j] * 0.0071 + 1.3) + 22 * Math.sin(zs[j] * 0.021), wz = zs[j] + 55 * Math.sin(xs[i] * 0.0059) + 22 * Math.sin(xs[i] * 0.017 + 2);   // the colour field is warped, so its patches wander instead of lining up
+      const patch = 0.82 + 0.36 * (0.5 + 0.5 * Math.sin(wx * 0.013 + wz * 0.007) * Math.cos(wz * 0.011 - wx * 0.005));
+      // curvature from the height function: crests a little paler, troughs a little darker
+      const hc = h[k], curv = (hf(xs[i] - CE, zs[j]) + hf(xs[i] + CE, zs[j]) + hf(xs[i], zs[j] - CE) + hf(xs[i], zs[j] + CE) - 4 * hc) / (CE * CE);
+      const cv = 1 - Math.max(-0.14, Math.min(0.14, curv * 2.2));
       const speck = rnd() < 0.04 ? 0.8 : 1;
-      const v = patch * speck;
+      const v = patch * speck * cv;
       // pale Saharan gold; round the oasis the sand darkens and greens with damp and scrub
       const od = Math.hypot(xs[i] - OASIS.x, zs[j] - OASIS.z), t = Math.min(1, Math.max(0, (OASIS.hollow * 1.3 - od) / (OASIS.hollow * 1.3 - OASIS.pond))), gr = t * t * (3 - 2 * t);
       col[3 * k] = (0.70 * (1 - gr) + 0.28 * gr) * v; col[3 * k + 1] = (0.54 * (1 - gr) + 0.33 * gr) * v; col[3 * k + 2] = (0.31 * (1 - gr) + 0.14 * gr) * v;
@@ -70,7 +75,14 @@ export function buildTerrain(scene, { seed = 1, sunDir = null } = {}) {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
-  geo.computeVertexNormals();
+  {   // normals from the height function itself (central differences), not the coarse triangles: smooth dune shading even where the grid is 8 m wide
+    const nrm = new Float32Array(W * H * 3);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const x = xs[i], z = zs[j], dx = (hf(x - NE, z) - hf(x + NE, z)) / (2 * NE), dz = (hf(x, z - NE) - hf(x, z + NE)) / (2 * NE), l = Math.hypot(dx, 1, dz), k = 3 * (j * W + i);
+      nrm[k] = dx / l; nrm[k + 1] = 1 / l; nrm[k + 2] = dz / l;
+    }
+    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  }
   if (sunDir) {   // dunes read from their light and shade: slopes facing the sun glow, the lee sides darken (more than plain lighting shows at this low relief)
     const nrm = geo.attributes.normal, sl = sunDir.clone().normalize();
     for (let k = 0; k < W * H; k++) { const f = Math.min(1.4, Math.max(0.5, 1 + 7 * (nrm.getX(k) * sl.x + nrm.getY(k) * sl.y + nrm.getZ(k) * sl.z - sl.y))); col[3 * k] *= f; col[3 * k + 1] *= f; col[3 * k + 2] *= f; }
@@ -79,6 +91,23 @@ export function buildTerrain(scene, { seed = 1, sunDir = null } = {}) {
 
   const tex = groundTexture(seed), texOwn = tex ? [tex] : [];
   const mat = makeLitMaterial({ vertexColors: true, roughness: 0.96, ...(tex ? { map: tex, bumpMap: tex, bumpScale: 2.5 } : {}) });
+  if (tex && detail) {   // medium and high quality: the sand texture is sampled so its 6 m repeat does not show, and a second bump scale (never lining up with the first) is added
+    const prev = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh, r) => {
+      prev(sh, r);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        float ordHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float ordVN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ordHash(i), ordHash(i + vec2(1.0, 0.0)), f.x), mix(ordHash(i + vec2(0.0, 1.0)), ordHash(i + vec2(1.0, 1.0)), f.x), f.y); }
+        vec4 ordNoTile(sampler2D t, vec2 uv) {   // two taps blended along a slow noise: the repeat is broken up
+          float l = ordVN(uv * 0.11) * 8.0, f = fract(l), ia = floor(l + 0.5), ib = floor(l);
+          f = min(f, 1.0 - f) * 2.0;
+          vec4 a = texture2D(t, uv + sin(vec2(3.0, 7.0) * ia)), b = texture2D(t, uv + sin(vec2(3.0, 7.0) * ib));
+          return mix(a, b, smoothstep(0.2, 0.8, f - 0.1 * (a.x - b.x)));
+        }`).replace('vec4 sampledDiffuseColor = texture2D( map, vMapUv );', 'vec4 sampledDiffuseColor = ordNoTile( map, vMapUv );');
+      sh.fragmentShader = sh.fragmentShader.replace(/texture2D\( bumpMap, ([^)]*?) \)\.x/g, '(texture2D( bumpMap, $1 ).x + 0.7 * texture2D( bumpMap, ($1) * 0.1622 + vec2(0.37, 0.11) ).x)');
+    };
+    mat.customProgramCacheKey = () => 'ord-sand-detail';
+  }
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
 

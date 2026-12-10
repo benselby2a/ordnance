@@ -90,7 +90,7 @@ const sunDir = sunDirection(num('elev', TOD[todName][0]), num('az', TOD[todName]
 setEnv(addSky(scene, renderer, sunDir).envTex);
 const dome = addClouds(scene, sunDir, { cover: 0.52, offset: [4000, 9000] });
 const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400 });
-const terrain = buildTerrain(scene, { sunDir });
+const terrain = buildTerrain(scene, { sunDir, detail: qualityName() !== 'low' });
 const props = buildProps(scene, { range, groundAt: terrain.groundAt });
 const scatters = [buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), seed: 3 }), buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), seed: 9, radius: 380, pebbles: 1, scrub: 60, rocks: 90 })];
 let dustOn = prefs.weatherFx !== false && new URLSearchParams(location.search).get('dust') !== '0' && !reduceMotion && qualityName() !== 'low';
