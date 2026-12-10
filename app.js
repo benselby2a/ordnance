@@ -349,7 +349,7 @@ function coach() {
   if (inReplay) { box.hidden = true; return; }
   if (scn.tutorial && !tutorDone) {
     const step = tutorialStep(drill.state, tutorCtx); text = step.text;
-    if (step.i !== lastTutorStep) { lastTutorStep = step.i; if (step.tab && panel) panel.select(step.tab); }   // open the tab that holds this step's controls
+    if (step.i !== lastTutorStep) { lastTutorStep = step.i; if (step.tab === 'ammo' && panel) panel.openAmmo(); }   // the ammunition step opens the ammo menu
     if (step.done) { markDone(); action = ['Got it', () => { tutorDone = true; coach(); }]; }
   } else if (ch) {
     const st = chStatus(ch, chUsed, chMet);

@@ -1,4 +1,4 @@
-// The gunner's panel (tasks 2.L6, 2.L7): one panel with three tabs and a FIRE bar. (Target and weather are chosen on the start menu: ui/setup.js.)
+// The gunner's panel (tasks 2.L6, 2.L7): one panel with the drill buttons and a FIRE bar. (Target and weather are chosen on the start menu: ui/setup.js.)
 //   Drill: open and close the breech, choose and load a round
 //   View:  crew, sight and target cameras
 // It only builds the DOM and reports what the player did through callbacks; app.js decides what happens.
@@ -15,17 +15,7 @@ const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { typ
  */
 export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onFire, onLevel, sound = true, onSound, year = 1944, onSpeed = () => {}, speed: speed0 = 'slow', onFollow = () => {}, onTrace = () => {}, follow: follow0 = false, trace: trace0 = false, report = true, onReport = () => {}, weatherFx = true, onWeatherFx = null, onPhoto = null, settingsRoot = null, tod: tod0 = 'afternoon', onTod = () => {}, quality: quality0 = 'high', onQuality = () => {}, metric: metric0 = false, onUnits = () => {}, onGunDate = () => {}, onShotLog = null, onSightNudge = () => {}, onSightZoom = () => {}, onCheckUpdate = null, buildLabel = '' }) {
   let aim = newAim();
-  const tabs = el('div', 'tabs', null, { role: 'tablist' }), body = el('div', 'tab-body');
-  const pages = {};
-  const names = [['ammo', 'Ammo'], ['view', 'View']];
-  const select = (name) => {
-    for (const [n] of names) { pages[n].hidden = n !== name; tabs.querySelector(`[data-tab="${n}"]`).setAttribute('aria-selected', String(n === name)); }
-    root.dataset.tab = name; if (typeof desc !== 'undefined') desc.hidden = name !== 'ammo' || !desc.textContent;
-  };
-  for (const [n, label] of names) {
-    const t = btn(label, 'tab', { role: 'tab', 'data-tab': n, 'aria-selected': 'false' }); t.addEventListener('click', () => select(n)); tabs.append(t);
-    pages[n] = el('div', 'page', null, { role: 'tabpanel', hidden: '' }); body.append(pages[n]);
-  }
+  const body = el('div', 'tab-body');   // the bottom panel: follow shell and trace; the round is chosen from the ammo button at the top
 
   // ---- Drill
   const hint = el('output', 'hint', ''); hint.setAttribute('aria-live', 'polite');
@@ -40,7 +30,6 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const chipBtns = rounds.map((r) => { const b = btn(r.label, 'chip', { role: 'radio', 'aria-checked': 'false', 'data-round': r.id }); b.addEventListener('click', () => onStep('chooseRound', { round: r.id })); chips.append(b); return b; });
   // The gun's date (1942 or 1944) is chosen outside the game, on a menu to be built later: for now the 1944 set.
   const visibleRounds = () => chipBtns.forEach((b, i) => { b.hidden = (rounds[i].from ?? 0) > year; });
-  pages.ammo.append(el('p', 'note', 'Choose the round, then use the buttons by FIRE to load it.'), chips);
 
   const readout = { elev: { textContent: '' }, trav: { textContent: '' } };   // the figures shown on the sight pad
   // the sight pad: while looking through the sight, fine elevation and traverse buttons (hold to repeat) and the zoom, at the screen edge
@@ -68,11 +57,8 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
 
   let busy = false, lastCan = () => ({ ok: true });
   // ---- View
-  const viewBtns = {};
-  const vrow = el('div', 'row');
-  for (const [n, label] of [['crew', 'Crew'], ['sight', 'Sight'], ['impact', 'Target']]) { const b = btn(label, 'view', { 'data-view': n, 'aria-pressed': 'false' }); b.addEventListener('click', () => onView(n)); viewBtns[n] = b; vrow.append(b); }
-  const vfollow = el('div', 'row');
-  pages.view.append(vrow, vfollow, el('p', 'note', 'Drag to circle the gun (or the hit, in the hit view); scroll or pinch to move in and out. In the sight, drag to lay finely.'));
+  const viewBtns = {};   // the camera is chosen with the camera button at the top: nothing to show here
+  const vfollow = el('div', 'row'); body.append(vfollow);
 
   // ---- Settings (the cog): options that are not part of firing the gun
   const toggle = (label, on, cb) => {
@@ -106,22 +92,24 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const goRow = el('div', 'row'); goRow.append(again, exit);
   const optRow = el('div', 'row'); optRow.append(replayTrace);
   replayBar.append(speedRow, optRow, goRow);
-  // the sight's own ammunition selector: in the sight the bottom of the screen is only the lay controls (and FIRE), so the round is chosen from the top right
-  const sightTop = el('div', 'sight-top'), ammoBtn = btn('AP', 'sight-ammo', { id: 'sight-ammo', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-label': 'Choose the round' });
-  const exitSight = btn('Crew', 'sight-exit', { id: 'sight-exit', 'aria-label': 'Leave the sight' }), roundMenu = el('div', 'sight-rounds', null, { role: 'radiogroup', 'aria-label': 'Round' }); roundMenu.hidden = true;
-  const menuBtns = rounds.map((r) => { const b = btn(r.label, 'chip', { role: 'radio', 'aria-checked': 'false', 'data-sight-round': r.id }); b.addEventListener('click', () => { onStep('chooseRound', { round: r.id }); roundMenu.hidden = true; ammoBtn.setAttribute('aria-expanded', 'false'); }); roundMenu.append(b); return b; });
+  // the ammunition menu: a button at the top next to the camera button opens the list of rounds
+  const ammoTop = el('div', 'ammo-top'), ammoBtn = btn('AP', 'ammo-btn', { id: 'ammo-btn', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-label': 'Choose the round' });
+  const roundMenu = el('div', 'ammo-menu'); roundMenu.hidden = true;
+  const closeMenu = () => { roundMenu.hidden = true; ammoBtn.setAttribute('aria-expanded', 'false'); };
+  for (const b of chipBtns) b.addEventListener('click', closeMenu);
+  const sightTop = el('div', 'sight-top'), exitSight = btn('Crew', 'sight-exit', { id: 'sight-exit', 'aria-label': 'Leave the sight' });
   ammoBtn.addEventListener('click', () => { roundMenu.hidden = !roundMenu.hidden; ammoBtn.setAttribute('aria-expanded', String(!roundMenu.hidden)); });
-  exitSight.addEventListener('click', () => { roundMenu.hidden = true; onView('crew'); });
-  sightTop.append(ammoBtn, exitSight, roundMenu); document.body.append(sightTop);
+  exitSight.addEventListener('click', () => { closeMenu(); onView('crew'); });
+  sightTop.append(exitSight); ammoTop.append(ammoBtn, roundMenu); document.body.append(ammoTop, sightTop);
   const ROUND_INFO = {
     ap: 'AP: solid steel shot. Simple and accurate, but can shatter on hard or sloped armour.',
     apcbc: 'APCBC: capped, with a ballistic cap. Bites into hard plate at an angle and keeps its speed at range.',
     he: 'HE: explosive shell. Weak against armour, deadly to trucks and troops: bursts on impact.',
     apds: 'APDS: light tungsten dart in a discarding sabot. Fastest and best penetration, but fades at long range.',
   };
-  const desc = el('p', 'round-desc', ''); desc.hidden = true;
-  root.replaceChildren(pad, tabs, body, desc, bar, replayBar);   // the sight pad is a strip along the top of the panel, shown in the sight   // the one-line drill hints are gone (the tutorial coaches instead)
-  select('ammo'); visibleRounds(); show();
+  const desc = el('p', 'round-desc', ''); desc.hidden = true; roundMenu.append(chips, desc);
+  root.replaceChildren(pad, body, bar, replayBar);   // the sight pad is a strip along the top of the panel, shown in the sight   // the one-line drill hints are gone (the tutorial coaches instead)
+  visibleRounds(); show();
 
   addEventListener('keydown', (e) => {
     if (e.target.closest?.('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey || root.dataset.replay) return;
@@ -139,27 +127,28 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     get aim() { return aim; },
     setSightZoom(k) { padOut.zoom.textContent = '×' + k.toFixed(1); },
     setAim(a) { aim = a; show(); },                 // from a gesture: no feedback to onAim
-    select,
     setHint(text) { hint.textContent = text; },
     /** Reflect the drill state: labels, which buttons make sense, the chosen round. */
     /** While the gun is still moving, the drill buttons cannot be pressed. */
-    setBusy(on) { busy = on; for (const b of [open, load, unload, recock, ram, fire]) b.disabled = on; chipBtns.forEach((b, i) => { b.disabled = menuBtns[i].disabled = on || !lastCan('chooseRound').ok; }); },
+    setBusy(on) { busy = on; for (const b of [open, load, unload, recock, ram, fire]) b.disabled = on; chipBtns.forEach((b) => { b.disabled = on || !lastCan('chooseRound').ok; }); ammoBtn.disabled = on || !lastCan('chooseRound').ok; },
     setState(st, can = () => ({ ok: true })) {
       lastCan = can;
       const set = (b, id) => { const c = can(id); b.hidden = !c.ok; b.disabled = busy; };
       set(open, st.breech === 'open' ? 'closeBreech' : 'openBreech'); set(load, 'load'); set(unload, 'unload'); set(recock, 'recock'); set(ram, 'ram'); set(fire, 'fire');
       chipBtns.forEach((b) => { b.disabled = busy || !can('chooseRound').ok; });
-      visibleRounds(); menuBtns.forEach((b, i) => { b.hidden = chipBtns[i].hidden; b.disabled = chipBtns[i].disabled; b.setAttribute('aria-checked', String(rounds[i].id === st.selected)); });
+      visibleRounds();
       ammoBtn.textContent = (rounds.find((r) => r.id === st.selected)?.label ?? 'Round') + ' ▾'; ammoBtn.disabled = busy || !can('chooseRound').ok;
       open.textContent = st.breech === 'open' ? 'Close breech' : 'Open breech'; open.dataset.step = st.breech === 'open' ? 'closeBreech' : 'openBreech';
       chipBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.round === st.selected)));
-      desc.textContent = ROUND_INFO[st.selected] || ''; desc.hidden = root.dataset.tab !== 'ammo' || !ROUND_INFO[st.selected];
+      desc.textContent = ROUND_INFO[st.selected] || ''; desc.hidden = !ROUND_INFO[st.selected];
     },
     /** Replay mode: hide the gun's controls except View and show Play again / Exit replay. */
     setReplay(on, { onAgain = () => {}, onExit = () => {}, again: againText = 'Play again' } = {}) {
       root.dataset.replay = on ? '1' : ''; if (!on) delete root.dataset.replay; replayBar.hidden = !on;
       again.onclick = onAgain; exit.onclick = onExit; again.textContent = againText;
     },
+    /** Open the ammunition menu (the tutorial does, for the ammunition step). */
+    openAmmo() { roundMenu.hidden = false; ammoBtn.setAttribute('aria-expanded', 'true'); },
     setView(name) { for (const n in viewBtns) viewBtns[n].setAttribute('aria-pressed', String(n === name)); },
   };
 }

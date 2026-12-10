@@ -192,7 +192,7 @@ body:has(#menu:not([hidden])) > *:not(#gl):not(#menu):not(#loading):not(#shotlog
 #update-bar .pw-btn { flex: 1 1 0; width: auto; margin: 0; min-height: 40px; padding: 4px 12px; }
 #update-go { background: var(--stamp); color: var(--paper-light); }
 
-#coach { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: calc(112px + env(safe-area-inset-left, 0px)); max-width: min(300px, calc(100vw - 124px)); z-index: 26; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--paper-light); color: var(--ink); border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(0,0,0,.35); font: 13px/1.3 var(--type); }
+#coach { position: fixed; top: calc(60px + env(safe-area-inset-top, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); max-width: min(300px, calc(100vw - 16px)); z-index: 26; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--paper-light); color: var(--ink); border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(0,0,0,.35); font: 13px/1.3 var(--type); }
 #coach[hidden] { display: none; }
 #coach .pw-btn { width: auto; margin: 0; min-height: 34px; padding: 4px 12px; align-self: flex-start; }
 
@@ -218,7 +218,7 @@ body:has(#menu:not([hidden])) > *:not(#gl):not(#menu):not(#loading):not(#shotlog
 body .pw-panel { box-shadow: 0 6px 14px rgba(0,0,0,.45); }
 
 /* replay mode: only the View tab and the replay bar */
-.app-controls[data-replay] .tabs, .app-controls[data-replay] .ctl-bar, .app-controls[data-replay] .hint, .app-controls[data-replay] .page, .app-controls[data-replay] .round-desc { display: none; }
+.app-controls[data-replay] .tab-body, .app-controls[data-replay] .tabs, .app-controls[data-replay] .ctl-bar, .app-controls[data-replay] .hint, .app-controls[data-replay] .page, .app-controls[data-replay] .round-desc { display: none; }
 .replay-bar { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .replay-bar .row { display: flex; gap: 6px; margin: 0; }
 .replay-bar[hidden] { display: none; }
@@ -276,13 +276,17 @@ body[data-view="sight"] .sight-pad { display: flex; }
 /* the sight: the bottom of the screen is only the lay controls and the drill buttons; the round is chosen from the top right */
 .sight-top { display: none; position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(8px + env(safe-area-inset-right, 0px)); z-index: 8; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 130px); }
 body[data-view="sight"] .sight-top { display: flex; }
+.ammo-top { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: calc(112px + env(safe-area-inset-left, 0px)); z-index: 9; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.ammo-top .pw-btn { width: auto; margin: 0; height: 44px; min-width: 44px; padding: 0 12px; }
+.ammo-menu { display: flex; flex-direction: column; gap: 6px; width: min(300px, calc(100vw - 124px)); padding: 8px; background: var(--paper-light); border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(0,0,0,.3); }
+.ammo-menu[hidden] { display: none; }
+.ammo-menu .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ammo-menu .chip { flex: 1 1 40%; min-height: 44px; margin: 0; }
+.ammo-menu .chip[aria-checked="true"] { background: var(--ink); color: var(--paper-light); }
+.ammo-menu .round-desc { margin: 0; }
+.app-controls[data-replay] ~ .ammo-top, body:has(.app-controls[data-replay]) .ammo-top { display: none !important; }
 .sight-top .pw-btn { width: auto; margin: 0; height: 44px; min-width: 44px; padding: 0 12px; }
-.sight-rounds { flex: 1 0 100%; display: flex; gap: 6px; justify-content: flex-end; }
-.sight-rounds[hidden] { display: none; }
-.sight-rounds .chip { flex: 0 1 auto; height: 44px; margin: 0; padding: 0 10px; }
-body[data-view="sight"] .app-controls .tabs, body[data-view="sight"] .app-controls .tab-body, body[data-view="sight"] .app-controls .round-desc { display: none; }
+body[data-view="sight"] .app-controls .tab-body { display: none; }
 .app-controls[data-replay] ~ .sight-top, body:has(.app-controls[data-replay]) .sight-top { display: none !important; }
-.sight-rounds .chip[aria-checked="true"] { background: var(--ink); color: var(--paper-light); }
-body[data-view="sight"] #coach { top: calc(112px + env(safe-area-inset-top, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); max-width: min(300px, calc(100vw - 16px)); }
 #gameover .go-extra { margin-bottom: 8px; flex-wrap: wrap; }
 #gameover .go-extra .pw-btn { flex: 1 1 40%; }
