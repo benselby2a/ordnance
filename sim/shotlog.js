@@ -3,7 +3,7 @@
 // Pure: no DOM, no storage. Records are plain JSON.
 
 export const LOG_VERSION = 1;
-export const LOG_MAX = 200;
+export const LOG_MAX = 10;
 const WEATHER_KEYS = ['tempC', 'pressureMb', 'humidityPct', 'windMph', 'windDeg'];
 
 const num = (x, d = 0) => (Number.isFinite(Number(x)) ? Number(x) : d);
@@ -36,7 +36,7 @@ export function append(log, rec) {
 }
 
 export function parseLog(text) {
-  try { const a = JSON.parse(text); return Array.isArray(a) ? a.filter((r) => r && r.v === LOG_VERSION && r.out) : []; } catch { return []; }
+  try { const a = JSON.parse(text); return Array.isArray(a) ? a.filter((r) => r && r.v === LOG_VERSION && r.out).slice(-LOG_MAX) : []; } catch { return []; }
 }
 
 const CSV_COLS = ['n', 'year', 'round', 'mv_ms', 'elev_arcmin', 'trav_arcmin', 'temp_c', 'pressure_mb', 'humidity_pct', 'wind_mph', 'wind_toward_deg', 'seed', 'target', 'along_m', 'lateral_m', 'range_m', 'tof_s', 'remaining_ms', 'outcome', 'plate', 'hash'];
