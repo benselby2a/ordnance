@@ -274,7 +274,7 @@ body[data-view="sight"] .sight-pad { display: flex; }
 .app-snap svg { display: block; margin: auto; }
 
 /* the sight: the bottom of the screen is only the lay controls and the drill buttons; the round is chosen from the top right */
-.ammo-top { position: fixed; top: auto; left: auto; right: calc(112px + env(safe-area-inset-right, 0px)); bottom: calc(var(--ctl-h, 90px) + 8px); z-index: 9; display: flex; flex-direction: column-reverse; gap: 6px; align-items: flex-end; }
+.ammo-top { position: fixed; top: auto; left: auto; right: calc(164px + env(safe-area-inset-right, 0px)); bottom: calc(var(--ctl-h, 90px) + 8px); z-index: 9; display: flex; flex-direction: column-reverse; gap: 6px; align-items: flex-end; }
 .ammo-top .pw-btn { width: auto; margin: 0; height: 44px; min-width: 44px; padding: 0 12px; }
 .ammo-menu { position: fixed; right: calc(8px + env(safe-area-inset-right, 0px)); bottom: calc(var(--ctl-h, 90px) + 60px); display: flex; flex-direction: column; gap: 6px; width: min(300px, calc(100vw - 72px)); padding: 8px; background: var(--paper-light); border: 2px solid var(--ink); box-shadow: 3px 3px 0 rgba(0,0,0,.3); }
 .ammo-menu[hidden] { display: none; }
@@ -282,10 +282,11 @@ body[data-view="sight"] .sight-pad { display: flex; }
 .ammo-menu .chip { flex: 1 1 40%; min-height: 44px; margin: 0; }
 .ammo-menu .chip[aria-checked="true"] { background: var(--ink); color: var(--paper-light); }
 .ammo-menu .round-desc { margin: 0; }
-.app-controls[data-replay] ~ .ammo-top, body:has(.app-controls[data-replay]) .ammo-top, body:has(.app-controls[data-replay]) .follow-btn { display: none !important; }
-.follow-btn { position: fixed; right: calc(60px + env(safe-area-inset-right, 0px)); bottom: calc(var(--ctl-h, 90px) + 8px); z-index: 8; width: 44px; height: 44px; padding: 0; }
-.follow-btn svg { display: block; margin: auto; }
-.follow-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper-light); }
-body[data-view="sight"] .app-controls .tab-body { display: none; }
+.app-controls[data-replay] ~ .ammo-top, body:has(.app-controls[data-replay]) .ammo-top, body:has(.app-controls[data-replay]) .follow-btn, body:has(.app-controls[data-replay]) .trace-btn { display: none !important; }
+.follow-btn, .trace-btn { position: fixed; bottom: calc(var(--ctl-h, 90px) + 8px); z-index: 8; width: 44px; height: 44px; padding: 0; }
+.follow-btn { right: calc(60px + env(safe-area-inset-right, 0px)); bottom: calc(var(--ctl-h, 90px) + 8px); z-index: 8; width: 44px; height: 44px; padding: 0; }
+.trace-btn { right: calc(112px + env(safe-area-inset-right, 0px)); }
+.follow-btn svg, .trace-btn svg { display: block; margin: auto; }
+.follow-btn[aria-pressed="true"], .trace-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper-light); }
 #gameover .go-extra { margin-bottom: 8px; flex-wrap: wrap; }
 #gameover .go-extra .pw-btn { flex: 1 1 40%; }

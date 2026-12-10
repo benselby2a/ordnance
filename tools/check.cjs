@@ -215,10 +215,10 @@ const checks = [
     await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
     const p1 = await page.evaluate(() => window.__camera.position.toArray());
     if (Math.hypot(p0[0] - p1[0], p0[1] - p1[1], p0[2] - p1[2]) > 0.01 || Math.abs(p0[0]) < 0.3) bad.push('where the camera was left is not remembered: ' + p0.map((v) => v.toFixed(2)) + ' then ' + p1.map((v) => v.toFixed(2)));
-    for (const w of ['Trace', 'Follow shell']) await page.evaluate((w) => [...document.querySelectorAll('#controls button')].find((b) => b.textContent.startsWith(w)).click(), w);
+    await page.click('#trace-btn'); await page.click('#follow-btn');
     await toView(page, 'sight');
     await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
-    for (const w of ['Trace: on', 'Follow shell: on']) if (!(await page.evaluate((w) => [...document.querySelectorAll('#controls button')].some((b) => b.textContent === w), w))) bad.push('not remembered: ' + w);
+    for (const w of ['#trace-btn', '#follow-btn']) if ((await page.getAttribute(w, 'aria-pressed')) !== 'true') bad.push('not remembered: ' + w);
     if ((await page.evaluate(() => document.body.dataset.view)) !== 'crew') bad.push('the game did not start on the crew view');
     await toView(page, 'sight'); await page.waitForTimeout(500);
     await pickRound(page, 'apcbc'); await page.waitForTimeout(500);
@@ -304,7 +304,7 @@ const checks = [
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
     const bad = [];
     await page.evaluate(() => window.__setTarget({ kind: 'none' })); 
-    await page.click('#controls button:text-is("Follow shell: off")');
+    await page.click('#follow-btn');
     await page.evaluate(() => window.__ordFire(30, 0));
     await page.waitForTimeout(300);
     if ((await page.evaluate(() => document.body.dataset.view)) !== 'shell') bad.push('did not ride the shell');
@@ -515,14 +515,14 @@ const checks = [
     if (await page.evaluate(() => JSON.stringify([window.__bore.efc, window.__bore.heat])) !== boreBefore) bad.push('a replay changed the barrel (heat or rounds fired)');
     if (/Replay matches/.test(await page.textContent('#msg'))) bad.push('a matching replay should not show a message');
     if (await page.evaluate(() => document.querySelector('#controls').dataset.replay !== '1')) bad.push('replay did not switch the controls to replay mode');
-    if (await page.evaluate(() => !!document.querySelector('.ctl-bar').offsetParent || !!document.querySelector('.tab-body').offsetParent)) bad.push('the gun controls are still visible in replay mode');
+    if (await page.evaluate(() => !!document.querySelector('.ctl-bar').offsetParent )) bad.push('the gun controls are still visible in replay mode');
     if (!(await page.isVisible('#replay-again')) || (await page.locator('#controls [data-speed]:visible').count()) !== 3 || !(await page.isVisible('#replay-trace'))) bad.push('replay mode lacks Play, the three speeds or Trace');
     if (await page.isVisible('#ammo-btn')) bad.push('replay mode should not offer the ammo menu');
     await page.evaluate(() => { document.querySelector('#msg').textContent = ''; }); await page.click('#replay-again');
     await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('Play again did not replay the shot'));
     await page.waitForFunction(() => !window.__fx.flying, null, { timeout: 40000 });
     await page.click('#replay-exit'); await page.waitForTimeout(500);   // leaving a replay inside a game: no reload, everything as it was
-    { const o = await page.evaluate(() => ({ marker: window.__marker, aim: window.__ordAim(), replay: document.querySelector('#controls').dataset.replay, view: document.body.dataset.view, tabs: !!document.querySelector('.tab-body').offsetParent }));
+    { const o = await page.evaluate(() => ({ marker: window.__marker, aim: window.__ordAim(), replay: document.querySelector('#controls').dataset.replay, view: document.body.dataset.view, tabs: !!document.querySelector('.ctl-bar').offsetParent }));
       if (o.marker !== 7 || o.replay || !o.tabs || o.view !== 'crew' || Math.abs(o.aim.elev - 25) > 1e-6) bad.push('exiting a replay should restore the game: ' + JSON.stringify(o)); }
     await page.evaluate(() => window.__replay(window.__shotLog()[0], { wait: true })); await page.waitForTimeout(300);
     await page.evaluate(() => { location.reload(); }); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
@@ -626,14 +626,12 @@ const checks = [
     const bad = [];
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 390, height: 780, query: B.STD_QUERY + '&year=1944', timeout: 60000 });
     await toView(page, 'sight'); await page.waitForTimeout(500);
-    if (await page.isVisible('.app-controls .tab-body')) bad.push('the follow and trace row should be hidden in the sight');
     if (!(await page.isVisible('#sight-pad')) || !(await page.isVisible('#ammo-btn'))) bad.push('the lay controls or the ammo menu are missing');
     await page.click('#ammo-btn'); await page.click('[data-round="he"]');
     await page.waitForFunction(() => document.querySelector('#ammo-btn').textContent.startsWith('HE'), null, { timeout: 5000 }).catch(() => bad.push('choosing HE did not change the ammo button'));
     if (await page.isVisible('.ammo-menu')) bad.push('the round list should close after a choice');
     await toView(page, 'crew'); await page.waitForTimeout(400);
     if (!(await page.isVisible('#ammo-btn'))) bad.push('the ammo menu should stay outside the sight');
-    if (!(await page.isVisible('.app-controls .tab-body'))) bad.push('the follow and trace row should return outside the sight');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');

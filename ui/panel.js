@@ -15,7 +15,6 @@ const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { typ
  */
 export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onFire, onLevel, sound = true, onSound, year = 1944, onSpeed = () => {}, speed: speed0 = 'slow', onFollow = () => {}, onTrace = () => {}, follow: follow0 = false, trace: trace0 = false, report = true, onReport = () => {}, weatherFx = true, onWeatherFx = null, onPhoto = null, settingsRoot = null, tod: tod0 = 'afternoon', onTod = () => {}, quality: quality0 = 'high', onQuality = () => {}, metric: metric0 = false, onUnits = () => {}, onGunDate = () => {}, onShotLog = null, onSightNudge = () => {}, onSightZoom = () => {}, onCheckUpdate = null, buildLabel = '' }) {
   let aim = newAim();
-  const body = el('div', 'tab-body');   // the bottom panel: follow shell and trace; the round is chosen from the ammo button at the top
 
   // ---- Drill
   const hint = el('output', 'hint', ''); hint.setAttribute('aria-live', 'polite');
@@ -58,7 +57,6 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   let busy = false, lastCan = () => ({ ok: true });
   // ---- View
   const viewBtns = {};   // the camera is chosen with the camera button at the top: nothing to show here
-  const vfollow = el('div', 'row'); body.append(vfollow);
 
   // ---- Settings (the cog): options that are not part of firing the gun
   const toggle = (label, on, cb) => {
@@ -70,8 +68,11 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const followSwitches = [];
   const followToggle = () => { const b = toggle('Follow shell', follow0, (v) => { followSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); if (!x.dataset.icon) x.textContent = 'Follow shell: ' + (v ? 'on' : 'off'); }); onFollow(v); }); b.dataset.follow = '1'; followSwitches.push(b); return b; };
   const traceSwitches = [];   // Trace is in the View tab and in the replay bar: one setting, two switches
-  const traceToggle = () => { const b = toggle('Trace', trace0, (v) => { traceSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); x.textContent = 'Trace: ' + (v ? 'on' : 'off'); }); onTrace(v); }); traceSwitches.push(b); return b; };
-  vfollow.append(followToggle(), traceToggle());
+  const traceToggle = () => { const b = toggle('Trace', trace0, (v) => { traceSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); if (!x.dataset.icon) x.textContent = 'Trace: ' + (v ? 'on' : 'off'); }); onTrace(v); }); traceSwitches.push(b); return b; };
+  // the trace button: the same setting as Trace in the replay bar, as an icon beside the follow button
+  const traceBtn = btn('', 'trace-btn', { id: 'trace-btn', 'aria-label': 'Show the shells\' paths', title: 'Show the shells\' paths', 'aria-pressed': String(trace0) }); traceBtn.dataset.icon = '1'; traceSwitches.push(traceBtn);
+  traceBtn.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 19C8 5 15 3 21 7" stroke-dasharray="1 4"/><circle cx="21" cy="7" r="2" fill="currentColor"/></svg>';
+  traceBtn.addEventListener('click', () => { const v = traceBtn.getAttribute('aria-pressed') !== 'true'; traceSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); if (!x.dataset.icon) x.textContent = 'Trace: ' + (v ? 'on' : 'off'); }); onTrace(v); });
   const dateBtn = btn('End scenario', 'chip', { id: 'set-date' }); dateBtn.addEventListener('click', () => onGunDate());
   if (settingsRoot) settingsRoot.append(
     (() => { const r = el('div', 'row'); r.append(toggle('Sound', sound, (v) => onSound?.(v)), toggle('Shot report', report, onReport)); return r; })(),
@@ -102,7 +103,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   followBtn.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="12" r="3" fill="currentColor"/><path d="M2 12h9M4 7h7M4 17h7"/></svg>';
   followBtn.addEventListener('click', () => { const v = followBtn.getAttribute('aria-pressed') !== 'true'; followSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); if (!x.dataset.icon) x.textContent = 'Follow shell: ' + (v ? 'on' : 'off'); }); onFollow(v); });
   ammoBtn.addEventListener('click', () => { roundMenu.hidden = !roundMenu.hidden; ammoBtn.setAttribute('aria-expanded', String(!roundMenu.hidden)); });
-  ammoTop.append(ammoBtn, roundMenu); document.body.append(ammoTop, followBtn);
+  ammoTop.append(ammoBtn, roundMenu); document.body.append(ammoTop, followBtn, traceBtn);
   const ROUND_INFO = {
     ap: 'AP: solid steel shot. Simple and accurate, but can shatter on hard or sloped armour.',
     apcbc: 'APCBC: capped, with a ballistic cap. Bites into hard plate at an angle and keeps its speed at range.',
@@ -110,7 +111,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     apds: 'APDS: light tungsten dart in a discarding sabot. Fastest and best penetration, but fades at long range.',
   };
   const desc = el('p', 'round-desc', ''); desc.hidden = true; roundMenu.append(chips, desc);
-  root.replaceChildren(pad, body, bar, replayBar);   // the sight pad is a strip along the top of the panel, shown in the sight   // the one-line drill hints are gone (the tutorial coaches instead)
+  root.replaceChildren(pad, bar, replayBar);   // the sight pad is a strip along the top of the panel, shown in the sight   // the one-line drill hints are gone (the tutorial coaches instead)
   visibleRounds(); show();
 
   addEventListener('keydown', (e) => {

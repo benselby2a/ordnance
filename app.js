@@ -594,7 +594,7 @@ const panel = buildPanel($('controls'), {
   onShotLog: () => { $('settings').hidden = true; openShotLog(scn.id); },
   onGunDate: () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); },
   year: gunYear,
-  onSpeed: (v) => { replaySpeed = v; savePref('speed', v); }, speed: replaySpeed, onTrace: (on) => { fx.setTrace(on); savePref('trace', on); engine.invalidate(); }, trace: prefs.trace === true, follow: followShell,
+  onSpeed: (v) => { replaySpeed = v; savePref('speed', v); }, speed: replaySpeed, onTrace: (on) => { fx.setTrace(on); savePref('trace', on); say('Trace: ' + (on ? 'on' : 'off')); engine.invalidate(); }, trace: prefs.trace === true, follow: followShell,
   levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
   onLevel: (id) => { setLevel(id); refresh(); },
   sound: soundOn, onSound: (on) => { blast.setEnabled(on); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), sound: on })); } catch { /* ignore */ } },
