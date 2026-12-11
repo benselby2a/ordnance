@@ -58,12 +58,6 @@ export function buildShell(kind = 'ap') {
   const grooveG = new THREE.TorusGeometry(R * 1.07, 0.0009, 5, 36); own.push(grooveG);
   const gm = mat(0x3d2a12, 0.4, 0.6);
   for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(grooveG, gm); t.rotation.x = Math.PI / 2; t.position.y = (prof.band ? prof.band[1][1] : 0.03) + 0.004 + i * 0.0045; group.add(t); }
-  // engraved rifling: three dark helical scores across the driving band, so the spin can be seen
-  const engG = new THREE.BoxGeometry(0.0022, 0.034, 0.0016); own.push(engG);
-  const by = (prof.band ? prof.band[1][1] : 0.03) + 0.012;
-  for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3, e = new THREE.Mesh(engG, gm); e.position.set(Math.cos(a) * R * 1.075, by, Math.sin(a) * R * 1.075); e.rotation.set(0, -a, 0.3); group.add(e); }
-  // a pale painted dash on the body: one mark that turns visibly
-  { const dashG = new THREE.BoxGeometry(0.004, 0.05, 0.0016); own.push(dashG); const dash = new THREE.Mesh(dashG, cap); dash.position.set(R * 1.01, 0.1, 0); dash.rotation.z = -0.02; group.add(dash); }
   // the base: a recessed steel base plate with a dark rim and a tracer cup, its compound glowing white-hot at the centre and orange at the edge
   { const rimG = new THREE.TorusGeometry(0.0158, 0.0016, 8, 28); own.push(rimG); const rim = new THREE.Mesh(rimG, dark); rim.rotation.x = Math.PI / 2; rim.position.y = 0.0006; group.add(rim);
     const plateG = new THREE.CircleGeometry(0.0158, 28); own.push(plateG); const plate = new THREE.Mesh(plateG, mat(0x55585b, 0.85, 0.35)); plate.rotation.x = Math.PI / 2; plate.position.y = -0.0004; group.add(plate);
