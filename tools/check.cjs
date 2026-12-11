@@ -11,7 +11,7 @@ const pastReplay = async (page) => {
 const toView = async (page, v) => {
   await pastReplay(page);
   for (let i = 0; i < 4 && (await page.evaluate(() => document.body.dataset.view)) !== v; i++) { await page.click('#snap'); await page.waitForTimeout(150); } };
-const pickRound = async (page, id) => { if (!(await page.isVisible(`[data-round="${id}"]`))) await page.click('#ammo-btn'); await page.click(`[data-round="${id}"]`); };
+const pickRound = async (page, id) => { if (!(await page.isVisible(`[data-round="${id}"]`))) { if (!(await page.isVisible('#ammo-btn'))) { await page.click('#controls [data-step="openBreech"]'); await page.waitForTimeout(1800); } await page.click('#ammo-btn'); } await page.click(`[data-round="${id}"]`); };
 
 const SIZES = [[390, 844], [844, 390], [1440, 900]];
 
@@ -422,12 +422,11 @@ const checks = [
     if (await vis()) bad.push('the sight pad shows outside the sight');
     if (await page.locator('button.view[data-view=breech]').count()) bad.push('the breech view should be gone');
     const said = () => page.textContent('#msg');
-    await pickRound(page, 'ap');
-    if (!/selected/.test(await said())) bad.push('choosing a round says nothing: ' + await said());
     for (const [step, re] of [['openBreech', /Breech open/], ['load', /Round loaded/], ['openBreech', /Breech open|Round taken out/]]) {
       await page.click(`#controls [data-step="${step}"]`);
       if (!re.test(await said())) bad.push(step + ' says: ' + await said());
       await page.waitForTimeout(1700);
+      if (step === 'openBreech' && re.source === 'Breech open') { await pickRound(page, 'ap'); if (!/selected/.test(await said())) bad.push('choosing a round says nothing: ' + await said()); }
     }
     await toView(page, 'sight'); await page.waitForTimeout(800);
     if (!(await vis())) bad.push('the sight pad is missing in the sight');
@@ -636,7 +635,10 @@ const checks = [
     const bad = [];
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 390, height: 780, query: B.STD_QUERY + '&year=1944', timeout: 60000 });
     await toView(page, 'sight'); await page.waitForTimeout(500);
-    if (!(await page.isVisible('#sight-pad')) || !(await page.isVisible('#ammo-btn'))) bad.push('the lay controls or the ammo menu are missing');
+    if (!(await page.isVisible('#sight-pad'))) bad.push('the lay controls are missing');
+    if (await page.isVisible('#ammo-btn')) bad.push('the round can be chosen with the breech closed');
+    await page.click('#controls [data-step="openBreech"]'); await page.waitForTimeout(1800);
+    if (!(await page.isVisible('#ammo-btn'))) bad.push('the ammo button is missing with the breech open');
     await page.click('#ammo-btn'); await page.click('[data-round="he"]');
     await page.waitForFunction(() => document.querySelector('#ammo-btn').textContent.startsWith('HE'), null, { timeout: 5000 }).catch(() => bad.push('choosing HE did not change the ammo button'));
     if (await page.isVisible('.ammo-menu')) bad.push('the round list should close after a choice');
@@ -676,13 +678,15 @@ const checks = [
   ['camera-button', async (c) => {
     const bad = [];
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 390, height: 780, query: B.STD_QUERY, timeout: 60000 });
-    const r = await page.evaluate(() => { const a = document.querySelector('#snap').getBoundingClientRect(), b = document.querySelector('#ammo-btn').getBoundingClientRect(), k = document.querySelector('#controls').getBoundingClientRect(); return { sameRow: Math.abs(a.top - b.top) < 2, right: a.left >= b.right && a.right > innerWidth - 20 && a.bottom <= k.top, w: a.width, h: a.height, svg: !!document.querySelector('#snap svg') }; });
-    if (!r.sameRow || !r.right) bad.push('the camera button is not at the bottom right beside the ammo button, above the controls: ' + JSON.stringify(r));
+    const r = await page.evaluate(() => { const a = document.querySelector('#snap').getBoundingClientRect(), k = document.querySelector('#controls').getBoundingClientRect(); return { right: a.right > innerWidth - 20 && a.bottom <= k.top, w: a.width, h: a.height, svg: !!document.querySelector('#snap svg') }; });
+    if (!r.right) bad.push('the camera button is not at the bottom right, above the controls: ' + JSON.stringify(r));
     if (r.w < 44 || r.h < 44 || !r.svg) bad.push('the camera button is too small or has no icon');
     const view = () => page.evaluate(() => document.body.dataset.view);
     const seen = [await view()];
     for (let i = 0; i < 4; i++) { await page.click('#snap'); await page.waitForTimeout(500); seen.push(await view()); }
     if (seen.join('>') !== 'crew>sight>impact>crew>sight') bad.push('the camera button did not cycle crew, sight, target: ' + seen.join('>'));
+    { const lab = () => page.getAttribute('#snap', 'aria-label'), ico = () => page.$eval('#snap', (b) => b.innerHTML); const l0 = await lab(), i0 = await ico(); await page.click('#snap'); await page.waitForTimeout(400); const l1 = await lab(), i1 = await ico();
+      if (!/Switch to/.test(l0) || l0 === l1 || i0 === i1) bad.push('the camera button does not show the next view: ' + l0 + ' / ' + l1); }
     await toView(page, 'crew'); await page.click('#cog');
     const dl = page.waitForEvent('download', { timeout: 20000 }).catch(() => null);
     await page.click('#set-photo');

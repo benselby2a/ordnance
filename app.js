@@ -546,7 +546,7 @@ function shoot(roundId, replay = null) {
   if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(level === 'recruit' ? 25 : 45);   // a thump in the hand where the browser allows it
   recoilAnim(rc);
   { const e = toRad(aimNow.elev), t = toRad(aimNow.trav), c = Math.cos(e);
-    muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { power: roundId === 'apcbc' ? 1.1 : 1, sabot: roundId === 'apds', smoke: inReplay ? 2 : 1, wind: (() => { const w = weather.windMph * 0.44704, a = toRadDeg(weather.windDeg); return { x: w * Math.sin(a), z: -w * Math.cos(a) }; })() }); }
+    muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { sight: cams.view === 'sight' ? { pos: camera.position.clone(), dir: camera.getWorldDirection(new THREE.Vector3()) } : null, power: roundId === 'apcbc' ? 1.1 : 1, sabot: roundId === 'apds', smoke: inReplay ? 2 : 1, wind: (() => { const w = weather.windMph * 0.44704, a = toRadDeg(weather.windDeg); return { x: w * Math.sin(a), z: -w * Math.cos(a) }; })() }); }
   if (!reduceMotion) camFx.t = 0; camFx.k = inReplay ? 2.2 : 1; camFx.p.copy(gun.muzzle()); camFx.d.set(Math.sin(toRad(aimNow.trav)), Math.sin(toRad(aimNow.elev)), -Math.cos(toRad(aimNow.trav)));
   engine.kick();
 }
@@ -595,7 +595,20 @@ function runStep(id, args = {}) {
 fx.setSpin((gunSI.rifling?.twistCalibresPerTurn ?? 0) > 0 ? 180 : 0);   // a rifled barrel spins the shell
 const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() }, shellPose: (a, b) => fx.pose(a, b, inReplay), shellClose: () => inReplay });
 let followShell = prefs.follow === true, viewBeforeShell = 'crew';
-function applyView(n, force = false, dur = 0) { cams.setView(n, false, force, dur); if (cams.view !== 'shell' && cams.view !== 'fire') savePref('view', cams.view); const v = cams.view; panel.setView(v); document.body.dataset.view = v; engine.kick(); }
+// the view button shows what it will switch to: crosshairs for the sight, a small gun for the crew view, a small tank for the target view
+const SNAP_ICONS = {
+  sight: '<circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  crew: '<circle cx="8" cy="16" r="4"/><circle cx="8" cy="16" r="1" fill="currentColor"/><path d="M8 12V9h5l8-3M4 18l-3 3M12 16l4 5"/>',
+  impact: '<path d="M3 16h18l-2 4H5zM6 16v-4h9l1 4M9 12V9h4v3M13 10.5h8"/><path d="M5 18h14" stroke-dasharray="1 2"/>',
+};
+const SNAP_NAMES = { sight: 'the sight', crew: 'the crew view', impact: 'the target view' };
+function snapIcon(cur) {
+  const order = ['crew', 'sight', 'impact'], i = order.indexOf(cur), next = order[(i + 1) % order.length], b = $('snap');
+  if (!b) return;
+  b.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${SNAP_ICONS[next]}</svg>`;
+  b.setAttribute('aria-label', 'Switch to ' + SNAP_NAMES[next]); b.title = 'Switch to ' + SNAP_NAMES[next];
+}
+function applyView(n, force = false, dur = 0) { cams.setView(n, false, force, dur); if (cams.view !== 'shell' && cams.view !== 'fire') savePref('view', cams.view); const v = cams.view; panel.setView(v); document.body.dataset.view = v; snapIcon(v); engine.kick(); }
 const updates = setupUpdates({ onReady: (restart) => { const bar = $('update-bar'); bar.hidden = false; $('update-go').onclick = () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } restart(); };   // a new version starts again from the main menu
    $('update-later').onclick = () => { bar.hidden = true; }; } });
 const panel = buildPanel($('controls'), {
@@ -657,6 +670,7 @@ const hooks = {
       if (!pacer || pacerTof !== fx.duration) { pacer = makePacer(fx.duration, 6); pacerTof = fx.duration; }
       flightK = pacer.k(fx.duration - fx.remaining);
     }
+    fx.setHideNear(cams.view === 'sight' ? 250 : 0);
     panzer3d.debrisRate = inReplay && replayPhase === 'final' ? 6 : 1;
     const sdt = dtMs * slowK();
     wclock += sdt / 1000;

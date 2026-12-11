@@ -29,7 +29,7 @@ export function createDust(scene, { groundAt, count = 900, veils = 12, R = 45 } 
   for (let i = 0; i < count; i++) { place(i, 0, 0); k[i] = 0.55 + Math.random() * 0.9; }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); own.push(geo);
   const px = new Uint8Array(16 * 16 * 4); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot((x + 0.5) / 16 - 0.5, (y + 0.5) / 16 - 0.5) * 2, a = Math.max(0, 1 - d), i = 4 * (y * 16 + x); px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = Math.round(255 * a * a); }
-  const dot = new THREE.DataTexture(px, 16, 16); dot.needsUpdate = true; own.push(dot);
+  const dot = new THREE.DataTexture(px, 16, 16); dot.minFilter = dot.magFilter = THREE.LinearFilter; dot.needsUpdate = true; own.push(dot);
   const mat = new THREE.PointsMaterial({ map: dot, color: 0xe0c698, size: 0.11, sizeAttenuation: true, transparent: true, opacity: 0.5, depthWrite: false }); own.push(mat);
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; group.add(pts);
   // low veils: big faint puffs of dust sliding along the ground

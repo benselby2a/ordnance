@@ -70,7 +70,7 @@ export default {
   drill: [
     { id: 'openBreech', label: 'Open breech', requires: ['breechClosed'], duration: E(0.8, 's'), touch: 'swipe the lever down and back', key: 'o',
       failures: ['opening on a hangfire is dangerous'] },
-    { id: 'chooseRound', label: 'Choose round', requires: [], duration: E(0.4, 's'), touch: 'tap a round in the ready box', key: '1-6' },
+    { id: 'chooseRound', label: 'Choose round', requires: ['breechOpen', 'chamberEmpty'], duration: E(0.4, 's'), touch: 'tap a round in the ready box', key: '1-6' },
     { id: 'load', label: 'Load', requires: ['breechOpen', 'chamberEmpty', 'roundSelected'], duration: E(1.5, 's'), touch: 'drag the round to the chamber, then flick it forward', key: 'l',
       failures: ['pushed short: the round is not home'] },
     { id: 'ram', label: 'Ram it home', requires: ['breechOpen', 'chamberHasLive', 'roundShort'], duration: E(1.2, 's'), touch: 'drag the round forward again', key: 'm' },

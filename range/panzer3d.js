@@ -25,7 +25,7 @@ function softTexture() {
     const d = Math.hypot((x + 0.5) / N - 0.5, (y + 0.5) / N - 0.5) * 2, a = Math.max(0, 1 - d), i = 4 * (y * N + x);
     px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = Math.round(255 * a * a * (3 - 2 * a));
   }
-  const t = new THREE.DataTexture(px, N, N); t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(px, N, N); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
 const EK = FX > 1 ? 3 : 1, ED = FX > 1 ? 0.6 : 1;   // fire and smoke: three times the particles, each thinner, so the column is finer-grained and no denser
@@ -182,10 +182,10 @@ export function createPanzer3d(scene, origin) {
   }
   /** Flakes of paint and slivers of steel knocked off by a hit: small dark and bright pieces thrown out, which tumble and settle on the ground. */
   function chips(P, N, power) {
-    if (!chipGeo) { chipGeo = new THREE.BoxGeometry(0.05, 0.008, 0.035); chipMats = [new THREE.MeshStandardMaterial({ color: 0x6d6c5c, roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0xb9b6ad, roughness: 0.3, metalness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0x1c1a17, roughness: 0.8 })]; own.push(chipGeo, ...chipMats); }
-    const n = Math.round(9 + 8 * Math.min(2, power));
+    if (!chipGeo) { { const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, -0.028, 0.02, 0.002, 0.016, -0.014, -0.002, 0.012, 0.006, 0.012, 0.0]), 3)); sg.setIndex([0, 1, 2, 0, 3, 1, 1, 3, 2, 2, 3, 0]); sg.computeVertexNormals(); chipGeo = sg; } /* a thin, pointed shard of paint and steel, not a square */ chipMats = [new THREE.MeshStandardMaterial({ color: 0x6d6c5c, roughness: 0.9, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.25, metalness: 0.9, side: THREE.DoubleSide, emissive: 0x2a2018 }), new THREE.MeshStandardMaterial({ color: 0x1c1a17, roughness: 0.8, side: THREE.DoubleSide })]; own.push(chipGeo, ...chipMats); }
+    const n = Math.round((9 + 8 * Math.min(2, power)) * 2.2);
     for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(chipGeo, chipMats[i % 3]); m.scale.setScalar(0.5 + Math.random() * 1.6); m.position.copy(P); m.castShadow = true; group.add(m);
+      const m = new THREE.Mesh(chipGeo, chipMats[i % 3]); m.scale.setScalar(0.4 + Math.random() * 1.1); m.position.copy(P); m.castShadow = true; group.add(m);
       const a = Math.random() * 6.283, sp = 2 + Math.random() * 5, nx = N ? N.x * 0.9 : 0, nz = N ? N.z * 0.9 : 0, ny = N ? N.y * 0.9 : 0;
       pieces.push({ obj: m, rad: 0.01, v: new THREE.Vector3(nx * sp + Math.cos(a) * sp * 0.5, ny * sp + 1.5 + Math.random() * 3, nz * sp + Math.sin(a) * sp * 0.5), w: new THREE.Vector3(Math.random() * 20 - 10, Math.random() * 20 - 10, Math.random() * 20 - 10) });
     }

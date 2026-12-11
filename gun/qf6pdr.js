@@ -162,9 +162,24 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   }
   // breech ring and the vertical sliding block
   const rl = gun.breech.ringLength, rw = gun.breech.ringWidth;
-  add(rec, geo(rbox(rw, rw * 1.15, rl)), sandMetal, 0, 0, BREECH_BACK - rl / 2 + 0.06, 'ring');
+  { // the breech ring: a rounded block with the chamber bored right through it from the back, so an open breech is a hollow tunnel
+    const w = rw, h = rw * 1.15, r = 0.02, sh = new THREE.Shape();
+    sh.moveTo(-w / 2 + r, -h / 2); sh.lineTo(w / 2 - r, -h / 2); sh.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); sh.lineTo(w / 2, h / 2 - r); sh.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
+    sh.lineTo(-w / 2 + r, h / 2); sh.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); sh.lineTo(-w / 2, -h / 2 + r); sh.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
+    const hole = new THREE.Path(); hole.absarc(0, 0, 0.0346, 0, Math.PI * 2, true); sh.holes.push(hole);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: rl, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1, curveSegments: 20 }); g.translate(0, 0, -rl / 2);
+    add(rec, geo(g), sandMetal, 0, 0, BREECH_BACK - rl / 2 + 0.06, 'ring');
+    // the bore inside: the chamber for the brass case, a shoulder, then the rifled bore running away dark down the barrel
+    const boreMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false });   // unlit, so the tunnel goes properly dark with depth
+    const bp = [[0.0338, -0.062], [0.0338, 0.28], [0.0285, 0.33], [0.0285, 1.4], [0, 1.4]].map(([rr, y]) => new THREE.Vector2(rr, y));
+    const bg = geo(new THREE.LatheGeometry(bp, 32)), bpos = bg.attributes.position, bcol = new Float32Array(bpos.count * 3);
+    for (let i = 0; i < bpos.count; i++) { const t = Math.max(0, 1 - Math.max(0, bpos.getY(i) + 0.06) / 0.45), c = 0.003 + 0.035 * t * t; bcol[3 * i] = c * 1.1; bcol[3 * i + 1] = c; bcol[3 * i + 2] = c * 0.85; }
+    bg.setAttribute('color', new THREE.BufferAttribute(bcol, 3));
+    add(rec, bg, boreMat, 0, 0, BREECH_BACK, 'bore').rotation.x = -Math.PI / 2;
+    const lip = add(rec, geo(new THREE.RingGeometry(0.0335, 0.041, 32)), gunmetal, 0, 0, BREECH_BACK + 0.0605, 'chamberLip');   // the bright bevelled mouth of the chamber
+  }
   const blockG = group(rec, 'block', 0, 0, BREECH_BACK + 0.03);
-  add(blockG, geo(rbox(rw * 0.82, rw * 1.1, 0.07)), steel, 0, 0, 0, 'blockSlab');
+  add(blockG, geo(rbox(rw * 0.82, 0.1, 0.07)), steel, 0, 0.005, 0, 'blockSlab');   // it covers the chamber mouth when closed and drops clear of it when open
   const lever = group(blockG, 'lever', rw * 0.5, 0.0, 0.0);
   const arm = add(lever, geo(new THREE.CylinderGeometry(0.012, 0.012, 0.3, 8)), steel, 0, -0.15, 0.02); arm.name = 'leverArm';
   add(lever, geo(new THREE.SphereGeometry(0.03, 12, 8)), rubber, 0, -0.31, 0.02);
@@ -175,6 +190,8 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   // the cartridge, seen sticking out of the open breech: brass case, with the shot's nose on a live round
   const cart = group(rec, 'cartridge', 0, 0, BREECH_BACK);
   const caseM = add(cart, geo(new THREE.CylinderGeometry(0.031, 0.026, 0.3, 16)), brass, 0, 0, 0.15, 'cartridgeCase'); caseM.rotation.x = Math.PI / 2;
+  add(cart, geo(new THREE.CircleGeometry(0.0255, 16)), mat([0.55, 0.36, 0.12], { roughness: 0.5, metalness: 0.3 }), 0, 0, 0.3005, 'cartridgeBase');   // the base of the case, seen down the open breech
+  add(cart, geo(new THREE.CircleGeometry(0.009, 12)), gunmetal, 0, 0, 0.3012, 'cartridgePrimer');
   const noseM = add(cart, geo(new THREE.ConeGeometry(0.0285, 0.14, 16)), steel, 0, 0, -0.07, 'cartridgeNose'); noseM.rotation.x = -Math.PI / 2;   // the shot's nose points down the bore
   cart.visible = false;
 
@@ -235,7 +252,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
     /** Show the chambered round or case at the open breech: null, or {kind:'live'|'case', home:boolean}; open: breech state. */
     setCartridge(chamber, open) {
       cart.visible = !!chamber && open; cart.rotation.set(0, 0, 0); cart.position.x = 0; cart.position.y = 0;
-      if (chamber) { cart.position.z = BREECH_BACK + (chamber.home ? -0.05 : 0.12); noseM.visible = chamber.kind === 'live'; }
+      if (chamber) { cart.position.z = BREECH_BACK + (chamber.home ? -0.24 : -0.12); noseM.visible = chamber.kind === 'live'; }
     },
     /**
      * Play the round going in, coming out or a case being thrown out. kind: 'load' (from the loader's hand into the chamber),
@@ -243,14 +260,14 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
      * k 0..1 through the move; opts {live, home}. Hands control back with setCartridge(...) when k reaches 1.
      */
     animateCartridge(kind, k, { live = true, home = true } = {}) {
-      const ease = k * k * (3 - 2 * k), end = BREECH_BACK + (home ? -0.05 : 0.12), start = { x: 0.3, y: 0.2, z: BREECH_BACK + 0.8 };
+      const ease = k * k * (3 - 2 * k), end = BREECH_BACK + (home ? -0.24 : -0.12), start = { x: 0.3, y: 0.2, z: BREECH_BACK + 0.8 };
       cart.visible = true; noseM.visible = live;
       if (kind === 'load' || kind === 'unload') {
         const u = kind === 'load' ? 1 - ease : ease;   // u 0 = in the chamber, 1 = in the hand
         cart.position.set(start.x * u, start.y * u + 0.05 * Math.sin(Math.PI * u), end + (start.z - end) * u);
         cart.rotation.set(0.45 * u, -0.5 * u, 0);
       } else if (kind === 'ram') {
-        cart.position.set(0, 0, BREECH_BACK + 0.12 + (-0.05 - 0.12) * ease); cart.rotation.set(0, 0, 0);
+        cart.position.set(0, 0, BREECH_BACK - 0.12 + (-0.24 + 0.12) * ease); cart.rotation.set(0, 0, 0);
       } else {   // eject: out the back, to the left, falling
         cart.position.set(-0.25 * ease, -0.9 * k * k, end + 0.7 * ease); cart.rotation.set(1.6 * k, 0.5 * k, 2.2 * k);
         cart.visible = k < 0.98;

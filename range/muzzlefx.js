@@ -15,7 +15,7 @@ function softTexture() {
     const d = Math.hypot((x + 0.5) / N - 0.5, (y + 0.5) / N - 0.5) * 2, a = Math.max(0, 1 - d), i = 4 * (y * N + x);
     px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = Math.round(255 * a * a * (3 - 2 * a));
   }
-  const t = new THREE.DataTexture(px, N, N); t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(px, N, N); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
 /** A puff of smoke: several overlapping soft blobs, lit from the upper left, so it reads as a billowing cloud and not a round smudge. */
@@ -54,6 +54,9 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     own.push(m); const s = new THREE.Sprite(m); s.visible = false; group.add(s); return s;
   };
   const flash = sprite(0xffd890, true), flash2 = sprite(0xff9a40, true);
+  // the flame: a small, intense jet licking out of the muzzle along the line of fire, white-hot at the mouth and orange further out, for a tenth of a second
+  const JET = [[0.12, 0xfff6dc, 0.2], [0.32, 0xffe6b0, 0.26], [0.55, 0xffc070, 0.3], [0.8, 0xffa818, 0.3], [1.1, 0xff7a10, 0.26], [1.45, 0xf05a0a, 0.2], [1.85, 0xd0420a, 0.14]].map(([off, c, size], i) => { const sp = sprite(c, i < 3); sp.material.toneMapped = false; return { off, size, s: sp }; });   // the outer orange is ordinary blending, so it also shows against a pale sky
+  const JET_S = 0.13;
   const smoke = Array.from({ length: SMOKE_N }, () => sprite(0xb9b4a8, false, true));
   const dust = Array.from({ length: DUST_N }, () => sprite(0xcbb898, false, true));
   const light = new THREE.PointLight(0xffb060, 0, 9, 2); group.add(light);
@@ -84,7 +87,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   const rng = (n) => { const x = (Math.imul(n | 0, 1103515245) + 12345 + Math.imul(shot, 2654435761)) >>> 0; return ((x ^ (x >>> 15)) % 10000) / 10000; };
 
   /** Fire at the muzzle position `p` along unit direction `d` (render frame). `big`: a stronger blast. */
-  function fire(p, d, { power = 1, wind = null, sabot = false, smoke: smokeK = 1 } = {}) {
+  function fire(p, d, { power = 1, wind = null, sabot = false, smoke: smokeK = 1, sight = null } = {}) {
     emph = smokeK;   // a replay asks for thicker, longer-lived smoke from the muzzle
     for (let i = 0; i < NSP; i++) {   // sparks: a forward cone with the shot, a few thrown out sideways
       const a = rng(i + 700) * 6.283, sp = rng(i + 720), side = i % 5 === 0, v = side ? 3 + sp * 9 : 12 + sp * 40, cone = side ? 1.1 : 0.18 + 0.35 * rng(i + 740);
@@ -104,6 +107,11 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     shock.position.copy(p).addScaledVector(d, 0.6); { const gx0 = p.x + d.x * 2, gz0 = p.z + d.z * 2; gring.position.set(gx0, groundAt(gx0, gz0) + 0.05, gz0); }
     age = 0; shot++; base = power;  windX = wind ? wind.x : 0; windZ = wind ? wind.z : 0;   // m/s the air moves: it carries the smoke
     flash.position.copy(p).addScaledVector(d, 0.35); flash2.position.copy(p).addScaledVector(d, 0.9);
+    for (const j of JET) j.s.position.copy(p).addScaledVector(d, j.off);
+    if (sight) {   // through the sight the telescope sits to the side of the barrel, so the real flame would be out of the picture: it is drawn on the sight's own line of view
+      const pull = (o) => { const t = o.position.clone().sub(sight.pos).dot(sight.dir), q = sight.pos.clone().addScaledVector(sight.dir, t); o.position.lerp(q, 0.8); };
+      for (const j of JET) pull(j.s); pull(flash); pull(flash2);
+    }
     light.position.copy(p).addScaledVector(d, 0.6);
     smoke.forEach((s, i) => {
       s.position.copy(p).addScaledVector(d, 0.2 + rng(i) * 0.5);
@@ -162,6 +170,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     }
     const fk = age / FLASH_S;
     for (const [s, sz] of [[flash, 0.9], [flash2, 0.5]]) { s.visible = fk < 1; s.material.opacity = Math.max(0, 1 - fk); s.scale.setScalar(sz * base * (0.6 + fk)); }
+    { const jk = age / JET_S; for (const [i, j] of JET.entries()) { j.s.visible = jk < 1; const fl = 0.75 + 0.25 * Math.sin(age * 140 + i * 2.3); j.s.material.opacity = Math.min(1, Math.max(0, (1 - jk * jk) * fl * 1.3)); j.s.scale.setScalar(j.size * base * (0.8 + 0.5 * jk) * (1 + 0.5 * (JET.length - i) / JET.length)); } }
     light.intensity = fk < 1 ? 8 * base * (1 - fk) : 0;
     { const sk2 = age / 0.22; shock.visible = sk2 < 1; shock.material.opacity = 0.5 * (1 - sk2) * base; shock.scale.setScalar((0.5 + 7 * Math.sqrt(sk2)) * base);
       const gk = age / 0.7; gring.visible = gk < 1; gringM.opacity = 0.3 * (1 - gk) * (1 - gk) * base; gring.scale.setScalar((2 + 24 * Math.sqrt(gk)) * base); }
@@ -189,5 +198,5 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     return true;
   }
 
-  return { group, fire, breechSmoke, update, shake, get active() { return age >= 0; }, dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } };
+  return { group, jet: JET.map((j) => j.s), fire, breechSmoke, update, shake, get active() { return age >= 0; }, dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } };
 }

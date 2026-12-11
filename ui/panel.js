@@ -86,7 +86,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
 
   const fire = btn('Fire', 'ctl-fire'); fire.addEventListener('click', () => onFire());
   // the drill bar: only the buttons that make sense now, in line, FIRE last
-  const bar = el('div', 'ctl-bar'); bar.append(open, load, ram, unload, recock, fire);
+  const bar = el('div', 'ctl-bar');   // the ammo button (built below) sits right next to Load: the round is chosen as part of loading
   // replay mode (a shot played back from the log): only the View tab, and a bar with Play again and Exit
   const replayBar = el('div', 'replay-bar'); replayBar.hidden = true;
   const again = btn('Play again', 'ctl-again', { id: 'replay-again' }), exit = btn('Exit replay', '', { id: 'replay-exit' });
@@ -107,7 +107,8 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   followBtn.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="12" r="3" fill="currentColor"/><path d="M2 12h9M4 7h7M4 17h7"/></svg>';
   followBtn.addEventListener('click', () => { const v = followBtn.getAttribute('aria-pressed') !== 'true'; followSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); if (!x.dataset.icon) x.textContent = 'Follow shell: ' + (v ? 'on' : 'off'); }); onFollow(v); });
   ammoBtn.addEventListener('click', () => { roundMenu.hidden = !roundMenu.hidden; ammoBtn.setAttribute('aria-expanded', String(!roundMenu.hidden)); });
-  ammoTop.append(ammoBtn, roundMenu); document.body.append(ammoTop, followBtn, traceBtn);
+  ammoBtn.classList.add('step'); ammoBtn.dataset.step = 'ammo'; bar.append(open, ammoBtn, load, ram, unload, recock, fire);
+  ammoTop.append(roundMenu); document.body.append(ammoTop, followBtn, traceBtn);
   const ROUND_INFO = {
     ap: 'AP: solid steel shot. Simple and accurate, but can shatter on hard or sloped armour.',
     apcbc: 'APCBC: capped, with a ballistic cap. Bites into hard plate at an angle and keeps its speed at range.',
@@ -144,7 +145,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
       set(open, st.breech === 'open' ? 'closeBreech' : 'openBreech'); set(load, 'load'); set(unload, 'unload'); set(recock, 'recock'); set(ram, 'ram'); set(fire, 'fire');
       chipBtns.forEach((b) => { b.disabled = busy || !can('chooseRound').ok; });
       visibleRounds();
-      ammoBtn.textContent = (rounds.find((r) => r.id === st.selected)?.label ?? 'Round') + ' ▾'; ammoBtn.disabled = busy || !can('chooseRound').ok;
+      ammoBtn.textContent = (rounds.find((r) => r.id === st.selected)?.label ?? 'Round') + ' ▾'; ammoBtn.hidden = !can('chooseRound').ok; ammoBtn.disabled = busy; if (ammoBtn.hidden) closeMenu();
       open.textContent = st.breech === 'open' ? 'Close breech' : 'Open breech'; open.dataset.step = st.breech === 'open' ? 'closeBreech' : 'openBreech';
       chipBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.round === st.selected)));
       desc.textContent = ROUND_INFO[st.selected] || ''; desc.hidden = !ROUND_INFO[st.selected];

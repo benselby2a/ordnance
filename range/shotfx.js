@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { fireTexture, smokeTexture } from './firetex.js';
 import { buildShell } from './shell3d.js';
-import { sparkTexture } from './sparktex.js';
+import { sparkTexture, dotTexture } from './sparktex.js';
 import { FX, FXTEX } from '../render/params.js';
 
 const PUFF_N = Math.round(36 * FX), PUFF_S = 3.2;   // particles, seconds of life
@@ -18,7 +18,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   const tracer = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), tracerMat); own.push(tracer.geometry);
   tracer.visible = false; group.add(tracer);
   // the shell itself: a lathe-turned model per round, turned to face its flight and spun about its axis
-  const shells = {}; let shellKind = 'ap', shellObj = null, spinRate = 180; const _d = new THREE.Vector3(), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+  let hideNear = 0; const shells = {}; let shellKind = 'ap', shellObj = null, spinRate = 180; const _d = new THREE.Vector3(), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
   const showShell = (kind) => { shellObj = shells[kind] ??= buildShell(kind); if (!shellObj.group.parent) { group.add(shellObj.group); own.push(shellObj); } for (const o of Object.values(shells)) o.group.visible = false; shellObj.group.visible = true; };
   // a shock ring: the blast front racing outwards along the ground
   const shockMat = new THREE.MeshBasicMaterial({ color: 0xfff0d0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }); own.push(shockMat);
@@ -41,7 +41,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     const d = Math.hypot((x + 0.5) / N - 0.5, (y + 0.5) / N - 0.5) * 2, a = Math.max(0, 1 - d), i = 4 * (y * N + x);
     px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = Math.round(255 * a * a * (3 - 2 * a));
   }
-  const sprite = new THREE.DataTexture(px, N, N); sprite.needsUpdate = true; own.push(sprite);
+  const sprite = new THREE.DataTexture(px, N, N); sprite.minFilter = sprite.magFilter = THREE.LinearFilter; sprite.needsUpdate = true; own.push(sprite);
   const smokeSprite = smokeTexture(13), fireSprite = fireTexture(17); own.push(smokeSprite, fireSprite);
   const puffMat = new THREE.PointsMaterial({ map: smokeSprite, color: 0xb89a70, size: 1, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false }); own.push(puffMat);
   const puff = new THREE.Points(puffGeo, puffMat); puff.frustumCulled = false; puff.visible = false; group.add(puff);
@@ -122,7 +122,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   // debris from a wall or parapet: small chunks thrown out and falling, brick-red or sand-coloured
   const DEB_N = Math.round(40 * FX), debPos = new Float32Array(DEB_N * 3), debVel = new Float32Array(DEB_N * 3), debGeo = new THREE.BufferGeometry(); own.push(debGeo);
   debGeo.setAttribute('position', new THREE.BufferAttribute(debPos, 3));
-  const debMat = new THREE.PointsMaterial({ color: 0x9a4a35, size: 0.14, sizeAttenuation: true, transparent: true, opacity: 1, depthWrite: false }); own.push(debMat);
+  const debMat = new THREE.PointsMaterial({ map: dotTexture(), color: 0x9a4a35, size: 0.18, sizeAttenuation: true, transparent: true, opacity: 1, depthWrite: false }); own.push(debMat);
   const deb = new THREE.Points(debGeo, debMat); deb.frustumCulled = false; deb.visible = false; group.add(deb);
   let debAge = -1;
   function throwDebris(p, colour) {
@@ -188,6 +188,8 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     setShell(kind) { shellKind = kind; },
     /** How fast the shell turns in flight, rad/s of flight time: nonzero when the barrel is rifled, 0 for a smooth bore. */
     setSpin(rate) { spinRate = rate; },
+    /** Hide the shell model while it is closer than this many metres to the camera (0: always show it). */
+    setHideNear(m) { hideNear = m; },
     /** Tell the trace the camera's field of view (degrees): a narrow one, as in the sight, draws it thinner. */
     setFov(deg) { fovU.value = Math.tan(deg * Math.PI / 360) / Math.tan(25 * Math.PI / 180); },
     /** A shower of chips at p, in colour (hex): for something knocked down. */
@@ -234,7 +236,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
           const q = sampleAt(Math.min(clock + 0.02, end)); _d.set(q.x - p.x, q.y - p.y, q.z - p.z); if (_d.lengthSq() < 1e-12) _d.set(0, 0, -1);
           shellObj.group.position.copy(p); shellObj.group.quaternion.setFromUnitVectors(_up, _d.normalize()); shellObj.group.scale.setScalar(Math.max(1, dist * 0.012));
           shellObj.spinNode.rotation.y = clock * spinRate;   // the rifling spins it
-          tracer.position.copy(p).addScaledVector(_d, -0.12 * shellObj.group.scale.x); tracer.visible = dist > 8;   // up close the shell's own glowing base is the tracer
+          tracer.position.copy(p).addScaledVector(_d, -0.12 * shellObj.group.scale.x); tracer.visible = dist > 8; shellObj.group.visible = dist >= hideNear;   // up close the shell's own glowing base is the tracer; seen from behind in the sight it is only a grey blob, so the flame and smoke show instead
         }
         if (clock >= end) { flying = false; tracer.visible = false; if (shellObj) shellObj.group.visible = false; reveal(0, true); impactAt(p); onLand?.(p, dist); } else moving = true;
       }
