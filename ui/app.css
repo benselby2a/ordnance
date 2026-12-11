@@ -302,7 +302,9 @@ body[data-view="sight"] .sight-pad { display: flex; }
 #gameover .go-extra .pw-btn { flex: 1 1 40%; }
 
 /* the scenario intro: the camera tours the gun and the targets with no controls on screen */
-body.intro > *:not(#gl):not(#loading):not(script):not(style):not(link) { display: none !important; }
+body.intro > *:not(#gl):not(#loading):not(#intro-skip):not(script):not(style):not(link) { display: none !important; }
+#intro-skip { display: none; position: fixed; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 60; width: auto; min-width: 0; margin: 0; padding: 10px 16px; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; }
+body.intro #intro-skip { display: block; }
 /* game-over card: the three report buttons side by side, and the two exit buttons side by side */
 #gameover .app-units { display: flex; gap: 6px; }
 #gameover .app-units .pw-btn { flex: 1 1 0; min-width: 0; width: auto; padding: 8px 4px; font-size: 12px; letter-spacing: .02em; line-height: 1.2; white-space: normal; }

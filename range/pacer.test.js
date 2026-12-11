@@ -14,3 +14,8 @@ test('slow at the gun, fast in the middle, slow at the target', () => {
   const p = makePacer(1.5, 6);
   assert.ok(p.k(0) < p.k(0.6) * 0.1 && p.k(1.499) < p.k(0.6) * 0.3);
 });
+
+test('left() counts the real seconds to go: about the whole time at the start, nothing at the end', () => {
+  const p = makePacer(1.2, 6);
+  assert.ok(Math.abs(p.left(0) - 6) < 0.3 && p.left(1.2) < 0.01 && p.left(0.6) < p.left(0.3));
+});

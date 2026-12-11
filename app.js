@@ -449,6 +449,16 @@ function realTimeImpact() {   // 2: the last half second of the flight again, at
   cams.lookFrom(c, L, 42); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick();
   fx.launch({ t, pos }, camera.position);
 }
+let targetShown = false;
+/** In a replay, two seconds before the shell arrives: leave the shell and watch the target, with the shell coming in to it. */
+function targetCut() {
+  if (!lastTraj) return; targetShown = true;
+  const n = lastTraj.t.length, P = lastTraj.pos, L = new THREE.Vector3(P[3 * (n - 1)], P[3 * (n - 1) + 1], P[3 * (n - 1) + 2]), i0 = Math.max(0, n - 4);
+  const d = new THREE.Vector3(L.x - P[3 * i0], L.y - P[3 * i0 + 1], L.z - P[3 * i0 + 2]); d.y = 0; if (d.lengthSq() < 1e-8) d.set(0, 0, -1); d.normalize();
+  const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(), c = L.clone().addScaledVector(d, -14).addScaledVector(side, 9);
+  c.y = Math.max(L.y + 1.2, terrain.groundAt(c.x, c.z) + 1.5);
+  cams.lookFrom(c, L, 34); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick();
+}
 function replayShot(rec, { wait = false, fromMenu = false } = {}) {
   if (!ROUNDS[rec.round]) { say('This gun does not have that round.'); return false; }
   if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
@@ -513,7 +523,7 @@ function shoot(roundId, replay = null) {
   }
   if (fired.result.armour?.tank) tankState = fired.result.armour.tank.state;   // damage counts from the moment of the hit, not when the shell is seen to land
   if (replay) {   // a replay cuts between close-up angles on the gun as it fires, then rides the shell, then circles the target
-    viewBeforeShell = 'crew'; stopCuts(); replayCuts = { after: null };
+    viewBeforeShell = 'crew'; stopCuts(); replayCuts = { after: null }; targetShown = false;
     const M = gun.muzzle().clone(), Bk = gun.breechFace().clone(), fwd = M.clone().sub(Bk).normalize(), right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3(0, 1, 0);
     const at = (v, ...k) => { const o = v.clone(); for (const [d, m] of k) o.addScaledVector(d, m); o.y = Math.max(0.4, o.y); return o; };
     const cut = (p, a, f) => { cams.lookFrom(p, a, f); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick(); };
@@ -630,6 +640,7 @@ const hooks = {
     if (inReplay && (replayPhase === 'fire' || replayPhase === 'flight') && fx.flying && fx.duration > 0) {
       if (!pacer || pacerTof !== fx.duration) { pacer = makePacer(fx.duration, 6); pacerTof = fx.duration; }
       flightK = pacer.k(fx.duration - fx.remaining);
+      if (replayPhase === 'flight' && !targetShown && pacer.left(fx.duration - fx.remaining) <= 2) targetCut();   // two seconds before it lands, look at the target the shell is heading for
     }
     const sdt = dtMs * slowK();
     wclock += sdt / 1000;

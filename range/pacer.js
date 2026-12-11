@@ -10,7 +10,12 @@ export function makePacer(tof, target = 6) {
   const N = 400; let I = 0;
   for (let i = 0; i < N; i++) { const e = eL + (i + 0.5) * (tof - eL) / N; I += ((tof - eL) / N) / g(1 - e / tof); }
   const aB = I / (target - TA);
+  const M = 300, cum = new Float64Array(M + 1);   // real seconds elapsed at M evenly spaced simulation times, for left()
+  const kk = (e) => { if (e < eL) { const x = (-1 + Math.sqrt(1 + 8 * e / eL)) / 2; return Math.max(1e-4, eL / TA * (0.5 + x)); } return Math.max(1e-4, aB * g(Math.min(1, Math.max(0, 1 - e / tof)))); };
+  for (let i = 0; i < M; i++) cum[i + 1] = cum[i] + (tof / M) / kk((i + 0.5) * tof / M);
   return {
+    /** Real seconds still to run until the shell arrives, at simulation time e into the flight. */
+    left(e) { const f = Math.min(M, Math.max(0, e / tof * M)), i = Math.min(M - 1, Math.floor(f)); return cum[M] - (cum[i] + (cum[i + 1] - cum[i]) * (f - i)); },
     k(e) {
       if (e < eL) { const x = (-1 + Math.sqrt(1 + 8 * e / eL)) / 2; return Math.max(1e-4, eL / TA * (0.5 + x)); }
       return Math.max(1e-4, aB * g(Math.min(1, Math.max(0, 1 - e / tof))));
