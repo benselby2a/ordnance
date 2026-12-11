@@ -206,9 +206,10 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       if (!flying) return false;
       const end = traj.t[traj.t.length - 1], a = sampleAt(Math.min(clock, end)); outTarget.copy(a);
       const b = sampleAt(Math.min(clock + 0.03, end)); const dx = b.x - outTarget.x, dy = b.y - outTarget.y, dz = b.z - outTarget.z, l = Math.hypot(dx, dy, dz) || 1;
-      if (close) {   // a replay: a close three-quarter view from the side, so the shell itself fills the frame (a metre or so away)
+      if (close) {   // a replay: close to the shell, so it fills the frame, circling it as it flies: the gun is the backdrop at first, the target at the end
         const ux = dx / l, uy = dy / l, uz = dz / l; let rx = -uz, rz = ux; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;   // right of the flight direction, level
-        outPos.set(outTarget.x - 0.5 * ux + 0.75 * rx, outTarget.y - 0.5 * uy + 0.12, outTarget.z - 0.5 * uz + 0.75 * rz);
+        const f = Math.min(1, clock / end), e = f * f * (3 - 2 * f), th = (135 - 90 * e) * Math.PI / 180, R = 0.9, ahead = -Math.cos(th) * R, side = Math.sin(th) * R;   // 135 deg: in front of the shell looking back; 45 deg: behind it looking on
+        outPos.set(outTarget.x + ahead * ux + side * rx, outTarget.y + ahead * uy + 0.12, outTarget.z + ahead * uz + side * rz);
         const g = groundAt(outPos.x, outPos.z) + 0.35; if (outPos.y < g) outPos.y = g; return true;
       }
       outPos.set(outTarget.x - 9 * dx / l, outTarget.y - 9 * dy / l + 1.4, outTarget.z - 9 * dz / l);
