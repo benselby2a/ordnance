@@ -64,16 +64,55 @@ export function buildProps(scene, { range, groundAt }) {
   });
 
   // firing point: a rough, half-finished ring of sandbags: uneven courses, gaps, slumped and fallen bags, a few left lying about
-  const bagGeo = geo(rbox(0.5, 0.22, 0.28, 0.07)), bagMat = mat({ color: new THREE.Color(1, 1, 1), roughness: 1 });
-  const MAXB = 90, bags = new THREE.InstancedMesh(bagGeo, bagMat, MAXB);
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), col = new THREE.Color();
+  // a lumpy, pillowed bag: a subdivided box with its ends pinched, a bulging belly and noisy lumps (a function of position, so the faces stay joined)
+  const bagGeo = geo((() => {
+    const g = new THREE.BoxGeometry(0.5, 0.2, 0.28, 12, 6, 7), P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) {
+      let x = P.getX(i), y = P.getY(i), z = P.getZ(i); const u = x / 0.25, e = Math.abs(u);
+      const belly = 1 + 0.15 * (1 - u * u), pinch = 1 - 0.4 * Math.pow(e, 4);   // fat in the middle, squeezed and puckered at the ends
+      const lump = 1 + 0.035 * Math.sin(x * 23 + z * 17) * Math.sin(y * 29 + x * 11) + 0.025 * Math.sin(z * 31 - y * 19 + 2);
+      y = y * belly * pinch * lump + 0.03 * (1 - u * u) * Math.sign(y || 1) * 0 + 0.006 * Math.sin(x * 40 + z * 33);
+      z *= pinch * (1 + 0.12 * (1 - u * u)) * lump; x *= 1 - 0.04 * Math.abs(z / 0.14);
+      P.setXYZ(i, x, y, z);
+    }
+    g.computeVertexNormals();
+    const N = g.attributes.normal;   // faces were separate: blend each normal toward the one from a rounded body so the bag reads as a soft pillow, not a block
+    for (let i = 0; i < P.count; i++) { const rx = P.getX(i) / 0.0625, ry = P.getY(i) / 0.02, rz = P.getZ(i) / 0.02 * 0.25, l = Math.hypot(rx, ry, rz) || 1; N.setXYZ(i, N.getX(i) * 0.4 + rx / l, N.getY(i) * 0.4 + ry / l, N.getZ(i) * 0.4 + rz / l); }
+    for (let i = 0; i < N.count; i++) { const l = Math.hypot(N.getX(i), N.getY(i), N.getZ(i)) || 1; N.setXYZ(i, N.getX(i) / l, N.getY(i) / l, N.getZ(i) / l); }
+    return g;
+  })());
+  let burlap = null;
+  if (typeof document !== 'undefined') {   // coarse woven sacking with a stitched seam near each end, stains, and a darker patchy dusting of sand
+    const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+    let sd = 77; const r = () => (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296;
+    g.fillStyle = 'rgb(205,190,160)'; g.fillRect(0, 0, S, S);
+    for (let y = 0; y < S; y += 6) for (let x = 0; x < S; x += 6) { const sh = 140 + r() * 90, odd = ((x + y) / 6) & 1; g.fillStyle = `rgb(${sh},${sh * 0.93},${sh * 0.76})`; g.fillRect(x, y, odd ? 6 : 4, odd ? 4 : 6); g.fillStyle = 'rgba(40,30,18,0.35)'; g.fillRect(x, y + (odd ? 4 : 0), odd ? 6 : 4, 1); }
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(70,55,35,${0.04 + r() * 0.1})`; g.beginPath(); g.ellipse(r() * S, r() * S, 6 + r() * 26, 4 + r() * 14, r() * 3, 0, 7); g.fill(); }
+    for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(250,240,210,${0.15 + r() * 0.2})`; g.lineWidth = 1; g.beginPath(); const x = r() * S, y = r() * S; g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 22, y + (r() - 0.5) * 22); g.stroke(); }   // loose fibres
+    for (const ex of [14, 242]) {   // stitching: a zigzag of dark thread with pale lengths between, and a puckered ridge
+      g.fillStyle = 'rgba(50,38,24,0.3)'; g.fillRect(ex - 5, 0, 10, S);
+      for (let y = 2; y < S; y += 9) { g.strokeStyle = 'rgba(40,30,20,0.9)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(ex - 4 + r() * 2, y); g.lineTo(ex + 4 - r() * 2, y + 6); g.stroke(); g.strokeStyle = 'rgba(235,222,190,0.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(ex + 4, y + 6); g.lineTo(ex - 4, y + 9); g.stroke(); }
+    }
+    burlap = new THREE.CanvasTexture(c); burlap.colorSpace = THREE.SRGBColorSpace; burlap.anisotropy = 4; disposables.push(burlap);
+  }
+  const bagMat = mat({ color: new THREE.Color(1, 1, 1), roughness: 1, map: burlap, bumpMap: burlap, bumpScale: 0.35 });
+  const MAXB = 110, bags = new THREE.InstancedMesh(bagGeo, bagMat, MAXB);
+  const sandMat = mat({ color: new THREE.Color(0.66, 0.53, 0.34), roughness: 1 });
+  const MAXS = 260, sand = new THREE.InstancedMesh(geo(new THREE.IcosahedronGeometry(1, 1)), sandMat, MAXS);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), col = new THREE.Color();
   let rs = 91; const rnd = () => (rs = (Math.imul(rs, 1664525) + 1013904223) >>> 0) / 4294967296, jit = (k) => (rnd() - 0.5) * 2 * k;
-  let n = 0;
-  const bag = (x, z, yaw, lift, tilt = 0, roll = 0, sc = 1) => {
+  let n = 0, ns = 0;
+  const heap = (x, z, rx, ry, rz) => { if (ns >= MAXS) return; e.set(0, rnd() * 6.28, 0); q.setFromEuler(e); s.set(rx, ry, rz); v.set(x, groundAt(x, z) + ry * 0.25, z); m4.compose(v, q, s); sand.setMatrixAt(ns++, m4); };
+  const bag = (x, z, yaw, lift, tilt = 0, roll = 0, sc = 0.78 + 0.55 * rnd() * (rnd() < 0.2 ? 0.8 : 1)) => {   // sizes run from small half-filled bags to fat ones
     if (n >= MAXB) return;
-    e.set(tilt, yaw, roll, 'YXZ'); q.setFromEuler(e); s.set(sc * (0.92 + 0.16 * rnd()), sc * (0.85 + 0.25 * rnd()), sc * (0.92 + 0.16 * rnd()));
-    v.set(x, groundAt(x, z) + 0.1 * s.y + lift, z); m4.compose(v, q, s); bags.setMatrixAt(n, m4);
-    const f = 0.8 + 0.3 * rnd(), dirt = rnd() < 0.3 ? 0.78 : 1; bags.setColorAt(n, col.setRGB(0.55 * f * dirt, 0.47 * f * dirt, 0.33 * f * dirt)); n++;
+    e.set(tilt, yaw, roll, 'YXZ'); q.setFromEuler(e); const lenK = 0.85 + 0.35 * rnd(); s.set(sc * lenK, sc * (0.85 + 0.3 * rnd()), sc * (0.9 + 0.2 * rnd()));
+    const gy = groundAt(x, z); v.set(x, gy + 0.115 * s.y + lift, z); m4.compose(v, q, s); bags.setMatrixAt(n, m4);
+    const f = 0.8 + 0.3 * rnd(), dirt = rnd() < 0.3 ? 0.75 : 1; bags.setColorAt(n, col.setRGB(1.25 * f * dirt, 1.2 * f * dirt, 1.0 * f * dirt)); n++;
+    if (rnd() < 0.45) {   // a split or worn seam: sand has run out in a heap at the foot of the bag, with a trickle beside it
+      const sgn = rnd() < 0.5 ? -1 : 1, off = 0.22 * s.x * sgn, cx = x + Math.cos(yaw) * off, cz = z - Math.sin(yaw) * off, big = 0.7 + rnd() * 0.8;
+      heap(cx, cz, 0.13 * big, 0.07 * big, 0.11 * big); heap(cx + jit(0.1), cz + jit(0.1), 0.08 * big, 0.04, 0.07 * big);
+      for (let k = 0, m = 3 + Math.floor(rnd() * 5); k < m; k++) heap(cx + jit(0.3), cz + jit(0.3), 0.025 + rnd() * 0.04, 0.012, 0.025 + rnd() * 0.04);   // spilled grains
+    }
   };
   for (let row = 0; row < 3; row++) for (let k = 0; k < 14; k++) {
     if (rnd() < (row === 0 ? 0.08 : row === 1 ? 0.2 : 0.4)) continue;   // gaps: the upper courses are patchy and the odd bag is missing below
@@ -85,6 +124,7 @@ export function buildProps(scene, { range, groundAt }) {
   for (let i = 0; i < 9; i++) { const a = Math.PI * (0.05 + 0.9 * rnd()), r = 3.2 + rnd() * 4.5; bag(Math.cos(a) * r, tr.z + Math.sin(a) * r * 0.7 + 0.6, rnd() * 6.28, 0, jit(0.1), rnd() < 0.3 ? 1.4 : jit(0.1)); }   // strays, a few knocked on their sides
   for (let i = 0; i < 4; i++) { const x = 4.1 + jit(0.4), z = tr.z + 1.6 + i * 0.5 + jit(0.3); bag(x, z, 0.4 + jit(0.5), i % 2 ? 0.2 : 0, jit(0.1), jit(0.1)); }   // a lopsided little stack
   bags.count = n; bags.instanceMatrix.needsUpdate = true; bags.instanceColor.needsUpdate = true;
+  sand.count = ns; sand.instanceMatrix.needsUpdate = true; sand.castShadow = false; sand.receiveShadow = true; group.add(sand);
   bags.castShadow = bags.receiveShadow = true; group.add(bags);
 
   const box = new THREE.Mesh(geo(rbox(0.9, 0.45, 0.4, 0.02)), mat({ color: new THREE.Color(0.22, 0.26, 0.16), roughness: 0.75, metalness: 0.1 }));
