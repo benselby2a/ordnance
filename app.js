@@ -10,6 +10,7 @@ import { setEnv } from './render/env.js';
 import { num, qualityName, Q } from './render/params.js';
 import { buildTerrain } from './range/terrain.js';
 import { buildProps } from './range/props.js';
+import { createLurch } from './range/lurch.js';
 import { buildScatter } from './range/scatter.js';
 import { buildOasis } from './range/oasis.js';
 import { createDust, windVector, strength as dustStrength } from './range/dust.js';
@@ -137,6 +138,10 @@ const plates3d = createPlates(scene, trunnion);
 const panzer3d = createPanzer3d(scene, trunnion);
 // a moving target: everything of the target (plates, the vehicle model, hit marks, smoke) rides in this group, which slides across the range
 const mover = new THREE.Group(); scene.add(mover); mover.add(plates3d.group, panzer3d.group);
+// a struck vehicle is shoved back and rocks on its tracks: both the model and its plates (which carry the hit marks) move together
+const lurch = createLurch(); plates3d.group.matrixAutoUpdate = panzer3d.group.matrixAutoUpdate = false;
+function lurchApply() { plates3d.group.matrix.copy(lurch.matrix); panzer3d.group.matrix.copy(lurch.matrix); plates3d.group.matrixWorldNeedsUpdate = panzer3d.group.matrixWorldNeedsUpdate = true; }
+function lurchReset() { lurch.reset(); lurchApply(); }
 let wclock = 0;   // world seconds: advances with the shot's own (slow-motion) time, so a slow shot and a slow target stay together
 const MOVERS = ['panzer', 'truck', 'halftrack'];
 let route = { speed: 0, dir: 1, t0: 0, frozen: null, coast: null, course: 'across', kind: 'fro' };
@@ -174,7 +179,7 @@ function placePlates(spec) {
   route = { speed: MOVERS.includes(spec.layout) ? (spec.speedMph || 0) * MPH : 0, dir: spec.dir === -1 ? -1 : 1, t0: wclock, frozen: null, course: spec.course === 'along' ? 'along' : 'across', kind: ['once', 'weave'].includes(spec.route) ? spec.route : 'fro', coast: null }; mover.position.set(0, 0, 0);
   const D = spec.rangeYd * 0.9144, e = spec.thicknessMm / 1000, ground = () => -trunnion.y;   // plates stand on a levelled pad at the firing point's ground level (the posts reach down to the dunes)
   const mk = (i, z, slope, thick) => makePlate({ id: 'p' + i, range: D, z, width: 2.0, height: 1.5, e: thick, slope, faceHardened: spec.faceHardened }, ground(D, z));
-  tankNow = null; tankState = null; panzer3d.set(null); damageLog = []; lastHit = null;
+  tankNow = null; tankState = null; panzer3d.set(null); damageLog = []; lastHit = null; lurchReset();
   if (spec.layout === 'panzer') {
     tankNow = buildPanzer(panzerSI, { version: spec.version, range: D, yaw: spec.yawDeg, turretYaw: spec.turretDeg || 0, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
   } else if (spec.layout === 'truck' || spec.layout === 'halftrack') {
@@ -208,7 +213,9 @@ display.on(EVENTS.shotResult, (r) => {
   if (r.armour) {
     if (r.armour.outcome !== 'burst') plates3d.mark(r.armour);
     { const dr = r.he ? Math.min(3, Math.max(0.8, r.he.blastRadius * 0.3)) : 0.35; if (!inReplay) { damageLog.push([r.armour.plateId, r.armour.u, dr]); lastHit = r.armour; } const at = plates3d.damage(r.armour.plateId, r.armour.u, dr); if (at) fx.debris(at, r.armour.material === 'brick' ? 0x9a4a35 : 0xa89868); }   // a wall comes down where it is hit
-    if (r.armour.tank) { tankState = r.armour.tank.state; { const ip = toRender(r.armour.pos, trunnion); panzer3d.react(r.armour.tank.effects ?? [], tankState, ip); } panzer3d.setFire(tankState.fire || tankState.ammoBlown); if (tankState.ammoBlown && !panzer3d.exploded) { panzer3d.explode(); blast.bang({ power: 2.4, ears: false }); } }   // fire: a burning wreck; ammunition: it blows apart
+    if (r.armour.tank) { tankState = r.armour.tank.state; { const ip = toRender(r.armour.pos, trunnion), nrm = hitNormal(r), power = (r.armour.outcome === 'ricochet' ? 0.45 : r.armour.outcome === 'perforated' ? 1.5 : r.armour.outcome === 'burst' ? 1.2 : 0.9) * Math.min(1.4, Math.max(0.7, r.armour.energyFraction ?? 1));
+      panzer3d.react(r.armour.tank.effects ?? [], tankState, ip, nrm, power);
+      const c = panzer3d.center; lurch.kick({ x: ip.x, z: ip.z }, { x: c.x, y: panzer3d.groundY, z: c.z }, power); lurchApply(); engine.invalidate(); } panzer3d.setFire(tankState.fire || tankState.ammoBlown); if (tankState.ammoBlown && !panzer3d.exploded) { panzer3d.explode(); blast.bang({ power: 2.4, ears: false }); } }   // fire: a burning wreck; ammunition: it blows apart
     const pl = platesNow.find((q) => q.id === r.armour.plateId);
     if (pl && r.armour.outcome !== 'burst') aimAtTarget(pl);   // the Target view turns to the last target hit
     if (r.armour.outcome !== 'burst') section.draw(r.armour, pl);
@@ -407,7 +414,7 @@ function endReplay() {
   cams.autoOrbit(false); cams.locked = false; panel.setReplay(false); window.__replayMatch = undefined;
   if (b) {
     Object.assign(weather, b.weather); placePlates(b.target ?? { kind: 'none' }); if (b.route) route = b.route;
-    damageLog = b.damageLog; lastHit = b.lastHit; plates3d.clearMarks();
+    damageLog = b.damageLog; lastHit = b.lastHit; plates3d.clearMarks(); lurchReset();
     for (const [id, u, r] of damageLog) plates3d.damage(id, u, r);
     if (lastHit && lastHit.outcome !== 'burst') plates3d.mark(lastHit);
     if (b.tank && tankNow) { tankState = b.tank; const tr = tankState.tracks.map((id) => platesNow.find((q) => q.id.startsWith(id))).filter(Boolean).map((q) => { const v = toRender({ x: q.c[0], y: q.c[1], z: q.c[2] }, trunnion); return new THREE.Vector3(v.x, v.y, v.z); }); panzer3d.restore(tankState, tr); }
@@ -623,7 +630,7 @@ const hooks = {
     const blast = muzzleFx.update(sdt) | camFxUpdate(sdt);
     const dusty = dustOn && dust.update(Math.min(0.05, dtMs / 1000), camera.position, windVector(weather.windMph, weather.windDeg), dustStrength(weather.windMph));
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
-    fx.setFov(camera.fov); const shellDt = inReplay && (replayPhase === 'fire' || replayPhase === 'flight') && fx.flying ? dtMs * flightK : sdt, flying = fx.update(shellDt, camera.position) | panzer3d.update(sdt);   // both always update: no short-circuit
+    fx.setFov(camera.fov); const shellDt = inReplay && (replayPhase === 'fire' || replayPhase === 'flight') && fx.flying ? dtMs * flightK : sdt, flying = fx.update(shellDt, camera.position) | panzer3d.update(sdt) | (lurch.active ? (lurch.update(sdt), lurchApply(), 1) : 0);   // both always update: no short-circuit
     return moving || blast || dusty || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
   },
   focusPoint: focus,

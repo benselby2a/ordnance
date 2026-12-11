@@ -28,7 +28,7 @@ export function createWreckFx(group, tex, smokeTex = tex) {
     q.on = true; q.age = -delay; q.dur = dur; q.size = size; q.grow = grow; q.rise = rise; q.vx = vx; q.vz = vz; q.op = opacity; q.c0 = color; q.c1 = color2; q.p.copy(p); q.spin = (Math.random() - 0.5) * 0.6; q.s.material.rotation = Math.random() * 6.283; q.s.visible = false;
   }
 
-  const NS = 160, sp = { pos: new Float32Array(NS * 3), vel: new Float32Array(NS * 3), life: new Float32Array(NS), n: 0 };
+  const NS = 420, sp = { pos: new Float32Array(NS * 3), vel: new Float32Array(NS * 3), life: new Float32Array(NS), n: 0 };
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp.pos, 3));
   const sm = new THREE.PointsMaterial({ color: 0xffb050, size: 0.16, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, sizeAttenuation: true });
   const sparks = new THREE.Points(sg, sm); sparks.frustumCulled = false; sparks.visible = false; group.add(sparks);

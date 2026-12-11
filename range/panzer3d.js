@@ -35,13 +35,13 @@ export function createPanzer3d(scene, origin) {
   const canvas = new THREE.MeshStandardMaterial({ color: 0x7a6a4c, roughness: 1 }); own.push(dark, rubber, canvas);
   const wfx0 = createWreckFx(group, fireTex, smokeTex); let mute = false;
   const wfx = { pop: (...a) => { if (!mute) wfx0.pop(...a); }, puff: (...a) => { if (!mute) wfx0.puff(...a); }, spray: (...a) => { if (!mute) wfx0.spray(...a); }, shock: (...a) => { if (!mute) wfx0.shock(...a); }, update: (dt) => wfx0.update(dt), clear: () => wfx0.clear(), dispose: () => wfx0.dispose() };
-  let later = [], flashT = 0, emberT = 0, wispT = 0, engineSmoke = false, knockedOut = false, flames = [], onPop = null, wisps = [];
-  let pieces = [], blast = null, blastAge = -1, exploded = false, turretNode = null, groundY = 0, disposeModel = null, body = null, fireLight = null, scorch = null, ruts = null, smoke = [], flame = null, burn = 0, tankPos = new THREE.Vector3();
+  let later = [], hitLight = null, hitT = 0, flashT = 0, emberT = 0, wispT = 0, engineSmoke = false, knockedOut = false, flames = [], onPop = null, wisps = [];
+  let chipGeo = null, chipMats = null, pieces = [], blast = null, blastAge = -1, exploded = false, turretNode = null, groundY = 0, disposeModel = null, body = null, fireLight = null, scorch = null, ruts = null, smoke = [], flame = null, burn = 0, tankPos = new THREE.Vector3();
 
   function clear() {
     if (disposeModel) { disposeModel(); disposeModel = null; }
-    for (const o of [fireLight, scorch, ruts]) if (o) { group.remove(o); o.traverse((q) => { if (q.material) { q.material.map?.dispose?.(); q.material.dispose(); } q.geometry?.dispose?.(); }); }
-    fireLight = scorch = ruts = null;
+    for (const o of [fireLight, hitLight, scorch, ruts]) if (o) { group.remove(o); o.traverse((q) => { if (q.material) { q.material.map?.dispose?.(); q.material.dispose(); } q.geometry?.dispose?.(); }); }
+    fireLight = hitLight = scorch = ruts = null; hitT = 0;
     if (body) { group.remove(body); body.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); body = null; }
     for (const s of smoke) { group.remove(s); s.material.dispose(); } smoke = [];
     for (const f of flames) { group.remove(f); f.material.dispose(); } flames = []; flame = null;
@@ -83,6 +83,7 @@ export function createPanzer3d(scene, origin) {
     scorch = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, color: 0x000000, transparent: true, opacity: 0, depthWrite: false }));
     scorch.rotation.x = -Math.PI / 2; scorch.position.set(b.x, b.y + 0.04, b.z); scorch.scale.setScalar(9); scorch.visible = false; group.add(scorch);
     fireLight = new THREE.PointLight(0xff7a30, 0, 28, 2); fireLight.position.set(b.x, b.y + 2.2, b.z); group.add(fireLight);
+    hitLight = new THREE.PointLight(0xffc880, 0, 9, 2); hitLight.position.set(b.x, b.y + 1.5, b.z); group.add(hitLight);
     tankPos.set(b.x, b.y + (tank.id === 'pz3' ? 1.6 : 1.3), b.z); groundY = b.y;
     blast = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false })); blast.visible = false; group.add(blast);
     for (let i = 0; i < 26; i++) {
@@ -137,10 +138,16 @@ export function createPanzer3d(scene, origin) {
   }
 
   /** A shot has hit the tank: a flash and sparks, then whatever it did: a track thrown off, the gun bent, engine or crew smoke, a fuel fire. */
-  function react(effects, state, at) {
+  function react(effects, state, at, normal = null, power = 1) {
     if (!body) return; body.updateMatrixWorld(true);
-    const P = at ? new THREE.Vector3(at.x, at.y, at.z) : tankPos.clone();
-    wfx.pop(P, 2.2, 0.3, { hot: 0xffffff, cool: 0xffa040 }); wfx.pop(P, 3.6, 0.55, { rise: 0.6, delay: 0.05 }); wfx.spray(P, 70, 13, null, groundY);
+    const P = at ? new THREE.Vector3(at.x, at.y, at.z) : tankPos.clone(), N = normal ? new THREE.Vector3(normal.x, normal.y, normal.z).normalize() : null;
+    wfx.pop(P, 2.2, 0.3, { hot: 0xffffff, cool: 0xffa040 }); wfx.pop(P, 3.6, 0.55, { rise: 0.6, delay: 0.05 });
+    wfx.pop(P, 0.9, 0.12, { hot: 0xffffff, cool: 0xfff0c0 });   // the white-hot instant of impact
+    wfx.spray(P, 110, 14, N, groundY); wfx.spray(P, 50, 6, null, groundY);   // sparks thrown out from the plate, and a glittering cloud round the point
+    for (const t of [0.07, 0.16, 0.3]) later.push({ t, fn: () => wfx.spray(P, 40, 9, N, groundY) });   // the sparks keep coming as the metal shears
+    wfx.puff(P, 0.8, 1.4, { rise: 0.6, vx: N ? N.x * 1.2 : 0, vz: N ? N.z * 1.2 : 0, grow: 3.4, color: 0x2a2622, color2: 0x7a756c, opacity: 0.55 });   // a puff of burnt paint and dust off the plate
+    if (hitLight) { hitLight.position.copy(P); if (N) hitLight.position.addScaledVector(N, 0.3); hitLight.intensity = 90 * Math.min(2, power + 0.5); hitT = 0.18; }
+    chips(P, N, power);
     for (const e of effects) {
       if (e === 'track broken') dropTrack(P);
       else if (e === 'gun disabled') droopGun();
@@ -160,6 +167,16 @@ export function createPanzer3d(scene, origin) {
     setFire(state.fire || state.ammoBlown);
     if (state.ammoBlown) { explode(); for (let i = 0; i < 160; i++) update(50); }
     mute = false;
+  }
+  /** Flakes of paint and slivers of steel knocked off by a hit: small dark and bright pieces thrown out, which tumble and settle on the ground. */
+  function chips(P, N, power) {
+    if (!chipGeo) { chipGeo = new THREE.BoxGeometry(0.05, 0.008, 0.035); chipMats = [new THREE.MeshStandardMaterial({ color: 0x6d6c5c, roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0xb9b6ad, roughness: 0.3, metalness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0x1c1a17, roughness: 0.8 })]; own.push(chipGeo, ...chipMats); }
+    const n = Math.round(9 + 8 * Math.min(2, power));
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(chipGeo, chipMats[i % 3]); m.scale.setScalar(0.5 + Math.random() * 1.6); m.position.copy(P); m.castShadow = true; group.add(m);
+      const a = Math.random() * 6.283, sp = 2 + Math.random() * 5, nx = N ? N.x * 0.9 : 0, nz = N ? N.z * 0.9 : 0, ny = N ? N.y * 0.9 : 0;
+      pieces.push({ obj: m, rad: 0.01, v: new THREE.Vector3(nx * sp + Math.cos(a) * sp * 0.5, ny * sp + 1.5 + Math.random() * 3, nz * sp + Math.sin(a) * sp * 0.5), w: new THREE.Vector3(Math.random() * 20 - 10, Math.random() * 20 - 10, Math.random() * 20 - 10) });
+    }
   }
   function dropTrack(P) {   // the track on the struck side is thrown off its wheels and sags out on the ground
     const local = body.worldToLocal(P.clone()), side = local.z >= 0 ? 1 : -1, m4 = new THREE.Matrix4(), v = new THREE.Vector3();
@@ -195,6 +212,7 @@ export function createPanzer3d(scene, origin) {
     const dts = Math.min(0.05, dtMs / 1000);
     if (pieces.length) moving = stepPieces(dts) || moving;
     if (wfx.update(dts)) moving = true;
+    if (hitT > 0) { hitT -= dts; if (hitLight) hitLight.intensity *= 0.6; if (hitT <= 0 && hitLight) hitLight.intensity = 0; moving = true; }
     if (later.length) { moving = true; for (const l of later) l.t -= dts; const due = later.filter((l) => l.t <= 0); later = later.filter((l) => l.t > 0); for (const l of due) l.fn(); }
     if ((engineSmoke || knockedOut) && wisps.length && body) {   // thin grey smoke from the engine deck, or from the hatches of a knocked-out tank
       wispT += dts; moving = wispT < 40 || moving; const src = [];
@@ -238,5 +256,5 @@ export function createPanzer3d(scene, origin) {
     return live || moving;
   }
 
-  return { group, set, clear, setFire, explode, react, restore, set onPop(f) { onPop = f; }, get exploded() { return exploded; }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
+  return { group, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, restore, set onPop(f) { onPop = f; }, get exploded() { return exploded; }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
 }

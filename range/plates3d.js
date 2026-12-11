@@ -24,6 +24,17 @@ function markTexture(kind) {   // 128x128 RGBA drawn in code: a torn hole, a dis
       if (rr < 0.4) { const k = rr / 0.4; r = 50 + 60 * (1 - k) * (-shade * 0.5 + 0.5); g = r * 0.97; b = r * 0.93; a = 230; }
       else if (rr < 0.62) { const k = (rr - 0.4) / 0.22, lit = 0.35 + 0.65 * (shade * 0.5 + 0.5); r = 215 * lit * (1 - 0.3 * k); g = 208 * lit * (1 - 0.3 * k); b = 195 * lit * (1 - 0.3 * k); a = 255 * (1 - k * 0.5); }
       else if (rr < 1) { r = g = b = 28; a = 120 * (1 - (rr - 0.62) / 0.38) * (0.6 + 0.4 * ragged(th * 2, 41, 9)); }
+    } else if (kind === 'burn') {   // a scorched, heat-tinted smudge with soot thrown out in streaks
+      const streak = 0.55 + 0.45 * ragged(th * 5, 61, 16), fall = Math.max(0, 1 - rr);
+      if (rr < 1) { const tint = Math.max(0, 1 - Math.abs(rr - 0.38) / 0.22); r = 16 + 75 * tint; g = 12 + 40 * tint; b = 9 + 14 * tint; a = 255 * Math.pow(fall, 0.9) * streak; }
+    } else if (kind === 'chips') {   // flecks of paint knocked off to show bare steel, with scratches radiating from the centre
+      const cell = 7, cx = Math.floor(x / cell), cy = Math.floor(y / cell), h1 = hash(cx * 17 + cy * 131 + 5), h2 = hash(cx * 53 + cy * 7 + 9);
+      const fx = (x % cell) / cell - 0.5 - (h1 - 0.5) * 0.5, fy = (y % cell) / cell - 0.5 - (h2 - 0.5) * 0.5, density = Math.pow(Math.max(0, 1 - rr), 0.8);
+      const size = (0.08 + 0.3 * hash(cx * 29 + cy * 3 + 1) * hash(cx * 5 + cy * 41 + 2)) * (0.4 + density) * (1 + 0.5 * ragged(th * 4 + cx, 9, 7));
+      if (h1 < 0.1 + 0.6 * density && rr < 0.98 && Math.hypot(fx, fy) < size) { const bare = h2 > 0.28; r = bare ? 118 : 92; g = bare ? 115 : 56; b = bare ? 108 : 36; a = 225; }
+      else if (h1 < 0.15 + 0.7 * density && rr < 0.98 && Math.hypot(fx, fy) < size + 0.1) { r = g = b = 20; a = 190; }   // a dark lip round each chip
+      const ang = Math.abs(((th + Math.PI) / (Math.PI / 4.5)) % 1 - 0.5), ray = Math.floor((th + Math.PI) / (Math.PI / 4.5));
+      if (rr > 0.18 && rr < 0.3 + 0.35 * hash(ray + 70) && ang * rr < 0.008 + 0.012 * hash(ray + 3)) { r = 170; g = 165; b = 155; a = Math.max(a, 70 * (1 - rr)); }   // a scratch
     } else {   // skid: a bright gouge along u, a dark soot smear beside it, and a few flecks
       const w = Math.abs(v) * (3.5 + 2 * ragged(u * 3, 5, 10)), along = Math.abs(u);
       if (w < 1 && along < 0.98) { const k = 1 - w; r = 225; g = 214; b = 196; a = 245 * k * (1 - along * 0.55); }
@@ -37,7 +48,7 @@ function markTexture(kind) {   // 128x128 RGBA drawn in code: a torn hole, a dis
 /** @param {THREE.Scene} scene @param {{x:number,y:number,z:number}} origin the trunnion in the render frame */
 export function createPlates(scene, origin) {
   const group = new THREE.Group(); scene.add(group);
-  const own = [], tex = { hole: markTexture('hole'), dent: markTexture('dent'), skid: markTexture('skid') }; own.push(...Object.values(tex));
+  const own = [], tex = { hole: markTexture('hole'), dent: markTexture('dent'), skid: markTexture('skid'), burn: markTexture('burn'), chips: markTexture('chips') }; own.push(...Object.values(tex));
   const brush = brushedTexture(11); own.push(brush);
   const mats = {
     plain: new THREE.MeshStandardMaterial({ color: 0x7c817e, roughness: 0.55, metalness: 0.7, map: brush }),
@@ -88,10 +99,20 @@ export function createPlates(scene, origin) {
     const it = byId.get(armour.plateId); if (!it) return;
     const kind = armour.outcome === 'perforated' ? 'hole' : armour.outcome === 'ricochet' ? 'skid' : 'dent';
     const size = kind === 'skid' ? 0.36 : 0.16 + 0.07 * Math.min(2, armour.energyFraction);
-    const m = new THREE.MeshBasicMaterial({ map: tex[kind], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(size * (kind === 'skid' ? 1 : 1), size * (kind === 'skid' ? 0.3 : 1)), m); plane.userData.mat = m;
-    plane.position.set(armour.u, armour.w, it.plate.e / 2 + (it.plate.hideSlab ? 0.03 : 0.002));   // the visible model stands a little proud of the plate plane
-    it.node.add(plane);
+    const hv = (k) => hash(armour.u * 37.1 + armour.w * 91.7 + k), tank = !!it.plate.tankId, z0 = it.plate.e / 2 + (it.plate.hideSlab ? 0.03 : 0.002);
+    const lay = (kindTex, w, h, off, order, roll = 0) => {   // one decal layer; later layers sit a hair closer to the viewer
+      const m = new THREE.MeshBasicMaterial({ map: tex[kindTex], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -order, polygonOffsetUnits: -order });
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); plane.userData.mat = m; plane.rotation.z = roll;
+      plane.position.set(armour.u, armour.w, z0 + off); it.node.add(plane); return plane;
+    };
+    if (tank) {   // on a vehicle a hit leaves a scorched patch, a scatter of chipped paint and a dished mark, each turned a different way
+      const big = Math.min(1.6, 0.8 + 0.4 * armour.energyFraction);
+      if (kind !== 'skid') { lay('burn', size * 5.2 * big, size * 5.2 * big, 0.0004, 2, hv(1) * 6.28); lay('chips', size * 3.6 * big, size * 3.6 * big, 0.0008, 3, hv(2) * 6.28); }
+      else { lay('burn', size * 2.4, size * 0.9, 0.0004, 2); lay('chips', size * 1.6, size * 1.1, 0.0008, 3); }
+      lay(kind, size * (kind === 'skid' ? 1.5 : 1.7), size * (kind === 'skid' ? 0.45 : 1.7), 0.0012, 4, kind === 'hole' ? hv(3) * 6.28 : 0);
+      return;
+    }
+    lay(kind, size, kind === 'skid' ? size * 0.3 : size, 0, 2);
   }
   /** Bring down the part of a masonry wall within r metres (across) of u: the columns drop to a low heap. Returns where the debris should fly from, or null. */
   function damage(plateId, u, r) {
