@@ -41,6 +41,28 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     if (!grat) grat = graticule(gunData, round);   // for the chosen round on a standard day, as a real sight is made
   }
   let leadYd = 1000, leadDone = 1000, sightK = 1;   // sightK: how far the telescope is zoomed in on its own picture (1 to 4 times)
+  /** Wear on the glass: hairline scratches, chipped coating near the rim, rubbed haze and dust specks. Seeded, so it is the same every time. */
+  function lensMarks(g, cx, cy, R) {
+    let sd = 4242; const rnd = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; };
+    const pt = (rr, a) => [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr];
+    g.save(); g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip(); g.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {   // rubbed haze patches, brighter where a light catches them
+      const [x, y] = pt(R * (0.3 + 0.6 * rnd()), rnd() * 6.283), r = R * (0.12 + 0.18 * rnd()), gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, 'rgba(235,230,215,0.07)'); gr.addColorStop(1, 'rgba(235,230,215,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    for (let i = 0; i < 16; i++) {   // scratches: short, thin, pale, with one or two a little bolder
+      const [x, y] = pt(R * Math.sqrt(rnd()) * 0.95, rnd() * 6.283), a = rnd() * 3.14, len = R * (0.05 + 0.2 * rnd() * rnd() * 2), bend = (rnd() - 0.5) * 0.25, bold = i < 2;
+      g.strokeStyle = `rgba(240,235,220,${bold ? 0.3 : 0.1 + 0.12 * rnd()})`; g.lineWidth = bold ? 1.3 : 0.7;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + bend) * len * 0.5, y + Math.sin(a + bend) * len * 0.5, x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+    }
+    for (let i = 0; i < 14; i++) {   // chips in the coating, crowded toward the rim: tiny ragged dark flecks with a pale edge
+      const [x, y] = pt(R * (0.55 + 0.45 * Math.sqrt(rnd())), rnd() * 6.283), r = 0.8 + 2.4 * rnd() * rnd();
+      g.beginPath(); for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283, rr = r * (0.6 + 0.8 * rnd()); k ? g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath();
+      g.fillStyle = 'rgba(12,11,8,0.42)'; g.fill(); g.strokeStyle = 'rgba(240,235,220,0.18)'; g.lineWidth = 0.6; g.stroke();
+    }
+    for (let i = 0; i < 40; i++) { const [x, y] = pt(R * Math.sqrt(rnd()), rnd() * 6.283); g.fillStyle = `rgba(230,225,210,${0.06 + 0.1 * rnd()})`; g.beginPath(); g.arc(x, y, 0.5 + rnd() * 0.9, 0, 6.283); g.fill(); }   // dust
+    g.restore();
+  }
   function drawReticle() {
     if (!overlay) return;
     const W = innerWidth, H = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
@@ -50,6 +72,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     // the tube: everything outside a circle is dark
     g.fillStyle = 'rgba(8,8,6,0.94)'; g.beginPath(); g.rect(0, 0, W, H); g.arc(cx, cy, R, 0, Math.PI * 2, true); g.fill('evenodd');
     g.strokeStyle = 'rgba(15,14,10,.9)'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+    lensMarks(g, cx, cy, R);
     if (!grat) grat = graticule(gunData, round);
     if (leadYd !== leadDone) { grat.lead = leadMarks(gunData, round, leadYd); leadDone = leadYd; }   // the lead marks are for the range the gun is laid for
     const px = markPixels(grat, camera.fov * Math.PI / 180, H);
