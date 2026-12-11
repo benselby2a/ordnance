@@ -533,14 +533,14 @@ const checks = [
     await page.waitForFunction(() => !window.__fx.flying, null, { timeout: 30000 });
     await page.evaluate(() => window.__replay(window.__shotLog()[0], { wait: true }));   // from the menu: it waits on the crew camera for Play
     await page.waitForTimeout(1500);
-    if (await page.evaluate(() => window.__camera.position.z) < 3 || (await page.evaluate(() => window.__fx.flying))) bad.push('a replay should wait on the crew camera until Play');
+    if (Math.abs(await page.evaluate(() => window.__camera.position.x)) < 4 || (await page.evaluate(() => window.__fx.flying))) bad.push('a replay should wait on the side-on camera until Play');
     if ((await page.textContent('#replay-again')) !== 'Play') bad.push('the waiting replay button should say Play');
     await page.evaluate(() => { window.__views = [document.body.dataset.view]; setInterval(() => { const v = document.body.dataset.view; if (window.__views[window.__views.length - 1] !== v) window.__views.push(v); }, 20); });
     await page.click('#replay-again');
     await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('Play did not fire the replayed shot'));
     await page.waitForFunction(() => window.__views.includes('impact'), null, { timeout: 40000 }).catch(() => bad.push('a replay should turn to the target after the shell lands'));
     await page.waitForTimeout(3000); if (!(await page.evaluate(() => document.querySelector('#card').hidden))) bad.push('no shot report in a replay');
-    { const v = (await page.evaluate(() => window.__views)).join('>'); if (!/^crew>fire(>shell)?(>fire)?>impact/.test(v)) bad.push('a replay should cut to the gun, ride the shell, then circle the target: ' + v); }
+    { const v = (await page.evaluate(() => window.__views)).join('>'); if (!/^(crew>)?fire(>shell)?(>fire)?>impact/.test(v)) bad.push('a replay should cut to the gun, ride the shell, then circle the target: ' + v); }
     const link = await page.evaluate(async () => { const m = await import('/sim/shotlog.js'); return { code: m.encodeLink(window.__shotLog()[0]), csv: m.toCsv(window.__shotLog()) }; });
     if (link.csv.trim().split('\n').length !== 3) bad.push('csv rows: ' + link.csv);
     await page.evaluate(() => window.__openLog());

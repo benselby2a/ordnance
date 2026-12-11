@@ -468,7 +468,14 @@ function replayShot(rec, { wait = false, fromMenu = false } = {}) {
   if (rec.target) placePlates(rec.target);
   if (rec.tank && tankNow) tankState = JSON.parse(JSON.stringify(rec.tank));
   layGun({ elev: rec.elev, trav: rec.trav }, false);
-  if (!wait) { say('Replay'); cutTimers.push(setTimeout(() => { say(''); shoot(rec.round, rec); }, 1000)); } else {   // a couple of seconds of the gun standing ready before it fires
+  { // the opening: the whole gun in side profile, standing ready
+    const M = gun.muzzle().clone(), Bk = gun.breechFace().clone(), fwd = M.clone().sub(Bk); fwd.y = 0; fwd.normalize();
+    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), mid = M.clone().addScaledVector(fwd, -3.4); mid.y = 0.95;   // the middle of the gun, trail included
+    const asp = innerWidth / Math.max(1, innerHeight), dist = Math.min(30, 3.7 / Math.tan(Math.atan(Math.tan(0.5 * 34 * Math.PI / 180) * Math.max(0.4, asp))));
+    const p = mid.clone().addScaledVector(right, dist); p.y = 2.4;
+    cams.lookFrom(p, mid, 34); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick();
+  }
+  if (!wait) { say('Replay'); cutTimers.push(setTimeout(() => { say(''); shoot(rec.round, rec); }, 2200)); } else {   // a couple of seconds of the gun standing ready before it fires
      numbers.clear(); say('Press Play to fire the shot again.'); engine.invalidate(); }
   return true;
 }
