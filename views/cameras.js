@@ -18,7 +18,7 @@ export function lookAngles(from, to) {
  * @param {{camera:THREE.PerspectiveCamera, gun:object, gunData:object, round:object, trunnion:{x:number,y:number,z:number},
  *          engine:{invalidate:()=>void}}} cfg
  */
-export function createCameras({ camera, gun, gunData, round: round0, trunnion, engine, shellPose = () => false }) {
+export function createCameras({ camera, gun, gunData, round: round0, trunnion, engine, shellPose = () => false, shellClose = () => false }) {
   let round = round0;
   const T = new THREE.Vector3(trunnion.x, trunnion.y, trunnion.z);
   const baseFov = (W, H) => (W / H < 1 ? 70 : 50);
@@ -209,7 +209,9 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
       if (auto && !tween && (view === 'impact' || view === 'crew')) { const now = performance.now(), dt = Math.min(0.1, (now - autoT) / 1000); autoT = now; orbit(-0.22 * dt, 0, true); moving = true; }
       if (view === 'sight') { api.followSight(); moving = moving || false; }
       else if (view === 'shell' && shellPose(shellP, shellT)) {   // ride behind the shell while it flies
-        tween = null; s.pos.copy(shellP); const a = lookAngles(shellP, shellT); s.yaw = a.yaw + shellOff.yaw; s.pitch = a.pitch + shellOff.pitch; s.fov = 45; apply(); moving = true;
+        tween = null; s.pos.copy(shellP); const a = lookAngles(shellP, shellT); s.yaw = a.yaw + shellOff.yaw; s.pitch = a.pitch + shellOff.pitch;
+        // a replay's close view: narrow the lens so the shell is about half the width of the screen, whatever the shape of the screen
+        s.fov = shellClose() ? Math.max(10, Math.min(60, 2 * Math.atan(Math.tan(12.5 * Math.PI / 180) / Math.max(0.3, camera.aspect)) * 180 / Math.PI)) : 45; apply(); moving = true;
       }
       return moving;
     },

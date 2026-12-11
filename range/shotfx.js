@@ -17,7 +17,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   const tracer = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), tracerMat); own.push(tracer.geometry);
   tracer.visible = false; group.add(tracer);
   // the shell itself: a lathe-turned model per round, turned to face its flight and spun about its axis
-  const shells = {}; let shellKind = 'ap', shellObj = null; const _d = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+  const shells = {}; let shellKind = 'ap', shellObj = null; const _d = new THREE.Vector3(), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
   const showShell = (kind) => { shellObj = shells[kind] ??= buildShell(kind); if (!shellObj.group.parent) { group.add(shellObj.group); own.push(shellObj); } for (const o of Object.values(shells)) o.group.visible = false; shellObj.group.visible = true; };
   // a shock ring: the blast front racing outwards along the ground
   const shockMat = new THREE.MeshBasicMaterial({ color: 0xfff0d0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }); own.push(shockMat);
@@ -202,10 +202,15 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     /** Mark the next landing as a high-explosive burst ({craterRadius} in metres) or null for a plain strike. */
     setBurst(b) { burst = b; },
     /** The chase-camera pose behind the shell: where to stand and where to look. False when no shell is flying. */
-    pose(outPos, outTarget) {
+    pose(outPos, outTarget, close = false) {
       if (!flying) return false;
       const end = traj.t[traj.t.length - 1], a = sampleAt(Math.min(clock, end)); outTarget.copy(a);
       const b = sampleAt(Math.min(clock + 0.03, end)); const dx = b.x - outTarget.x, dy = b.y - outTarget.y, dz = b.z - outTarget.z, l = Math.hypot(dx, dy, dz) || 1;
+      if (close) {   // a replay: a close three-quarter view from the side, so the shell itself fills the frame (a metre or so away)
+        const ux = dx / l, uy = dy / l, uz = dz / l; let rx = -uz, rz = ux; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;   // right of the flight direction, level
+        outPos.set(outTarget.x - 0.5 * ux + 0.75 * rx, outTarget.y - 0.5 * uy + 0.12, outTarget.z - 0.5 * uz + 0.75 * rz);
+        const g = groundAt(outPos.x, outPos.z) + 0.35; if (outPos.y < g) outPos.y = g; return true;
+      }
       outPos.set(outTarget.x - 9 * dx / l, outTarget.y - 9 * dy / l + 1.4, outTarget.z - 9 * dz / l);
       const g = groundAt(outPos.x, outPos.z) + 0.5; if (outPos.y < g) outPos.y = g;   // never below the ground
       return true;
@@ -217,7 +222,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       if (flying) {
         clock += dtMs / 1000;
         const end = traj.t[traj.t.length - 1];
-        const p = sampleAt(Math.min(clock, end));
+        const p = _p.copy(sampleAt(Math.min(clock, end)));   // a copy: sampleAt returns one shared vector that the next call would overwrite
         tracer.position.copy(p); reveal(clock, false);
         const dist = Math.hypot(p.x - lastCam.x, p.y - lastCam.y, p.z - lastCam.z);
         tracer.scale.setScalar((0.04 + 0.0035 * dist) * (0.2 + 0.8 * Math.min(1, dist / 90)));   // near, only a small hot glow at the base

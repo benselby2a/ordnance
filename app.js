@@ -567,7 +567,7 @@ function runStep(id, args = {}) {
   return true;
 }
 
-const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() }, shellPose: (a, b) => fx.pose(a, b) });
+const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() }, shellPose: (a, b) => fx.pose(a, b, inReplay), shellClose: () => inReplay });
 let followShell = prefs.follow === true, viewBeforeShell = 'crew';
 function applyView(n, force = false, dur = 0) { cams.setView(n, false, force, dur); if (cams.view !== 'shell' && cams.view !== 'fire') savePref('view', cams.view); const v = cams.view; panel.setView(v); document.body.dataset.view = v; engine.kick(); }
 const updates = setupUpdates({ onReady: (restart) => { const bar = $('update-bar'); bar.hidden = false; $('update-go').onclick = () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } restart(); };   // a new version starts again from the main menu
@@ -631,6 +631,7 @@ const hooks = {
     const dusty = dustOn && dust.update(Math.min(0.05, dtMs / 1000), camera.position, windVector(weather.windMph, weather.windDeg), dustStrength(weather.windMph));
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
     fx.setFov(camera.fov); const shellDt = inReplay && (replayPhase === 'fire' || replayPhase === 'flight') && fx.flying ? dtMs * flightK : sdt, flying = fx.update(shellDt, camera.position) | panzer3d.update(sdt) | (lurch.active ? (lurch.update(sdt), lurchApply(), 1) : 0);   // both always update: no short-circuit
+    if (inReplay && cams.view === 'shell') cams.update();   // the close shell camera must be placed after the shell has moved this frame, or it trails behind
     return moving || blast || dusty || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
   },
   focusPoint: focus,
