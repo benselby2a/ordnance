@@ -37,6 +37,22 @@ export function wornPaintTexture(seed = 7, size = 128, { camo = false } = {}) {
     const i = 4 * (y * size + x);
     d[i] = Math.max(0, Math.min(255, r * 255)); d[i + 1] = Math.max(0, Math.min(255, g * 255)); d[i + 2] = Math.max(0, Math.min(255, b * 255)); d[i + 3] = 255;
   }
+  // years of use: long scrapes where gear has dragged across the paint, clusters of chips along edges, oily dark smears and dust-pale patches
+  let rs = (seed * 7 + 3) >>> 0; const rnd = () => { rs = (Math.imul(rs, 1664525) + 1013904223) >>> 0; return rs / 4294967296; };
+  const px = (x, y, f, tint) => { const i = 4 * (((Math.round(y) % size) + size) % size * size + ((Math.round(x) % size) + size) % size); for (let k = 0; k < 3; k++) d[i + k] = Math.max(0, Math.min(255, d[i + k] * f + (tint ? tint[k] : 0))); };
+  for (let k = 0; k < Math.round(size / 5); k++) {   // scrapes
+    let x = rnd() * size, y = rnd() * size; const a = rnd() * 3.14, len = size * (0.06 + 0.22 * rnd());
+    for (let t = 0; t < len; t++) { px(x, y, 1.18, [14, 12, 10]); if (rnd() < 0.35) px(x + 1, y, 0.85); x += Math.cos(a); y += Math.sin(a) + (rnd() - 0.5) * 0.4; }
+  }
+  for (let k = 0; k < Math.round(size / 8); k++) {   // chip clusters
+    const cx = rnd() * size, cy = rnd() * size, n = 3 + Math.floor(rnd() * 8);
+    for (let j = 0; j < n; j++) { const x = cx + (rnd() - 0.5) * 14, y = cy + (rnd() - 0.5) * 14, r = 0.6 + rnd() * 1.6, bare = rnd() < 0.7;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.hypot(dx, dy) < r) px(x + dx, y + dy, bare ? 0.5 : 0.8, bare ? [20, 20, 22] : [40, 8, 0]); }
+  }
+  for (let k = 0; k < 6; k++) {   // oil smears and dust patches
+    const cx = rnd() * size, cy = rnd() * size, r = size * (0.04 + 0.07 * rnd()), dark = k % 2 === 0;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const q = Math.hypot(dx, dy) / r; if (q < 1) px(cx + dx, cy + dy * 1.6, dark ? 1 - 0.22 * (1 - q) : 1 + 0.12 * (1 - q), dark ? null : [10, 8, 4]); }
+  }
   const t = new THREE.DataTexture(d, size, size); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return t;
 }
