@@ -169,7 +169,7 @@ const checks = [
   }],
   // The start menu: scenario, difficulty and gun are chosen outside the game; 1942 has no APDS round; the scenario sets the target and weather.
   ['start-menu', async (c) => {
-    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1&setup=1', timeout: 60000 });
     const bad = [];
     if (await page.$eval('#menu', (e) => e.hidden)) bad.push('the menu did not show');
     const box = await page.$eval('#mn-box', (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, h: innerHeight }; });
@@ -185,6 +185,7 @@ const checks = [
     await page.click('#mn-back-l'); await page.click('.mn-col-opt[data-year="1944"]');
     if (!(await page.$('#menu [aria-label="Scenario"] [data-id="soft"]'))) bad.push('the soft-targets scenario is missing for the 1944 gun');
     await page.click('#menu [aria-label="Scenario"] [data-id="soft"]');
+    { const t = await page.$eval('.mn-sum', (e) => e.textContent); if (!/3-ton truck/.test(t) || !/300 yd/.test(t) || !/°C/.test(t)) bad.push('the briefing summary is wrong: ' + t); }
     await page.click('#menu summary');
     if ((await page.$eval('#t-rangeYd', (i) => i.value)) !== '300') bad.push('the soft-targets scenario should start at 300 yd');
     if ((await page.$eval('.mn-setup .chip:text-is("3-ton truck")', (b) => b.getAttribute('aria-checked'))) !== 'true') bad.push('the scenario target (truck) is not selected');
@@ -702,12 +703,24 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // A scenario's briefing summarises the target and weather and does not let the player change them (unless ?setup=1).
+  ['brief-locked', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
+    const bad = [];
+    await page.click('#mn-pick'); await page.click('.mn-col-opt[data-year="1944"]'); await page.click('#menu [aria-label="Scenario"] [data-id="long"]');
+    if (!(await page.isVisible('.mn-sum'))) bad.push('the briefing has no summary');
+    if (await page.isVisible('.mn-setup') || await page.isVisible('#menu input')) bad.push('the briefing lets the player change the conditions');
+    const t = await page.$eval('.mn-sum', (e) => e.textContent); if (!/1000 yd/.test(t) || !/10 mph/.test(t)) bad.push('summary lacks the scenario conditions: ' + t);
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // No button text is cut off or breaks mid-word (menu, drill bar, tabs, dialogs, banners) on small phones and landscape.
   ['no-truncation', async (c) => {
     const probe = () => [...document.querySelectorAll('button, .pw-btn, summary')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1); }).map((e) => (e.id || e.dataset.step || e.className.slice(0, 24)) + ' "' + e.textContent.trim().slice(0, 24) + '"');
     const bad = [], noBreak = 'button,.pw-btn,summary{overflow-wrap:normal!important;word-break:normal!important}';   // a word wider than its button now shows as overflow
     for (const [w, h] of [[320, 568], [390, 780], [780, 390]]) {
-      let page = await B.openPage(c.browser, c.base, '/index.html?scenario=duel', { width: w, height: h, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
+      let page = await B.openPage(c.browser, c.base, '/index.html?scenario=duel', { width: w, height: h, query: B.STD_QUERY + '&menu=1&setup=1', timeout: 60000 });
       await page.addStyleTag({ content: noBreak }); await page.evaluate(() => { document.querySelector('#mn-pick').click(); document.querySelector('.mn-col-opt[data-year="1944"]').click(); document.querySelector('#menu [data-id="duel"]').click(); document.querySelector('#menu summary').click(); });
       for (const k of ['Test plate', 'Panzer III', '3-ton truck', 'Brick wall', 'Sandbags']) { await page.evaluate((k) => [...document.querySelectorAll('.mn-setup .chip')].find((b) => b.textContent === k).click(), k); for (const x of await page.evaluate(probe)) bad.push(`${w}x${h} menu/${k}: ${x}`); }
       await page.context().close();

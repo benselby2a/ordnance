@@ -805,6 +805,7 @@ const sharedShot = /^#s=/.test(location.hash) ? decodeLink(location.hash) : null
 if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.getItem('ord-started') && !sharedShot) {   // the start menu: scenario, difficulty, gun; scenario and gun apply on a reload
   const menu = $('menu');
   buildMenu($('mn-box'), {
+    editable: new URLSearchParams(location.search).get('setup') === '1',
     scenarios: SCENARIOS.map((s) => ({ ...s, star: s.challenge ? starText(best[s.id] || 0) : (best[s.id] ? '★' : '☆') })), guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
     onLog: () => openShotLog(), onHelp: () => { $('help').hidden = false; engine.invalidate(); },
     onExport: () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportData(localStorage)], { type: 'application/json' })); a.download = 'ordnance-save.json'; a.style.display = 'none'; document.body.append(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 2000); return 'Saved data exported.'; } catch { return 'Could not export the saved data.'; } },
@@ -824,12 +825,12 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   // behind the menu the camera drifts slowly round the gun, cutting between close and wide shots
   if (!reduceMotion && new URLSearchParams(location.search).get('showcase') !== '0') {
     const T = trunnion, V = (x, y, z) => new THREE.Vector3(T.x + x, T.y + y, T.z + z);
-    const shots = [   // [from, to, looking at, field of view]
-      [V(-3.4, 0.0, -4.2), V(-2.4, 0.1, -4.6), V(0, -0.1, -0.8), 36],      // low three-quarter front
-      [V(4.8, 0.4, 0.2), V(4.8, 0.4, -1.6), V(0, 0.0, -0.6), 30],        // side profile
-      [V(0.7, 0.45, 2.6), V(-0.4, 0.4, 1.9), V(0, 0.1, 0.0), 40],        // breech and layer's seat
-      [V(-1.7, 0.3, -5.2), V(-1.0, 0.4, -5.6), V(0, 0.2, -2.0), 28],     // the muzzle, close
-      [V(1.9, -0.3, 0.5), V(1.6, -0.3, -0.4), V(0.9, -0.4, 0), 38],         // a wheel and the shield edge
+    const shots = [   // [from, to, looking at, field of view]: all from above the horizon line and aimed at the middle of the gun, so it stays central and the sun stays out of the lens
+      [V(-4.2, 1.7, -4.6), V(-2.6, 1.8, -5.2), V(0, 0.0, -0.9), 36],      // high three-quarter front
+      [V(5.6, 1.5, -0.4), V(5.6, 1.5, -1.8), V(0, 0.0, -0.9), 32],        // side profile
+      [V(1.6, 1.9, 4.2), V(-0.6, 1.8, 3.4), V(0, 0.1, -0.7), 38],         // from behind and above
+      [V(-3.0, 1.5, -5.4), V(-1.8, 1.6, -5.9), V(0, 0.1, -1.1), 34],      // the muzzle end
+      [V(3.6, 1.6, 2.4), V(3.2, 1.6, 0.6), V(0, 0.0, -0.8), 36],          // rear quarter, over the wheel
     ];
     let i = 0, t0 = performance.now(), live = true, raf = 0;
     const L = 8000, tmp = new THREE.Vector3(), aim = new THREE.Vector3();
@@ -838,6 +839,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
       const now = performance.now(); if (now - t0 > L) { i = (i + 1) % shots.length; t0 = now; }
       const [a, b, at, fov] = shots[i], k = Math.min(1, (now - t0) / L);
       tmp.lerpVectors(a, b, k); aim.copy(at);
+      { const asp = innerWidth / innerHeight; if (asp < 1.1) tmp.sub(at).multiplyScalar(Math.min(2.4, 0.95 / asp)).add(at); }   // a narrow screen: stand back so the whole gun fits
       if (innerHeight > innerWidth * 0.8) aim.y -= tmp.distanceTo(at) * Math.tan(fov * Math.PI / 360) * 0.55;   // the menu fills the middle: frame the gun in the strip above it
       cams.lookFrom(tmp, aim, fov, 'menu');
       raf = requestAnimationFrame(frame);

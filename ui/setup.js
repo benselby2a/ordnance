@@ -15,6 +15,21 @@ export const layoutOf = (t) => (t.kind === 'plate' ? t.set : [...VEHICLES, ...ST
 export const targetFor = (scn, over = {}) => ({ ...DEFAULT_TARGET, ...scn.target, ...over });
 export const weatherFor = (scn, over = {}) => ({ ...DEFAULT_FORM, ...scn.weather, ...over });
 
+const KIND_NAME = { none: 'No target', plate: 'Test plate', panzer: 'Panzer III', truck: '3-ton truck', halftrack: 'Halftrack', brick: 'Brick wall', sandbags: 'Sandbag wall' };
+const compass = (d) => ['tail wind', 'wind from the left', 'head wind', 'wind from the right'][Math.round((((d % 360) + 360) % 360) / 90) % 4];
+/** The target and the weather in words, as plain lines for the briefing. */
+export function describe(t, w, metric = false) {
+  const rng = metric ? `${Math.round(t.rangeYd * 0.9144)} m` : `${t.rangeYd} yd`, mph = metric ? `${Math.round(w.windMph * 0.447)} m/s` : `${w.windMph} mph`;
+  let what = KIND_NAME[t.kind] || t.kind;
+  if (t.kind === 'panzer') what += ` Ausf. ${t.version}`;
+  if (t.kind === 'plate') what += `: ${t.thicknessMm} mm${t.slopeDeg ? ` at ${t.slopeDeg}°` : ''}${t.faceHardened ? ', hard-faced' : ''}`;
+  if (t.kind === 'brick' || t.kind === 'sandbags') what += `, ${['single', 'double', 'triple'][(t.layers || 1) - 1]}`;
+  const moving = VEHICLES.includes(t.kind) && t.speedMph > 0;
+  const target = [what, t.kind === 'none' ? '' : `at ${rng}`, moving ? `moving at ${t.speedMph} mph` : VEHICLES.includes(t.kind) ? 'stationary' : ''].filter(Boolean).join(', ');
+  const wind = w.windMph > 0 ? `${mph} ${compass(w.windDeg)}` : 'no wind';
+  return { target, weather: `${w.tempC}°C, ${w.pressureMb} mb, ${w.humidityPct}% humidity, ${wind}` };
+}
+
 /**
  * @param {HTMLElement} root  filled with the weather and target controls
  * @param {{target:object, weather:object, onChange:(o:{target:object, weather:object})=>void}} cfg

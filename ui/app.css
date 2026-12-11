@@ -310,3 +310,7 @@ body.intro #intro-skip { display: block; }
 #gameover .app-units .pw-btn { flex: 1 1 0; min-width: 0; width: auto; padding: 8px 4px; font-size: 12px; letter-spacing: .02em; line-height: 1.2; white-space: normal; }
 #gameover .go-extra { flex-wrap: nowrap; }
 #gameover .go-extra .pw-btn { flex: 1 1 0; }
+
+.mn-sum { margin: 8px 0 10px; text-align: left; }
+.mn-sum p { margin: 4px 0 8px; font-size: 14px; line-height: 1.35; }
+.mn-sum .mn-label { text-align: left; }

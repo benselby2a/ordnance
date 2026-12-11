@@ -1,7 +1,7 @@
 // The start menu, in screens: Main (Pick Scenario, Settings, Shot Log) -> Weapon (gun and year) -> Scenarios for that weapon, each with
 // a star for done or not -> Briefing (the scenario's target and weather, then Start). Settings holds difficulty and units.
 // Built from plain data (ui/scenarios.js, sim/realism.js LEVELS); the app decides what happens on Start.
-import { buildSetup } from './setup.js';
+import { buildSetup, describe } from './setup.js';
 const el = (tag, cls, text, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
 /**
@@ -11,7 +11,7 @@ const el = (tag, cls, text, attrs = {}) => { const e = document.createElement(ta
  *          setupFor:(id:string)=>{fixed:boolean, target:object, weather:object},
  *          onStart:(choice:object)=>void, onLog:()=>void}} cfg
  */
-export function buildMenu(box, { scenarios, levels, guns, choice, onStart, setupFor, onLog = () => {}, onHelp = () => {}, onExport = () => {}, onImport = async () => '' }) {
+export function buildMenu(box, { editable = false, scenarios, levels, guns, choice, onStart, setupFor, onLog = () => {}, onHelp = () => {}, onExport = () => {}, onImport = async () => '' }) {
   const c = { ...choice };
   const btn = (text, id, cls = '') => el('button', 'pw-btn ' + cls, text, { type: 'button', id });
   const views = {};
@@ -61,9 +61,12 @@ export function buildMenu(box, { scenarios, levels, guns, choice, onStart, setup
   details.append(el('summary', null, 'Target and weather'), host);
   const start = btn('Start', 'mn-start');
   let setup = null;
-  function brief(s) { briefTitle.textContent = s.title.replace(/\s+[★☆]+$/, ''); briefNote.textContent = s.note; const d = setupFor(s.id); details.hidden = !!d.fixed; details.open = false; setup = buildSetup(host, { target: d.target, weather: d.weather }); }
+  const sumT = el('p', 'mn-sum-t'), sumW = el('p', 'mn-sum-w'), sum = el('div', 'mn-sum'); sum.append(el('div', 'mn-label', 'Target'), sumT, el('div', 'mn-label', 'Weather'), sumW);
+  const refresh = () => { const d = describe(setup.target(), setup.weather(), !!c.metric); sumT.textContent = d.target; sumW.textContent = d.weather; };
+  // the controls are built either way (the app reads the values from them) but only show with ?setup=1; a scenario's own conditions are not the player's to change
+  function brief(s) { briefTitle.textContent = s.title.replace(/\s+[★☆]+$/, ''); briefNote.textContent = s.note; const d = setupFor(s.id); details.hidden = !editable || !!d.fixed; details.open = false; setup = buildSetup(host, { target: d.target, weather: d.weather, onChange: refresh }); refresh(); }
   start.addEventListener('click', () => onStart({ ...c, target: setup.target(), weather: setup.weather() }));
-  views.brief.append(back('mn-back-b', 'list', '‹ Back to scenarios'), briefTitle, briefNote, details, start);
+  views.brief.append(back('mn-back-b', 'list', '‹ Back to scenarios'), briefTitle, briefNote, sum, details, start);
 
   // ---- settings: difficulty and units
   views.settings = el('div', 'mn-view', null, { 'data-view': 'settings' });
