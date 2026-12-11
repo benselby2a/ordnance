@@ -71,6 +71,11 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   const WISPS = 20 * FX, wisps = Array.from({ length: WISPS }, () => sprite(0xd6d2c6, false, true)), wv = wisps.map(() => new THREE.Vector3());
   let wAge = -1, wAmt = 1; const WISP_S = 5;
 
+  // sparks: hot specks thrown from the muzzle with the shot, which fly on along the line of fire, fall and fade
+  const NSP = 60 * FX, spPos = new Float32Array(NSP * 3), spVel = new Float32Array(NSP * 3), spLife = new Float32Array(NSP);
+  const spGeo = new THREE.BufferGeometry(); spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3)); own.push(spGeo);
+  const spMat = new THREE.PointsMaterial({ color: 0xffb860, size: 0.07, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); own.push(spMat);
+  const sparks = new THREE.Points(spGeo, spMat); sparks.frustumCulled = false; sparks.visible = false; group.add(sparks);
   let emph = 1;
 
   let age = -1, shot = 0, base = 1, windX = 0, windZ = 0;
@@ -80,6 +85,14 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   /** Fire at the muzzle position `p` along unit direction `d` (render frame). `big`: a stronger blast. */
   function fire(p, d, { power = 1, wind = null, sabot = false, smoke: smokeK = 1 } = {}) {
     emph = smokeK;   // a replay asks for thicker, longer-lived smoke from the muzzle
+    for (let i = 0; i < NSP; i++) {   // sparks: a forward cone with the shot, a few thrown out sideways
+      const a = rng(i + 700) * 6.283, sp = rng(i + 720), side = i % 5 === 0, v = side ? 3 + sp * 9 : 12 + sp * 40, cone = side ? 1.1 : 0.18 + 0.35 * rng(i + 740);
+      const o = rng(i + 760) * 0.35;
+      spPos[3 * i] = p.x + d.x * o; spPos[3 * i + 1] = p.y + d.y * o; spPos[3 * i + 2] = p.z + d.z * o;
+      spVel[3 * i] = d.x * v + Math.cos(a) * cone * v * 0.6; spVel[3 * i + 1] = d.y * v + Math.sin(a) * cone * v * 0.6 + 0.5; spVel[3 * i + 2] = d.z * v + Math.sin(a * 1.7) * cone * v * 0.6;
+      spLife[i] = 0.35 + rng(i + 780) * 0.9;
+    }
+    sparks.visible = true; spGeo.attributes.position.needsUpdate = true;
     petals.forEach((m, i) => {
       m.visible = sabot;
       if (!sabot) return;
@@ -135,6 +148,17 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     const w = updateWisps(dtMs);
     if (age < 0) return w;
     const dt = Math.min(0.05, dtMs / 1000); age += dt;
+    if (sparks.visible) {
+      let live = 0;
+      for (let i = 0; i < NSP; i++) {
+        if (spLife[i] <= 0) { spPos[3 * i + 1] = -1000; continue; }
+        spLife[i] -= dt; spVel[3 * i + 1] -= 9.81 * dt; spVel[3 * i] *= 1 - 1.2 * dt; spVel[3 * i + 2] *= 1 - 1.2 * dt;
+        spPos[3 * i] += spVel[3 * i] * dt; spPos[3 * i + 1] += spVel[3 * i + 1] * dt; spPos[3 * i + 2] += spVel[3 * i + 2] * dt;
+        const gy = groundAt(spPos[3 * i], spPos[3 * i + 2]); if (spPos[3 * i + 1] < gy) { spPos[3 * i + 1] = gy + 0.01; spVel[3 * i + 1] *= -0.25; spVel[3 * i] *= 0.5; spVel[3 * i + 2] *= 0.5; }
+        live++;
+      }
+      spGeo.attributes.position.needsUpdate = true; if (!live) sparks.visible = false;
+    }
     const fk = age / FLASH_S;
     for (const [s, sz] of [[flash, 0.9], [flash2, 0.5]]) { s.visible = fk < 1; s.material.opacity = Math.max(0, 1 - fk); s.scale.setScalar(sz * base * (0.6 + fk)); }
     light.intensity = fk < 1 ? 8 * base * (1 - fk) : 0;

@@ -17,7 +17,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   const tracer = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), tracerMat); own.push(tracer.geometry);
   tracer.visible = false; group.add(tracer);
   // the shell itself: a lathe-turned model per round, turned to face its flight and spun about its axis
-  const shells = {}; let shellKind = 'ap', shellObj = null; const _d = new THREE.Vector3(), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+  const shells = {}; let shellKind = 'ap', shellObj = null, spinRate = 180; const _d = new THREE.Vector3(), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
   const showShell = (kind) => { shellObj = shells[kind] ??= buildShell(kind); if (!shellObj.group.parent) { group.add(shellObj.group); own.push(shellObj); } for (const o of Object.values(shells)) o.group.visible = false; shellObj.group.visible = true; };
   // a shock ring: the blast front racing outwards along the ground
   const shockMat = new THREE.MeshBasicMaterial({ color: 0xfff0d0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }); own.push(shockMat);
@@ -185,6 +185,8 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     clear,
     /** Which round's shell to draw in flight: 'ap' | 'apcbc' | 'he' | 'apds'. */
     setShell(kind) { shellKind = kind; },
+    /** How fast the shell turns in flight, rad/s of flight time: nonzero when the barrel is rifled, 0 for a smooth bore. */
+    setSpin(rate) { spinRate = rate; },
     /** Tell the trace the camera's field of view (degrees): a narrow one, as in the sight, draws it thinner. */
     setFov(deg) { fovU.value = Math.tan(deg * Math.PI / 360) / Math.tan(25 * Math.PI / 180); },
     /** A shower of chips at p, in colour (hex): for something knocked down. */
@@ -230,7 +232,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
         if (shellObj) {
           const q = sampleAt(Math.min(clock + 0.02, end)); _d.set(q.x - p.x, q.y - p.y, q.z - p.z); if (_d.lengthSq() < 1e-12) _d.set(0, 0, -1);
           shellObj.group.position.copy(p); shellObj.group.quaternion.setFromUnitVectors(_up, _d.normalize()); shellObj.group.scale.setScalar(Math.max(1, dist * 0.012));
-          shellObj.spinNode.rotation.y = clock * 180;   // the rifling spins it
+          shellObj.spinNode.rotation.y = clock * spinRate;   // the rifling spins it
           tracer.position.copy(p).addScaledVector(_d, -0.12 * shellObj.group.scale.x);
         }
         if (clock >= end) { flying = false; tracer.visible = false; if (shellObj) shellObj.group.visible = false; reveal(0, true); impactAt(p); onLand?.(p, dist); } else moving = true;

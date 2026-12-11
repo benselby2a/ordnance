@@ -19,7 +19,7 @@ export function makeLensPass() {
         float d = length((vUv - a - ab * t) * asp);
         float w = smoothstep(uHeatR * (1.0 + 1.5 * t), 0.0, d) * smoothstep(0.0, 0.15, t) * (1.0 - t * 0.6);
         vec2 p = vUv * vec2(uAspect, 1.0) / max(uHeatR, 1e-4);
-        return w * uHeatR * 0.09 * vec2(sin(p.y * 9.0 + sin(p.x * 5.0) * 2.0), cos(p.x * 8.0 + sin(p.y * 6.0) * 2.0));
+        return w * uHeatR * 0.13 * vec2(sin(p.y * 9.0 + sin(p.x * 5.0) * 2.0), cos(p.x * 8.0 + sin(p.y * 6.0) * 2.0));
       }
       float h12(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       void main(){
