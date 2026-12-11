@@ -171,21 +171,27 @@ export function createPanzer3d(scene, origin) {
   }
   /** A chunk blown out of the hull: small fittings within reach are torn away, and a jagged black crater with glowing edges and bent plate petals is left where the shot went in. */
   function bite(P, N, power) {
-    if (!body) return; const pw = Math.min(2, power + 0.4), R = 0.45 * pw, box = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3();
+    if (!body) return; const pw = Math.min(2, power + 0.4), R = 0.5 * pw, box = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3();
     const torn = []; body.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o === turretNode || !o.visible) return; box.setFromObject(o); box.getCenter(c); box.getSize(sz); if (sz.length() < 1.3 && c.distanceTo(P) < R * 1.6) torn.push(o); });
     for (const o of torn.slice(0, 8)) { group.attach(o); const a = Math.random() * 6.283; pieces.push({ obj: o, rad: 0.05, v: new THREE.Vector3(N.x * 4 + Math.cos(a) * 3, N.y * 4 + 3 + Math.random() * 3, N.z * 4 + Math.sin(a) * 3), w: new THREE.Vector3(Math.random() * 12 - 6, Math.random() * 12 - 6, Math.random() * 12 - 6), rest: false }); }
-    const g = new THREE.IcosahedronGeometry(1, 2), pos = g.attributes.position; own.push(g);
-    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), k = 0.7 + 0.5 * Math.abs(Math.sin(x * 7.3 + y * 3.1) * Math.cos(z * 5.7 + x * 2.3)); pos.setXYZ(i, x * k, y * k, z * k * 0.6); }
-    g.computeVertexNormals();
-    const crater = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x050403, roughness: 1, emissive: 0x5a1a00, emissiveIntensity: 0.65, side: THREE.DoubleSide })); own.push(crater.material);
-    crater.scale.setScalar(R); crater.position.copy(P).addScaledVector(N, -0.05); crater.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), N); group.add(crater); decals.push(crater);
-    const rim = new THREE.MeshStandardMaterial({ color: 0x9a9488, roughness: 0.45, metalness: 0.8, emissive: 0x180800, side: THREE.DoubleSide }); own.push(rim);
-    for (let i = 0; i < 11; i++) {   /* bent plate petals round the hole, torn outward */
-      const a = i / 11 * 6.283 + Math.random() * 0.4, w = 0.1 + Math.random() * 0.14, l = 0.18 + Math.random() * 0.25, gg = new THREE.BoxGeometry(w, l, 0.015); own.push(gg);
-      const m = new THREE.Mesh(gg, rim); m.castShadow = true; const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), N);
-      const t1 = new THREE.Vector3(1, 0, 0).applyQuaternion(q), t2 = new THREE.Vector3(0, 1, 0).applyQuaternion(q), r = R * 0.95;
-      m.position.copy(P).addScaledVector(t1, Math.cos(a) * r).addScaledVector(t2, Math.sin(a) * r).addScaledVector(N, l * 0.3);
-      m.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.cos(a) * -0.9 + (Math.random() - 0.5) * 0.4, Math.sin(a) * 0.9, a))); group.add(m); decals.push(m);
+    /* the hole is cut out of the plates themselves: fragments inside a ragged sphere are discarded, so the hull is eaten away and its dark hollow inside shows, with a glowing charred edge */
+    const cand = []; body.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.visible || !o.material?.color) return; box.setFromObject(o); box.getSize(sz); if (sz.length() < 0.7) return; const d = box.distanceToPoint(P); if (d < 0.3) cand.push([d - sz.length() * 0.02, o]); });
+    cand.sort((x, y) => x[0] - y[0]);
+    for (const [, o] of cand.slice(0, 3)) {
+      if (!o.userData.charMat) { o.material = o.material.clone(); o.userData.charMat = true; own.push(o.material); }
+      const m = o.material, loc = P.clone().addScaledVector(N, -0.12), r = R * 1.15;   /* world space: the parts are scaled boxes, so a local sphere would be stretched */
+      m.side = THREE.DoubleSide; m.userData.hole = { c: loc, r }; m.userData.uHole = m.userData.uHole || { value: new THREE.Vector4() }; m.userData.uHole.value.set(loc.x, loc.y, loc.z, r);
+      if (!m.userData.holed) {
+        m.userData.holed = true; const u = m.userData.uHole;
+        m.onBeforeCompile = (sh) => {
+          sh.uniforms.uHole = u;
+          sh.vertexShader = 'varying vec3 vLoc;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+          sh.fragmentShader = 'varying vec3 vLoc;\nuniform vec4 uHole;\n' + sh.fragmentShader
+            .replace('void main() {', 'void main() {\n float hd = distance(vLoc, uHole.xyz); float hedge = uHole.w * (0.88 + 0.22 * sin(vLoc.x * 8.0 + vLoc.y * 5.0) * sin(vLoc.z * 7.0 + vLoc.x * 4.0) + 0.1 * sin(vLoc.y * 13.0 + vLoc.z * 9.0)); if (uHole.w > 0.0 && hd < hedge) discard;')
+            .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n if (uHole.w > 0.0) { if (!gl_FrontFacing) gl_FragColor.rgb *= 0.15; float glow = 1.0 - smoothstep(hedge, hedge * 1.3, hd); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.05, 0.03, 0.02) + vec3(1.0, 0.32, 0.05) * glow * glow, glow * 0.85); }');
+        };
+        m.needsUpdate = true;
+      }
     }
   }
   function decal(P, N, size, opacity, color) {
@@ -205,7 +211,6 @@ export function createPanzer3d(scene, origin) {
     chips(P, N, power);
     { const Nn = N ?? new THREE.Vector3(0, 1, 0), up = new THREE.Vector3(0, 1, 0), pw = Math.min(2, power + 0.4);
       crumple(P, Nn, power); bite(P, Nn, power); charAround(P, 0.9 * pw, 0.8);
-      decal(P, Nn, 2.0 * pw, 0.85, 0x050403); decal(P, Nn, 0.9 * pw, 0.95, 0x000000);   /* a black scorched patch and its core on the plate */
       decal(new THREE.Vector3(P.x, groundY, P.z), up, 4.2 * pw, 0.7, 0x080706);   /* the ground charred under the hit */
       wfx.pop(P, 4.5 * pw, 0.9, { rise: 1.4, hot: 0xffe0a0, cool: 0xff6a20 });
       for (let k = 0; k < 7; k++) wfx.puff(P.clone().addScaledVector(Nn, 0.2 + k * 0.1), 1.4, 2 + k * 0.5, { rise: 2.2 + k * 0.6, vx: Nn.x * 2, vz: Nn.z * 2, grow: 3.4, color: 0x151311, color2: 0x4a4540, opacity: 0.8, delay: k * 0.12 });   /* thick black smoke rolls off the burning paint */
