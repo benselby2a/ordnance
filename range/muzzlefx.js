@@ -68,7 +68,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   const sv = smoke.map(() => new THREE.Vector3()), dv = dust.map(() => new THREE.Vector3());
 
   // Sabot petals (APDS only, visual): three dark scraps thrown off the shot just past the muzzle that fall and tumble.
-  const petals = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.14), new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.7 })); own.push(m.geometry, m.material); m.visible = false; group.add(m); return m; });
+  const petals = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.14), new THREE.MeshStandardMaterial({ color: 0x6a6d70, metalness: 0.8, roughness: 0.35 })); own.push(m.geometry, m.material); m.visible = false; group.add(m); return m; });
   const pv = petals.map(() => new THREE.Vector3()), landed = petals.map(() => false);   // a petal that lands stays where it fell, until the next shot
 
   // Smoke curling out of the breech when it is opened on a fired case: a few wisps that drift back and rise.
@@ -87,7 +87,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   const rng = (n) => { const x = (Math.imul(n | 0, 1103515245) + 12345 + Math.imul(shot, 2654435761)) >>> 0; return ((x ^ (x >>> 15)) % 10000) / 10000; };
 
   /** Fire at the muzzle position `p` along unit direction `d` (render frame). `big`: a stronger blast. */
-  function fire(p, d, { power = 1, wind = null, sabot = false, smoke: smokeK = 1, sight = null } = {}) {
+  function fire(p, d, { power = 1, wind = null, sabot = false, smoke: smokeK = 1, sight = null, replay = false } = {}) {
     emph = smokeK;   // a replay asks for thicker, longer-lived smoke from the muzzle
     for (let i = 0; i < NSP; i++) {   // sparks: a forward cone with the shot, a few thrown out sideways
       const a = rng(i + 700) * 6.283, sp = rng(i + 720), side = i % 5 === 0, v = side ? 3 + sp * 9 : 12 + sp * 40, cone = side ? 1.1 : 0.18 + 0.35 * rng(i + 740);
@@ -98,11 +98,11 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     }
     sparks.visible = true; spGeo.attributes.position.needsUpdate = true;
     petals.forEach((m, i) => {
-      m.visible = sabot; landed[i] = false; m.rotation.set(0, 0, 0);
+      m.visible = sabot; landed[i] = false; m.rotation.set(0, 0, 0); m.scale.setScalar(replay ? 3.5 : 1);   /* the replay shows the petals falling away, so they are drawn large */
       if (!sabot) return;
       const a = i * 2.0944 + 0.4;
       m.position.copy(p).addScaledVector(d, 1.5);
-      pv[i].copy(d).multiplyScalar(60 + rng(i + 400) * 30).add(new THREE.Vector3(Math.cos(a) * 14, Math.sin(a) * 14 + 4, Math.sin(a) * 7));
+      pv[i].copy(d).multiplyScalar((60 + rng(i + 400) * 30) * (replay ? 0.45 : 1)).add(new THREE.Vector3(Math.cos(a) * 14, Math.sin(a) * 14 + 4, Math.sin(a) * 7));
     });
     shock.position.copy(p).addScaledVector(d, 0.6); { const gx0 = p.x + d.x * 2, gz0 = p.z + d.z * 2; gring.position.set(gx0, groundAt(gx0, gz0) + 0.05, gz0); }
     age = 0; shot++; base = power;  windX = wind ? wind.x : 0; windZ = wind ? wind.z : 0;   // m/s the air moves: it carries the smoke

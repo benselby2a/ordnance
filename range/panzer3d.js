@@ -40,7 +40,9 @@ export function createPanzer3d(scene, origin) {
   let later = [], hitLight = null, hitT = 0, flashT = 0, emberT = 0, wispT = 0, engineSmoke = false, knockedOut = false, flames = [], onPop = null, wisps = [];
   let chipGeo = null, chipMats = null, pieces = [], blast = null, blastAge = -1, exploded = false, turretNode = null, groundY = 0, disposeModel = null, body = null, fireLight = null, scorch = null, ruts = null, smoke = [], flame = null, burn = 0, tankPos = new THREE.Vector3();
 
+  let decals = [];
   function clear() {
+    for (const d of decals) { group.remove(d); d.material.dispose(); d.geometry.dispose(); } decals = [];
     if (disposeModel) { disposeModel(); disposeModel = null; }
     for (const o of [fireLight, hitLight, scorch, ruts]) if (o) { group.remove(o); o.traverse((q) => { if (q.material) { q.material.map?.dispose?.(); q.material.dispose(); } q.geometry?.dispose?.(); }); }
     fireLight = hitLight = scorch = ruts = null; hitT = 0;
@@ -149,6 +151,28 @@ export function createPanzer3d(scene, origin) {
     }
   }
 
+  /** Scorch the paint and steel round a point: each mesh near it gets its own darkened material, so the char shows and stays. */
+  function charAround(P, radius, k) {
+    if (!body) return; const box = new THREE.Box3(), c = new THREE.Vector3(), dk = new THREE.Color(0x0b0a09);
+    body.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || !o.material?.color) return;
+      box.setFromObject(o); box.getCenter(c); const d = c.distanceTo(P) - box.getSize(new THREE.Vector3()).length() * 0.35; if (d > radius) return;
+      if (!o.userData.charMat) { o.material = o.material.clone(); o.userData.charMat = true; own.push(o.material); }
+      const w = Math.min(1, k * (1 - Math.max(0, d) / radius * 0.6)); o.material.color.lerp(dk, w); if (o.material.roughness !== undefined) o.material.roughness = Math.min(1, o.material.roughness + 0.3 * w); o.material.metalness = (o.material.metalness ?? 0) * (1 - 0.5 * w);
+    });
+  }
+  /** Punch the hull in: the plate nearest the hit is pushed inward along the shot, twisted and squashed, so the armour is visibly crumpled. */
+  function crumple(P, N, power) {
+    if (!body) return; const box = new THREE.Box3(), c = new THREE.Vector3(); let best = null, bd = 1e9;
+    body.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o === turretNode || o.userData.crumpled) return; box.setFromObject(o); box.getCenter(c); const d = c.distanceTo(P); if (d < bd) { bd = d; best = o; } });
+    if (!best || bd > 1.6) return; best.userData.crumpled = true;
+    const n = N ? N.clone() : new THREE.Vector3(0, 1, 0), ln = best.parent.worldToLocal(best.getWorldPosition(new THREE.Vector3()).sub(n.clone().multiplyScalar(0.12 * Math.min(2, power + 0.5))));
+    best.position.copy(ln); best.rotation.x += 0.18 * (Math.random() - 0.5) * 2; best.rotation.z += 0.18 * (Math.random() - 0.5) * 2; best.scale.multiplyScalar(0.9); best.updateMatrix();
+  }
+  function decal(P, N, size, opacity, color) {
+    const m = new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(size, size), m); q.position.copy(P).addScaledVector(N, 0.03); q.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), N); q.rotateZ(Math.random() * 6.28); group.add(q); decals.push(q);
+  }
   /** A shot has hit the tank: a flash and sparks, then whatever it did: a track thrown off, the gun bent, engine or crew smoke, a fuel fire. */
   function react(effects, state, at, normal = null, power = 1) {
     if (!body) return; body.updateMatrixWorld(true);
@@ -160,13 +184,27 @@ export function createPanzer3d(scene, origin) {
     wfx.puff(P, 0.8, 1.4, { rise: 0.6, vx: N ? N.x * 1.2 : 0, vz: N ? N.z * 1.2 : 0, grow: 3.4, color: 0x2a2622, color2: 0x7a756c, opacity: 0.55 });   // a puff of burnt paint and dust off the plate
     if (hitLight) { hitLight.position.copy(P); if (N) hitLight.position.addScaledVector(N, 0.3); hitLight.intensity = 90 * Math.min(2, power + 0.5); hitT = 0.18; }
     chips(P, N, power);
+    { const Nn = N ?? new THREE.Vector3(0, 1, 0), up = new THREE.Vector3(0, 1, 0), pw = Math.min(2, power + 0.4);
+      crumple(P, Nn, power); charAround(P, 1.6 * pw, 0.85);
+      decal(P, Nn, 2.0 * pw, 0.85, 0x050403); decal(P, Nn, 0.9 * pw, 0.95, 0x000000);   /* a black scorched patch and its core on the plate */
+      decal(new THREE.Vector3(P.x, groundY, P.z), up, 4.2 * pw, 0.7, 0x080706);   /* the ground charred under the hit */
+      wfx.pop(P, 4.5 * pw, 0.9, { rise: 1.4, hot: 0xffe0a0, cool: 0xff6a20 });
+      for (let k = 0; k < 7; k++) wfx.puff(P.clone().addScaledVector(Nn, 0.2 + k * 0.1), 1.4, 2 + k * 0.5, { rise: 2.2 + k * 0.6, vx: Nn.x * 2, vz: Nn.z * 2, grow: 3.4, color: 0x151311, color2: 0x4a4540, opacity: 0.8, delay: k * 0.12 });   /* thick black smoke rolls off the burning paint */
+      for (let k = 0; k < 6; k++) later.push({ t: 0.1 + k * 0.12, fn: () => wfx.pop(P.clone().addScaledVector(Nn, 0.15), 1.5 * pw, 0.5, { rise: 1.2, hot: 0xffd070, cool: 0xe04a10 }) });
+      const hm = [0, 1, 2].map((q) => { const mt = new THREE.MeshStandardMaterial({ color: [0x6f6a55, 0x3a372c, 0x120f0c][q], roughness: 0.7, metalness: 0.6, emissive: q === 2 ? 0x4a1400 : 0x000000, side: THREE.DoubleSide }); own.push(mt); return mt; });
+      for (let i = 0; i < 12; i++) {   /* torn plate flung off the point of impact */
+        const w = 0.08 + Math.random() * 0.16, m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.012 + Math.random() * 0.02, w * (0.5 + Math.random())), hm[i % 3]); m.castShadow = true; m.position.copy(P); group.add(m); own.push(m.geometry);
+        const a = Math.random() * 6.283, sp = 3 + Math.random() * 6;
+        pieces.push({ obj: m, rad: 0.03, v: new THREE.Vector3(Nn.x * sp + Math.cos(a) * 2.5, Nn.y * sp + 2 + Math.random() * 4, Nn.z * sp + Math.sin(a) * 2.5), w: new THREE.Vector3(Math.random() * 16 - 8, Math.random() * 16 - 8, Math.random() * 16 - 8), rest: false });
+      }
+    }
     for (const e of effects) {
       if (e === 'track broken') dropTrack(P);
       else if (e === 'gun disabled') droopGun();
       else if (/engine|transmission/.test(e)) { engineSmoke = true; wfx.pop(P, 3, 0.8, { rise: 1.5, hot: 0xb0a090, cool: 0x504840 }); }
       else if (e === 'fuel fire') { wfx.pop(tankPos, 8, 1.1, { rise: 3 }); wfx.pop(tankPos, 5, 0.7, { rise: 1.5, delay: 0.15 }); wfx.spray(tankPos, 60, 8, null, groundY); }
     }
-    if (state && (state.dead.length >= 2 || state.ammoBlown)) knockedOut = true;
+    if (state && (state.dead.length >= 2 || state.ammoBlown)) { knockedOut = true; charAround(tankPos, 9, 0.75); }   /* a knocked-out tank is blackened all over */
     if (effects.some((e) => /killed/.test(e)) && !knockedOut) { wfx.spray(P, 12, 5, null, groundY); }
   }
   /** Put a tank back as it was (the state from sim/tank.js), with no flashes or sounds: the wreck is already settled. `tracks` are the render-frame points of the broken tracks. */
@@ -175,7 +213,7 @@ export function createPanzer3d(scene, origin) {
     for (const P of tracks) dropTrack(P);
     if (state.gunOut) droopGun();
     if (state.engineOut) engineSmoke = true;
-    if (state.dead.length >= 2 || state.ammoBlown) knockedOut = true;
+    if (state.dead.length >= 2 || state.ammoBlown) { knockedOut = true; charAround(tankPos, 9, 0.75); }
     setFire(state.fire || state.ammoBlown);
     if (state.ammoBlown) { explode(); for (let i = 0; i < 160; i++) update(50); }
     mute = false;

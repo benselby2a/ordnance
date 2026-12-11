@@ -469,7 +469,7 @@ function replayShot(rec, { wait = false, fromMenu = false } = {}, tries = 0) {
   { // the opening: close to the gun from a slight angle ahead of the side, the barrel and the breech centred, so the recoil and the heat at the muzzle show
     const M = gun.muzzle().clone(), Bk = gun.breechFace().clone(), fwd = M.clone().sub(Bk); fwd.y = 0; fwd.normalize();
     const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), mid = M.clone().add(Bk).multiplyScalar(0.5); mid.y = Math.max(0.9, mid.y);
-    const dir = right.clone().multiplyScalar(Math.cos(0.45)).addScaledVector(fwd, Math.sin(0.45));   // about 26 degrees round towards the muzzle
+    const dir = right.clone().multiplyScalar(Math.cos(0.5)).addScaledVector(fwd, -Math.sin(0.5));   // about 29 degrees round towards the breech, so the breech and the firing mechanism show
     const asp = innerWidth / Math.max(1, innerHeight), fov = asp < 0.9 ? 56 : 34, half = M.distanceTo(Bk) * 0.5 + 0.5;
     const dist = Math.min(16, (asp < 0.9 ? 1 : 1.5) * half / Math.tan(Math.atan(Math.tan(0.5 * fov * Math.PI / 180) * Math.min(1.8, asp))));
     const p = mid.clone().addScaledVector(dir, dist); p.y = 1.3;
@@ -546,7 +546,7 @@ function shoot(roundId, replay = null) {
   if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(level === 'recruit' ? 25 : 45);   // a thump in the hand where the browser allows it
   recoilAnim(rc);
   { const e = toRad(aimNow.elev), t = toRad(aimNow.trav), c = Math.cos(e);
-    muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { sight: cams.view === 'sight' ? { pos: camera.position.clone(), dir: camera.getWorldDirection(new THREE.Vector3()) } : null, power: roundId === 'apcbc' ? 1.1 : 1, sabot: roundId === 'apds', smoke: inReplay ? 2 : 1, wind: (() => { const w = weather.windMph * 0.44704, a = toRadDeg(weather.windDeg); return { x: w * Math.sin(a), z: -w * Math.cos(a) }; })() }); }
+    muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { sight: cams.view === 'sight' ? { pos: camera.position.clone(), dir: camera.getWorldDirection(new THREE.Vector3()) } : null, power: roundId === 'apcbc' ? 1.1 : 1, sabot: roundId === 'apds', replay: inReplay, smoke: inReplay ? 2 : 1, wind: (() => { const w = weather.windMph * 0.44704, a = toRadDeg(weather.windDeg); return { x: w * Math.sin(a), z: -w * Math.cos(a) }; })() }); }
   if (!reduceMotion) camFx.t = 0; camFx.k = inReplay ? 2.2 : 1; camFx.p.copy(gun.muzzle()); camFx.d.set(Math.sin(toRad(aimNow.trav)), Math.sin(toRad(aimNow.elev)), -Math.cos(toRad(aimNow.trav)));
   engine.kick();
 }
