@@ -413,7 +413,8 @@ let shotLog = (() => { try { return parseLog(localStorage.getItem('ord-log') || 
 let logChanged = () => {};
 /** Fire a logged shot again: the same round, aim, weather, target and seed, so the result must come out the same. */
 let beforeReplay = null, replayCuts = null, cutTimers = [];
-const stopCuts = () => { cutTimers.forEach(clearTimeout); cutTimers = []; replayCuts = null; };
+let replayCam = null;   // the side-on camera of a replay's opening: it eases in so the barrel and the breech stay in shot as the gun fires
+const stopCuts = () => { cutTimers.forEach(clearTimeout); cutTimers = []; replayCuts = null; replayCam = null; };
 /** Leave a replay inside a game: the aim, weather, target and its damage, the camera and the panel go back as they were. */
 function endReplay() {
   if (goReplay) { goReplay = false; clearTimeout(goTimer); setTimeout(showGameOver, 300); }
@@ -463,6 +464,7 @@ function replayShot(rec, { wait = false, fromMenu = false } = {}) {
     const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), mid = M.clone().addScaledVector(fwd, -3.4); mid.y = 0.95;   // the middle of the gun, trail included
     const asp = innerWidth / Math.max(1, innerHeight), dist = Math.min(30, 3.7 / Math.tan(Math.atan(Math.tan(0.5 * 34 * Math.PI / 180) * Math.max(0.4, asp))));
     const p = mid.clone().addScaledVector(right, dist); p.y = 2.4;
+    replayCam = { right, mid: mid.clone(), dist, y: p.y, fov: 34, t0: 0 };
     cams.lookFrom(p, mid, 34); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick();
   }
   if (!wait) { say('Replay'); cutTimers.push(setTimeout(() => { say(''); shoot(rec.round, rec); }, 2200)); } else {   // a couple of seconds of the gun standing ready before it fires
@@ -520,10 +522,11 @@ function shoot(roundId, replay = null) {
   }
   if (fired.result.armour?.tank) tankState = fired.result.armour.tank.state;   // damage counts from the moment of the hit, not when the shell is seen to land
   if (replay) {   // a replay cuts between close-up angles on the gun as it fires, then rides the shell, then circles the target
-    viewBeforeShell = 'crew'; stopCuts(); replayCuts = { after: null };
+    viewBeforeShell = 'crew'; { const keep = replayCam; stopCuts(); replayCam = keep; } replayCuts = { after: null };
     const M = gun.muzzle().clone(), Bk = gun.breechFace().clone(), fwd = M.clone().sub(Bk).normalize(), right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3(0, 1, 0);
     const at = (v, ...k) => { const o = v.clone(); for (const [d, m] of k) o.addScaledVector(d, m); o.y = Math.max(0.4, o.y); return o; };
     const cut = (p, a, f) => { cams.lookFrom(p, a, f); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick(); };
+    if (replayCam) replayCam.t0 = performance.now();
     const d = 2600;   // the whole gun fires in slow motion from the side-on view the replay opened on; then the camera follows the shell
     cutTimers = [setTimeout(() => {
       if (!inReplay) return; const after = replayCuts?.after; replayCuts = null;
@@ -633,6 +636,15 @@ const hooks = {
     else if (cams.view === 'sight') focus.copy(camera.position).addScaledVector(fwd, 400);
     else if (toGun.length() < 25 && (cams.view === 'menu' || toGun.normalize().dot(fwd) > 0.6)) focus.set(trunnion.x, trunnion.y, trunnion.z);
     else focus.copy(camera.position).addScaledVector(fwd, 60);
+    if (replayCam && replayCam.t0) {   // the opening side view eases in on the barrel and the breech
+      if (!inReplay || replayPhase !== 'fire' || cams.view !== 'fire') replayCam = null;
+      else {
+        const k0 = Math.min(1, (performance.now() - replayCam.t0) / 2600), k = k0 * k0 * (3 - 2 * k0), M = gun.muzzle(), Bk = gun.breechFace(), c = replayCam;
+        const aim = new THREE.Vector3().lerpVectors(c.mid, M.clone().add(Bk).multiplyScalar(0.5), k), asp = innerWidth / Math.max(1, innerHeight);
+        const tight = 2.5 / Math.tan(Math.atan(Math.tan(c.fov * Math.PI / 360) * Math.max(0.4, asp))), d = c.dist + (Math.min(c.dist, tight) - c.dist) * k;
+        cams.lookFrom(aim.clone().addScaledVector(c.right, d).setY(c.y + (1.6 - c.y) * k), aim, c.fov);
+      }
+    }
     if (inReplay && (replayPhase === 'fire' || replayPhase === 'flight') && fx.flying && fx.duration > 0) {
       if (!pacer || pacerTof !== fx.duration) { pacer = makePacer(fx.duration, 6); pacerTof = fx.duration; }
       flightK = pacer.k(fx.duration - fx.remaining);
