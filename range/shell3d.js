@@ -52,7 +52,8 @@ export function buildShell(kind = 'ap') {
   if (prof.stripe) lathe(prof.stripe, yellow, 36);
   if (prof.band) lathe(prof.band, brass, 36);
   if (prof.core) lathe(prof.core, mat(0x2a2a2c, 0.5, 0.45), 20);
-  if (prof.sabot) for (let i = 0; i < 3; i++) lathe(prof.sabot, steel, 10, i * Math.PI * 2 / 3 + 0.12, Math.PI * 2 / 3 - 0.24);
+  const sabot = [];   // the petals: they fall away at the muzzle (range/muzzlefx.js throws them), so the shell in flight is the bare dart
+  if (prof.sabot) for (let i = 0; i < 3; i++) sabot.push(lathe(prof.sabot, steel, 10, i * Math.PI * 2 / 3 + 0.12, Math.PI * 2 / 3 - 0.24));
   // a ring of knurled grooves in the driving band: thin dark rings
   const grooveG = new THREE.TorusGeometry(R * 1.07, 0.0009, 5, 36); own.push(grooveG);
   const gm = mat(0x3d2a12, 0.4, 0.6);
@@ -69,5 +70,5 @@ export function buildShell(kind = 'ap') {
   const disc = new THREE.Mesh(trG, tr); disc.rotation.x = Math.PI / 2; disc.position.y = -0.0006; group.add(disc);
   group.position.y = -centre;   // pivot about the middle so it tumbles around its centre of mass
   const holder = new THREE.Group(); holder.add(group);
-  return { group: holder, spinNode: group, length: kind === 'apcbc' ? 0.285 : kind === 'apds' ? 0.262 : kind === 'he' ? 0.216 : 0.23, dispose() { own.forEach((o) => o.dispose()); } };
+  return { group: holder, spinNode: group, sabot, length: kind === 'apcbc' ? 0.285 : kind === 'apds' ? 0.262 : kind === 'he' ? 0.216 : 0.23, dispose() { own.forEach((o) => o.dispose()); } };
 }

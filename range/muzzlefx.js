@@ -65,7 +65,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
 
   // Sabot petals (APDS only, visual): three dark scraps thrown off the shot just past the muzzle that fall and tumble.
   const petals = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.14), new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.7 })); own.push(m.geometry, m.material); m.visible = false; group.add(m); return m; });
-  const pv = petals.map(() => new THREE.Vector3());
+  const pv = petals.map(() => new THREE.Vector3()), landed = petals.map(() => false);   // a petal that lands stays where it fell, until the next shot
 
   // Smoke curling out of the breech when it is opened on a fired case: a few wisps that drift back and rise.
   const WISPS = 20 * FX, wisps = Array.from({ length: WISPS }, () => sprite(0xd6d2c6, false, true)), wv = wisps.map(() => new THREE.Vector3());
@@ -94,7 +94,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     }
     sparks.visible = true; spGeo.attributes.position.needsUpdate = true;
     petals.forEach((m, i) => {
-      m.visible = sabot;
+      m.visible = sabot; landed[i] = false; m.rotation.set(0, 0, 0);
       if (!sabot) return;
       const a = i * 2.0944 + 0.4;
       m.position.copy(p).addScaledVector(d, 1.5);
@@ -164,7 +164,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     light.intensity = fk < 1 ? 8 * base * (1 - fk) : 0;
     { const sk2 = age / 0.22; shock.visible = sk2 < 1; shock.material.opacity = 0.5 * (1 - sk2) * base; shock.scale.setScalar((0.5 + 7 * Math.sqrt(sk2)) * base);
       const gk = age / 0.7; gring.visible = gk < 1; gringM.opacity = 0.3 * (1 - gk) * (1 - gk) * base; gring.scale.setScalar((2 + 24 * Math.sqrt(gk)) * base); }
-    petals.forEach((m, i) => { if (!m.visible) return; pv[i].multiplyScalar(Math.max(0, 1 - 0.5 * dt)); pv[i].y -= 9.81 * dt; m.position.addScaledVector(pv[i], dt); m.rotation.x += 9 * dt; m.rotation.y += 6 * dt; if (m.position.y < groundAt(m.position.x, m.position.z)) m.visible = false; });
+    petals.forEach((m, i) => { if (!m.visible || landed[i]) return; pv[i].multiplyScalar(Math.max(0, 1 - 0.5 * dt)); pv[i].y -= 9.81 * dt; m.position.addScaledVector(pv[i], dt); m.rotation.x += 9 * dt; m.rotation.y += 6 * dt; { const gy = groundAt(m.position.x, m.position.z); if (m.position.y < gy + 0.012) { m.position.y = gy + 0.012; pv[i].set(0, 0, 0); m.rotation.x = Math.PI / 2 * Math.round(m.rotation.x / (Math.PI / 2)); m.rotation.y = Math.PI / 2 * Math.round(m.rotation.y / (Math.PI / 2)); landed[i] = true; } } });
     const sk = age / SMOKE_S;
     smoke.forEach((s, i) => {
       s.position.x += windX * dt * Math.min(1, age); s.position.z += windZ * dt * Math.min(1, age);   // a head wind blows it back over the crew
@@ -184,7 +184,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     });
     const sh = Math.max(0, 1 - age / SHAKE_S), env = sh * sh * shakeScale * base;
     shake.x = Math.sin(age * 71 + shot) * 0.012 * env; shake.y = Math.sin(age * 53 + 2 * shot) * 0.01 * env; shake.rot = Math.sin(age * 63 + 3 * shot) * 0.006 * env;
-    if (age >= SMOKE_S) { age = -1; shake.x = shake.y = shake.rot = 0; group.children.forEach((c) => { if ((c.isSprite && !wisps.includes(c)) || petals.includes(c) || c === gring) c.visible = false; }); light.intensity = 0; return wAge >= 0; }
+    if (age >= SMOKE_S) { age = -1; shake.x = shake.y = shake.rot = 0; group.children.forEach((c) => { if ((c.isSprite && !wisps.includes(c)) || c === gring) c.visible = false; }); light.intensity = 0; return wAge >= 0; }
     return true;
   }
 

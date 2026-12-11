@@ -179,7 +179,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       const n = traj.t.length, line = new THREE.BufferGeometry();
       line.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(traj.pos), 3));
       path = new THREE.Line(line, pathMat); path.frustumCulled = false; group.add(path);
-      tracer.visible = true; showShell(shellKind); recent.push({ P: traj.pos, T: traj.t, cam: lastCam.clone() }); while (recent.length > KEEP) recent.shift();
+      tracer.visible = true; showShell(shellKind); shellObj.sabot?.forEach((m) => { m.visible = false; }); recent.push({ P: traj.pos, T: traj.t, cam: lastCam.clone() }); while (recent.length > KEEP) recent.shift();
       if (trace) { addTrace(traj.pos, traj.t, lastCam); const h = history[history.length - 1]; if (h) h.live = true; } reveal(0, false);
     },
     clear,

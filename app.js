@@ -115,7 +115,7 @@ const bore = createBore();
 const blast = createBlast();
 
 const reportOn = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}').report !== false; } catch { return true; } })();
-let reportWanted = false, missText = '', reportShown = reportOn, reportTimer = 0, busyTimer = 0;
+let deadBefore = false, reportWanted = false, missText = '', reportShown = reportOn, reportTimer = 0, busyTimer = 0;
 const soundOn = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}').sound !== false; } catch { return true; } })();
 blast.setEnabled(soundOn);
 addEventListener('pointerdown', () => blast.unlock(), { passive: true });
@@ -136,8 +136,8 @@ function cutAtHit(tr, a) {
 }
 let held = [];
 const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { shellUp = false; knockDown(p); if (cams.view === 'shell' && !inReplay) applyView(viewBeforeShell); blast.bang({ power: lastHe ? 1.6 : 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; if (inReplay) replayImpact();   // after the shell lands a replay shows the impact again, from other angles and speeds
- if (goReplay) { clearTimeout(goTimer); goTimer = setTimeout(() => { if (goReplay) endReplay(); }, 5000); }
- clearTimeout(reportTimer); reportTimer = setTimeout(() => { if (inReplay) return; if (reportWanted && reportShown) showReport(); else if (!reportWanted) say(missText); if (!(reportWanted && reportShown)) setTimeout(tryGameOver, 700); }, 2000); engine.invalidate(); } });
+ if (goReplay) { clearTimeout(goTimer); goTimer = setTimeout(() => { if (goReplay) endReplay(); }, 20000); }   /* a safety net: the replay's own last stage ends it sooner */
+ clearTimeout(reportTimer); reportTimer = setTimeout(() => { if (inReplay) return; if (reportWanted && reportShown && !deadBefore) showReport(); else if (!reportWanted) say(missText); if (!(reportWanted && reportShown && !deadBefore)) setTimeout(tryGameOver, 700); }, 2000); engine.invalidate(); } });
 // ---- armour plates
 const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
@@ -431,12 +431,12 @@ function endReplay() {
 }
 function replayImpact() {
   const orbit = () => { cams.autoOrbit(false); applyView(cams.hasImpact ? 'impact' : 'crew', true); cams.autoOrbit(true); };
-  if (impactStage === 0) {   // 1: the hit in slow motion, circling the target
+  if (impactStage === 0) {   // 1: the shell camera stays with the hit, in slow motion; a pause; then the real-time hit
     impactStage = 1; replayPhase = 'final';
-    const go = () => { orbit(); cutTimers.push(setTimeout(realTimeImpact, 4500)); };
+    const go = () => { cutTimers.push(setTimeout(realTimeImpact, 4500)); };
     if (replayCuts) replayCuts.after = go; else go();
-  } else if (impactStage === 2) {   // 3: the real-time hit has landed: back to circling the target
-    cutTimers.push(setTimeout(() => { if (inReplay) { replayPhase = 'final'; impactStage = 3; orbit(); } }, 2200));
+  } else if (impactStage === 2) {   // 3: the real-time hit has landed: the static camera stays on it a few seconds, then circles the target
+    cutTimers.push(setTimeout(() => { if (inReplay) { replayPhase = 'final'; impactStage = 3; orbit(); if (goReplay) { clearTimeout(goTimer); goTimer = setTimeout(() => { if (goReplay) endReplay(); }, 5000); } } }, 5000));
   }
 }
 function realTimeImpact() {   // 2: the last half second of the flight again, at full speed, from a camera at the side
@@ -447,17 +447,7 @@ function realTimeImpact() {   // 2: the last half second of the flight again, at
   const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(), c = L.clone().addScaledVector(d, -7).addScaledVector(side, 8); c.y = Math.max(L.y + 1.8, terrain.groundAt(c.x, c.z) + 1.4);
   impactStage = 2; replayPhase = 'real'; cams.autoOrbit(false);
   cams.lookFrom(c, L, 42); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick();
-  fx.launch({ t, pos }, camera.position);
-}
-let targetShown = false;
-/** In a replay, two seconds before the shell arrives: leave the shell and watch the target, with the shell coming in to it. */
-function targetCut() {
-  if (!lastTraj) return; targetShown = true;
-  const n = lastTraj.t.length, P = lastTraj.pos, L = new THREE.Vector3(P[3 * (n - 1)], P[3 * (n - 1) + 1], P[3 * (n - 1) + 2]), i0 = Math.max(0, n - 4);
-  const d = new THREE.Vector3(L.x - P[3 * i0], L.y - P[3 * i0 + 1], L.z - P[3 * i0 + 2]); d.y = 0; if (d.lengthSq() < 1e-8) d.set(0, 0, -1); d.normalize();
-  const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(), c = L.clone().addScaledVector(d, -14).addScaledVector(side, 9);
-  c.y = Math.max(L.y + 1.2, terrain.groundAt(c.x, c.z) + 1.5);
-  cams.lookFrom(c, L, 34); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick();
+  cutTimers.push(setTimeout(() => { if (inReplay) fx.launch({ t, pos }, camera.position); }, 1200));   // the static camera waits on the target a moment before the shell comes in
 }
 function replayShot(rec, { wait = false, fromMenu = false } = {}) {
   if (!ROUNDS[rec.round]) { say('This gun does not have that round.'); return false; }
@@ -499,7 +489,7 @@ function shoot(roundId, replay = null) {
     if ((off.dx || off.dz) && targetSpec) { const tk = buildVehicle(targetSpec, off); if (tk) { tankNow = tk; platesNow = tk.plates; } }
     offUsed = off; const atFire = route.speed > 0 ? offAt(wclock) : { dx: 0, dz: 0 };
     lastLead = (off.dx || off.dz) && targetSpec ? { travel: Math.hypot(off.dx - atFire.dx, off.dz - atFire.dz), across: Math.abs(off.dz - atFire.dz), range: targetSpec.rangeYd * 0.9144 } : null;
-    tankBefore = tankState ? JSON.parse(JSON.stringify(tankState)) : null; seedUsed = replay ? replay.seed : shotSeed++;
+    tankBefore = tankState ? JSON.parse(JSON.stringify(tankState)) : null; deadBefore = !replay && (finished || achieved('knockout', '', tankBefore)); seedUsed = replay ? replay.seed : shotSeed++;   // (deadBefore: a target that is already dead gets no report)
     fired = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: seedUsed, plates: platesNow, tank: tankNow, tankState, armourModel, groundAtRender: terrain.groundAt });
     reportWanted = !!fired.result.armour; { const r = fired.result.rangeFlat; missText = `No hit: the shell landed ${metric ? Math.round(r) + ' m' : Math.round(r / 0.9144) + ' yd'} from the gun.`; }
     trajectory = cutAtHit(fired.trajectory, fired.result.armour); lastTraj = trajectory; lastBurst = fired.result.he ?? null;
@@ -530,12 +520,11 @@ function shoot(roundId, replay = null) {
   }
   if (fired.result.armour?.tank) tankState = fired.result.armour.tank.state;   // damage counts from the moment of the hit, not when the shell is seen to land
   if (replay) {   // a replay cuts between close-up angles on the gun as it fires, then rides the shell, then circles the target
-    viewBeforeShell = 'crew'; stopCuts(); replayCuts = { after: null }; targetShown = false;
+    viewBeforeShell = 'crew'; stopCuts(); replayCuts = { after: null };
     const M = gun.muzzle().clone(), Bk = gun.breechFace().clone(), fwd = M.clone().sub(Bk).normalize(), right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3(0, 1, 0);
     const at = (v, ...k) => { const o = v.clone(); for (const [d, m] of k) o.addScaledVector(d, m); o.y = Math.max(0.4, o.y); return o; };
     const cut = (p, a, f) => { cams.lookFrom(p, a, f); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick(); };
-    cut(at(M, [fwd, 0.4], [right, 2.0], [up, 0.2]), at(M, [fwd, 0.9]), 48);   // beside the end of the barrel, looking along it: the shell is seen leaving
-    const d = 2200;   // the one cut around the gun: the shell leaves, then the camera follows it
+    const d = 2600;   // the whole gun fires in slow motion from the side-on view the replay opened on; then the camera follows the shell
     cutTimers = [setTimeout(() => {
       if (!inReplay) return; const after = replayCuts?.after; replayCuts = null;
       replayPhase = 'flight'; if (fx.flying) applyView('shell'); else after?.();
@@ -647,7 +636,6 @@ const hooks = {
     if (inReplay && (replayPhase === 'fire' || replayPhase === 'flight') && fx.flying && fx.duration > 0) {
       if (!pacer || pacerTof !== fx.duration) { pacer = makePacer(fx.duration, 6); pacerTof = fx.duration; }
       flightK = pacer.k(fx.duration - fx.remaining);
-      if (replayPhase === 'flight' && !targetShown && pacer.left(fx.duration - fx.remaining) <= 2) targetCut();   // two seconds before it lands, look at the target the shell is heading for
     }
     const sdt = dtMs * slowK();
     wclock += sdt / 1000;

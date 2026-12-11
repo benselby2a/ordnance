@@ -2,7 +2,12 @@
 // and a final no-page-errors check.   usage: node tools/check.cjs [--only <name>]
 const B = require('./browser.cjs');
 // the camera button cycles crew > sight > target; the round is chosen from the ammo menu at the top
-const toView = async (page, v) => { for (let i = 0; i < 4 && (await page.evaluate(() => document.body.dataset.view)) !== v; i++) { await page.click('#snap'); await page.waitForTimeout(150); } };
+const toView = async (page, v) => {
+  if (await page.evaluate(() => document.querySelector('#controls')?.dataset.replay === '1')) {   // a killing shot's replay plays first (about half a minute), then the game over card: carry on past both
+    await page.waitForFunction(() => document.querySelector('#controls')?.dataset.replay !== '1', null, { timeout: 90000 });
+    await page.waitForTimeout(800); if (await page.isVisible('#go-continue')) await page.click('#go-continue');
+  }
+  for (let i = 0; i < 4 && (await page.evaluate(() => document.body.dataset.view)) !== v; i++) { await page.click('#snap'); await page.waitForTimeout(150); } };
 const pickRound = async (page, id) => { if (!(await page.isVisible(`[data-round="${id}"]`))) await page.click('#ammo-btn'); await page.click(`[data-round="${id}"]`); };
 
 const SIZES = [[390, 844], [844, 390], [1440, 900]];
