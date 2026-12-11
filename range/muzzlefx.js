@@ -3,6 +3,7 @@
 // Particles are sprites with a computed soft round texture (no image files). A tiny local generator
 // (seeded by the shot count) keeps every shot looking the same on every run.
 import * as THREE from 'three';
+import { sparkTexture } from './sparktex.js';
 import { FX, FXTEX } from '../render/params.js';
 
 const SMOKE_N = 26 * FX, DUST_N = 22 * FX, DENS = FX > 1 ? 1 / Math.sqrt(FX) * 1.15 : 1,   // more, smaller, thinner puffs: the same cloud, but finer
@@ -74,7 +75,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   // sparks: hot specks thrown from the muzzle with the shot, which fly on along the line of fire, fall and fade
   const NSP = 60 * FX, spPos = new Float32Array(NSP * 3), spVel = new Float32Array(NSP * 3), spLife = new Float32Array(NSP);
   const spGeo = new THREE.BufferGeometry(); spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3)); own.push(spGeo);
-  const spMat = new THREE.PointsMaterial({ color: 0xffb860, size: 0.07, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); own.push(spMat);
+  const spMat = new THREE.PointsMaterial({ map: sparkTexture(), color: 0xffd8a8, size: 0.1, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); own.push(spMat);
   const sparks = new THREE.Points(spGeo, spMat); sparks.frustumCulled = false; sparks.visible = false; group.add(sparks);
   let emph = 1;
 

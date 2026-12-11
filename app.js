@@ -134,8 +134,8 @@ function cutAtHit(tr, a) {
   const p = toRender(a.pos, trunnion);
   return { t: Float64Array.from([...tr.t.subarray(0, n), a.t]), pos: Float64Array.from([...tr.pos.subarray(0, 3 * n), p.x, p.y, p.z]) };
 }
-let held = [];
-const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { shellUp = false; knockDown(p); if (cams.view === 'shell' && !inReplay) applyView(viewBeforeShell); blast.bang({ power: lastHe ? 1.6 : 0.3, ears: false, delay: Math.min(8, dist / 343) }); for (const [n, e] of held) display.emit(n, e); held = []; if (inReplay) replayImpact();   // after the shell lands a replay shows the impact again, from other angles and speeds
+let held = [], heldAgain = [], replayRec = null;   // heldAgain: what the first landing of a replay reported, kept so the real-time hit can show it on a clean target
+const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { shellUp = false; knockDown(p); if (cams.view === 'shell' && !inReplay) applyView(viewBeforeShell); blast.bang({ power: lastHe ? 1.6 : 0.3, ears: false, delay: Math.min(8, dist / 343) }); if (inReplay && impactStage === 0) heldAgain = held.slice(); for (const [n, e] of held) display.emit(n, e); held = []; if (inReplay) replayImpact();   // after the shell lands a replay shows the impact again, from other angles and speeds
  if (goReplay) { clearTimeout(goTimer); goTimer = setTimeout(() => { if (goReplay) endReplay(); }, 20000); }   /* a safety net: the replay's own last stage ends it sooner */
  clearTimeout(reportTimer); reportTimer = setTimeout(() => { if (inReplay) return; if (reportWanted && reportShown && !deadBefore) showReport(); else if (!reportWanted) say(missText); if (!(reportWanted && reportShown && !deadBefore)) setTimeout(tryGameOver, 700); }, 2000); engine.invalidate(); } });
 // ---- armour plates
@@ -447,6 +447,11 @@ function realTimeImpact() {   // 2: the last half second of the flight again, at
   const L = new THREE.Vector3(P[3 * (n - 1)], P[3 * (n - 1) + 1], P[3 * (n - 1) + 2]), d = new THREE.Vector3(L.x - P[3 * i0], L.y - P[3 * i0 + 1], L.z - P[3 * i0 + 2]).normalize();
   const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(), c = L.clone().addScaledVector(d, -7).addScaledVector(side, 8); c.y = Math.max(L.y + 1.8, terrain.groundAt(c.x, c.z) + 1.4);
   impactStage = 2; replayPhase = 'real'; cams.autoOrbit(false);
+  if (replayRec?.target) {   // the target goes back to how it stood before the shot: the slow-motion hit's marks, dents and wreck are gone, and the hit is reported again when this shell lands
+    placePlates(replayRec.target); if (replayRec.tank && tankNow) tankState = JSON.parse(JSON.stringify(replayRec.tank));
+    if (replayRec.dx || replayRec.dz) route.frozen = { dx: replayRec.dx || 0, dz: replayRec.dz || 0 };
+    held = heldAgain.slice(); numbers.clear(); engine.invalidate();
+  }
   cams.lookFrom(c, L, 42); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick();
   cutTimers.push(setTimeout(() => { if (inReplay) fx.launch({ t, pos }, camera.position); }, 1200));   // the static camera waits on the target a moment before the shell comes in
 }
@@ -456,7 +461,7 @@ function replayShot(rec, { wait = false, fromMenu = false } = {}, tries = 0) {
   if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
   if (!inReplay) beforeReplay = { weather: { ...weather }, target: targetSpec ? { ...targetSpec } : null, route: { ...route }, tank: tankState ? JSON.parse(JSON.stringify(tankState)) : null, aim: { ...aimNow }, view: cams.view === 'shell' ? viewBeforeShell : cams.view, pose: cams.getPose(), damageLog: [...damageLog], lastHit };
   if (!inReplay) { traceWas = fx.trace; if (traceWas) fx.setTrace(false); }   // the replay shows the shell, not the earlier shots' trace
-  stopCuts(); window.__replayMatch = undefined; inReplay = true; replayPhase = 'fire'; impactStage = 0; pacer = null; coach(); cams.locked = false; cams.autoOrbit(false);   /* the camera can be panned in a replay */  applyView('crew', true); /* a replay opens on the crew camera */ panel.setReplay(true, { again: wait ? 'Play' : 'Play again', onAgain: () => replayShot(rec, { fromMenu }), onExit: () => { if (fromMenu || !beforeReplay) { try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-openlog', '1'); } catch { /* ignore */ } location.reload(); } else endReplay(); } });
+  replayRec = rec; stopCuts(); window.__replayMatch = undefined; inReplay = true; replayPhase = 'fire'; impactStage = 0; pacer = null; coach(); cams.locked = true; cams.autoOrbit(false);   /* no panning or zooming in a replay: the replay's own camera is the show */  applyView('crew', true); /* a replay opens on the crew camera */ panel.setReplay(true, { again: wait ? 'Play' : 'Play again', onAgain: () => replayShot(rec, { fromMenu }), onExit: () => { if (fromMenu || !beforeReplay) { try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-openlog', '1'); } catch { /* ignore */ } location.reload(); } else endReplay(); } });
   Object.assign(weather, rec.weather);
   if (rec.target) placePlates(rec.target);
   if (rec.tank && tankNow) tankState = JSON.parse(JSON.stringify(rec.tank));

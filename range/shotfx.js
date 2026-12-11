@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { fireTexture, smokeTexture } from './firetex.js';
 import { buildShell } from './shell3d.js';
+import { sparkTexture } from './sparktex.js';
 import { FX, FXTEX } from '../render/params.js';
 
 const PUFF_N = Math.round(36 * FX), PUFF_S = 3.2;   // particles, seconds of life
@@ -107,7 +108,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   let flashAge = -1, ballAge = -1, ballSize = 3, flashSize = 1, ballY0 = 0, ballDur = 0.9;
   const SP_N = Math.round(160 * FX), spPos = new Float32Array(SP_N * 3), spVel = new Float32Array(SP_N * 3), spGeo = new THREE.BufferGeometry(); own.push(spGeo);
   spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
-  const spMat = new THREE.PointsMaterial({ map: sprite, color: 0xffb060, size: 0.14, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); own.push(spMat);
+  const spMat = new THREE.PointsMaterial({ map: sparkTexture(), color: 0xffd0a0, size: 0.18, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); own.push(spMat);
   const sparks = new THREE.Points(spGeo, spMat); sparks.frustumCulled = false; sparks.visible = false; group.add(sparks);
   let spAge = -1;
   function strike(p, n) {   // sparks fly out in a cone about the plate's normal n (up when unknown)

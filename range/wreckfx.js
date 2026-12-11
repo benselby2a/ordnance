@@ -3,6 +3,7 @@
 // anything is still moving, so the engine keeps drawing exactly that long.
 import * as THREE from 'three';
 import { FX } from '../render/params.js';
+import { sparkTexture } from './sparktex.js';
 
 /** @param {THREE.Group} group where the effects are added  @param {THREE.Texture} tex a fireball texture (additive)  @param {THREE.Texture} [smokeTex] a smoke texture (normal blending) */
 export function createWreckFx(group, tex, smokeTex = tex) {
@@ -31,7 +32,7 @@ export function createWreckFx(group, tex, smokeTex = tex) {
 
   const NS = 420 * FX, sp = { pos: new Float32Array(NS * 3), vel: new Float32Array(NS * 3), life: new Float32Array(NS), n: 0 };
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp.pos, 3));
-  const sm = new THREE.PointsMaterial({ color: 0xffb050, size: 0.16, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, sizeAttenuation: true });
+  const sm = new THREE.PointsMaterial({ map: sparkTexture(), color: 0xffd0a0, size: 0.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, sizeAttenuation: true });
   const sparks = new THREE.Points(sg, sm); sparks.frustumCulled = false; sparks.visible = false; group.add(sparks);
   /** A spray of `n` glowing sparks from p, up to `speed` m/s, in a cone about `dir` (or all round when dir is null). */
   function spray(p, n, speed, dir = null, ground = 0) {

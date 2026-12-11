@@ -1,5 +1,5 @@
 {
- "build": 197,
+ "build": 198,
  "files": [
   "./",
   "app.js",
@@ -61,6 +61,7 @@
   "range/scatter.js",
   "range/shell3d.js",
   "range/shotfx.js",
+  "range/sparktex.js",
   "range/terrain.js",
   "range/vehicle-models.js",
   "range/wreckfx.js",
