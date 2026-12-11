@@ -1,7 +1,7 @@
 // Procedural sprite textures for fire and smoke (no image files): turbulent, lumpy blobs instead of smooth round discs, so a fireball
 // billows and a smoke column looks like gas, not a stack of ping-pong balls. Pure maths into a DataTexture; the same seed gives the same texture.
 import * as THREE from 'three';
-import { mulberry32 } from '../render/params.js';
+import { mulberry32, FXTEX } from '../render/params.js';
 
 const sm = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 
@@ -27,19 +27,19 @@ function make(N, fn) {
 }
 
 /** A puff of smoke: a round body with a lumpy, torn edge and thinner patches. White; colour it with the material. */
-export function smokeTexture(seed = 7, N = 64) {
+export function smokeTexture(seed = 7, N = 64 * FXTEX) {
   const f = turbulence(seed);
   return make(N, (x, y) => { const d = Math.hypot(x - 0.5, y - 0.5) * 2, n = f(x, y); return sm((1 - d) * 1.5 - (1 - n) * 0.75) * (0.55 + 0.45 * n); });
 }
 
 /** A fireball: a bright core fading to a ragged, turbulent edge. White; colour it with the material (additive). */
-export function fireTexture(seed = 11, N = 64) {
+export function fireTexture(seed = 11, N = 64 * FXTEX) {
   const f = turbulence(seed);
   return make(N, (x, y) => { const d = Math.hypot(x - 0.5, y - 0.5) * 2, n = f(x, y), core = Math.max(0, 1 - d); return Math.pow(core, 1.25) * (0.45 + 1.05 * n) + 0.25 * core * core * core; });
 }
 
 /** A tongue of flame: wide at the base, drawn out to a licking tip, the edge torn by noise. Stretch it upward with the sprite scale. */
-export function flameTexture(seed = 5, N = 64) {
+export function flameTexture(seed = 5, N = 64 * FXTEX) {
   const f = turbulence(seed);
   return make(N, (x, y) => {
     const h = 1 - y, w = 0.46 * Math.pow(Math.max(0, 1 - h), 0.75) * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, h * 1.6 + 0.05))) + 0.02, n = f(x, h * 0.9);

@@ -9,7 +9,7 @@ export const Q = new URLSearchParams(typeof location !== 'undefined' ? location.
  * query. 'high' is the engine's own defaults. A change takes effect on the next load.
  */
 export const QUALITY = {
-  low: { dprMax: 1, accum: 4, ao: 0, dof: 0, lensfx: 0 },
+  low: { dprMax: 1, accum: 4, ao: 0, dof: 0, lensfx: 0, fx: 1 },
   medium: { dprMax: 1.5, accum: 12, ao: 0.2, dof: 0.008, lensfx: 0.6 },
   high: { dprMax: 2, lensfx: 1 },
 };
@@ -22,6 +22,10 @@ const PRESET = QUALITY[qualityName()];
 
 /** A tunable number: ?name=value overrides the default (docs/engine.md, Tuning parameters). */
 export const num = (k, d) => (Q.has(k) ? parseFloat(Q.get(k)) : (k in PRESET ? PRESET[k] : d));
+
+/** Special-effects definition: how many times finer the smoke, fire and spark effects are than the original (more particles, sharper textures). 5 by default; 'low' quality keeps the original; ?fx=N overrides. */
+export const FX = Math.max(1, num('fx', 5));
+export const FXTEX = FX >= 4 ? 4 : FX >= 2 ? 2 : 1;   // texture size multiplier (the particle count follows FX itself)
 
 /** Fixed for the session: changing resolution mid-drag rebuilds every screen-sized buffer. */
 export const DPR = Q.has('dpr') ? num('dpr', 1) : Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, PRESET.dprMax);

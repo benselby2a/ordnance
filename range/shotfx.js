@@ -5,8 +5,9 @@
 import * as THREE from 'three';
 import { fireTexture, smokeTexture } from './firetex.js';
 import { buildShell } from './shell3d.js';
+import { FX, FXTEX } from '../render/params.js';
 
-const PUFF_N = 180, PUFF_S = 3.2;   // particles, seconds of life
+const PUFF_N = Math.round(36 * FX), PUFF_S = 3.2;   // particles, seconds of life
 
 /** @param {THREE.Scene} scene @param {(x:number,z:number)=>number} groundAt */
 export function createShotFx(scene, groundAt, { onLand } = {}) {
@@ -34,7 +35,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   const puffPos = new Float32Array(PUFF_N * 3), puffVel = new Float32Array(PUFF_N * 3);
   puffGeo.setAttribute('position', new THREE.BufferAttribute(puffPos, 3));
   // a soft round sprite, computed here so no image file is needed
-  const N = 32, px = new Uint8Array(N * N * 4);
+  const N = 32 * FXTEX, px = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const d = Math.hypot((x + 0.5) / N - 0.5, (y + 0.5) / N - 0.5) * 2, a = Math.max(0, 1 - d), i = 4 * (y * N + x);
     px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = Math.round(255 * a * a * (3 - 2 * a));
@@ -104,7 +105,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   const flash = new THREE.Sprite(glowMat(0xfff0c0)), ball = new THREE.Sprite(glowMat(0xff8a30, fireSprite)); own.push(flash.material, ball.material);
   flash.visible = ball.visible = false; group.add(flash, ball);
   let flashAge = -1, ballAge = -1, ballSize = 3, flashSize = 1, ballY0 = 0, ballDur = 0.9;
-  const SP_N = 800, spPos = new Float32Array(SP_N * 3), spVel = new Float32Array(SP_N * 3), spGeo = new THREE.BufferGeometry(); own.push(spGeo);
+  const SP_N = Math.round(160 * FX), spPos = new Float32Array(SP_N * 3), spVel = new Float32Array(SP_N * 3), spGeo = new THREE.BufferGeometry(); own.push(spGeo);
   spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
   const spMat = new THREE.PointsMaterial({ map: sprite, color: 0xffb060, size: 0.14, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); own.push(spMat);
   const sparks = new THREE.Points(spGeo, spMat); sparks.frustumCulled = false; sparks.visible = false; group.add(sparks);
@@ -118,7 +119,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     spGeo.attributes.position.needsUpdate = true; spAge = 0; sparks.visible = true;
   }
   // debris from a wall or parapet: small chunks thrown out and falling, brick-red or sand-coloured
-  const DEB_N = 200, debPos = new Float32Array(DEB_N * 3), debVel = new Float32Array(DEB_N * 3), debGeo = new THREE.BufferGeometry(); own.push(debGeo);
+  const DEB_N = Math.round(40 * FX), debPos = new Float32Array(DEB_N * 3), debVel = new Float32Array(DEB_N * 3), debGeo = new THREE.BufferGeometry(); own.push(debGeo);
   debGeo.setAttribute('position', new THREE.BufferAttribute(debPos, 3));
   const debMat = new THREE.PointsMaterial({ color: 0x9a4a35, size: 0.14, sizeAttenuation: true, transparent: true, opacity: 1, depthWrite: false }); own.push(debMat);
   const deb = new THREE.Points(debGeo, debMat); deb.frustumCulled = false; deb.visible = false; group.add(deb);

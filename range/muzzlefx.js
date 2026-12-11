@@ -3,11 +3,13 @@
 // Particles are sprites with a computed soft round texture (no image files). A tiny local generator
 // (seeded by the shot count) keeps every shot looking the same on every run.
 import * as THREE from 'three';
+import { FX, FXTEX } from '../render/params.js';
 
-const SMOKE_N = 26, DUST_N = 22, FLASH_S = 0.09, SMOKE_S = 5.5, DUST_S = 2.6, SHAKE_S = 0.45;
+const SMOKE_N = 26 * FX, DUST_N = 22 * FX, DENS = FX > 1 ? 1 / Math.sqrt(FX) * 1.15 : 1,   // more, smaller, thinner puffs: the same cloud, but finer
+   FLASH_S = 0.09, SMOKE_S = 5.5, DUST_S = 2.6, SHAKE_S = 0.45;
 
 function softTexture() {
-  const N = 48, px = new Uint8Array(N * N * 4);
+  const N = 48 * FXTEX, px = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const d = Math.hypot((x + 0.5) / N - 0.5, (y + 0.5) / N - 0.5) * 2, a = Math.max(0, 1 - d), i = 4 * (y * N + x);
     px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = Math.round(255 * a * a * (3 - 2 * a));
@@ -18,10 +20,10 @@ function softTexture() {
 /** A puff of smoke: several overlapping soft blobs, lit from the upper left, so it reads as a billowing cloud and not a round smudge. */
 function puffTexture(seed) {
   if (typeof document === 'undefined') return null;
-  const N = 96, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+  const K = FXTEX, N = 96 * K, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
   let a = seed; const rnd = () => (a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296;
-  for (let i = 0; i < 22; i++) {
-    const r = 10 + rnd() * 20, ang = rnd() * 6.283, d = rnd() * 22, x = N / 2 + Math.cos(ang) * d, y = N / 2 + Math.sin(ang) * d;
+  for (let i = 0; i < 22 * K; i++) {
+    const r = (10 + rnd() * 20) * K * (K > 1 ? 0.75 : 1), ang = rnd() * 6.283, d = rnd() * 22 * K, x = N / 2 + Math.cos(ang) * d, y = N / 2 + Math.sin(ang) * d;
     const lit = 0.5 + 0.5 * (-(Math.cos(ang)) * 0.6 - Math.sin(ang) * 0.8), v = Math.round(150 + 105 * lit);
     const gr = g.createRadialGradient(x - r * 0.25, y - r * 0.25, r * 0.1, x, y, r); gr.addColorStop(0, `rgba(${v},${v},${v},0.55)`); gr.addColorStop(1, `rgba(${v - 40},${v - 40},${v - 40},0)`);
     g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
@@ -32,7 +34,7 @@ function puffTexture(seed) {
 }
 function ringTexture() {
   if (typeof document === 'undefined') return null;
-  const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+  const N = 128 * FXTEX, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
   const gr = g.createRadialGradient(N / 2, N / 2, N * 0.30, N / 2, N / 2, N / 2); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.7, 'rgba(255,255,255,0.8)'); gr.addColorStop(0.85, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, N, N); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
@@ -66,7 +68,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   const pv = petals.map(() => new THREE.Vector3());
 
   // Smoke curling out of the breech when it is opened on a fired case: a few wisps that drift back and rise.
-  const WISPS = 20, wisps = Array.from({ length: WISPS }, () => sprite(0xd6d2c6, false, true)), wv = wisps.map(() => new THREE.Vector3());
+  const WISPS = 20 * FX, wisps = Array.from({ length: WISPS }, () => sprite(0xd6d2c6, false, true)), wv = wisps.map(() => new THREE.Vector3());
   let wAge = -1, wAmt = 1; const WISP_S = 5;
 
   let emph = 1;
@@ -120,8 +122,8 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     wisps.forEach((s, i) => {
       s.position.x += windX * dt * 0.3; s.position.z += windZ * dt * 0.3;
       s.position.addScaledVector(wv[i], dt); wv[i].multiplyScalar(Math.max(0, 1 - 0.8 * dt)); wv[i].y += 0.12 * dt;
-      s.scale.setScalar(0.35 + 1.2 * k * (0.7 + rng(i + 640)));
-      s.material.opacity = Math.max(0, 0.4 * wAmt * (1 - k) * Math.min(1, wAge * 5));
+      s.scale.setScalar((0.35 + 1.2 * k * (0.7 + rng(i + 640))) * DENS);
+      s.material.opacity = Math.max(0, 0.4 * DENS * wAmt * (1 - k) * Math.min(1, wAge * 5));
       s.visible = k < 1;
     });
     if (k >= 1) { wAge = -1; wisps.forEach((s) => { s.visible = false; }); return false; }
@@ -143,8 +145,8 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     smoke.forEach((s, i) => {
       s.position.x += windX * dt * Math.min(1, age); s.position.z += windZ * dt * Math.min(1, age);   // a head wind blows it back over the crew
       s.position.addScaledVector(sv[i], dt); sv[i].multiplyScalar(Math.max(0, 1 - 1.6 * dt)); sv[i].y += 0.25 * dt;
-      s.scale.setScalar((0.7 + 2.4 * sk * (0.6 + rng(i + 300))) * base * (1 + 0.45 * (emph - 1)));
-      s.material.opacity = Math.max(0, Math.min(0.85, 0.45 * emph) * (1 - sk) * Math.min(1, age * 6));
+      s.scale.setScalar((0.7 + 2.4 * sk * (0.6 + rng(i + 300))) * base * (1 + 0.45 * (emph - 1)) * DENS);
+      s.material.opacity = Math.max(0, Math.min(0.85, 0.45 * emph * DENS) * (1 - sk) * Math.min(1, age * 6));
       s.material.color.setRGB(0.72 + 0.28 * Math.exp(-age * 5), 0.70 + 0.2 * Math.exp(-age * 5), 0.66 + 0.05 * Math.exp(-age * 5));   // sun-warmed and bright at first, then grey
       s.visible = sk < 1;
     });
@@ -152,8 +154,8 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     dust.forEach((s, i) => {
       s.position.x += windX * dt * 0.4; s.position.z += windZ * dt * 0.4;
       s.position.addScaledVector(dv[i], dt); dv[i].multiplyScalar(Math.max(0, 1 - 1.8 * dt)); dv[i].y -= 0.5 * dt;
-      s.scale.setScalar((0.4 + 1.1 * dk) * base);
-      s.material.opacity = Math.max(0, 0.14 * (1 - dk) * Math.min(1, age * 8));
+      s.scale.setScalar((0.4 + 1.1 * dk) * base * DENS);
+      s.material.opacity = Math.max(0, 0.14 * DENS * (1 - dk) * Math.min(1, age * 8));
       s.visible = dk < 1;
     });
     const sh = Math.max(0, 1 - age / SHAKE_S), env = sh * sh * shakeScale * base;

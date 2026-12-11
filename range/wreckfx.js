@@ -2,10 +2,11 @@
 // glowing sparks that fall under gravity, and a shock ring that runs out over the ground. Cosmetic only; update(dt) says whether
 // anything is still moving, so the engine keeps drawing exactly that long.
 import * as THREE from 'three';
+import { FX } from '../render/params.js';
 
 /** @param {THREE.Group} group where the effects are added  @param {THREE.Texture} tex a fireball texture (additive)  @param {THREE.Texture} [smokeTex] a smoke texture (normal blending) */
 export function createWreckFx(group, tex, smokeTex = tex) {
-  const pops = [], NP = 28;
+  const pops = [], NP = 28 * FX;
   for (let i = 0; i < NP; i++) {
     const m = new THREE.SpriteMaterial({ map: tex, color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false });
     const s = new THREE.Sprite(m); s.visible = false; group.add(s); pops.push({ s, on: false, age: 0, dur: 1, size: 1, grow: 1, rise: 0, y0: 0, hot: 0xffc060, cool: 0xd8501a });
@@ -17,7 +18,7 @@ export function createWreckFx(group, tex, smokeTex = tex) {
   }
 
   // smoke and dust: normal-blended puffs that grow, drift and thin out; they start dense and dark (or pale for dust) and fade
-  const puffs = [], NPF = 44;
+  const puffs = [], NPF = 44 * FX;
   for (let i = 0; i < NPF; i++) {
     const m = new THREE.SpriteMaterial({ map: smokeTex, color: 0x222222, transparent: true, depthWrite: false, opacity: 0 });
     const s = new THREE.Sprite(m); s.visible = false; group.add(s); puffs.push({ s, on: false, age: 0, dur: 1, size: 1, grow: 3, rise: 0, vx: 0, vz: 0, op: 0.8, c0: 0x111111, c1: 0x666666, spin: 0, p: new THREE.Vector3() });
@@ -28,12 +29,13 @@ export function createWreckFx(group, tex, smokeTex = tex) {
     q.on = true; q.age = -delay; q.dur = dur; q.size = size; q.grow = grow; q.rise = rise; q.vx = vx; q.vz = vz; q.op = opacity; q.c0 = color; q.c1 = color2; q.p.copy(p); q.spin = (Math.random() - 0.5) * 0.6; q.s.material.rotation = Math.random() * 6.283; q.s.visible = false;
   }
 
-  const NS = 420, sp = { pos: new Float32Array(NS * 3), vel: new Float32Array(NS * 3), life: new Float32Array(NS), n: 0 };
+  const NS = 420 * FX, sp = { pos: new Float32Array(NS * 3), vel: new Float32Array(NS * 3), life: new Float32Array(NS), n: 0 };
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp.pos, 3));
   const sm = new THREE.PointsMaterial({ color: 0xffb050, size: 0.16, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, sizeAttenuation: true });
   const sparks = new THREE.Points(sg, sm); sparks.frustumCulled = false; sparks.visible = false; group.add(sparks);
   /** A spray of `n` glowing sparks from p, up to `speed` m/s, in a cone about `dir` (or all round when dir is null). */
   function spray(p, n, speed, dir = null, ground = 0) {
+    n = Math.round(n * FX / 2);   // finer: 2.5 times as many sparks at the default setting
     for (let k = 0; k < n; k++) {
       const i = sp.n++ % NS, a = Math.random() * Math.PI * 2, u = Math.random() * 2 - 1, r = Math.sqrt(1 - u * u), v = speed * (0.35 + 0.65 * Math.random());
       let dx = r * Math.cos(a), dy = Math.abs(u) * 0.8 + 0.25, dz = r * Math.sin(a);

@@ -2,6 +2,7 @@
 // cupola, road wheels, and smoke and flame once the tank burns. Cosmetic only. Draw-only-when-needed: update() returns
 // true while the smoke moves (for at most 40 s of a fire, then it holds still).
 import * as THREE from 'three';
+import { FXTEX, FX } from '../render/params.js';
 import { toRender } from '../sim/frames.js';
 import { buildPanzerModel } from './panzer-model.js';
 import { createWreckFx } from './wreckfx.js';
@@ -10,7 +11,7 @@ import { buildTruckModel, buildHalftrackModel, buildWallMen } from './vehicle-mo
 
 /** Track marks: a dark band with cross-bars, tiled along the rut. */
 function rutTexture() {
-  const N = 32, px = new Uint8Array(N * N * 4);
+  const N = 32 * FXTEX, px = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const i = 4 * (y * N + x), edge = Math.min(y, N - 1 - y) / (N / 2), bar = (x % 16) < 6 ? 1 : 0.55, a = Math.min(1, edge * 3) * bar;
     px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = Math.round(255 * a);
@@ -19,7 +20,7 @@ function rutTexture() {
 }
 
 function softTexture() {
-  const N = 48, px = new Uint8Array(N * N * 4);
+  const N = 48 * FXTEX, px = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const d = Math.hypot((x + 0.5) / N - 0.5, (y + 0.5) / N - 0.5) * 2, a = Math.max(0, 1 - d), i = 4 * (y * N + x);
     px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = Math.round(255 * a * a * (3 - 2 * a));
@@ -27,6 +28,7 @@ function softTexture() {
   const t = new THREE.DataTexture(px, N, N); t.needsUpdate = true; return t;
 }
 
+const EK = FX > 1 ? 3 : 1, ED = FX > 1 ? 0.6 : 1;   // fire and smoke: three times the particles, each thinner, so the column is finer-grained and no denser
 /** @param {THREE.Scene} scene @param {{x:number,y:number,z:number}} origin the trunnion in the render frame */
 export function createPanzer3d(scene, origin) {
   const group = new THREE.Group(); scene.add(group);
@@ -86,13 +88,13 @@ export function createPanzer3d(scene, origin) {
     hitLight = new THREE.PointLight(0xffc880, 0, 9, 2); hitLight.position.set(b.x, b.y + 1.5, b.z); group.add(hitLight);
     tankPos.set(b.x, b.y + (tank.id === 'pz3' ? 1.6 : 1.3), b.z); groundY = b.y;
     blast = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false })); blast.visible = false; group.add(blast);
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 26 * EK; i++) {
       const mt = new THREE.SpriteMaterial({ map: smokeTex, color: 0x201e1c, transparent: true, depthWrite: false, opacity: 0 }); const s = new THREE.Sprite(mt); s.visible = false; group.add(s); smoke.push(s);
     }
     const gm = new THREE.SpriteMaterial({ map: fireTex, color: 0xff8a2a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false });
     flame = new THREE.Sprite(gm); flame.visible = false; group.add(flame); flames.push(flame);   // flames[0]: the glow at the base of the fire
-    for (let i = 0; i < 18; i++) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: 0xff9a30, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false })); f.visible = false; group.add(f); flames.push(f); }   // tongues of flame that rise, lick and die
-    for (let i = 0; i < 10; i++) { const w = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: 0x8a8782, transparent: true, depthWrite: false, opacity: 0 })); w.visible = false; group.add(w); wisps.push(w); }   // thinner smoke: an engine hit, or a knocked-out crew
+    for (let i = 0; i < 18 * EK; i++) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: 0xff9a30, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false })); f.visible = false; group.add(f); flames.push(f); }   // tongues of flame that rise, lick and die
+    for (let i = 0; i < 10 * EK; i++) { const w = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: 0x8a8782, transparent: true, depthWrite: false, opacity: 0 })); w.visible = false; group.add(w); wisps.push(w); }   // thinner smoke: an engine hit, or a knocked-out crew
   }
 
   /** Set the tank burning (or out). */
@@ -221,7 +223,7 @@ export function createPanzer3d(scene, origin) {
       wisps.forEach((w, i) => {
         const o = src[i % Math.max(1, src.length)]; if (!o) { w.visible = false; return; }
         const ph = ((wispT * 0.3 + i / wisps.length) % 1); w.visible = true; w.position.set(o.x + ph * 0.8 + Math.sin(i * 2.1) * 0.15, o.y + ph * 5, o.z + Math.cos(i * 1.3) * 0.15);
-        w.scale.setScalar(0.5 + ph * 2.6); w.material.opacity = 0.5 * (1 - ph) * Math.min(1, wispT * 1.5);
+        w.scale.setScalar(0.5 + ph * 2.6); w.material.opacity = ED * 0.5 * (1 - ph) * Math.min(1, wispT * 1.5);
       });
     }
     if (blastAge >= 0 && blast) {
@@ -237,7 +239,7 @@ export function createPanzer3d(scene, origin) {
       const ph = ((t * 0.11 + i / smoke.length) % 1), e = 1 - (1 - ph) * (1 - ph);
       s.visible = true; s.position.set(tankPos.x + Math.sin(i * 2.4) * 0.5 + ph * ph * 7, tankPos.y + 0.6 + e * 17 * big, tankPos.z + Math.cos(i * 1.7) * 0.5 + ph * 1.2);
       s.scale.setScalar((1.3 + e * 6.5) * big); s.material.rotation = i * 1.9 + t * 0.12 * (i % 2 ? 1 : -1);
-      s.material.color.setRGB(0.05 + 0.3 * ph, 0.05 + 0.29 * ph, 0.05 + 0.27 * ph); s.material.opacity = 0.85 * Math.pow(1 - ph, 1.3) * Math.min(1, t * 2) * Math.min(1, ph * 12 + 0.2);
+      s.material.color.setRGB(0.05 + 0.3 * ph, 0.05 + 0.29 * ph, 0.05 + 0.27 * ph); s.material.opacity = ED * 0.85 * Math.pow(1 - ph, 1.3) * Math.min(1, t * 2) * Math.min(1, ph * 12 + 0.2);
     });
     flashT = Math.max(0, flashT - dts * 3.2);
     if (fireLight) fireLight.intensity = ((14 + 6 * Math.sin(t * 13) + 4 * Math.sin(t * 31 + 1) + 5 * Math.sin(t * 7.3)) * Math.min(1, t * 2) * (live ? 1 : 0.6)) * big + 260 * flashT * flashT;
@@ -250,7 +252,7 @@ export function createPanzer3d(scene, origin) {
       const per = 0.7 + 0.25 * ((i * 7) % 5) / 4, ph = ((t / per + i * 0.173) % 1), ox = Math.sin(i * 2.9) * 1.5, oz = Math.cos(i * 1.3) * 0.7, oy = (i % 3) * 0.35;
       f.visible = true; f.position.set(tankPos.x + ox + Math.sin(t * 4 + i) * 0.15 * ph, tankPos.y + oy + 0.35 + ph * 1.9 * big, tankPos.z + oz);
       const w = (2.0 + 1.0 * ((i * 3) % 4) / 3) * big * (1 - ph * 0.45), hgt = w * (1.7 + 0.9 * ph); f.scale.set(w, hgt, 1);
-      f.material.color.copy(flameColour(ph * 0.9)); f.material.opacity = Math.min(1, ph * 10) * (1 - ph * ph) * 1.0 * Math.min(1, t * 3);
+      f.material.color.copy(flameColour(ph * 0.9)); f.material.opacity = ED * 0.62 * Math.min(1, ph * 10) * (1 - ph * ph) * 1.0 * Math.min(1, t * 3);
     });
     emberT -= dts; if (emberT <= 0 && live) { emberT = 0.35 + Math.random() * 0.4; wfx.spray(new THREE.Vector3(tankPos.x + (Math.random() - 0.5) * 2, tankPos.y + 0.6, tankPos.z + (Math.random() - 0.5)), 5, 3.2, { x: 0, y: 1, z: 0 }, groundY); }
     return live || moving;
