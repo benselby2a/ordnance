@@ -97,7 +97,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   }
 
   function clear() {
-    flying = false; traj = null; if (shellObj) shellObj.group.visible = false; shockAge = -1; shock.visible = false; tracer.visible = false; ring.visible = false; puff.visible = false; puffAge = -1; debAge = -1; deb.visible = false; flashAge = ballAge = spAge = -1; flash.visible = ball.visible = sparks.visible = false;
+    flying = false; traj = null; if (shellObj) shellObj.group.visible = false; shockAge = -1; shock.visible = false; tracer.visible = false; ring.visible = false; puff.visible = false; puffAge = -1; plumeAge = -1; for (const q of plume) q.sp.visible = false; debAge = -1; deb.visible = false; flashAge = ballAge = spAge = -1; flash.visible = ball.visible = sparks.visible = false;
     if (path) { group.remove(path); path.geometry.dispose(); path = null; }
   }
 
@@ -134,6 +134,20 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     }
     debGeo.attributes.position.needsUpdate = true; debAge = 0; deb.visible = true;
   }
+  // the dust and smoke of a strike: a pool of soft billows of different sizes, a skirt thrown out low along the ground and a column that climbs, billows and thins
+  const PL_N = Math.round(26 * Math.max(0.5, FX)), plume = Array.from({ length: PL_N }, () => { const m = new THREE.SpriteMaterial({ map: smokeSprite, color: 0xb89a70, transparent: true, depthWrite: false, opacity: 0 }); own.push(m); const sp = new THREE.Sprite(m); sp.visible = false; group.add(sp); return { sp, m, v: new THREE.Vector3(), s0: 1, life: 1, delay: 0, drag: 1, grow: 1, peak: 0.5, base: 0 }; });
+  let plumeAge = -1;
+  function startPlume(p, g, base, big, col, col2) {
+    plumeAge = 0;
+    plume.forEach((q, i) => {
+      const skirt = i < PL_N * 0.4, a = Math.random() * 6.283, r = Math.random();
+      q.sp.position.set(p.x + (skirt ? Math.cos(a) * 0.2 * base : Math.cos(a) * 0.3 * base * r), g + (skirt ? 0.15 * base : 0.3 * base), p.z + (skirt ? Math.sin(a) * 0.2 * base : Math.sin(a) * 0.3 * base * r));
+      const sp = skirt ? base * (2.5 + 4 * Math.random()) * (big ? 2 : 1) : 0, up = skirt ? base * 0.35 * Math.random() : base * (2.2 + 4.5 * Math.random()) * (big ? 1.7 : 1);
+      q.v.set(Math.cos(a) * sp, up, Math.sin(a) * sp); q.drag = skirt ? 2.2 : 0.7; q.s0 = base * (skirt ? 1.0 + 1.4 * Math.random() : 0.8 + 1.8 * Math.random()) * (big ? 1.8 : 1);
+      q.life = (skirt ? 1.6 : 2.4) + 1.4 * Math.random(); q.delay = skirt ? 0 : 0.05 + 0.5 * Math.random() * (i / PL_N); q.grow = skirt ? 1.5 : 1.9 + Math.random(); q.peak = skirt ? 0.5 : 0.42 + 0.25 * Math.random(); q.base = base;
+      q.m.color.setHex(Math.random() < 0.5 ? col : col2); q.m.rotation = Math.random() * 6.283; q.sp.visible = false; q.m.opacity = 0; q.born = false;
+    });
+  }
   let burst = null;   // {craterRadius} for an HE round: a bigger, darker burst and a scorched crater disc
   // craters stay: a pool of scorched discs, the oldest reused once all are in play
   const craters = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0x1b1612, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.visible = false; group.add(m); own.push(m.geometry, m.material); return m; });
@@ -158,13 +172,8 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     if (burst && burst.craterRadius > 0) addCrater(p.x, p.z, burst.craterRadius);
     const g = burst?.hit ? p.y - 0.2 : groundAt(p.x, p.z), d = d0;
     puffBase = Math.max(0.6, 0.012 * d);                          // scales so it reads from far away
-    ring.position.set(p.x, g + 0.05, p.z); ring.scale.setScalar(Math.max(1.5, 0.014 * d)); ring.visible = !burst?.hit;
-    for (let i = 0; i < PUFF_N; i++) {
-      puffPos[3 * i] = p.x; puffPos[3 * i + 1] = g + 0.2; puffPos[3 * i + 2] = p.z;
-      const a = (i * 2.399963) % (Math.PI * 2), r = 0.3 + (i % 5) * 0.18;
-      const k = burst?.big ? 3 : 1; puffVel[3 * i] = Math.cos(a) * r * k; puffVel[3 * i + 1] = (0.6 + (i % 7) * 0.25) * k; puffVel[3 * i + 2] = Math.sin(a) * r * k;
-    }
-    puffGeo.attributes.position.needsUpdate = true; puffAge = 0; puff.visible = true;
+    ring.position.set(p.x, g + 0.05, p.z); ring.scale.setScalar(Math.max(1.5, 0.014 * d)); ring.visible = false;   /* no marker ring: the strike is shown by the dust itself */
+    startPlume(p, g, puffBase, !!burst?.big, burst?.big ? 0x40372e : 0xb89a70, burst?.big ? 0x6a5c4c : 0xd2b88c);
   }
   const lastCam = new THREE.Vector3();
 
@@ -268,8 +277,18 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       }
       if (shockAge >= 0) {
         shockAge += dtMs / 1000; const k = shockAge / 0.5;
-        shock.scale.setScalar(shockR * Math.sqrt(Math.min(1, k)) + 0.1); shockMat.opacity = 0.55 * Math.max(0, 1 - k);
+        shock.scale.setScalar(shockR * Math.sqrt(Math.min(1, k)) + 0.1); shockMat.opacity = (burst?.hit || burst?.big ? 0.55 : 0.12) * Math.max(0, 1 - k);
         if (k >= 1) { shockAge = -1; shock.visible = false; } else moving = true;
+      }
+      if (plumeAge >= 0) {
+        const dt = dtMs / 1000; plumeAge += dt; let live = false;
+        for (const q of plume) {
+          const t = plumeAge - q.delay; if (t < 0) { live = true; continue; } if (t >= q.life) { q.sp.visible = false; continue; } live = true;
+          q.sp.visible = true; const k = t / q.life, dr = Math.exp(-q.drag * dt); q.v.x *= dr; q.v.z *= dr; q.v.y *= Math.exp(-0.5 * dt);
+          q.sp.position.addScaledVector(q.v, dt); q.sp.scale.setScalar(q.s0 * (1 + q.grow * Math.sqrt(k)));
+          q.m.opacity = q.peak * Math.min(1, k * 8) * (1 - k) * (1 - k * 0.3); q.m.rotation += dt * 0.15;
+        }
+        if (live) moving = true; else plumeAge = -1;
       }
       if (puffAge >= 0) {
         puffAge += dtMs / 1000;
