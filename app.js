@@ -461,12 +461,13 @@ function replayShot(rec, { wait = false, fromMenu = false } = {}, tries = 0) {
   if (rec.target) placePlates(rec.target);
   if (rec.tank && tankNow) tankState = JSON.parse(JSON.stringify(rec.tank));
   layGun({ elev: rec.elev, trav: rec.trav }, false);
-  { // the opening: the whole gun in side profile, standing ready
+  { // the opening: close to the gun, the wheels in the middle of the shot, from a slight angle ahead of the side
     const M = gun.muzzle().clone(), Bk = gun.breechFace().clone(), fwd = M.clone().sub(Bk); fwd.y = 0; fwd.normalize();
-    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), mid = M.clone().addScaledVector(fwd, -3.4); mid.y = 0.95;   // the middle of the gun, trail included
-    const asp = innerWidth / Math.max(1, innerHeight), dist = Math.min(30, 3.7 / Math.tan(Math.atan(Math.tan(0.5 * 34 * Math.PI / 180) * Math.max(0.4, asp))));
-    const p = mid.clone().addScaledVector(right, dist); p.y = 2.4;
-    replayCam = { right, mid: mid.clone(), dist, y: p.y, fov: 34, t0: 0 };
+    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), mid = new THREE.Vector3(trunnion.x, 0.8, trunnion.z);
+    const dir = right.clone().multiplyScalar(Math.cos(0.45)).addScaledVector(fwd, Math.sin(0.45));   // about 26 degrees round towards the muzzle
+    const asp = innerWidth / Math.max(1, innerHeight), dist = Math.min(14, 2.6 / Math.tan(Math.atan(Math.tan(0.5 * 34 * Math.PI / 180) * Math.max(0.4, asp))));
+    const p = mid.clone().addScaledVector(dir, dist); p.y = 1.5;
+    replayCam = { right: dir, mid: mid.clone(), dist, y: p.y, fov: 34, t0: 0 };
     cams.lookFrom(p, mid, 34); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick();
   }
   if (!wait) { say('Replay'); cutTimers.push(setTimeout(() => { say(''); shoot(rec.round, rec); }, 2200)); } else {   // a couple of seconds of the gun standing ready before it fires
@@ -643,7 +644,7 @@ const hooks = {
       else {
         const k0 = Math.min(1, (performance.now() - replayCam.t0) / 2600), k = k0 * k0 * (3 - 2 * k0), M = gun.muzzle(), Bk = gun.breechFace(), c = replayCam;
         const aim = new THREE.Vector3().lerpVectors(c.mid, M.clone().add(Bk).multiplyScalar(0.5), k), asp = innerWidth / Math.max(1, innerHeight);
-        const tight = 2.5 / Math.tan(Math.atan(Math.tan(c.fov * Math.PI / 360) * Math.max(0.4, asp))), d = c.dist + (Math.min(c.dist, tight) - c.dist) * k;
+        const tight = 3.1 / Math.tan(Math.atan(Math.tan(c.fov * Math.PI / 360) * Math.max(0.4, asp))), d = c.dist + (Math.min(c.dist, tight) - c.dist) * k;
         cams.lookFrom(aim.clone().addScaledVector(c.right, d).setY(c.y + (1.6 - c.y) * k), aim, c.fov);
       }
     }
