@@ -219,10 +219,11 @@ export function createPanzer3d(scene, origin) {
     return moving;
   }
 
+  let debrisRate = 1;
   function update(dtMs) {
     let moving = false;
     const dts = Math.min(0.05, dtMs / 1000);
-    if (pieces.length) moving = stepPieces(dts) || moving;
+    if (pieces.length) for (let k = 0; k < Math.max(1, Math.round(debrisRate)); k++) moving = stepPieces(dts) || moving;   // a replay in slow motion still lets the heavy parts come down in good time
     if (wfx.update(dts)) moving = true;
     if (hitT > 0) { hitT -= dts; if (hitLight) hitLight.intensity *= 0.6; if (hitT <= 0 && hitLight) hitLight.intensity = 0; moving = true; }
     if (later.length) { moving = true; for (const l of later) l.t -= dts; const due = later.filter((l) => l.t <= 0); later = later.filter((l) => l.t > 0); for (const l of due) l.fn(); }
@@ -268,5 +269,5 @@ export function createPanzer3d(scene, origin) {
     return live || moving;
   }
 
-  return { group, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, restore, set onPop(f) { onPop = f; }, get exploded() { return exploded; }, get settled() { return pieces.every((p) => p.rest); }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
+  return { group, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, restore, set onPop(f) { onPop = f; }, get exploded() { return exploded; }, set debrisRate(v) { debrisRate = v; }, get settled() { return pieces.every((p) => p.rest); }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
 }

@@ -64,10 +64,16 @@ export function buildShell(kind = 'ap') {
   for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3, e = new THREE.Mesh(engG, gm); e.position.set(Math.cos(a) * R * 1.075, by, Math.sin(a) * R * 1.075); e.rotation.set(0, -a, 0.3); group.add(e); }
   // a pale painted dash on the body: one mark that turns visibly
   { const dashG = new THREE.BoxGeometry(0.004, 0.05, 0.0016); own.push(dashG); const dash = new THREE.Mesh(dashG, cap); dash.position.set(R * 1.01, 0.1, 0); dash.rotation.z = -0.02; group.add(dash); }
-  // the tracer: a hot glowing disc in the base
-  const tr = new THREE.MeshBasicMaterial({ color: 0xff7a1c, toneMapped: false }); own.push(tr);
-  const trG = new THREE.CircleGeometry(0.0185, 20); own.push(trG);
-  const disc = new THREE.Mesh(trG, tr); disc.rotation.x = Math.PI / 2; disc.position.y = -0.0006; group.add(disc);
+  // the base: a recessed steel base plate with a dark rim and a tracer cup, its compound glowing white-hot at the centre and orange at the edge
+  { const rimG = new THREE.TorusGeometry(0.0158, 0.0016, 8, 28); own.push(rimG); const rim = new THREE.Mesh(rimG, dark); rim.rotation.x = Math.PI / 2; rim.position.y = 0.0006; group.add(rim);
+    const plateG = new THREE.CircleGeometry(0.0158, 28); own.push(plateG); const plate = new THREE.Mesh(plateG, mat(0x55585b, 0.85, 0.35)); plate.rotation.x = Math.PI / 2; plate.position.y = -0.0004; group.add(plate);
+    const N = 32, px = new Uint8Array(N * N * 4);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot((x + 0.5) / N - 0.5, (y + 0.5) / N - 0.5) * 2, k = Math.min(1, r), i = 4 * (y * N + x); px[i] = 255; px[i + 1] = Math.round(235 - 120 * k); px[i + 2] = Math.round(200 - 190 * k); px[i + 3] = r > 1 ? 0 : 255; }
+    const tt = new THREE.DataTexture(px, N, N); tt.minFilter = tt.magFilter = THREE.LinearFilter; tt.generateMipmaps = false; tt.needsUpdate = true; own.push(tt);
+    const tr = new THREE.MeshBasicMaterial({ map: tt, transparent: true, toneMapped: false }); own.push(tr);
+    const trG = new THREE.CircleGeometry(0.0085, 20); own.push(trG);
+    const disc = new THREE.Mesh(trG, tr); disc.rotation.x = Math.PI / 2; disc.position.y = -0.0007; group.add(disc);
+    const ringG = new THREE.TorusGeometry(0.0105, 0.0008, 6, 24); own.push(ringG); const ring = new THREE.Mesh(ringG, brass); ring.rotation.x = Math.PI / 2; ring.position.y = -0.0002; group.add(ring); }
   group.position.y = -centre;   // pivot about the middle so it tumbles around its centre of mass
   const holder = new THREE.Group(); holder.add(group);
   return { group: holder, spinNode: group, sabot, length: kind === 'apcbc' ? 0.285 : kind === 'apds' ? 0.262 : kind === 'he' ? 0.216 : 0.23, dispose() { own.forEach((o) => o.dispose()); } };

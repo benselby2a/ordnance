@@ -466,14 +466,15 @@ function replayShot(rec, { wait = false, fromMenu = false } = {}, tries = 0) {
   if (rec.target) placePlates(rec.target);
   if (rec.tank && tankNow) tankState = JSON.parse(JSON.stringify(rec.tank));
   layGun({ elev: rec.elev, trav: rec.trav }, false);
-  { // the opening: close to the gun, the wheels in the middle of the shot, from a slight angle ahead of the side
+  { // the opening: close to the gun from a slight angle ahead of the side, the barrel and the breech centred, so the recoil and the heat at the muzzle show
     const M = gun.muzzle().clone(), Bk = gun.breechFace().clone(), fwd = M.clone().sub(Bk); fwd.y = 0; fwd.normalize();
-    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), mid = new THREE.Vector3(trunnion.x, 0.8, trunnion.z);
+    const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), mid = M.clone().add(Bk).multiplyScalar(0.5); mid.y = Math.max(0.9, mid.y);
     const dir = right.clone().multiplyScalar(Math.cos(0.45)).addScaledVector(fwd, Math.sin(0.45));   // about 26 degrees round towards the muzzle
-    const asp = innerWidth / Math.max(1, innerHeight), dist = Math.min(14, 2.6 / Math.tan(Math.atan(Math.tan(0.5 * 34 * Math.PI / 180) * Math.max(0.4, asp))));
-    const p = mid.clone().addScaledVector(dir, dist); p.y = 1.5;
-    replayCam = { right: dir, mid: mid.clone(), dist, y: p.y, fov: 34, t0: 0 };
-    cams.lookFrom(p, mid, 34); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick();
+    const asp = innerWidth / Math.max(1, innerHeight), fov = asp < 0.9 ? 56 : 34, half = M.distanceTo(Bk) * 0.5 + 0.5;
+    const dist = Math.min(16, (asp < 0.9 ? 1 : 1.5) * half / Math.tan(Math.atan(Math.tan(0.5 * fov * Math.PI / 180) * Math.min(1.8, asp))));
+    const p = mid.clone().addScaledVector(dir, dist); p.y = 1.3;
+    replayCam = { right: dir, mid: mid.clone(), dist, y: p.y, fov, t0: 0 };
+    cams.lookFrom(p, mid, fov); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick();
   }
   if (!wait) { say('Replay'); cutTimers.push(setTimeout(() => { say(''); shoot(rec.round, rec); }, 2200)); } else {   // a couple of seconds of the gun standing ready before it fires
      numbers.clear(); say('Press Play to fire the shot again.'); engine.invalidate(); }
@@ -647,16 +648,16 @@ const hooks = {
     if (replayCam && replayCam.t0) {   // the opening side view eases in on the barrel and the breech
       if (!inReplay || replayPhase !== 'fire' || cams.view !== 'fire') replayCam = null;
       else {
-        const k0 = Math.min(1, (performance.now() - replayCam.t0) / 2600), k = k0 * k0 * (3 - 2 * k0), M = gun.muzzle(), Bk = gun.breechFace(), c = replayCam;
-        const aim = new THREE.Vector3().lerpVectors(c.mid, M.clone().add(Bk).multiplyScalar(0.5), k), asp = innerWidth / Math.max(1, innerHeight);
-        const tight = 3.1 / Math.tan(Math.atan(Math.tan(c.fov * Math.PI / 360) * Math.max(0.4, asp))), d = c.dist + (Math.min(c.dist, tight) - c.dist) * k;
-        cams.lookFrom(aim.clone().addScaledVector(c.right, d).setY(c.y + (1.6 - c.y) * k), aim, c.fov);
+        const k0 = Math.min(1, (performance.now() - replayCam.t0) / 2600), c = replayCam, M = gun.muzzle(), Bk = gun.breechFace();
+        const aim = new THREE.Vector3().lerpVectors(c.mid, M.clone().add(Bk).multiplyScalar(0.5), k0), d = c.dist * (1 - 0.1 * k0);   // follows the gun as it recoils, easing slowly in
+        cams.lookFrom(aim.clone().addScaledVector(c.right, d).setY(c.y), aim, c.fov);
       }
     }
     if (inReplay && (replayPhase === 'fire' || replayPhase === 'flight') && fx.flying && fx.duration > 0) {
       if (!pacer || pacerTof !== fx.duration) { pacer = makePacer(fx.duration, 6); pacerTof = fx.duration; }
       flightK = pacer.k(fx.duration - fx.remaining);
     }
+    panzer3d.debrisRate = inReplay && replayPhase === 'final' ? 6 : 1;
     const sdt = dtMs * slowK();
     wclock += sdt / 1000;
     const moving = route.speed > 0 && route.frozen == null && !(route.coast && wclock > route.coast.t0 + route.coast.T);

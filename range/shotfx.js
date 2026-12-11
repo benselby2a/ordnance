@@ -234,7 +234,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
           const q = sampleAt(Math.min(clock + 0.02, end)); _d.set(q.x - p.x, q.y - p.y, q.z - p.z); if (_d.lengthSq() < 1e-12) _d.set(0, 0, -1);
           shellObj.group.position.copy(p); shellObj.group.quaternion.setFromUnitVectors(_up, _d.normalize()); shellObj.group.scale.setScalar(Math.max(1, dist * 0.012));
           shellObj.spinNode.rotation.y = clock * spinRate;   // the rifling spins it
-          tracer.position.copy(p).addScaledVector(_d, -0.12 * shellObj.group.scale.x);
+          tracer.position.copy(p).addScaledVector(_d, -0.12 * shellObj.group.scale.x); tracer.visible = dist > 8;   // up close the shell's own glowing base is the tracer
         }
         if (clock >= end) { flying = false; tracer.visible = false; if (shellObj) shellObj.group.visible = false; reveal(0, true); impactAt(p); onLand?.(p, dist); } else moving = true;
       }
