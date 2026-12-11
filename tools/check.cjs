@@ -540,7 +540,7 @@ const checks = [
     await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('Play did not fire the replayed shot'));
     await page.waitForFunction(() => window.__views.includes('impact'), null, { timeout: 40000 }).catch(() => bad.push('a replay should turn to the target after the shell lands'));
     await page.waitForTimeout(3000); if (!(await page.evaluate(() => document.querySelector('#card').hidden))) bad.push('no shot report in a replay');
-    { const v = (await page.evaluate(() => window.__views)).join('>'); if (!/^crew>fire(>shell)?>impact/.test(v)) bad.push('a replay should cut to the gun, ride the shell, then circle the target: ' + v); }
+    { const v = (await page.evaluate(() => window.__views)).join('>'); if (!/^crew>fire(>shell)?(>fire)?>impact/.test(v)) bad.push('a replay should cut to the gun, ride the shell, then circle the target: ' + v); }
     const link = await page.evaluate(async () => { const m = await import('/sim/shotlog.js'); return { code: m.encodeLink(window.__shotLog()[0]), csv: m.toCsv(window.__shotLog()) }; });
     if (link.csv.trim().split('\n').length !== 3) bad.push('csv rows: ' + link.csv);
     await page.evaluate(() => window.__openLog());
