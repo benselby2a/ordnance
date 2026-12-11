@@ -413,12 +413,12 @@ let shotLog = (() => { try { return parseLog(localStorage.getItem('ord-log') || 
 let logChanged = () => {};
 /** Fire a logged shot again: the same round, aim, weather, target and seed, so the result must come out the same. */
 let beforeReplay = null, replayCuts = null, cutTimers = [];
-let replayCam = null;   // the side-on camera of a replay's opening: it eases in so the barrel and the breech stay in shot as the gun fires
+let traceWas = false, replayCam = null;   // the side-on camera of a replay's opening: it eases in so the barrel and the breech stay in shot as the gun fires
 const stopCuts = () => { cutTimers.forEach(clearTimeout); cutTimers = []; replayCuts = null; replayCam = null; };
 /** Leave a replay inside a game: the aim, weather, target and its damage, the camera and the panel go back as they were. */
 function endReplay() {
   if (goReplay) { goReplay = false; clearTimeout(goTimer); setTimeout(showGameOver, 300); }
-  const b = beforeReplay; beforeReplay = null; inReplay = false; stopCuts(); clearTimeout(reportTimer); hideReport(); fx.clear(); numbers.clear();
+  const b = beforeReplay; beforeReplay = null; inReplay = false; if (traceWas) { fx.setTrace(true); traceWas = false; } stopCuts(); clearTimeout(reportTimer); hideReport(); fx.clear(); numbers.clear();
   cams.autoOrbit(false); cams.locked = false; panel.setReplay(false); window.__replayMatch = undefined;
   if (b) {
     Object.assign(weather, b.weather); placePlates(b.target ?? { kind: 'none' }); if (b.route) route = b.route;
@@ -450,10 +450,12 @@ function realTimeImpact() {   // 2: the last half second of the flight again, at
   cams.lookFrom(c, L, 42); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick();
   cutTimers.push(setTimeout(() => { if (inReplay) fx.launch({ t, pos }, camera.position); }, 1200));   // the static camera waits on the target a moment before the shell comes in
 }
-function replayShot(rec, { wait = false, fromMenu = false } = {}) {
+function replayShot(rec, { wait = false, fromMenu = false } = {}, tries = 0) {
+  if (!inReplay && !panzer3d.settled && tries < 40) { engine.kick(); setTimeout(() => replayShot(rec, { wait, fromMenu }, tries + 1), 400); return; }   // a wreck's turret and parts come down first
   if (!ROUNDS[rec.round]) { say('This gun does not have that round.'); return false; }
   if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
   if (!inReplay) beforeReplay = { weather: { ...weather }, target: targetSpec ? { ...targetSpec } : null, route: { ...route }, tank: tankState ? JSON.parse(JSON.stringify(tankState)) : null, aim: { ...aimNow }, view: cams.view === 'shell' ? viewBeforeShell : cams.view, pose: cams.getPose(), damageLog: [...damageLog], lastHit };
+  if (!inReplay) { traceWas = fx.trace; if (traceWas) fx.setTrace(false); }   // the replay shows the shell, not the earlier shots' trace
   stopCuts(); window.__replayMatch = undefined; inReplay = true; replayPhase = 'fire'; impactStage = 0; pacer = null; coach(); cams.locked = false; cams.autoOrbit(false);   /* the camera can be panned in a replay */  applyView('crew', true); /* a replay opens on the crew camera */ panel.setReplay(true, { again: wait ? 'Play' : 'Play again', onAgain: () => replayShot(rec, { fromMenu }), onExit: () => { if (fromMenu || !beforeReplay) { try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-openlog', '1'); } catch { /* ignore */ } location.reload(); } else endReplay(); } });
   Object.assign(weather, rec.weather);
   if (rec.target) placePlates(rec.target);

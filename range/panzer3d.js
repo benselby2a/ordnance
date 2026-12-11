@@ -110,8 +110,8 @@ export function createPanzer3d(scene, origin) {
    */
   function explode() {
     if (!body || exploded) return; exploded = true; body.updateMatrixWorld(true);
-    const tb = new THREE.Box3(), ts = new THREE.Vector3(), parts = [...body.children].filter((o) => o !== turretNode && !o.isInstancedMesh && tb.setFromObject(o).getSize(ts).length() < 2.6), pick = [];   // the hull and the tracks stay; the small fittings fly
-    parts.forEach((o, i) => { if (i % 2 === 0 && pick.length < 26) pick.push(o); });
+    const tb = new THREE.Box3(), ts = new THREE.Vector3(), parts = [...body.children].filter((o) => o !== turretNode && !o.isInstancedMesh && tb.setFromObject(o).getSize(ts).length() < 3.2), pick = [];   // the hull and the tracks stay; the small fittings fly
+    parts.forEach((o) => { if (pick.length < 70) pick.push(o); });   // nearly every fitting comes off
     if (turretNode) pick.unshift(turretNode);
     const box = new THREE.Box3(), size = new THREE.Vector3(), c = new THREE.Vector3();
     pick.forEach((obj, i) => {
@@ -120,6 +120,16 @@ export function createPanzer3d(scene, origin) {
       const heavy = obj === turretNode, a = i * 2.399963, sp = heavy ? 3.2 : 2.5 + (i % 5) * 1.5;   // heavy parts go slower; light ones are flung
       pieces.push({ obj, rad: Math.max(0.03, Math.min(size.x, size.y, size.z) * 0.5), v: new THREE.Vector3(Math.cos(a) * sp, (heavy ? 13 : 4 + (i % 6) * 1.8), Math.sin(a) * sp), w: new THREE.Vector3(Math.sin(a * 3) * (heavy ? 1.5 : 7), Math.cos(a * 2) * 4, Math.sin(a * 5) * (heavy ? 1.2 : 6)), lift: c.y - obj.position.y, rest: false });
     });
+    // the hull itself breaks up: torn plates, hatch covers and bent angle iron thrown out of it, in the tank's own paint and in scorched steel
+    { let base = 0x6f6a55; body.traverse((o) => { if (o.isMesh && o.material?.color && !o.material.map && base === 0x6f6a55) base = o.material.color.getHex(); });
+      const mats = [0, 1, 2].map((k) => { const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(base).multiplyScalar(k === 2 ? 0.25 : k ? 0.6 : 1), roughness: 0.75, metalness: 0.5, emissive: k === 2 ? 0x3a1000 : 0x000000 }); own.push(m); return m; });
+      for (let i = 0; i < 42; i++) {
+        const w = 0.25 + ((i * 37) % 11) * 0.09, d = 0.18 + ((i * 53) % 7) * 0.08, h = 0.025 + ((i * 17) % 4) * 0.02, g = new THREE.BoxGeometry(w, h, d);
+        const m = new THREE.Mesh(g, mats[i % 3]); m.castShadow = true; const a = i * 2.399963 + 0.7, sp = 3 + (i % 7) * 1.7;
+        m.position.set(tankPos.x + Math.cos(a) * 0.9, tankPos.y + 0.7 + (i % 5) * 0.2, tankPos.z + Math.sin(a) * 0.9); m.rotation.set(i, i * 2, i * 3); group.add(m);
+        pieces.push({ obj: m, rad: Math.max(0.03, h), v: new THREE.Vector3(Math.cos(a) * sp, 5 + (i % 6) * 2, Math.sin(a) * sp), w: new THREE.Vector3(Math.sin(a * 3) * 9, Math.cos(a * 2) * 6, Math.sin(a * 5) * 8), rest: false });
+      }
+    }
     blastAge = 0; if (blast) { blast.position.set(tankPos.x, tankPos.y + 0.6, tankPos.z); blast.visible = true; }
     burn = Math.max(burn, 0.001);
     // the blast: a column of fire out of the hatches, a shock ring, a spray of sparks, and shells cooking off for a few seconds after
@@ -202,8 +212,8 @@ export function createPanzer3d(scene, origin) {
       const floor = groundY + p.rad;
       if (p.obj.position.y < floor) {
         p.obj.position.y = floor; const vn = -p.v.y; p.v.y = vn > 1.2 ? vn * 0.25 : 0; const f = Math.min(1, 0.6 * (1 + 0.25) * vn / Math.max(1e-6, Math.hypot(p.v.x, p.v.z))); p.v.x *= 1 - f; p.v.z *= 1 - f; p.w.multiplyScalar(0.5);
-        const sp = Math.hypot(p.v.x, p.v.z); if (sp > 0) { const dec = Math.min(sp, 4 * dt); p.v.x -= p.v.x / sp * dec; p.v.z -= p.v.z / sp * dec; }
-        if (Math.abs(p.v.y) < 0.05 && Math.hypot(p.v.x, p.v.z) < 0.05) { p.rest = true; p.v.set(0, 0, 0); p.w.set(0, 0, 0); }
+        const sp = Math.hypot(p.v.x, p.v.z); if (sp > 0) { const dec = Math.min(sp, 7 * dt); p.v.x -= p.v.x / sp * dec; p.v.z -= p.v.z / sp * dec; }
+        if (Math.abs(p.v.y) < 0.15 && Math.hypot(p.v.x, p.v.z) < 0.15) { p.rest = true; p.v.set(0, 0, 0); p.w.set(0, 0, 0); }
       }
     }
     return moving;
@@ -258,5 +268,5 @@ export function createPanzer3d(scene, origin) {
     return live || moving;
   }
 
-  return { group, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, restore, set onPop(f) { onPop = f; }, get exploded() { return exploded; }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
+  return { group, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, restore, set onPop(f) { onPop = f; }, get exploded() { return exploded; }, get settled() { return pieces.every((p) => p.rest); }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
 }

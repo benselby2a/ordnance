@@ -2,11 +2,14 @@
 // and a final no-page-errors check.   usage: node tools/check.cjs [--only <name>]
 const B = require('./browser.cjs');
 // the camera button cycles crew > sight > target; the round is chosen from the ammo menu at the top
-const toView = async (page, v) => {
+const pastReplay = async (page) => {
   if (await page.evaluate(() => document.querySelector('#controls')?.dataset.replay === '1')) {   // a killing shot's replay plays first (about half a minute), then the game over card: carry on past both
     await page.waitForFunction(() => document.querySelector('#controls')?.dataset.replay !== '1', null, { timeout: 90000 });
     await page.waitForTimeout(800); if (await page.isVisible('#go-continue')) await page.click('#go-continue');
   }
+};
+const toView = async (page, v) => {
+  await pastReplay(page);
   for (let i = 0; i < 4 && (await page.evaluate(() => document.body.dataset.view)) !== v; i++) { await page.click('#snap'); await page.waitForTimeout(150); } };
 const pickRound = async (page, id) => { if (!(await page.isVisible(`[data-round="${id}"]`))) await page.click('#ammo-btn'); await page.click(`[data-round="${id}"]`); };
 
@@ -346,7 +349,7 @@ const checks = [
     await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Area hit'), null, { timeout: 30000 });
     let txt = await page.textContent('#numbers');
     if (!/Perforated/.test(txt) || !/Tank/.test(txt)) bad.push('truck shot rows: ' + txt.slice(0, 250));
-    await page.click('#card-close').catch(() => {});
+    await page.click('#card-close').catch(() => {}); await page.waitForTimeout(3500); await pastReplay(page);
     await page.evaluate(() => window.__setTarget({ kind: 'halftrack' }));
     await page.evaluate(() => window.__ordFire(20, 0, 'he'));
     await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Lethal radius'), null, { timeout: 30000 });
