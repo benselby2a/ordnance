@@ -35,22 +35,26 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const pad = el('div', 'sight-pad', null, { id: 'sight-pad', 'aria-label': 'Sight controls' });
   const padOut = { elev: el('output', 'sp-out'), trav: el('output', 'sp-out'), zoom: el('output', 'sp-out') };
   const holdBtn = (label, aria, fire) => {
-    const b = btn(label, 'sp-btn', { 'aria-label': aria }); let t = 0, iv = 0;
+    const b = btn(label, 'sp-btn', { 'aria-label': aria }); let t = 0, iv = 0, n = 0;
     const stop = () => { clearTimeout(t); clearInterval(iv); };
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); fire(); stop(); t = setTimeout(() => { iv = setInterval(fire, 90); }, 380); });
+    // a tap moves one minute; holding repeats, and after a second it runs five minutes at a time
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); fire(1); stop(); n = 0; t = setTimeout(() => { iv = setInterval(() => fire(++n > 10 ? 5 : 1), 90); }, 380); });
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stop);
-    b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fire(); } });
+    b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fire(1); } });
     return b;
   };
-  const group = (name, a, out, b) => { const g = el('div', 'sp-group'), r = el('div', 'sp-row'); r.append(a, out, b); g.append(el('span', 'sp-name', name), r); return g; };
+  // each axis is a safe dial: a black bezel with an engraved ring (which turns as the value changes) round a brass knob carrying the reading, with a brass button either side
+  const dials = {};
+  const group = (name, a, out, b) => { const g = el('div', 'sp-group'), r = el('div', 'sp-row'), d = el('div', 'sp-dial'), ring = el('div', 'sp-ring'), knob = el('div', 'sp-knob'); knob.append(out); d.append(ring, knob); dials[name] = ring; r.append(a, d, b); g.append(el('span', 'sp-name', name), r); return g; };
   pad.append(
-    group('Elev', holdBtn('▼', 'Elevation down one minute', () => onSightNudge('elev', -1)), padOut.elev, holdBtn('▲', 'Elevation up one minute', () => onSightNudge('elev', 1))),
-    group('Trav', holdBtn('◀', 'Traverse left one minute', () => onSightNudge('trav', -1)), padOut.trav, holdBtn('▶', 'Traverse right one minute', () => onSightNudge('trav', 1))),
+    group('Elev', holdBtn('▼', 'Elevation down one minute', (m) => onSightNudge('elev', -m)), padOut.elev, holdBtn('▲', 'Elevation up one minute', (m) => onSightNudge('elev', m))),
+    group('Trav', holdBtn('◀', 'Traverse left one minute', (m) => onSightNudge('trav', -m)), padOut.trav, holdBtn('▶', 'Traverse right one minute', (m) => onSightNudge('trav', m))),
     group('Zoom', holdBtn('−', 'Zoom out', () => onSightZoom(1.12)), padOut.zoom, holdBtn('+', 'Zoom in', () => onSightZoom(1 / 1.12))));
   function show() {
     readout.elev.textContent = arc(aim.elev);
     readout.trav.textContent = (aim.trav < -0.5 ? 'L ' : aim.trav > 0.5 ? 'R ' : '') + arc(Math.abs(aim.trav));
-    padOut.elev.textContent = readout.elev.textContent.replace(/ /g, ''); padOut.trav.textContent = readout.trav.textContent.replace(/ /g, '');   // compact: the strip is narrow
+    padOut.elev.textContent = readout.elev.textContent.replace(/ /g, ''); padOut.trav.textContent = readout.trav.textContent.replace(/ /g, '');
+    dials.Elev.style.setProperty('--a', (aim.elev * 0.6) + 'deg'); dials.Trav.style.setProperty('--a', (aim.trav * 0.6) + 'deg');   // compact: the strip is narrow
   }
   function nudge(axis, d) { aim = stepAim({ elev: Math.round(aim.elev), trav: Math.round(aim.trav) }, axis, d); show(); onAim(aim); }
 
@@ -128,7 +132,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
 
   return {
     get aim() { return aim; },
-    setSightZoom(k) { padOut.zoom.textContent = '×' + k.toFixed(1); },
+    setSightZoom(k) { padOut.zoom.textContent = '×' + k.toFixed(1); dials.Zoom.style.setProperty('--a', ((k - 1) * 120) + 'deg'); },
     setAim(a) { aim = a; show(); },                 // from a gesture: no feedback to onAim
     setHint(text) { hint.textContent = text; },
     /** Reflect the drill state: labels, which buttons make sense, the chosen round. */
