@@ -251,7 +251,8 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
     lastT = 0;
     if (acc.k >= 0) { accFrame(); if (acc.k >= 0) kick(); }   // settled: refine, one frame per refresh
   }
-  const kick = () => { if (!rafId) rafId = requestAnimationFrame(tick); };
+  let suspended = false;
+  const kick = () => { if (!rafId && !suspended) rafId = requestAnimationFrame(tick); };
 
   Object.assign(engine, {
     kick, markShadows, placeNearShadow, accRestore, renderWorld,
@@ -272,6 +273,22 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
       renderWorld();
       kick();   // start refining
     },
+    /** The page is in the background: stop drawing and give the phone its graphics memory back (the screen-sized buffers and the shadow maps), so it is less likely to take the whole context away. */
+    suspend() {
+      if (suspended) return; suspended = true;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } lastT = 0;
+      try {
+        renderer.setSize(1, 1, false); composer.setSize(1, 1); acc.a.setSize(1, 1); acc.b.setSize(1, 1);
+        for (const l of [sun, nearSun]) if (l?.shadow?.map) { l.shadow.map.dispose(); l.shadow.map = null; }
+        renderer.renderLists.dispose(); renderer.info.reset();
+      } catch { /* freeing memory is only a courtesy */ }
+    },
+    /** Back in the foreground: rebuild the buffers at the real size and draw at once. */
+    resume() {
+      if (!suspended) return; suspended = false;
+      engine.resize(innerWidth, innerHeight); markShadows(true, true); engine.pending = true; kick();
+    },
+    get suspended() { return suspended; },
     /** Fixed-step advance for tests: n steps of dtMs each, drawing after each. No wall-clock waits. */
     step(n = 1, dtMs = DAMP_MS) {
       for (let i = 0; i < n; i++) {
