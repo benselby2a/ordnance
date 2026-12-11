@@ -169,6 +169,25 @@ export function createPanzer3d(scene, origin) {
     const n = N ? N.clone() : new THREE.Vector3(0, 1, 0), ln = best.parent.worldToLocal(best.getWorldPosition(new THREE.Vector3()).sub(n.clone().multiplyScalar(0.12 * Math.min(2, power + 0.5))));
     best.position.copy(ln); best.rotation.x += 0.18 * (Math.random() - 0.5) * 2; best.rotation.z += 0.18 * (Math.random() - 0.5) * 2; best.scale.multiplyScalar(0.9); best.updateMatrix();
   }
+  /** A chunk blown out of the hull: small fittings within reach are torn away, and a jagged black crater with glowing edges and bent plate petals is left where the shot went in. */
+  function bite(P, N, power) {
+    if (!body) return; const pw = Math.min(2, power + 0.4), R = 0.45 * pw, box = new THREE.Box3(), c = new THREE.Vector3(), sz = new THREE.Vector3();
+    const torn = []; body.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o === turretNode || !o.visible) return; box.setFromObject(o); box.getCenter(c); box.getSize(sz); if (sz.length() < 1.3 && c.distanceTo(P) < R * 1.6) torn.push(o); });
+    for (const o of torn.slice(0, 8)) { group.attach(o); const a = Math.random() * 6.283; pieces.push({ obj: o, rad: 0.05, v: new THREE.Vector3(N.x * 4 + Math.cos(a) * 3, N.y * 4 + 3 + Math.random() * 3, N.z * 4 + Math.sin(a) * 3), w: new THREE.Vector3(Math.random() * 12 - 6, Math.random() * 12 - 6, Math.random() * 12 - 6), rest: false }); }
+    const g = new THREE.IcosahedronGeometry(1, 2), pos = g.attributes.position; own.push(g);
+    for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), k = 0.7 + 0.5 * Math.abs(Math.sin(x * 7.3 + y * 3.1) * Math.cos(z * 5.7 + x * 2.3)); pos.setXYZ(i, x * k, y * k, z * k * 0.6); }
+    g.computeVertexNormals();
+    const crater = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x050403, roughness: 1, emissive: 0x5a1a00, emissiveIntensity: 0.65, side: THREE.DoubleSide })); own.push(crater.material);
+    crater.scale.setScalar(R); crater.position.copy(P).addScaledVector(N, -0.05); crater.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), N); group.add(crater); decals.push(crater);
+    const rim = new THREE.MeshStandardMaterial({ color: 0x9a9488, roughness: 0.45, metalness: 0.8, emissive: 0x180800, side: THREE.DoubleSide }); own.push(rim);
+    for (let i = 0; i < 11; i++) {   /* bent plate petals round the hole, torn outward */
+      const a = i / 11 * 6.283 + Math.random() * 0.4, w = 0.1 + Math.random() * 0.14, l = 0.18 + Math.random() * 0.25, gg = new THREE.BoxGeometry(w, l, 0.015); own.push(gg);
+      const m = new THREE.Mesh(gg, rim); m.castShadow = true; const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), N);
+      const t1 = new THREE.Vector3(1, 0, 0).applyQuaternion(q), t2 = new THREE.Vector3(0, 1, 0).applyQuaternion(q), r = R * 0.95;
+      m.position.copy(P).addScaledVector(t1, Math.cos(a) * r).addScaledVector(t2, Math.sin(a) * r).addScaledVector(N, l * 0.3);
+      m.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.cos(a) * -0.9 + (Math.random() - 0.5) * 0.4, Math.sin(a) * 0.9, a))); group.add(m); decals.push(m);
+    }
+  }
   function decal(P, N, size, opacity, color) {
     const m = new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     const q = new THREE.Mesh(new THREE.PlaneGeometry(size, size), m); q.position.copy(P).addScaledVector(N, 0.03); q.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), N); q.rotateZ(Math.random() * 6.28); group.add(q); decals.push(q);
@@ -185,7 +204,7 @@ export function createPanzer3d(scene, origin) {
     if (hitLight) { hitLight.position.copy(P); if (N) hitLight.position.addScaledVector(N, 0.3); hitLight.intensity = 90 * Math.min(2, power + 0.5); hitT = 0.18; }
     chips(P, N, power);
     { const Nn = N ?? new THREE.Vector3(0, 1, 0), up = new THREE.Vector3(0, 1, 0), pw = Math.min(2, power + 0.4);
-      crumple(P, Nn, power); charAround(P, 1.6 * pw, 0.85);
+      crumple(P, Nn, power); bite(P, Nn, power); charAround(P, 0.9 * pw, 0.8);
       decal(P, Nn, 2.0 * pw, 0.85, 0x050403); decal(P, Nn, 0.9 * pw, 0.95, 0x000000);   /* a black scorched patch and its core on the plate */
       decal(new THREE.Vector3(P.x, groundY, P.z), up, 4.2 * pw, 0.7, 0x080706);   /* the ground charred under the hit */
       wfx.pop(P, 4.5 * pw, 0.9, { rise: 1.4, hot: 0xffe0a0, cool: 0xff6a20 });
