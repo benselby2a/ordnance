@@ -8,7 +8,7 @@
 //      `- cradle (elevates about the trunnion axis): trough, recoil cylinders, sight
 //         `- recoiling (slides back along the bore axis): barrel, breech ring, block, lever
 import * as THREE from 'three';
-import { wornPaintTexture, brushedTexture, metalMaps } from './wear.js';
+import { wornPaintTexture, brushedTexture, metalMaps, scuffTexture } from './wear.js';
 import { makeLitMaterial } from '../render/materials.js';
 import { addDetail } from './detail.js';
 import { addDetail2, barrelRadius } from './detail2.js';
@@ -35,6 +35,10 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   // bolt and rivet heads are a few millimetres across: glossy metal on them flickers as the camera moves, so they get a matte, map-free finish
   const boltSteel = mat([0.42, 0.43, 0.45], { roughness: 0.62, metalness: 0.6, env: 0.25 }), boltDark = mat([0.17, 0.18, 0.19], { roughness: 0.65, metalness: 0.6, env: 0.25 });
   const gunmetal = mat([0.2, 0.21, 0.23], { roughness: 0.34, metalness: 1, env: 0.8, bumpMap: mm2.bump, bumpScale: 0.4, roughnessMap: mm2.rough });
+  // the sight is handled more than anything else on the gun: its housing and tube carry hairline scratches, paint chips and rubbed patches
+  const scP = scuffTexture(21, 256, { paint: true }), scM = scuffTexture(33, 256, { paint: false }); own.push(scP.map, scP.bump, scM.map, scM.bump);
+  const sightPaint = mat([0.5, 0.4, 0.23], { roughness: 0.7, metalness: 0.05, map: scP.map, env: 0.22, bumpMap: scP.bump, bumpScale: 0.6 });
+  const sightMetal = mat([0.2, 0.21, 0.23], { roughness: 0.34, metalness: 1, env: 0.8, map: scM.map, bumpMap: scM.bump, bumpScale: 0.5 });
   const rubber = mat([0.035, 0.035, 0.035], { roughness: 0.95, metalness: 0 });
   const brass = mat([0.72, 0.52, 0.2], { roughness: 0.28, metalness: 1, env: 0.8 });
   const lens = mat([0.05, 0.08, 0.12], { roughness: 0.1, metalness: 0.2 });
@@ -177,8 +181,8 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   // sight: bracket and telescope on the left of the cradle (it elevates with the barrel but does not recoil)
   const sightG = group(cradle, 'sight', -0.2, 0.13, 0.12);
   add(sightG, geo(rbox(0.04, 0.1, 0.08)), paint, 0, -0.06, 0);
-  add(sightG, geo(rbox(0.075, 0.07, 0.2)), paint, 0, 0.0, -0.02, 'sightBox');   // the telescope sits in a square housing
-  const tube = add(sightG, geo(new THREE.CylinderGeometry(0.026, 0.026, 0.36, 16)), gunmetal, 0, 0, 0, 'telescope'); tube.rotation.x = Math.PI / 2;
+  add(sightG, geo(rbox(0.075, 0.07, 0.2)), sightPaint, 0, 0.0, -0.02, 'sightBox');   // the telescope sits in a square housing
+  const tube = add(sightG, geo(new THREE.CylinderGeometry(0.026, 0.026, 0.36, 16)), sightMetal, 0, 0, 0, 'telescope'); tube.rotation.x = Math.PI / 2;
   add(sightG, geo(new THREE.CylinderGeometry(0.032, 0.026, 0.05, 16)), gunmetal, 0, 0, 0.2).rotation.x = Math.PI / 2;
   add(sightG, geo(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 16)), rubber, 0, 0, 0.24, 'eyepiece').rotation.x = Math.PI / 2;
   add(sightG, geo(new THREE.CircleGeometry(0.022, 16)), lens, 0, 0, -0.19).rotation.y = Math.PI;

@@ -72,3 +72,36 @@ export function metalMaps(seed = 5, size = 128) {
   const mk = (d) => { const t = new THREE.DataTexture(d, size, size); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
   return { bump: mk(b), rough: mk(r) };
 }
+
+/**
+ * Marks and chips for a small instrument: hairline scratches, paint chips with a pale edge, and a few dull rubbed patches.
+ * Returns a colour multiplier map and a matching bump map. `paint` chips show dark bare steel; otherwise the marks are bright metal.
+ */
+export function scuffTexture(seed = 21, size = 256, { paint = true } = {}) {
+  let s = seed >>> 0; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  const grids = [lattice(8, seed), lattice(16, seed + 1), lattice(32, seed + 2)];
+  const col = new Float32Array(size * size).fill(1), hgt = new Float32Array(size * size).fill(0.5);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {   // faint rubbed patches
+    const n = fbm(x / size, y / size, size, grids); col[y * size + x] = 0.93 + 0.12 * n;
+  }
+  const put = (x, y, c, h) => { const i = ((Math.round(y) % size + size) % size) * size + ((Math.round(x) % size + size) % size); col[i] = c; hgt[i] = h; };
+  for (let k = 0; k < 26; k++) {   // scratches: short, thin, mostly along the tube
+    let x = rnd() * size, y = rnd() * size; const a = (rnd() < 0.7 ? 0 : rnd() * Math.PI) + (rnd() - 0.5) * 0.3, len = 8 + rnd() * 34, br = paint ? 1.35 : 1.7;
+    for (let t = 0; t < len; t++) { put(x, y, br, 0.28); x += Math.cos(a); y += Math.sin(a) + (rnd() - 0.5) * 0.3; }
+  }
+  for (let k = 0; k < 22; k++) {   // chips: a small ragged blob, dark bare steel inside with a pale edge
+    const cx = rnd() * size, cy = rnd() * size, r = 1.2 + rnd() * 2.6;
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const d = Math.hypot(dx, dy) * (0.8 + 0.4 * rnd());
+      if (d < r) put(cx + dx, cy + dy, paint ? 0.34 : 1.6, 0.2);
+      else if (d < r + 1) put(cx + dx, cy + dy, paint ? 1.3 : 1.2, 0.62);
+    }
+  }
+  const c = new Uint8Array(size * size * 4), b = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    const v = Math.max(0, Math.min(255, col[i] * 190)), h = Math.max(0, Math.min(255, hgt[i] * 255));
+    c[4 * i] = c[4 * i + 1] = c[4 * i + 2] = v; c[4 * i + 3] = 255; b[4 * i] = b[4 * i + 1] = b[4 * i + 2] = h; b[4 * i + 3] = 255;
+  }
+  const mk = (d, srgb) => { const t = new THREE.DataTexture(d, size, size); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
+  return { map: mk(c, true), bump: mk(b, false) };
+}
