@@ -562,7 +562,7 @@ function runStep(id, args = {}) {
 
 const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() }, shellPose: (a, b) => fx.pose(a, b) });
 let followShell = prefs.follow === true, viewBeforeShell = 'crew';
-function applyView(n, force = false) { cams.setView(n, false, force); if (cams.view !== 'shell' && cams.view !== 'fire') savePref('view', cams.view); const v = cams.view; panel.setView(v); document.body.dataset.view = v; engine.kick(); }
+function applyView(n, force = false, dur = 0) { cams.setView(n, false, force, dur); if (cams.view !== 'shell' && cams.view !== 'fire') savePref('view', cams.view); const v = cams.view; panel.setView(v); document.body.dataset.view = v; engine.kick(); }
 const updates = setupUpdates({ onReady: (restart) => { const bar = $('update-bar'); bar.hidden = false; $('update-go').onclick = () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } restart(); };   // a new version starts again from the main menu
    $('update-later').onclick = () => { bar.hidden = true; }; } });
 const panel = buildPanel($('controls'), {
@@ -781,9 +781,9 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
       savePref('scenario', c.scenario); savePref('level', c.level); savePref('year', c.year); setMetric(!!c.metric); const qChanged = c.quality !== qualityName(); if (qChanged) savePref('quality', c.quality);
       const fixed = !!(scenarioById(c.scenario).challenge || scenarioById(c.scenario).tutorial); savePref('setup', fixed ? null : { scenario: c.scenario, target: c.target, weather: c.weather });
       savePref('view', 'crew');   /* every new scenario opens on the crew view */
-      try { sessionStorage.setItem('ord-started', '1'); } catch { /* ignore */ }
+      try { sessionStorage.setItem('ord-started', '1'); sessionStorage.setItem('ord-intro', '1'); } catch { /* ignore */ }
       if (qChanged || c.year !== gunYear || c.scenario !== scn.id) { const u = new URL(location.href); u.searchParams.delete('year'); u.searchParams.delete('scenario'); location.replace(u); }
-      else { setLevel(c.level); applyView('crew', true); if (!fixed) { weather = { ...c.weather }; placePlates({ ...c.target, layout: layoutOf(c.target) }); } refresh(); menu.hidden = true; }
+      else { setLevel(c.level); applyView('crew', true); if (!fixed) { weather = { ...c.weather }; placePlates({ ...c.target, layout: layoutOf(c.target) }); } refresh(); menu.hidden = true; setTimeout(runIntro, 300); }
     },
   });
   menu.hidden = false;
@@ -813,6 +813,32 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   }
   try { if (sessionStorage.getItem('ord-openlog')) { sessionStorage.removeItem('ord-openlog'); setTimeout(() => openShotLog(), 0); } } catch { /* ignore */ }
 }
+// ---- the scenario intro: the camera turns round the gun for 3 s, pans to the targets and zooms in on them for 5 s, then pans back to the crew view. No controls show; a tap skips it.
+let introOn = false, introTimers = [], introRaf = 0;
+function endIntro() {
+  if (!introOn) return;
+  introOn = false; introTimers.forEach(clearTimeout); introTimers = []; cancelAnimationFrame(introRaf);
+  removeEventListener('pointerdown', skipIntro, true);
+  cams.autoOrbit(false); applyView('crew', true); document.body.classList.remove('intro'); coach(); engine.invalidate();
+}
+function skipIntro(e) { e.stopPropagation(); e.preventDefault(); endIntro(); }
+function runIntro() {
+  if (introOn || reduceMotion || sharedShot || new URLSearchParams(location.search).get('intro') === '0') return;
+  introOn = true; document.body.classList.add('intro'); $('settings').hidden = true; panel.closeAmmo?.();
+  addEventListener('pointerdown', skipIntro, true);
+  applyView('crew', true); cams.autoOrbit(true);   // 1: turning round the gun
+  const at = (ms, fn) => introTimers.push(setTimeout(() => { if (introOn) fn(); }, ms));
+  if (!cams.hasImpact) { at(3000, endIntro); return; }
+  at(3000, () => { cams.autoOrbit(false); applyView('impact', false, 2000); });   // 2: the pan over to the targets
+  at(5000, () => {   // 3: zoom in on them for 5 s, still circling slowly
+    cams.autoOrbit(true); const t0 = performance.now(); let last = t0;
+    const step = (now) => { if (!introOn) return; const dt = (now - last) / 1000; last = now; cams.zoom(Math.pow(0.55, dt / 5)); if (now - t0 < 5000) introRaf = requestAnimationFrame(step); };
+    introRaf = requestAnimationFrame(step);
+  });
+  at(10000, () => { cams.autoOrbit(false); applyView('crew', false, 2000); });   // 4: the pan back
+  at(12100, endIntro);
+}
+try { if (sessionStorage.getItem('ord-intro') && !sharedShot && $('menu').hidden) { sessionStorage.removeItem('ord-intro'); setTimeout(runIntro, 600); } } catch { /* ignore */ }
 {
   const dlg = $('shotlog'), body = $('shotlog-body');
   let only = null;

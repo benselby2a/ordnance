@@ -290,3 +290,6 @@ body[data-view="sight"] .sight-pad { display: flex; }
 .follow-btn[aria-pressed="true"], .trace-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper-light); }
 #gameover .go-extra { margin-bottom: 8px; flex-wrap: wrap; }
 #gameover .go-extra .pw-btn { flex: 1 1 40%; }
+
+/* the scenario intro: the camera tours the gun and the targets with no controls on screen */
+body.intro > *:not(#gl):not(#loading):not(script):not(style):not(link) { display: none !important; }

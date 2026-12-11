@@ -117,7 +117,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
       view = name; auto = false; tween = null; s.pos.copy(pos); const a = lookAngles(pos, at); s.yaw = a.yaw; s.pitch = a.pitch; s.fov = fov; userFov = null; apply(); engine.invalidate();
     },
     /** Move to a view. */
-    setView(name, instant = false, force = false) {
+    setView(name, instant = false, force = false, dur = 0) {
       if (name === view && !tween && !force) return;
       if (name !== 'impact' && name !== 'crew') auto = false;
       if (name === 'impact' && !impactPose) return;   // nothing to look at yet: stay where we are
@@ -132,7 +132,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
         if (!impactPose) { view = was; return; }
         refit();
         s.fov = 40; userFov = null; const from = { pos: s.pos.clone(), yaw: s.yaw, pitch: s.pitch, fov: camera.fov };
-        tween = { from, to: { pos: impactPose.pos.clone(), yaw: impactPose.yaw, pitch: impactPose.pitch, fov: 40 }, t0: performance.now(), dur: 900 };
+        tween = { from, to: { pos: impactPose.pos.clone(), yaw: impactPose.yaw, pitch: impactPose.pitch, fov: 40 }, t0: performance.now(), dur: dur || 900 };
         if (instant) { Object.assign(s, { pos: impactPose.pos.clone(), yaw: impactPose.yaw, pitch: impactPose.pitch }); tween = null; apply(); }
         engine.invalidate(); return;
       }
@@ -141,7 +141,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
       s.fov = null; userFov = null;
       const target = { pos: p.pos.clone(), yaw: p.yaw, pitch: p.pitch, fov: baseFov(size[0], size[1]) };
       if (instant || was === 'sight') { Object.assign(s, { pos: target.pos, yaw: target.yaw, pitch: target.pitch }); apply(); }
-      else tween = { from, to: target, t0: performance.now(), dur: 650 };
+      else tween = { from, to: target, t0: performance.now(), dur: dur || 650 };
       engine.invalidate();
     },
     /** Where the close-up camera stands after an armour hit: `at` the hit point, `along` the plate normal (render frame). */
