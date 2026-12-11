@@ -169,7 +169,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   const lastCam = new THREE.Vector3();
 
   return {
-    group, get flying() { return flying; },
+    group, get flying() { return flying; }, get shellPos() { return flying ? _p : null; },
     /** Seconds of flight left (simulation time); Infinity when nothing is flying. */
     /** Seconds of flight in all (simulation time). */
     get duration() { return traj ? traj.t[traj.t.length - 1] : 0; },

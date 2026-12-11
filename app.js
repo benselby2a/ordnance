@@ -655,7 +655,7 @@ const hooks = {
     camera.getWorldDirection(fwd);
     toGun.set(trunnion.x, trunnion.y, trunnion.z).sub(camera.position);
     if (cams.focusTarget) focus.copy(cams.focusTarget);
-    else if (cams.view === 'sight') focus.copy(camera.position).addScaledVector(fwd, 400);
+    else if (cams.view === 'sight') { if (fx.shellPos) focus.copy(fx.shellPos); else focus.copy(camera.position).addScaledVector(fwd, 400); }   /* a telescope is focused on what it follows: the shell is not smeared into a grey disc */
     else if (toGun.length() < 25 && (cams.view === 'menu' || toGun.normalize().dot(fwd) > 0.6)) focus.set(trunnion.x, trunnion.y, trunnion.z);
     else focus.copy(camera.position).addScaledVector(fwd, 60);
     if (replayCam && replayCam.t0) {   // the opening side view eases in on the barrel and the breech
