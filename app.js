@@ -9,6 +9,7 @@ import { addSky, addClouds, sunDirection } from './render/sky.js';
 import { setEnv } from './render/env.js';
 import { num, qualityName, Q } from './render/params.js';
 import { buildTerrain } from './range/terrain.js';
+import { buildScenery } from './range/scenery.js';
 import { buildProps } from './range/props.js';
 import { createLurch } from './range/lurch.js';
 import { buildScatter } from './range/scatter.js';
@@ -98,13 +99,15 @@ setEnv(addSky(scene, renderer, sunDir).envTex);
 const env = environmentById(new URLSearchParams(location.search).get('env') || scn.env);   // the scene's numbers (data/environments)
 const dome = addClouds(scene, sunDir, env.clouds);
 const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400 });
-const terrain = buildTerrain(scene, { seed: env.seed, ground: env.ground, sunDir, detail: qualityName() !== 'low' });
+const terrain = buildTerrain(scene, { seed: env.seed, style: env.terrain, ground: env.ground, sunDir, detail: qualityName() !== 'low' });
 const props = buildProps(scene, { range, groundAt: terrain.groundAt, boards: !scn.mission });
 const scatters = env.scatter.map((o) => buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), ...o }));
 let dustOn = prefs.weatherFx !== false && new URLSearchParams(location.search).get('dust') !== '0' && !reduceMotion && qualityName() !== 'low';
 const dust = createDust(scene, { groundAt: terrain.groundAt }); dust.setVisible(dustOn);
-const oasis = buildOasis(scene, { groundAt: terrain.groundAt, ...env.trees }); window.__oasis = oasis; window.__targets = () => slots.length; window.__skulls = () => slots.map((S) => S.mover.userData.skull.visible); window.__setMet = (i) => { slots[i].met = true; coach(); engine.invalidate(); }; window.__boardsVisible = () => props.boards.some((b) => b.object.visible);
+const oasis = buildOasis(scene, { groundAt: terrain.groundAt, ...env.trees }); window.__oasis = oasis; window.__look = (p, t, fov = 50) => { cams.lookFrom(new THREE.Vector3(...p), new THREE.Vector3(...t), fov); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.invalidate(); };   // test hook: a free camera
+window.__targets = () => slots.length; window.__skulls = () => slots.map((S) => S.mover.userData.skull.visible); window.__setMet = (i) => { slots[i].met = true; coach(); engine.invalidate(); }; window.__boardsVisible = () => props.boards.some((b) => b.object.visible);
 buildBackdrop(scene, env.backdrop);
+const scenery = env.scenery ? buildScenery(scene, { groundAt: terrain.groundAt, items: env.scenery }) : null; window.__scenery = scenery;
 
 const gunSI = load(gunData, 'gun');
 gunSI.firing.misfireProbability = num('misfire', gunSI.firing.misfireProbability);   // ?misfire=0 and ?hangfire=0 for tests

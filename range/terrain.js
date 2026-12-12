@@ -36,8 +36,8 @@ function groundTexture(seed) {
  * @returns {{ groundAt: (x:number, z:number) => number, mesh: THREE.Object3D, dispose: () => void }}
  *   groundAt: ground height (m) at render-frame x, z, for any point; flat (0) beyond the generated edge.
  */
-export function buildTerrain(scene, { seed = 1, sunDir = null, detail = true, ground: gnd = { base: [0.70, 0.54, 0.31], speck: 0.04 } } = {}) {
-  const grid = makeGrid(seed);
+export function buildTerrain(scene, { seed = 1, style = 'dunes', sunDir = null, detail = true, ground: gnd = { base: [0.70, 0.54, 0.31], speck: 0.04 } } = {}) {
+  const grid = makeGrid(seed, style);
   const { xs, zs, h } = grid, W = xs.length, H = zs.length, hf = grid.height;
   const NE = 0.8, CE = 3;   // metres: the step for the slope, and the wider one for the curvature (crest or trough)
 
@@ -56,7 +56,7 @@ export function buildTerrain(scene, { seed = 1, sunDir = null, detail = true, gr
       const speck = rnd() < gnd.speck ? 0.8 : 1;
       const v = patch * speck * cv;
       // pale Saharan gold; round the oasis the sand darkens and greens with damp and scrub
-      const od = Math.hypot(xs[i] - OASIS.x, zs[j] - OASIS.z), t = Math.min(1, Math.max(0, (OASIS.hollow * 1.3 - od) / (OASIS.hollow * 1.3 - OASIS.pond))), gr = t * t * (3 - 2 * t);
+      const od = style === 'dunes' ? Math.hypot(xs[i] - OASIS.x, zs[j] - OASIS.z) : 1e9, t = Math.min(1, Math.max(0, (OASIS.hollow * 1.3 - od) / (OASIS.hollow * 1.3 - OASIS.pond))), gr = t * t * (3 - 2 * t);
       col[3 * k] = (gnd.base[0] * (1 - gr) + 0.28 * gr) * v; col[3 * k + 1] = (gnd.base[1] * (1 - gr) + 0.33 * gr) * v; col[3 * k + 2] = (gnd.base[2] * (1 - gr) + 0.14 * gr) * v;
     }
   }
@@ -112,7 +112,7 @@ export function buildTerrain(scene, { seed = 1, sunDir = null, detail = true, gr
   mesh.receiveShadow = true;
 
   // Beyond the grid the ground is flat at height 0, just under the mesh edge so the two never z-fight.
-  const skirtMat = makeLitMaterial({ color: new THREE.Color(0.64, 0.47, 0.27), roughness: 0.96 });
+  const skirtMat = makeLitMaterial({ color: style === 'dunes' ? new THREE.Color(0.64, 0.47, 0.27) : new THREE.Color(gnd.base[0] * 1.1, gnd.base[1] * 1.1, gnd.base[2] * 1.1), roughness: 0.96 });
   const skirt = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), skirtMat);
   skirt.rotation.x = -Math.PI / 2; skirt.position.y = -0.02; skirt.receiveShadow = true;
 

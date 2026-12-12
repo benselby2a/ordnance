@@ -1,5 +1,5 @@
 {
- "build": 243,
+ "build": 244,
  "files": [
   "./",
   "app.js",
@@ -23,6 +23,7 @@
   "data/environments/desert.js",
   "data/environments/hammada.js",
   "data/environments/index.js",
+  "data/environments/sicily.js",
   "data/guns/qf6pdr.js",
   "data/he.js",
   "data/load.js",
@@ -64,6 +65,7 @@
   "range/plates3d.js",
   "range/props.js",
   "range/scatter.js",
+  "range/scenery.js",
   "range/shell3d.js",
   "range/shotfx.js",
   "range/sparktex.js",

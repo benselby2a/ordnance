@@ -28,8 +28,28 @@ function makeNoise(seed) {
 /** The oasis: a small pond in a shallow hollow beside the range, ringed with palms (range/oasis.js). Render frame, metres. */
 export const OASIS = { x: -72, z: -88, pond: 7, hollow: 22, depth: 0.5 };
 
+/** The Sicilian fields: broad rolling swells cut into flat terraces (treads) with short steep risers, a level lane down the middle, a dry stream bed
+ *  running downrange on the right with an embankment (the bridge's) across it, and long hills at the far end. Render frame, metres. */
+export const STREAM = { x: 110, half: 6, depth: 3.2, bridgeZ: -420, bridgeHalf: 6 };
+function makeTerraces(seed) {
+  const n1 = makeNoise(seed ^ 0x1234567), n2 = makeNoise(seed ^ 0x2345678), n3 = makeNoise(seed ^ 0x3456789);
+  const STEP = 1.5;
+  return (x, z) => {
+    const d = -z;
+    const pad = Math.min(smooth(30, 90, Math.hypot(x, z)), smooth(45, 95, Math.abs(x)), 1);
+    const swell = (n1(x / 240 + 3, z / 240 + 8) - 0.45) * 2 * (6 + 5 * n3(x / 650 + 2, z / 650 + 4)) + (n2(x / 70 + 9, z / 70 + 1) - 0.5) * 2 * 0.9;
+    const q = Math.max(0, swell + 3) / STEP, f = q - Math.floor(q), terr = (Math.floor(q) + smooth(0.8, 1, f)) * STEP;   // a flat tread, then a steep riser
+    const ridge = smooth(1800, 2700, d) * (14 + 46 * n3(x / 700 + 5, z / 700 + 3));
+    const edge = (1 - smooth(330, 480, Math.abs(x))) * (1 - smooth(3000, 3300, d)) * (1 - smooth(150, 300, z));
+    const bed = (1 - smooth(1.5, STREAM.half + 3, Math.abs(x - STREAM.x))) * smooth(60, 120, d) * (1 - smooth(1500, 1800, d));   // the stream bed
+    const bridge = 1 - smooth(STREAM.bridgeHalf - 1, STREAM.bridgeHalf + 3, Math.abs(z - STREAM.bridgeZ));   // the embankment the road runs over
+    return edge * (pad * terr + ridge - STREAM.depth * bed * (1 - bridge));
+  };
+}
+
 /** @returns {(x:number, z:number)=>number} ground height in metres for any point; 0 beyond the edge. */
-export function makeHeight(seed = 1) {
+export function makeHeight(seed = 1, style = 'dunes') {
+  if (style === 'terraces') return makeTerraces(seed);
   const n1 = makeNoise(seed ^ 0x1234567), n2 = makeNoise(seed ^ 0x2345678), n3 = makeNoise(seed ^ 0x3456789), n4 = makeNoise(seed ^ 0x4567890);
   const cs = Math.cos(0.33), sn = Math.sin(0.33);
   return (x, z) => {
@@ -60,8 +80,8 @@ function lines(from, to, stepAt) {
 }
 
 /** Grid lines (xs ascending, zs from +z to -z) and the height at every vertex, row by row over z. */
-export function makeGrid(seed = 1) {
-  const height = makeHeight(seed);
+export function makeGrid(seed = 1, style = 'dunes') {
+  const height = makeHeight(seed, style);
   const xs = lines(EXTENT.xMin, EXTENT.xMax, (x) => Math.min(9, 2.5 + 0.015 * Math.abs(x)));
   const zs = lines(EXTENT.zMax, EXTENT.zMin, (z) => Math.min(8, 2 + 0.004 * Math.max(0, -z)));
   const h = new Float32Array(xs.length * zs.length);

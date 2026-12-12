@@ -52,12 +52,26 @@ export function crownGeometry(rnd, size) {
   const m = mergeGeometries(parts); parts.forEach((g) => g.dispose()); return m;
 }
 
+/** An olive crown: a loose cluster of flattened, rounded blobs in silvery grey-green, wider than it is tall. */
+export function oliveCrownGeometry(rnd, size) {
+  const parts = [];
+  for (let i = 0; i < 8; i++) {
+    const g = new THREE.IcosahedronGeometry(1, 1), a = rnd() * Math.PI * 2, r = size * 0.55 * Math.sqrt(rnd()), s = size * (0.45 + 0.3 * rnd());
+    g.scale(s * 1.25, s * 0.8, s * 1.25); g.translate(Math.cos(a) * r, (rnd() - 0.3) * size * 0.4, Math.sin(a) * r);
+    const n = g.attributes.position.count, col = new Float32Array(n * 3), tone = 0.85 + 0.3 * rnd();
+    for (let k = 0; k < n; k++) { const up = Math.max(0, Math.min(1, g.attributes.position.getY(k) / size + 0.5)), v = tone * (0.8 + 0.35 * up); col[3 * k] = 0.30 * v; col[3 * k + 1] = 0.38 * v; col[3 * k + 2] = 0.22 * v; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); parts.push(g.index ? g.toNonIndexed() : g);
+  }
+  const m = mergeGeometries(parts); parts.forEach((g) => g.dispose()); return m;
+}
+
 /** The ring of palms (and the water). Returns {destroyNear, palms, stats, dispose}. */
-export function buildOasis(scene, { groundAt, seed = 21, count = 26 } = {}) {
+export function buildOasis(scene, { groundAt, seed = 21, count = 26, kind = 'palm', groves = [] } = {}) {
+  const olive = kind === 'olive';
   const rnd = mulberry32(seed), group = new THREE.Group(), own = [];
   const trunkMat = makeLitMaterial({ vertexColors: true, roughness: 1 }), leafMat = makeLitMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.75, env: 0.1 }); own.push(trunkMat, leafMat);
   const variants = [0, 1, 2].map(() => {
-    const h = 6 + rnd() * 5, lean = 0.05 + rnd() * 0.12, dir = rnd() * 6.283, t = trunkGeometry(rnd, h, lean, dir), c = crownGeometry(rnd, 2.6 + rnd() * 0.8);
+    const h = olive ? 1.6 + rnd() * 0.9 : 6 + rnd() * 5, lean = olive ? 0.12 + rnd() * 0.2 : 0.05 + rnd() * 0.12, dir = rnd() * 6.283, t = trunkGeometry(rnd, h, lean, dir), c = olive ? oliveCrownGeometry(rnd, 2.2 + rnd() * 0.8) : crownGeometry(rnd, 2.6 + rnd() * 0.8);
     c.translate(t.top.x, t.top.y, t.top.z); own.push(t.geometry, c); return { t, c, h, slots: [] };
   });
   const perVar = Math.ceil(count / variants.length);
@@ -70,15 +84,18 @@ export function buildOasis(scene, { groundAt, seed = 21, count = 26 } = {}) {
   for (let i = 0; i < count; i++) {
     // most stand on a ring round the water, the rest scatter further out; none within 2 m of the pond's edge
     const ring = i < count * 0.7, a = rnd() * 6.283, r = ring ? OASIS.pond + 2.5 + rnd() * 5 : OASIS.pond + 8 + rnd() * 10;
-    const x = OASIS.x + Math.cos(a) * r, z = OASIS.z + Math.sin(a) * r, v = variants[i % variants.length], s = 0.75 + rnd() * 0.5, k = v.slots.length;
+    let x = OASIS.x + Math.cos(a) * r, z = OASIS.z + Math.sin(a) * r;
+    if (olive) { const g = groves[i % groves.length], rr = g.r * Math.sqrt(rnd()); x = g.x + Math.cos(a) * rr; z = g.z + Math.sin(a) * rr; }   // olives stand in groves, not round water
+    const v = variants[i % variants.length], s = 0.75 + rnd() * 0.5, k = v.slots.length;
     if (k >= perVar) continue;
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.283); sc.set(s, s, s); p.set(x, groundAt(x, z) - 0.05, z); m4.compose(p, q, sc);
     v.trunks.setMatrixAt(k, m4); v.crowns.setMatrixAt(k, m4); v.slots.push(k); v.trunks.count = v.crowns.count = k + 1;
-    palms.push({ x, z, v, k, h: v.h * s, r: 0.4, colour: 0x5a7a3a, gone: false, y: groundAt(x, z) });
+    palms.push({ x, z, v, k, h: v.h * s, r: olive ? 1.2 : 0.4, colour: olive ? 0x6a7a4a : 0x5a7a3a, gone: false, y: groundAt(x, z) });
   }
   for (const v of variants) { v.trunks.instanceMatrix.needsUpdate = v.crowns.instanceMatrix.needsUpdate = true; }
 
   // the pond: a disc just under the rim of the hollow, reflecting the sky
+  if (olive) { scene.add(group); return { destroyNear: (...a) => destroyNear(...a), palms, waterY: 0, triangles: 0, group, dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } }; }
   const waterY = -OASIS.depth * 0.9, pondG = new THREE.CircleGeometry(OASIS.pond * 1.3, 40).rotateX(-Math.PI / 2); own.push(pondG);
   const waterMat = makeLitMaterial({ color: new THREE.Color(0.02, 0.2, 0.22), roughness: 0.2, metalness: 0, env: 0.22, transparent: true, opacity: 0.95 }); own.push(waterMat);
   const water = new THREE.Mesh(pondG, waterMat); water.position.set(OASIS.x, waterY, OASIS.z); water.receiveShadow = true; group.add(water);
