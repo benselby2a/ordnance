@@ -83,7 +83,7 @@ Scenery: bocage hedgerows, sunken lanes, stone village, rain and mist. New scene
 4. **What's new card:** shown when a campaign starts, listing the gun changes (HE in Sicily, APDS in Normandy), a NEW badge in the ammunition menu until the round is fired, and one coach step in the first mission that needs it.
 5. **Success rules:** destroy N vehicles, a named target, a shot limit, and a required round (a target that cannot be beaten with the wrong ammunition).
 
-## 5. Scenery (small, reusing the existing range)
+## 5. Scenery (summary; the full plan is `environments-plan.md`)
 
 - **Sicily:** terraced ground, stone walls (reskin of the brick wall), olive trees (reuse palm builder with new crown), farmhouse block, warmer light.
 - **Normandy:** hedgerow rows as breakable bushes, sunken lane, stone building, bunker (extend the brick and sandbag structures), rain and mist, overcast light.
