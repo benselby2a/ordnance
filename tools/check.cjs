@@ -612,6 +612,25 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // A mission of several targets: killing the first brings up the next, and the coach counts them.
+  ['mission-waves', async (c) => {
+    const bad = [];
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=na1', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1942', timeout: 60000 });
+    const coach = () => page.textContent('#coach-text');
+    if (!/Target 1 of 2/.test(await coach())) bad.push('mission should start on target 1 of 2: ' + await coach());
+    for (const e of [2, 3, 4, 5, 1, 6]) {
+      if (/Target 2 of 2/.test(await coach())) break;
+      await page.evaluate((m) => window.__ordFire(m, 0), e);
+      await page.waitForTimeout(9000);
+      for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel).catch(() => {});
+      await page.waitForTimeout(1500);
+    }
+    if (!/Target 2 of 2/.test(await coach())) bad.push('the second target did not come up: ' + await coach());
+    if (await page.isVisible('#gameover')) bad.push('the game over card came before the last target');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // A killing shot: the replay plays first, then the shot report, then the game over card.
   ['replay-before-report', async (c) => {
     const bad = [];

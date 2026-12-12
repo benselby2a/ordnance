@@ -313,6 +313,11 @@ function hintFor(st) {
 // ---- the coach banner: the tutorial's next instruction, or a challenge's goal, shots used and result
 const ch = scn.challenge ?? null;
 let chUsed = 0, chMet = false, chBusy = false, tutorDone = false, coachNote = '';
+// a mission can be several targets one after another (scn.waves): the shot budget is shared, and only the last one's kill wins; a 'hold' mission also fails if one reaches the gun
+const waves = scn.waves?.length ? scn.waves : null; let wave = 0, breached = false;
+const waveSpec = (i) => { const t = targetFor({ target: waves[i] }); return { ...t, layout: layoutOf(t) }; };
+const onLastWave = () => !waves || wave >= waves.length - 1;
+const HOLD_LINE_M = 100 * 0.9144;
 const tutorCtx = { chosen: false, laid: false, fired: false };
 let lastTutorStep = 0;
 // ---- game over: when the target is destroyed the result is stored, the stars are locked for the rest of the visit, and a card offers the menu or carrying on
@@ -372,26 +377,29 @@ function coach() {
     if (step.i !== lastTutorStep) { lastTutorStep = step.i; if (step.tab === 'ammo' && panel) panel.openAmmo(); }   // the ammunition step opens the ammo menu
     if (step.done) { markDone(); action = ['Got it', () => { tutorDone = true; coach(); }]; }
   } else if (ch) {
-    const st = chStatus(ch, chUsed, chMet);
-    if (chBusy) text = `Shot ${chUsed} of ${ch.shots} is on its way.`;
+    const st = chStatus(ch, chUsed, chMet && onLastWave() && !breached);
+    if (breached) { text = 'It reached the gun. Hold the position, then try again.'; action = ['Try again', challengeReset]; }
+    else if (chBusy) text = `Shot ${chUsed} of ${ch.shots} is on its way.`;
     else if (st.state === 'won') { text = `Done in ${chUsed} shot${chUsed > 1 ? 's' : ''}: ${starText(st.stars)}${best[scn.id] ? `  Best ${starText(best[scn.id])}` : ''}`; action = ['Try again', challengeReset]; }
     else if (st.state === 'lost') { text = `Out of shots. ${coachNote}`; action = ['Try again', challengeReset]; }
-    else { text = `${GOALS[ch.goal]} Shot ${chUsed + 1} of ${ch.shots}.${best[scn.id] ? `  Best ${starText(best[scn.id])}` : ''}`; if (chUsed) action = ['Start over', challengeReset]; }
+    else { text = `${waves ? `Target ${wave + 1} of ${waves.length}. ` : ''}${GOALS[ch.goal]} Shot ${chUsed + 1} of ${ch.shots}.${best[scn.id] ? `  Best ${starText(best[scn.id])}` : ''}`; if (chUsed) action = ['Start over', challengeReset]; }
   }
   box.hidden = !text; txt.textContent = text; btn.hidden = !action;
   if (action) { btn.textContent = action[0]; btn.onclick = action[1]; }
 }
-function challengeReset() { chUsed = 0; chMet = false; chBusy = false; coachNote = ''; if (targetSpec) placePlates(targetSpec); coach(); }
+function challengeReset() { chUsed = 0; chMet = false; chBusy = false; coachNote = ''; breached = false; wave = 0; if (waves) placePlates(waveSpec(0)); else if (targetSpec) placePlates(targetSpec); coach(); }
 function challengeShot(rec, tof, tankAfter) {
-  chUsed++; chMet = achieved(ch.goal, rec.out.outcome, tankAfter); chBusy = true; coach();
+  chUsed++; chMet = achieved(scn.mission && ['truck', 'halftrack'].includes(targetSpec?.kind) ? 'knockout' : ch.goal, rec.out.outcome, tankAfter); chBusy = true; coach();
   const win = () => {
-    const st = chStatus(ch, chUsed, chMet);
+    const st = chStatus(ch, chUsed, chMet && onLastWave());
     if (st.state === 'won' && !finished && st.stars > (best[scn.id] || 0)) { best = { ...best, [scn.id]: st.stars }; try { localStorage.setItem('ord-best', JSON.stringify(best)); } catch { /* ignore */ } }
     if (st.state === 'won') flagOver(st.stars);
   };
   win();   // a winning shot is known the moment it is fired: flag it now so its replay comes before the shot report
   setTimeout(() => {   // the rest of the verdict waits for the shell to land
-    chBusy = false; win();
+    chBusy = false;
+    if (chMet && !onLastWave() && chStatus(ch, chUsed, false).state === 'playing') { wave++; chMet = false; placePlates(waveSpec(wave)); }   // down: the next one rolls up
+    win();
     coach();
   }, 3500 + tof * 1000);
 }
@@ -695,6 +703,7 @@ const hooks = {
     panzer3d.debrisRate = inReplay && replayPhase === 'final' ? 6 : 1;
     const sdt = dtMs * slowK();
     wclock += sdt / 1000;
+    if (ch && scn.hold && route.speed > 0 && !breached && !finished && !route.coast && !route.frozen && targetSpec && (targetSpec.rangeYd * 0.9144 + offAt(wclock).dx) < HOLD_LINE_M) { breached = true; coach(); }
     const moving = route.speed > 0 && route.frozen == null && !(route.coast && wclock > route.coast.t0 + route.coast.T);
     if (route.speed > 0) { const o = offAt(wclock), px = mover.position.x, pz = mover.position.z; mover.position.set(o.dz, 0, -o.dx); const ddx = mover.position.x - px, ddz = mover.position.z - pz; if ((ddx || ddz) && Math.hypot(ddx, ddz) < 2.5) cams.followTarget(new THREE.Vector3(ddx, 0, ddz)); }   /* the cameras that show the target move with it */   // render x is across (ballistic z), render -z is downrange (ballistic x)
     const blast = muzzleFx.update(sdt) | camFxUpdate(sdt);
