@@ -41,7 +41,7 @@ export const CAMPAIGNS = [
       // None of these is a "hard" round mission either. The simulation (checked in the build) shows that a brick wall is perforated by AP and never beaten by HE,
       // and that the APDS round, whose figures are still placeholders, has no edge over AP against the Panther, so no mission can honestly demand one.
       // What is true is that the Panther's hull front is never perforated and its turret front only inside about 700 yd, so those missions ask for its side.
-      { id: 'no1', title: 'Beach exit', place: 'Sword, 6 June 1944', brief: 'A halftrack, a truck and a Panzer IV cover the road off the beach. HE for the soft vehicles; the Panzer IV needs a round through its armour.', env: 'normandy',
+      { id: 'no1', title: 'Beach exit', place: 'Sword, 6 June 1944', brief: 'A halftrack, a truck and a Panzer IV cover the road off the beach. HE for the soft vehicles; the Panzer IV needs a round through its armour.', env: 'beach',
         objective: 'destroy', ammo: 'he', shots: 6, par: 3, tod: 'morning', target: { kind: 'halftrack', rangeYd: 250, yawDeg: 30 }, weather: {}, targets: [{ kind: 'halftrack', rangeYd: 250, yawDeg: 30 }, { kind: 'truck', rangeYd: 320, yawDeg: 50 }, pz('4H', 400, 25)] },
       { id: 'no2', title: 'Villers-Bocage', place: '13 June 1944', brief: 'Close in the village street: the side of a Panzer IV, at under 200 yd. One round, well aimed.', env: 'normandy',
         objective: 'named', ammo: null, shots: 3, par: 1, tod: 'midday', target: pz('4H', 180, 78), weather: {} },

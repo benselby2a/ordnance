@@ -890,6 +890,14 @@ const checks = [
     if (page.errors.length) bad.push(page.errors.join('; '));
     return bad.length === 0 || bad.join('; ');
   }],
+  // The landing beach (Normandy mission 1) loads with its obstacles, pillboxes and sea.
+  ['beach-env', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=no1', { width: 390, height: 700, query: B.STD_QUERY, timeout: 60000 });
+    const tris = await page.evaluate(() => window.__scenery?.triangles || 0);
+    const bad = []; if (!(tris > 1000)) bad.push('little scenery on the beach: ' + tris);
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    return bad.length === 0 || bad.join('; ');
+  }],
   ['campaigns-menu', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
     const bad = [];

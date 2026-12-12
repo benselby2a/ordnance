@@ -55,6 +55,27 @@ export function churchParts(size = 1) {
   return parts;
 }
 
+const CONC = [0.50, 0.50, 0.47], SEA = [0.16, 0.34, 0.50], IRON = [0.16, 0.14, 0.12];
+
+/** A concrete pillbox: a squat block with a firing slit, a flat roof and a sloping earth bank piled against the back. */
+export function bunkerParts(size = 1) {
+  const W = 6 * size, D = 4.5 * size, H = 2.4 * size, parts = [];
+  parts.push(box(W, H, D, 0, H / 2, 0, CONC), box(W + 0.4, 0.3, D + 0.4, 0, H + 0.15, 0, [0.44, 0.44, 0.41]));
+  parts.push(box(W * 0.5, 0.35 * size, 0.1, 0, H * 0.62, D / 2 + 0.02, DARK));   // the firing slit
+  const bank = new THREE.CylinderGeometry(0.4, 1, 1.6 * size, 4, 1); bank.rotateY(Math.PI / 4); bank.scale(W * 0.8, 1, D * 0.7); bank.translate(0, 0.8 * size, -D * 0.55); parts.push(tint(bank.toNonIndexed(), BANK));
+  return parts;
+}
+
+/** A row of beach obstacles from a to b: crossed iron girders (Czech hedgehogs) every few metres. */
+export function hedgehogParts(a, b, groundAt, rnd) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 4)), parts = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, x = a[0] + (b[0] - a[0]) * t + (rnd() - 0.5) * 1.2, z = a[1] + (b[1] - a[1]) * t + (rnd() - 0.5) * 1.2, y = groundAt(x, z), yaw = rnd() * 3;
+    for (const [rx, rz] of [[0.9, 0], [0, 0.9], [0.65, 0.65]]) { const g = new THREE.BoxGeometry(0.12, 1.5, 0.12); g.rotateZ(rx * 0.6); g.rotateX(rz * 0.6); g.rotateY(yaw); g.translate(x, y + 0.7, z); parts.push(tint(g.index ? g.toNonIndexed() : g, IRON, 0.3, rnd)); }
+  }
+  return parts;
+}
+
 /** A hedgerow from a to b: an earth bank about a metre high topped by a dense hedge, in short lumpy blocks that follow the ground. */
 export function hedgeParts(a, b, groundAt, rnd, gaps = []) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 3)), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), parts = [];
@@ -104,6 +125,9 @@ export function buildScenery(scene, { groundAt, items = [], seed = 77 } = {}) {
     else if (it.kind === 'wall') parts.push(...wallParts(it.from, it.to, groundAt, rnd));
     else if (it.kind === 'cottage') { const y = groundAt(it.x, it.z); parts.push(...place(cottageParts(it.size ?? 1, it.long ?? 1), it.x, y - 0.1, it.z, it.yaw ?? 0)); }
     else if (it.kind === 'church') { const y = groundAt(it.x, it.z); parts.push(...place(churchParts(it.size ?? 1), it.x, y - 0.1, it.z, it.yaw ?? 0)); }
+    else if (it.kind === 'bunker') { const y = groundAt(it.x, it.z); parts.push(...place(bunkerParts(it.size ?? 1), it.x, y - 0.1, it.z, it.yaw ?? 0)); }
+    else if (it.kind === 'hedgehogs') parts.push(...hedgehogParts(it.from, it.to, groundAt, rnd));
+    else if (it.kind === 'sea') { const g = new THREE.PlaneGeometry(4000, 6000); g.rotateX(-Math.PI / 2); g.translate(it.x - 2000, it.y ?? 0.05, -2500); parts.push(tint(g.toNonIndexed(), SEA)); }   // the sea, off to one side of the range
     else if (it.kind === 'hedge') parts.push(...hedgeParts(it.from, it.to, groundAt, rnd, it.gaps ?? []));
     else if (it.kind === 'bridge') { const y = groundAt(it.x, it.z); parts.push(...place(bridgeParts(y), it.x, 0, it.z, Math.PI / 2 * 0)); }
   }
