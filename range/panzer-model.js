@@ -66,8 +66,8 @@ function numberTexture(text) {
  * @returns {() => void} dispose the materials and geometries
  */
 export function buildPanzerModel(body, tur, tank) {
-  const TC = tank.turretCentre;
-  const sand = { base: 0xb8995a, camo: { colour: 0x646a38 } };
+  const TC = tank.turretCentre.map((q) => q / (tank.scale || 1));   // the model is drawn full size; the body group scales it
+  const sand = tank.version === 'M' ? { base: 0xa39465, camo: { colour: 0x6e6a44 } } : { base: 0xb8995a, camo: { colour: 0x646a38 } };   // the Italian tank: a duller sand with a grey-green mottle
   const hull = paintedMaterial({ ...sand, seed: 11, dust: 0.3, rust: 0.1, chips: 0.3, streaks: 0.6, panels: true }), turretMat = paintedMaterial({ ...sand, seed: 12, dust: 0.25, rust: 0.08, chips: 0.35, streaks: 0.5 });
   const fenderMat = paintedMaterial({ ...sand, seed: 18, dust: 0.45, rust: 0.12, chips: 0.4, streaks: 0.4 });
   const dark = paintedMaterial({ base: 0x2e2d29, seed: 13, dust: 0.2, rust: 0.2, chips: 0.5, streaks: 0.2 }, { metalness: 0.5, roughness: 0.55 });

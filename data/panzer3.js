@@ -12,6 +12,10 @@ export default {
     G: { label: 'Ausf. G', ...area(C(30), C(30), C(30), C(30), C(30), C(30), C(30)) },
     H: { label: 'Ausf. H', ...area(C(60), C(60), C(30), C(60), C(30), C(30), C(30)), boltOnFaceHardened: { v: 1, u: '', src: 'S11', conf: 'C', note: 'the second 30 mm layer on the hull front and rear is face-hardened' } },
     J: { label: 'Ausf. J', ...area(C(50, 'S19'), C(50, 'S19'), C(30, 'S19'), C(50, 'S19'), C(57, 'S19'), C(30, 'S19'), E(30, 'S19 OCR reads 10 mm, probably 30')) },
+    // The Italian M13/40 (S40): 30 mm hull front (one figure, no upper/lower split), 42 mm turret front, 25 mm sides and rear, 15 mm roof, 6 mm floor.
+    // Turret sides and rear, slopes and the shape of the plates are not given: estimates. It is 4.9 x 2.3 x 2.4 m against about 5.5 x 2.9 x 2.5 m for
+    // the Panzer III, so the Panzer III's plates are drawn at 0.9 scale (`scale`), a simplification.
+    M: { label: 'M13/40', scale: 0.9, ...area(C(30, 'S40'), C(30, 'S40'), C(25, 'S40'), C(25, 'S40'), C(42, 'S40'), E(25, 'not given; sides assumed like the hull'), E(25, 'not given; assumed like the hull rear'), C(15, 'S40'), C(6, 'S40'), E(15, 'not given; assumed like the hull roof')) },
     L: { label: 'Ausf. L', ...area(C(70), C(70), C(30), C(50), C(77), C(30), E(30)) },
   },
   slopes: {

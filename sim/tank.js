@@ -36,7 +36,7 @@ export function buildPanzer(data, { version, range, z = 0, yaw = 0, groundY = 0,
   const base = [range, groundY, z];
   const vec = (l) => [l[0] * fwd[0] + l[1] * up[0] + l[2] * right[0], l[0] * fwd[1] + l[1] * up[1] + l[2] * right[1], l[0] * fwd[2] + l[1] * up[2] + l[2] * right[2]];
   const pos = (l) => { const v = vec(l); return [base[0] + v[0], base[1] + v[1], base[2] + v[2]]; };
-  const hardFront = V.boltOnFaceHardened === 1;
+  const hardFront = V.boltOnFaceHardened === 1, K = V.scale ?? 1;   // K: a smaller tank is the Panzer III's shape drawn smaller
   const tau = turretYaw * DEG, TC = [0.1, 0];   // the turret turns about its ring (local x, z)
   const rotP = (l) => { const dx = l[0] - TC[0], dz = l[2] - TC[1]; return [TC[0] + dx * cos(tau) - dz * sin(tau), l[1], TC[1] + dx * sin(tau) + dz * cos(tau)]; };
   const rotV = (v) => [v[0] * cos(tau) - v[2] * sin(tau), v[1], v[0] * sin(tau) + v[2] * cos(tau)];
@@ -44,7 +44,7 @@ export function buildPanzer(data, { version, range, z = 0, yaw = 0, groundY = 0,
   const add = (id, areaName, c0, n0, up0, width, height, e, extra = {}) => {
     const tur = id.startsWith('turret-'), c = tur ? rotP(c0) : c0, n = tur ? rotV(n0) : n0, upL = tur ? rotV(up0) : up0;
     const nb = vec(n), ub = vec(upL), t1 = cross(ub, nb);
-    plates.push({ id, area: areaName, tankId: 'pz3', c: pos(c), n: nb, up: ub, t1, width, height, e, faceHardened: false, slope: 0, yaw, groundY, turret: tur, hideSlab: true, ...extra });
+    plates.push({ id, area: areaName, tankId: 'pz3', c: pos(c.map((q) => q * K)), n: nb, up: ub, t1, width: width * K, height: height * K, e, faceHardened: false, slope: 0, yaw, groundY, turret: tur, hideSlab: true, ...extra });
   };
   const sNU = data.slopes.noseUpper * DEG, sNL = data.slopes.noseLower * DEG, sTF = data.slopes.turretFront * DEG;
   add('nose-lower', 'lower nose plate', [2.45, 0.78, 0], [cos(sNL), sin(sNL), 0], [-sin(sNL), cos(sNL), 0], 2.4, 0.5 / cos(sNL), V.noseLower, { faceHardened: hardFront });
@@ -65,7 +65,7 @@ export function buildPanzer(data, { version, range, z = 0, yaw = 0, groundY = 0,
     add('track-' + sd, 'running gear (' + sd + ')', [-0.05, 0.325, sz * 1.35], [0, 0, sz], up, 4.9, 0.35, data.trackThickness, { running: true });
     add('track-' + sd + '-high', 'running gear (' + sd + ')', [-0.05, 0.6, sz * 1.35], [0, 0, sz], up, 4.9, 0.2, data.trackThickness + V.hullSide, { running: true, overHull: true });
   }
-  return { id: 'pz3', version, label: V.label, base, fwd, right, yaw, turretYaw, turretCentre: TC, plates, parts: PARTS, localVec: (d) => [dot(d, fwd), dot(d, up), dot(d, right)], localPos: (p) => { const r = [p[0] - base[0], p[1] - base[1], p[2] - base[2]]; return [dot(r, fwd), dot(r, up), dot(r, right)]; }, worldPos: pos, worldVec: vec };
+  return { id: 'pz3', version, label: V.label, base, fwd, right, yaw, turretYaw, turretCentre: [TC[0] * K, TC[1] * K], plates, scale: K, parts: K === 1 ? PARTS : PARTS.map((p) => ({ ...p, box: p.box.map((q) => q * K) })), localVec: (d) => [dot(d, fwd), dot(d, up), dot(d, right)], localPos: (p) => { const r = [p[0] - base[0], p[1] - base[1], p[2] - base[2]]; return [dot(r, fwd), dot(r, up), dot(r, right)]; }, worldPos: pos, worldVec: vec };
 }
 
 function hash32(a, b) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; }

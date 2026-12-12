@@ -21,7 +21,7 @@ const compass = (d) => ['tail wind', 'wind from the left', 'head wind', 'wind fr
 export function describe(t, w, metric = false) {
   const rng = metric ? `${Math.round(t.rangeYd * 0.9144)} m` : `${t.rangeYd} yd`, mph = metric ? `${Math.round(w.windMph * 0.447)} m/s` : `${w.windMph} mph`;
   let what = KIND_NAME[t.kind] || t.kind;
-  if (t.kind === 'panzer') what += ` Ausf. ${t.version}`;
+  if (t.kind === 'panzer') what = t.version === 'M' ? 'Italian M13/40' : what + ` Ausf. ${t.version}`;
   if (t.kind === 'plate') what += `: ${t.thicknessMm} mm${t.slopeDeg ? ` at ${t.slopeDeg}°` : ''}${t.faceHardened ? ', hard-faced' : ''}`;
   if (t.kind === 'brick' || t.kind === 'sandbags') what += `, ${['single', 'double', 'triple'][(t.layers || 1) - 1]}`;
   const moving = VEHICLES.includes(t.kind) && t.speedMph > 0;
@@ -67,7 +67,7 @@ export function buildSetup(root, { target, weather, onChange = () => {} }) {
     chips([['none', 'None'], ['plate', 'Test plate'], ['panzer', 'Panzer III'], ['truck', '3-ton truck'], ['halftrack', 'Halftrack'], ['brick', 'Brick wall'], ['sandbags', 'Sandbags']], 'kind', 'Target', undefined, { cls: 'kinds' }),
     chips([['one', 'One plate'], ['slopes', '3 angles'], ['ladder', '3 thick']], 'set', 'Plates', ['plate']),
     chips([[false, 'Plain steel'], [true, 'Hard-faced']], 'faceHardened', 'Steel', ['plate']),
-    chips([['E', 'E: 30 mm'], ['G', 'G: 30 mm'], ['H', 'H: 60 front'], ['J', 'J: 50 front'], ['L', 'L: 70 front']], 'version', 'Panzer III model', ['panzer'], { data: 'data-version' }),
+    chips([['M', 'M13/40: 30 front'], ['E', 'E: 30 mm'], ['G', 'G: 30 mm'], ['H', 'H: 60 front'], ['J', 'J: 50 front'], ['L', 'L: 70 front']], 'version', 'Panzer III model', ['panzer'], { data: 'data-version' }),
     chips([[1, 'Single'], [2, 'Double'], [3, 'Triple']], 'layers', 'Thickness', STRUCTS),
     chips([['across', 'Across'], ['along', 'Toward or away']], 'course', 'Course (when moving)', VEHICLES, { data: 'data-course' }),
     chips([[1, 'Right or away'], [-1, 'Left or toward']], 'dir', 'Direction', VEHICLES, { data: 'data-dir' }),

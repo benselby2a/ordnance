@@ -64,7 +64,7 @@ export function createPanzer3d(scene, origin) {
     const f = R(tank.fwd), r = R(tank.right);
     body = new THREE.Group(); body.position.set(b.x, b.y, b.z);
     body.matrixAutoUpdate = false;
-    const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(f.x, f.y, f.z), new THREE.Vector3(0, 1, 0), new THREE.Vector3(r.x, r.y, r.z)); m.setPosition(b.x, b.y, b.z);
+    const K = tank.scale || 1, m = new THREE.Matrix4().makeBasis(new THREE.Vector3(f.x * K, f.y * K, f.z * K), new THREE.Vector3(0, K, 0), new THREE.Vector3(r.x * K, r.y * K, r.z * K)); m.setPosition(b.x, b.y, b.z);
     body.matrix.copy(m); body.matrixWorldNeedsUpdate = true;
     const add = (geo, mat, x, y, z, rot) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); if (rot) o.rotation.set(...rot); o.castShadow = o.receiveShadow = true; body.add(o); return o; };
     if (tank.id === 'pz3') {
