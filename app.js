@@ -463,6 +463,7 @@ function coach() {
     else { text = `${missionSpecs ? (namedIx >= 0 ? `Knock out the ${describe(missionSpecs[namedIx], weather, metric).target.split(', ').slice(0, 2).join(' ')}. ` : `Targets down: ${slots.filter((S) => S.met).length} of ${slots.length}. `) : ''}${missionSpecs && namedIx < 0 ? 'Get a round through each. ' : GOALS[ch.goal]} Shot ${chUsed + 1} of ${ch.shots}.${best[scn.id] ? `  Best ${starText(best[scn.id])}` : ''}`; }
   }
   if (!(scn.tutorial && !tutorDone)) highlight('');
+  document.body.dataset.spent = ch && !chBusy && (breached || chStatus(ch, chUsed, chMet && !breached).state === 'lost') ? '1' : '';   // out of shots (or overrun): the controls go until Try again
   tgtIcons();
   box.hidden = !text;
   // a mission's status slides down for three seconds when it changes, then slides away; a verdict with a button, and the tutorial, stay up

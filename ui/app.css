@@ -348,4 +348,4 @@ body.intro #intro-skip { display: block; }
 #menu .mn-bar { display: block; height: 8px; margin-top: 5px; border: 1px solid currentColor; border-radius: 4px; overflow: hidden; opacity: .9; }
 #menu .mn-bar i { display: block; height: 100%; background: currentColor; }
 /* the mission is over: the gun controls go while the end card is up, and come back if the player closes it to carry on */
-body:has(#gameover:not([hidden])) #controls { display: none; }
+body:has(#gameover:not([hidden])) #controls, body[data-spent="1"] #controls { display: none; }
