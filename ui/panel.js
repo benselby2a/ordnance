@@ -13,7 +13,7 @@ const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { typ
  * @param {{rounds:{id:string,label:string}[], onStep:(id:string,args?:object)=>void, onAim:(aim:{elev:number,trav:number})=>void,
  *          onView:(name:string)=>void, onFire:()=>void}} cb
  */
-export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onFire, onLevel, sound = true, onSound, year = 1944, onSpeed = () => {}, speed: speed0 = 'slow', onFollow = () => {}, onTrace = () => {}, follow: follow0 = false, trace: trace0 = false, report = true, onReport = () => {}, weatherFx = true, onWeatherFx = null, onPhoto = null, settingsRoot = null, tod: tod0 = 'afternoon', onTod = () => {}, quality: quality0 = 'high', onQuality = () => {}, metric: metric0 = false, onUnits = () => {}, onGunDate = () => {}, onShotLog = null, onSightNudge = () => {}, onSightZoom = () => {}, onCheckUpdate = null, buildLabel = '' }) {
+export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onFire, onLevel, sound = true, onSound, fresh = [], year = 1944, onSpeed = () => {}, speed: speed0 = 'slow', onFollow = () => {}, onTrace = () => {}, follow: follow0 = false, trace: trace0 = false, report = true, onReport = () => {}, weatherFx = true, onWeatherFx = null, onPhoto = null, settingsRoot = null, tod: tod0 = 'afternoon', onTod = () => {}, quality: quality0 = 'high', onQuality = () => {}, metric: metric0 = false, onUnits = () => {}, onGunDate = () => {}, onShotLog = null, onSightNudge = () => {}, onSightZoom = () => {}, onCheckUpdate = null, buildLabel = '' }) {
   let aim = newAim();
 
   // ---- Drill
@@ -28,6 +28,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const chips = el('div', 'chips', null, { role: 'radiogroup', 'aria-label': 'Round' });
   const chipBtns = rounds.map((r) => { const b = btn(r.label, 'chip', { role: 'radio', 'aria-checked': 'false', 'data-round': r.id }); b.addEventListener('click', () => onStep('chooseRound', { round: r.id })); chips.append(b); return b; });
   // The gun's date (1942 or 1944) is chosen outside the game, on a menu to be built later: for now the 1944 set.
+  chipBtns.forEach((b) => { if (fresh.includes(b.dataset.round)) b.dataset.new = '1'; });   // a round new to the player shows a NEW mark until it has been fired
   const visibleRounds = () => chipBtns.forEach((b, i) => { b.hidden = (rounds[i].from ?? 0) > year; });
 
   const readout = { elev: { textContent: '' }, trav: { textContent: '' } };   // the figures shown on the sight pad
@@ -132,6 +133,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   });
 
   return {
+    clearFresh(id) { chipBtns.forEach((b) => { if (b.dataset.round === id) delete b.dataset.new; }); },
     get aim() { return aim; },
     setSightZoom(k) { padOut.zoom.textContent = '×' + k.toFixed(1); dials.Zoom.style.setProperty('--a', ((k - 1) * 120) + 'deg'); },
     setAim(a) { aim = a; show(); },                 // from a gesture: no feedback to onAim

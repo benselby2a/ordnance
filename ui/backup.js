@@ -2,7 +2,7 @@
 // moved to another browser or kept as a backup. Pure apart from the storage object it is given, so it is tested in Node.
 import { parseLog } from '../sim/shotlog.js';
 
-export const KEYS = ['ord-ui', 'ord-best', 'ord-log', 'ord-results'];
+export const KEYS = ['ord-ui', 'ord-best', 'ord-log', 'ord-results', 'ord-fired'];
 const MAX_BYTES = 5 * 1024 * 1024;
 
 /** The text of a backup file for what `storage` (a localStorage) holds. */

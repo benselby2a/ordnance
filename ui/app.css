@@ -326,3 +326,6 @@ body.intro #intro-skip { display: block; }
 #gameover .go-box { position: relative; }
 #gameover .go-box .pw-title { padding: 0 44px; }
 #gameover .x-close { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; font-size: 26px; line-height: 1; }
+
+/* a round the player has not fired yet */
+.chip[data-new]::after { content: 'NEW'; margin-left: 6px; padding: 0 4px; font-size: 9px; font-weight: 700; letter-spacing: 0.05em; background: var(--ink, #2b2a24); color: var(--paper, #f3ead2); border-radius: 3px; vertical-align: middle; }

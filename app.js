@@ -541,7 +541,7 @@ function shoot(roundId, replay = null) {
   report.set({ muzzleVelocity: shotRound.muzzleVelocity, peakPressure: fig.pMax, barrelTime: fig.tBarrel, recoil: fig.recoil, heat: fig.heat, efc: fig.efc });
   { const rec = makeRecord({ scn: scn.id, t: Date.now(), year: gunYear, round: roundId, muzzleVelocity: shotRound.muzzleVelocity, elev: aimNow.elev, trav: aimNow.trav, weather, seed: seedUsed, target: targetSpec, tank: tankBefore, dx: offUsed.dx, dz: offUsed.dz, rep: repFig ?? fig, result: fired.result });
     if (!replay) {
-      lastRec = rec; tutorCtx.fired = true; sessionShots++; if (rec.out.plate != null) sessionHits++; const tankAfter = fired.result.armour?.tank?.state ?? tankState;
+      lastRec = rec; tutorCtx.fired = true; if (!inReplay) noteFired(roundId); sessionShots++; if (rec.out.plate != null) sessionHits++; const tankAfter = fired.result.armour?.tank?.state ?? tankState;
       if (ch) challengeShot(rec, fired.result.timeOfFlight, tankAfter);
       else if (!scn.tutorial && achieved(freeGoal, rec.out.outcome, tankAfter)) { markDone(); if (achieved('knockout', rec.out.outcome, tankAfter)) flagOver(1); }   // game over only when a vehicle is really knocked out   // a free scenario is done the first time its goal is met
     }
@@ -642,6 +642,8 @@ const menuUp = () => { const m = $('menu'); return !!m && !m.hidden; };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && pendingRestart && menuUp()) applyUpdate(); });
 const updates = setupUpdates({ onReady: (restart) => { pendingRestart = restart; if (menuUp()) { applyUpdate(); return; } const bar = $('update-bar'); bar.hidden = false; $('update-go').onclick = applyUpdate;   // a new version starts again from the main menu
    $('update-later').onclick = () => { bar.hidden = true; }; } });
+const firedRounds = (() => { try { const a = JSON.parse(localStorage.getItem('ord-fired') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })();   // rounds this player has fired: the NEW mark goes
+function noteFired(id) { if (firedRounds.includes(id)) return; firedRounds.push(id); try { localStorage.setItem('ord-fired', JSON.stringify(firedRounds)); } catch { /* ignore */ } panel.clearFresh(id); }
 const panel = buildPanel($('controls'), {
   settingsRoot: $('settings-body'),
   onSightNudge: (axis, d) => layGun(axis === 'elev' ? { ...aimNow, elev: aimNow.elev + d } : { ...aimNow, trav: aimNow.trav + d }, false),
@@ -654,6 +656,7 @@ const panel = buildPanel($('controls'), {
   onLevel: (id) => { setLevel(id); refresh(); },
   sound: soundOn, onSound: (on) => { blast.setEnabled(on); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), sound: on })); } catch { /* ignore */ } },
   rounds: Object.entries(ROUNDS).map(([id, r]) => ({ id, label: r.label, from: r.from })),
+  fresh: Object.entries(ROUNDS).filter(([id, r]) => (r.from ?? 0) > 1942 && !firedRounds.includes(id)).map(([id]) => id),
   onStep: runStep,
   onAim: (a) => layGun(a),
   onView: (n) => { applyView(n); },

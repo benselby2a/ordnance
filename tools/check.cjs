@@ -612,6 +612,20 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // A round new in 1943-44 shows NEW in the ammunition menu until it has been fired.
+  ['new-badge', async (c) => {
+    const bad = [];
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=si1', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
+    const news = () => page.$$eval('.ammo-menu .chip[data-new]', (b) => b.map((x) => x.dataset.round).join());
+    if (await news() !== 'he,apds') bad.push('NEW on ' + await news());
+    await page.evaluate(() => window.__ordFire(3, 0, 'he'));
+    await page.waitForTimeout(1500);
+    if (await news() !== 'apds') bad.push('after firing HE, NEW on ' + await news());
+    if (!(await page.evaluate(() => JSON.parse(localStorage.getItem('ord-fired')).includes('he')))) bad.push('the fired round was not stored');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // A mission of several targets: killing the first brings up the next, and the coach counts them.
   ['mission-waves', async (c) => {
     const bad = [];
