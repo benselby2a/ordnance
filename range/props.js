@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { makeLitMaterial } from '../render/materials.js';
 import { contactBlob } from '../render/contact.js';
 import { rbox } from '../gun/rbox.js';
+import { staticShot } from './shell3d.js';
 import { trunnionRender } from '../sim/frames.js';
 
 const BOARD_W = 3.2, BOARD_H = 2.2, POST_H = 3.0;
@@ -145,10 +146,10 @@ export function buildProps(scene, { range, groundAt }) {
     }
     const brassM = mat({ color: new THREE.Color(0.62, 0.45, 0.18), roughness: 0.4, metalness: 0.85 });
     const steelM = mat({ color: new THREE.Color(0.36, 0.36, 0.37), roughness: 0.4, metalness: 0.85 });
-    const caseG = geo(new THREE.CylinderGeometry(0.031, 0.026, 0.3, 14)), noseG = geo(new THREE.ConeGeometry(0.0285, 0.12, 14)).translate(0, 0.21, 0);
+    const caseG = geo(new THREE.CylinderGeometry(0.031, 0.026, 0.3, 14)), shotG = geo(staticShot('ap')).translate(0, 0.04, 0), shotM = mat({ color: new THREE.Color(1, 1, 1), vertexColors: true, roughness: 0.5, metalness: 0.4 });   // the shot is painted like the one that is fired
     const woodM = mat({ color: new THREE.Color(0.32, 0.25, 0.15), roughness: 0.9 }), olive = mat({ color: new THREE.Color(0.22, 0.26, 0.16), roughness: 0.75, metalness: 0.1 });
     const place = (o, x, z, ry = 0, lift = 0) => { o.position.set(x, gy(x, z) + lift, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; group.add(o); return o; };
-    const round = (live) => { const r = new THREE.Group(); const c = new THREE.Mesh(caseG, brassM); r.add(c); if (live) r.add(new THREE.Mesh(noseG, steelM)); return r; };
+    const round = (live) => { const r = new THREE.Group(); const c = new THREE.Mesh(caseG, brassM); r.add(c); if (live) r.add(new THREE.Mesh(shotG, shotM)); return r; };
     // open ready-use crate with four rounds standing in it, a closed one stacked beside it
     const crate = (x, z, ry, open) => {
       const g = new THREE.Group(); const b = new THREE.Mesh(geo(rbox(0.9, 0.3, 0.4, 0.015)), olive); b.position.y = 0.15; g.add(b);

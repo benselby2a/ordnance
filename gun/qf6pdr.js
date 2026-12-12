@@ -13,6 +13,7 @@ import { makeLitMaterial } from '../render/materials.js';
 import { addDetail } from './detail.js';
 import { addDetail2, barrelRadius } from './detail2.js';
 import { rbox } from './rbox.js';
+import { staticShot } from '../range/shell3d.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { contactBlob } from '../render/contact.js';
 
@@ -193,7 +194,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   const caseM = add(cart, geo(new THREE.CylinderGeometry(0.031, 0.026, 0.3, 16)), brass, 0, 0, 0.15, 'cartridgeCase'); caseM.rotation.x = Math.PI / 2;
   add(cart, geo(new THREE.CircleGeometry(0.0255, 16)), mat([0.55, 0.36, 0.12], { roughness: 0.5, metalness: 0.3 }), 0, 0, 0.3005, 'cartridgeBase');   // the base of the case, seen down the open breech
   add(cart, geo(new THREE.CircleGeometry(0.009, 12)), gunmetal, 0, 0, 0.3012, 'cartridgePrimer');
-  const noseM = add(cart, geo(new THREE.ConeGeometry(0.0285, 0.14, 16)), steel, 0, 0, -0.07, 'cartridgeNose'); noseM.rotation.x = -Math.PI / 2;   // the shot's nose points down the bore
+  const noseM = add(cart, geo(staticShot('ap')), mat([1, 1, 1], { roughness: 0.5, metalness: 0.4, vertexColors: true }), 0, 0, 0.11, 'cartridgeNose'); noseM.rotation.x = -Math.PI / 2;   // the shot's nose points down the bore, painted like the shot that is fired
   cart.visible = false;
 
   // sight: bracket and telescope on the left of the cradle (it elevates with the barrel but does not recoil)

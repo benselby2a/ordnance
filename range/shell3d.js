@@ -2,6 +2,7 @@
 // Each round has its own shape: AP solid shot, APCBC with its ballistic cap and windscreen, HE with a fuze,
 // APDS with a slim dark core inside three sabot petals. Units are metres; the nose points along +y.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const R = 0.0285;   // calibre radius, 57 mm
 
@@ -77,4 +78,22 @@ export function buildShell(kind = 'ap') {
   group.position.y = -centre;   // pivot about the middle so it tumbles around its centre of mass
   const holder = new THREE.Group(); holder.add(group);
   return { group: holder, spinNode: group, sabot, length: kind === 'apcbc' ? 0.285 : kind === 'apds' ? 0.262 : kind === 'he' ? 0.216 : 0.23, dispose() { own.forEach((o) => o.dispose()); } };
+}
+
+/** The shot of a round as ONE static geometry in the same paint as the one in flight (black body, white nose, red band, copper band),
+ *  for rounds that stand in crates or sit in the breech: one draw each. Base at y = 0, nose along +y, vertex colours; the caller supplies the material. */
+export function staticShot(kind = 'ap') {
+  const sh = buildShell(kind), parts = [];
+  sh.group.updateMatrixWorld(true);
+  sh.group.traverse((o) => {
+    if (!o.isMesh || o.material.isMeshBasicMaterial || o.geometry.type === 'TorusGeometry' || o.geometry.type === 'CircleGeometry') return;
+    const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); g.translate(0, kind === 'apds' ? 0.13 : 0.115, 0);   // the shell's own centre offset
+    const n = g.attributes.position.count, c = new Float32Array(n * 3), col = o.material.color;
+    for (let i = 0; i < n; i++) { c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    if (g.index) { const ni = g.toNonIndexed(); g.dispose(); parts.push(ni); } else parts.push(g);
+  });
+  const geometry = mergeGeometries(parts, false);
+  parts.forEach((g) => g.dispose()); sh.dispose();
+  return geometry;
 }
