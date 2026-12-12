@@ -1,4 +1,4 @@
-// The start menu, in screens: Main (Pick Scenario, Settings, Shot Log) -> Weapon (gun and year) -> Scenarios for that weapon, each with
+// The start menu, in screens: Main (Tutorial, Free Range, Campaign, Settings, Shot Log) -> Weapon (gun and year) -> Scenarios for that weapon, each with
 // a star for done or not -> Briefing (the scenario's target and weather, then Start). Settings holds difficulty and units.
 // Built from plain data (ui/scenarios.js, sim/realism.js LEVELS); the app decides what happens on Start.
 import { buildSetup, describe } from './setup.js';
@@ -30,14 +30,22 @@ export function buildMenu(box, { editable = false, campaigns = [], scenarios, le
   const tut = btn('Tutorial', 'mn-tutorial', 'mn-main'), pick = btn('Free Range', 'mn-pick', 'mn-main'), settings = btn('Settings', 'mn-settings', 'mn-main'), log = btn('Shot Log', 'mn-log', 'mn-main');
   tut.addEventListener('click', () => { const t = scenarios.find((x) => x.tutorial); if (t) { c.scenario = t.id; brief(t); go('brief'); } });
   pick.addEventListener('click', () => go('weapon')); settings.addEventListener('click', () => go('settings')); log.addEventListener('click', () => onLog());
-  const campBtns = campaigns.map((k) => { const b = btn('', 'mn-camp-' + k.id, 'mn-main mn-camp'); two(b, k.title, k.status); b.disabled = !k.open; b.addEventListener('click', () => { campFor(k); go('camp'); }); return b; });
+  const campMain = btn('Campaign', 'mn-campaign', 'mn-main'); campMain.addEventListener('click', () => go('camps'));
   const logo = el('img', 'mn-logo'); logo.src = 'icons/icon-192.png'; logo.alt = ''; logo.width = logo.height = 96;
-  views.main.append(logo, el('div', 'mn-title', 'ORDNANCE'), el('div', 'mn-sub', 'QF 6-pounder 7 cwt'), tut, pick, ...campBtns, settings, log);
+  views.main.append(logo, el('div', 'mn-title', 'ORDNANCE'), el('div', 'mn-sub', 'QF 6-pounder 7 cwt'), tut, pick, campMain, settings, log);
+
+  // ---- Campaign: the three campaigns, each with its progress; a locked one says what opens it
+  views.camps = el('div', 'mn-view', null, { 'data-view': 'camps' });
+  views.camps.append(back('mn-back-cs', 'main', '‹ Back to the menu'), el('div', 'mn-label', 'Campaign'));
+  for (const k of campaigns) {
+    const b = btn('', 'mn-camp-' + k.id, 'pw-btn chip mn-opt mn-col-opt mn-camp'); two(b, k.title, k.status); b.disabled = !k.open;
+    b.addEventListener('click', () => { campFor(k); go('camp'); }); views.camps.append(b);
+  }
 
   // ---- a campaign: its five missions in order, each locked until the one before is done
   views.camp = el('div', 'mn-view', null, { 'data-view': 'camp' });
   const campTitle = el('div', 'mn-label'), campNote = el('p', 'mn-note'), campHost = el('div', 'mn-scn');
-  views.camp.append(back('mn-back-c', 'main', '‹ Back to the menu'), campTitle, campNote, campHost);
+  views.camp.append(back('mn-back-c', 'camps', '‹ Back to the campaigns'), campTitle, campNote, campHost);
   function campFor(k) {
     campTitle.textContent = k.title; campNote.textContent = k.blurb + (k.new ? ' New: ' + k.new : ''); campHost.replaceChildren();
     for (const m of k.missions) {
@@ -99,7 +107,7 @@ export function buildMenu(box, { editable = false, campaigns = [], scenarios, le
     radio('Graphics quality', [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }], 'quality', (b, q) => two(b, q.label)),
     el('p', 'note', 'Low and Medium are lighter on a phone. A change reloads the game when you start.'), el('div', 'mn-h', 'Saved data'), el('p', 'note', 'Settings, best stars and the shot log. Export them to a file to keep or move to another browser; importing replaces what is saved here.'), exp, imp, file, dataMsg, helpBtn, done);
 
-  box.replaceChildren(views.main, views.camp, views.weapon, views.list, views.brief, views.settings);
+  box.replaceChildren(views.main, views.camps, views.camp, views.weapon, views.list, views.brief, views.settings);
   brief(scenarios.find((s) => s.id === c.scenario) ?? scenarios[0]);
   listFor();
   go('main');

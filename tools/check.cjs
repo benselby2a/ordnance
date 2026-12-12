@@ -183,7 +183,7 @@ const checks = [
     const box = await page.$eval('#mn-box', (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, h: innerHeight }; });
     if (box.l < 0 || box.r > box.w + 1 || box.t < -1 || box.b > box.h + 1) bad.push('menu box off screen ' + JSON.stringify(box));
     const mains = await page.$$eval('#menu .mn-main', (b) => b.filter((x) => x.offsetParent).map((x) => x.textContent.trim()));
-    if (!mains.join().startsWith('Tutorial,Free Range,North Africa') || !mains.join().endsWith('Settings,Shot Log')) bad.push('main menu options: ' + mains.join());
+    if (!mains.join().startsWith('Tutorial,Free Range,Campaign') || !mains.join().endsWith('Settings,Shot Log')) bad.push('main menu options: ' + mains.join());
     await page.click('#mn-settings'); await page.click('#menu [aria-label="Difficulty"] [data-id="expert"]'); await page.click('#mn-done-g');
     await page.click('#mn-pick');
     if (await page.isVisible('[aria-label="Scenario"]')) bad.push('scenarios are shown before a weapon is chosen');
@@ -790,13 +790,14 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
-  // Campaigns: three on the menu, the first open and the others locked; a mission opens only after the one before is done.
+  // Campaign: its own sub menu with three campaigns, the first open and the others locked; a mission opens only after the one before is done.
   ['campaigns-menu', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
     const bad = [];
     if ((await page.$$('#menu .mn-camp')).length !== 3) bad.push('expected three campaigns');
     if (await page.$eval('#mn-camp-na', (b) => b.disabled)) bad.push('North Africa should be open');
     if (!(await page.$eval('#mn-camp-sicily', (b) => b.disabled))) bad.push('Sicily should be locked at the start');
+    await page.click('#mn-campaign');
     await page.click('#mn-camp-na');
     const dis = await page.$$eval('#menu [data-view="camp"] button[data-id]', (b) => b.map((x) => x.disabled));
     if (dis.join() !== 'false,true,true,true,true') bad.push('mission locks: ' + dis.join());
