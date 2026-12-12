@@ -257,7 +257,7 @@ const checks = [
     const parts = await page.evaluate(() => window.__panzer3d.debris());
     const gy = await page.evaluate(() => window.__plates()[0].c[1] - 0);   // plate heights are above the ground: use the lowest part instead
     if (Math.max(...parts.map((p) => Math.hypot(p.x - parts[0].x, p.z - parts[0].z))) < 2) bad.push('the parts were not scattered');
-    if (Math.min(...parts.map((p) => p.y)) < -1.2 || Math.min(...parts.map((p) => p.y)) > 1) bad.push('parts did not come to rest on the ground: ' + Math.min(...parts.map((p) => p.y)).toFixed(2)); void gy;
+    { const lows = parts.map((p) => p.low), lo = Math.min(...lows); if (lo < -0.3 || lo > 0.5) bad.push('parts did not come to rest on the ground: ' + lo.toFixed(2)); const t = parts.find((p) => p.big); if (!t || Math.abs(t.low) > 0.15) bad.push('the turret should lie on the ground, its lowest point at ' + (t ? t.low.toFixed(2) : 'n/a')); } void gy;
     if (!(await page.evaluate(() => window.__panzer3d.burning))) bad.push('the wreck should burn');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();

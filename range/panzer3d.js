@@ -120,7 +120,7 @@ export function createPanzer3d(scene, origin) {
       box.setFromObject(obj); box.getSize(size); box.getCenter(c);
       group.attach(obj);
       const heavy = obj === turretNode, a = i * 2.399963, sp = heavy ? 3.2 : 2.5 + (i % 5) * 1.5;   // heavy parts go slower; light ones are flung
-      pieces.push({ obj, rad: Math.max(0.03, Math.min(size.x, size.y, size.z) * 0.5), v: new THREE.Vector3(Math.cos(a) * sp, (heavy ? 13 : 4 + (i % 6) * 1.8), Math.sin(a) * sp), w: new THREE.Vector3(Math.sin(a * 3) * (heavy ? 1.5 : 7), Math.cos(a * 2) * 4, Math.sin(a * 5) * (heavy ? 1.2 : 6)), lift: c.y - obj.position.y, rest: false });
+      pieces.push({ obj, rad: Math.max(0.03, Math.min(size.x, size.y, size.z) * 0.5), v: new THREE.Vector3(Math.cos(a) * sp, (heavy ? 13 : 4 + (i % 6) * 1.8), Math.sin(a) * sp), w: new THREE.Vector3(Math.sin(a * 3) * (heavy ? 1.5 : 7), Math.cos(a * 2) * 4, Math.sin(a * 5) * (heavy ? 1.2 : 6)), lift: c.y - obj.position.y, big: heavy, rest: false });
     });
     // the hull itself breaks up: torn plates, hatch covers and bent angle iron thrown out of it, in the tank's own paint and in scorched steel
     { const mats = assets().plateMats;
@@ -295,6 +295,19 @@ export function createPanzer3d(scene, origin) {
     g.userData.bent = true; g.rotation.z = -0.26;
   }
 
+  const corner = new THREE.Vector3();
+  /** The lowest world height of any part of an object (the corners of each mesh's own box, so a tilted turret is not held up by a loose axis-aligned box). */
+  function lowestY(obj) {
+    obj.updateMatrixWorld(true); let low = Infinity;
+    obj.traverse((o) => {
+      if (!o.isMesh || !o.geometry) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      const b = o.geometry.boundingBox;
+      for (let i = 0; i < 8; i++) { corner.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(o.matrixWorld); if (corner.y < low) low = corner.y; }
+    });
+    return low;
+  }
+
   function stepPieces(dt) {
     let moving = false; const q = new THREE.Quaternion(), ax = new THREE.Vector3();
     for (const p of pieces) {
@@ -302,8 +315,11 @@ export function createPanzer3d(scene, origin) {
       p.v.y -= 9.81 * dt; p.obj.position.addScaledVector(p.v, dt);
       const wl = p.w.length(); if (wl > 1e-5) { q.setFromAxisAngle(ax.copy(p.w).divideScalar(wl), wl * dt); p.obj.quaternion.premultiply(q); }
       const floor = groundY + p.rad;
-      if (p.obj.position.y < floor) {
-        p.obj.position.y = floor; const vn = -p.v.y; p.v.y = vn > 1.2 ? vn * 0.25 : 0; const f = Math.min(1, 0.6 * (1 + 0.25) * vn / Math.max(1e-6, Math.hypot(p.v.x, p.v.z))); p.v.x *= 1 - f; p.v.z *= 1 - f; p.w.multiplyScalar(0.5);
+      /* the turret's origin is not its middle: rest it by its real lowest corner, so it lies on the ground and does not hover */
+      let hit = p.obj.position.y < floor;
+      if (p.big) { const low = lowestY(p.obj); hit = low < groundY; if (hit) p.obj.position.y += groundY - low; }
+      if (hit) {
+        if (!p.big) p.obj.position.y = floor; const vn = -p.v.y; p.v.y = vn > 1.2 ? vn * 0.25 : 0; const f = Math.min(1, 0.6 * (1 + 0.25) * vn / Math.max(1e-6, Math.hypot(p.v.x, p.v.z))); p.v.x *= 1 - f; p.v.z *= 1 - f; p.w.multiplyScalar(0.5);
         const sp = Math.hypot(p.v.x, p.v.z); if (sp > 0) { const dec = Math.min(sp, 7 * dt); p.v.x -= p.v.x / sp * dec; p.v.z -= p.v.z / sp * dec; }
         if (Math.abs(p.v.y) < 0.15 && Math.hypot(p.v.x, p.v.z) < 0.15) { p.rest = true; p.v.set(0, 0, 0); p.w.set(0, 0, 0); }
       }
@@ -361,5 +377,5 @@ export function createPanzer3d(scene, origin) {
     return live || moving;
   }
 
-  return { group, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, restore, warm, set onPop(f) { onPop = f; }, get exploded() { return exploded; }, set debrisRate(v) { debrisRate = v; }, get settled() { return pieces.every((p) => p.rest); }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
+  return { group, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, restore, warm, set onPop(f) { onPop = f; }, get exploded() { return exploded; }, set debrisRate(v) { debrisRate = v; }, get settled() { return pieces.every((p) => p.rest); }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest, big: !!p.big, low: p.big ? lowestY(p.obj) : p.obj.position.y - p.rad })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
 }
