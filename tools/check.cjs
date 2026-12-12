@@ -682,6 +682,33 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // The end of a campaign mission goes back to that campaign's mission list; a knocked-out tank among others gets a skull; the build line shows the load.
+  ['campaign-return', async (c) => {
+    const bad = [];
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=na1', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1942', timeout: 60000 });
+    const vis = (sel) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && !e.hidden && !e.closest('[hidden]'); }, sel);
+    if (!/build \d+/.test(await page.textContent('#version'))) bad.push('no build number');
+    await page.evaluate(() => window.__ordFire(3, -88));
+    await page.waitForFunction(() => /CPU/.test(document.querySelector('#version').textContent), null, { timeout: 20000 }).catch(() => bad.push('the build line shows no CPU: ' + '' ));
+    await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 40000 }).catch(() => bad.push('no shot to report'));
+    await page.waitForTimeout(6000);
+    await page.evaluate(() => window.__setMet(0)); await page.waitForTimeout(2500);
+    const sk = await page.evaluate(() => window.__skulls());
+    if (!(sk[0] && !sk[1])) bad.push('expected a skull on the first tank only: ' + JSON.stringify(sk));
+    { const ic = await page.evaluate(() => [document.querySelectorAll('#coach-tgts svg').length, document.querySelectorAll('#coach-tgts .down').length]); if (ic.join() !== '2,1') bad.push('target icons (total, crossed): ' + ic); }
+    await page.evaluate(() => window.__gameOver(1));
+    for (let i = 0; i < 100 && !(await vis('#gameover')); i++) { for (const s of ['#replay-exit', '#card-close']) if (await vis(s)) await page.click(s).catch(() => {}); await page.waitForTimeout(300); }
+    if (await page.evaluate(() => getComputedStyle(document.querySelector('#controls')).display) !== 'none') bad.push('the gun controls stay up under the end card');
+    await page.click('#go-menu').catch(() => bad.push('no End Scenario button'));
+    await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    if (!(await page.evaluate(() => sessionStorage.getItem('ord-opencamp')))) bad.push('the mission end did not note its campaign');
+    await page.goto(`${c.base}/index.html?scenario=na1&menu=1&sw=0&${B.STD_QUERY}`); await page.waitForTimeout(3000);   // the menu now opens (the test pages normally skip it)
+    if (!(await vis('#menu [data-view="camp"]'))) bad.push('did not land on the campaign mission list');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // A killing shot: the replay plays first, then the shot report, then the game over card.
   ['replay-before-report', async (c) => {
     const bad = [];

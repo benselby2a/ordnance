@@ -17,6 +17,9 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffa040, toneMapped: false }); own.push(tracerMat);
   const tracer = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), tracerMat); own.push(tracer.geometry);
   tracer.visible = false; group.add(tracer);
+  const haloMat = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }); own.push(haloMat);
+  const halo = new THREE.Mesh(tracer.geometry, haloMat); halo.visible = false; group.add(halo);   // a soft glow round the tracer, so it reads through the sight
+  let narrow = false;   // the sight's narrow view
   // the shell itself: a lathe-turned model per round, turned to face its flight and spun about its axis
   let hideNear = 0; const shells = {}; let shellKind = 'ap', shellObj = null, spinRate = 180; const _d = new THREE.Vector3(), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
   const showShell = (kind) => { shellObj = shells[kind] ??= buildShell(kind); if (!shellObj.group.parent) { group.add(shellObj.group); own.push(shellObj); } for (const o of Object.values(shells)) o.group.visible = false; shellObj.group.visible = true; };
@@ -92,7 +95,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     const m = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), uK = { value: k }; m.userData.k = uK;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uK = uK; sh.uniforms.uFov = fovU;
-      sh.vertexShader = 'attribute vec3 off;\nuniform float uK;\nuniform float uFov;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3(position);\n{ float d = length((modelViewMatrix * vec4(position, 1.0)).xyz); transformed += off * uK * uFov * (0.002 + 0.0012 * d); }');
+      sh.vertexShader = 'attribute vec3 off;\nuniform float uK;\nuniform float uFov;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3(position);\n{ float d = length((modelViewMatrix * vec4(position, 1.0)).xyz); transformed += off * uK * max(uFov, 0.25) * (0.002 + 0.0012 * d); }');
     };
     return m;
   };
@@ -101,15 +104,16 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   const restyle = () => history.forEach((h, i) => { const newest = i === history.length - 1, age = history.length - 1 - i; h.mesh.material.userData.k.value = newest ? 1 : 0.6; h.mesh.material.opacity = newest ? 0.95 : Math.max(0.1, 0.35 - 0.05 * age); h.mesh.material.color.setHex(newest ? 0xffe14a : 0xffb866); });
   const addTrace = (P, Tt, cam) => {
     const d = decim(P, Tt), pts = d.out; if (pts.length < 6) return;
-    const mesh = new THREE.Mesh(ribbonGeo(pts), ribbonMat(0xffe14a, 0.95, 1)); mesh.frustumCulled = false; group.add(mesh); history.push({ mesh, pts, ts: d.ts, cam: cam.clone() });
+    const mesh = new THREE.Mesh(ribbonGeo(pts), ribbonMat(0xffe14a, 0.95, 1)); mesh.frustumCulled = false; group.add(mesh); let trim = pts.length / 3; { const n = trim, e = pts.length - 3; while (trim > 2 && Math.hypot(pts[3 * (trim - 1)] - pts[e], pts[3 * (trim - 1) + 1] - pts[e + 1], pts[3 * (trim - 1) + 2] - pts[e + 2]) < 20) trim--; } history.push({ mesh, pts, ts: d.ts, trim, cam: cam.clone() });
     while (history.length > KEEP) { const h = history.shift(); group.remove(h.mesh); h.mesh.geometry.dispose(); h.mesh.material.dispose(); }
     restyle();
   };
   // the path is drawn only as far as the shell has flown, so it trails the shell and never runs ahead of it
   const reveal = (t, whole) => {
     if (path && traj) { const T = traj.t; let k = T.length; if (!whole) { k = 0; while (k < T.length && T[k] <= t) k++; k = Math.max(2, k); } const a = Math.min(startOf(traj.pos), k); path.geometry.setDrawRange(a, Math.max(0, k - a)); }
+    for (const o of history) if (!o.live) o.mesh.geometry.setDrawRange(0, Math.max(0, (narrow ? o.trim : o.ts.length) - 1) * 24);   // older flights: whole, or short of the target through the sight
     const h = history[history.length - 1];
-    if (h && traj && h.live) { let k = h.ts.length; if (!whole) { k = 0; while (k < h.ts.length && h.ts[k] <= t) k++; } h.mesh.geometry.setDrawRange(0, Math.max(0, k - 1) * 24); }
+    if (h && traj && h.live) { let k = h.ts.length; if (!whole) { k = 0; while (k < h.ts.length && h.ts[k] <= t) k++; } if (narrow) k = Math.min(k, h.trim); h.mesh.geometry.setDrawRange(0, Math.max(0, k - 1) * 24); }   // through the sight the last 20 m of the trace is left off, so the line never runs across the target
   };
   let traj = null, clock = 0, puffAge = -1, puffBase = 1, flying = false;
   const at = new THREE.Vector3();
@@ -124,7 +128,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   }
 
   function clear() {
-    flying = false; traj = null; if (shellObj) shellObj.group.visible = false; shockAge = -1; shock.visible = false; tracer.visible = false; ring.visible = false; puff.visible = false; puffAge = -1; plumeAge = -1; for (const q of plume) q.sp.visible = false; debAge = -1; deb.visible = false; flashAge = ballAge = spAge = -1; flash.visible = ball.visible = sparks.visible = false;
+    flying = false; traj = null; if (shellObj) shellObj.group.visible = false; shockAge = -1; shock.visible = false; tracer.visible = false; halo.visible = false; ring.visible = false; puff.visible = false; puffAge = -1; plumeAge = -1; for (const q of plume) q.sp.visible = false; debAge = -1; deb.visible = false; flashAge = ballAge = spAge = -1; flash.visible = ball.visible = sparks.visible = false;
     if (path) { group.remove(path); path.geometry.dispose(); path = null; }
   }
 
@@ -227,7 +231,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     /** Hide the shell model while it is closer than this many metres to the camera (0: always show it). */
     setHideNear(m) { hideNear = m; },
     /** Tell the trace the camera's field of view (degrees): a narrow one, as in the sight, draws it thinner. */
-    setFov(deg) { fovU.value = Math.tan(deg * Math.PI / 360) / Math.tan(25 * Math.PI / 180); },
+    setFov(deg) { narrow = deg < 12; fovU.value = Math.tan(deg * Math.PI / 360) / Math.tan(25 * Math.PI / 180); },
     /** A shower of chips at p, in colour (hex): for something knocked down. */
     debris(p, colour) { throwDebris(p, colour); },
     /** Show earlier shots' paths as ribbons (the latest vivid and thick, older ones fainter and thinner), or not. */
@@ -267,15 +271,17 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
         const p = _p.copy(sampleAt(Math.min(clock, end)));   // a copy: sampleAt returns one shared vector that the next call would overwrite
         tracer.position.copy(p); reveal(clock, false);
         const dist = Math.hypot(p.x - lastCam.x, p.y - lastCam.y, p.z - lastCam.z);
-        tracer.scale.setScalar((0.04 + 0.0035 * dist) * (0.2 + 0.8 * Math.min(1, dist / 90)));   // near, only a small hot glow at the base
+        let tk = (0.04 + 0.0035 * dist) * (0.2 + 0.8 * Math.min(1, dist / 90)), fade = 1;
+        if (narrow) { const L = traj.pos.length - 3, left = Math.hypot(traj.pos[L] - p.x, traj.pos[L + 1] - p.y, traj.pos[L + 2] - p.z); fade = Math.max(0, Math.min(1, (left - 25) / 60)); tk *= 2.2 * fade; }   // in the sight the tracer is bigger, then fades out over the last 85 m so it never covers the target
+        tracer.scale.setScalar(tk); halo.position.copy(tracer.position); halo.scale.setScalar(tk * 2.6); halo.visible = narrow && fade > 0.02; haloMat.opacity = 0.35 * fade;   // near, only a small hot glow at the base
         if (shellObj) {
           const q = sampleAt(Math.min(clock + 0.02, end)); _d.set(q.x - p.x, q.y - p.y, q.z - p.z); if (_d.lengthSq() < 1e-12) _d.set(0, 0, -1); const simSpeed = _d.length() / 0.02;
           shellObj.group.position.copy(p); shellObj.group.quaternion.setFromUnitVectors(_up, _d.normalize()); shellObj.group.scale.setScalar(Math.max(1, dist * 0.012));
           shellObj.spinNode.rotation.y = clock * spinRate;   // the rifling spins it
           if (peel) { shellObj.group.updateMatrixWorld(true); stepPeel(p, simSpeed, _d); }
-          tracer.position.copy(p).addScaledVector(_d, -0.12 * shellObj.group.scale.x); tracer.visible = dist > 8; shellObj.group.visible = dist >= hideNear;   // up close the shell's own glowing base is the tracer; seen from behind in the sight it is only a grey blob, so the flame and smoke show instead
+          tracer.position.copy(p).addScaledVector(_d, -0.12 * shellObj.group.scale.x); halo.position.copy(tracer.position); tracer.visible = dist > 8 && !(narrow && fade <= 0.02); shellObj.group.visible = dist >= hideNear;   // up close the shell's own glowing base is the tracer; seen from behind in the sight it is only a grey blob, so the flame and smoke show instead
         }
-        if (clock >= end) { flying = false; tracer.visible = false; if (shellObj) shellObj.group.visible = false; reveal(0, true); impactAt(p); onLand?.(p, dist); } else moving = true;
+        if (clock >= end) { flying = false; tracer.visible = false; halo.visible = false; if (shellObj) shellObj.group.visible = false; reveal(0, true); impactAt(p); onLand?.(p, dist); } else moving = true;
       }
       if (flashAge >= 0) {
         flashAge += dtMs / 1000; const k = flashAge / 0.22;

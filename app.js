@@ -103,7 +103,7 @@ const props = buildProps(scene, { range, groundAt: terrain.groundAt, boards: !sc
 const scatters = env.scatter.map((o) => buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), ...o }));
 let dustOn = prefs.weatherFx !== false && new URLSearchParams(location.search).get('dust') !== '0' && !reduceMotion && qualityName() !== 'low';
 const dust = createDust(scene, { groundAt: terrain.groundAt }); dust.setVisible(dustOn);
-const oasis = buildOasis(scene, { groundAt: terrain.groundAt, ...env.trees }); window.__oasis = oasis; window.__targets = () => slots.length; window.__boardsVisible = () => props.boards.some((b) => b.object.visible);
+const oasis = buildOasis(scene, { groundAt: terrain.groundAt, ...env.trees }); window.__oasis = oasis; window.__targets = () => slots.length; window.__skulls = () => slots.map((S) => S.mover.userData.skull.visible); window.__setMet = (i) => { slots[i].met = true; coach(); engine.invalidate(); }; window.__boardsVisible = () => props.boards.some((b) => b.object.visible);
 buildBackdrop(scene, env.backdrop);
 
 const gunSI = load(gunData, 'gun');
@@ -149,9 +149,23 @@ const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
 // each target on the range (a mission can have several) has its own set of parts: plates with their hit marks, the vehicle model and its
 // wreck effects, and a group that slides across the range. The variables below belong to the CURRENT target; useSlot() swaps them.
+const _skW = new THREE.Vector3();
+function skullSprite() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(20,16,12,.55)'; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.fill();
+  g.lineWidth = 5; g.strokeStyle = '#d9402a'; g.stroke();
+  g.fillStyle = '#f2ead2'; g.beginPath(); g.arc(64, 54, 31, Math.PI, 0); g.lineTo(95, 70); g.quadraticCurveTo(95, 80, 82, 82); g.lineTo(82, 98); g.lineTo(46, 98); g.lineTo(46, 82); g.quadraticCurveTo(33, 80, 33, 70); g.closePath(); g.fill();
+  g.fillStyle = '#14110d'; for (const x of [50, 78]) { g.beginPath(); g.ellipse(x, 62, 9, 11, 0, 0, 7); g.fill(); }
+  g.beginPath(); g.moveTo(64, 72); g.lineTo(58, 84); g.lineTo(70, 84); g.fill();
+  g.strokeStyle = '#14110d'; g.lineWidth = 3; for (const x of [55, 64, 73]) { g.beginPath(); g.moveTo(x, 90); g.lineTo(x, 98); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, transparent: true, fog: false }));
+  s.scale.set(1.5, 1.5, 1); s.renderOrder = 999; s.visible = false; return s;
+}
 function newParts() {
   const p3 = createPlates(scene, trunnion), pz = createPanzer3d(scene, trunnion), mv = new THREE.Group(), lu = createLurch();
   scene.add(mv); mv.add(p3.group, pz.group); p3.group.matrixAutoUpdate = pz.group.matrixAutoUpdate = false;   // a struck vehicle is shoved back and rocks on its tracks: the model and its plates move together
+  const sk = skullSprite(); mv.add(sk); mv.userData.skull = sk;   // the mark over a knocked-out vehicle while others still stand
   return { plates3d: p3, panzer3d: pz, mover: mv, lurch: lu };
 }
 let { plates3d, panzer3d, mover, lurch } = newParts();
@@ -407,7 +421,8 @@ $('go-show').addEventListener('click', () => { const rp = $('go-report'); if (rp
 $('go-replay').addEventListener('click', () => { if (!killRec) return; $('gameover').hidden = true; goReplay = true; replayShot(killRec); });
 $('go-link').addEventListener('click', () => { if (!killRec) return; const url = location.origin + location.pathname + '#s=' + encodeLink(killRec); (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => { $('go-link').textContent = 'Link copied'; setTimeout(() => { $('go-link').textContent = 'Copy replay link'; }, 2500); }, () => { prompt('Copy this link', url); }); });
 $('go-continue').addEventListener('click', () => { $('gameover').hidden = true; engine.invalidate(); });
-$('go-menu').addEventListener('click', () => { if (pendingRestart) { applyUpdate(); return; } try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); });
+const campaignOfScn = () => CAMPAIGNS.find((k) => k.missions.some((m) => m.id === scn.id));
+$('go-menu').addEventListener('click', () => { try { const k = campaignOfScn(); if (k) sessionStorage.setItem('ord-opencamp', k.id); else sessionStorage.removeItem('ord-opencamp'); } catch { /* ignore */ } if (pendingRestart) { applyUpdate(); return; } try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); });   // a campaign mission ends on its campaign's mission list
 let best = (() => { try { return parseBest(localStorage.getItem('ord-best') || '{}'); } catch { return {}; } })();
 const freeGoal = ['truck', 'halftrack'].includes(scn.target.kind) ? 'knockout' : 'perforate';
 function markDone(stars = 1) { if (finished || (best[scn.id] || 0) >= stars) return; best = { ...best, [scn.id]: stars }; try { localStorage.setItem('ord-best', JSON.stringify(best)); } catch { /* ignore */ } }
@@ -417,6 +432,13 @@ function highlight(sel) {   // ring the controls the tutorial wants pressed
   if (sel === hiNow) return; hiNow = sel;
   document.querySelectorAll('.tut-hi').forEach((e) => e.classList.remove('tut-hi'));
   if (sel) document.querySelectorAll(sel).forEach((e) => e.classList.add('tut-hi'));
+}
+const TANK_ICON = '<svg viewBox="0 0 38 22"><path class="tk" d="M3 15h32l-2 5H6zM9 15l2-5h14l3 5zM17 10l1-4h9v2h-6l-1 2z"/><path class="x" d="M5 2l28 18M33 2L5 20"/></svg>';
+function tgtIcons() {   // one tank icon per target of a mission; a red cross goes through each as it is destroyed
+  const host = $('coach-tgts'); if (!host) return;
+  const n = ch && missionSpecs ? slots.length : 0;
+  if (host.children.length !== n) { host.innerHTML = ''; for (let i = 0; i < n; i++) { const s = document.createElement('span'); s.innerHTML = TANK_ICON; host.append(s); } }
+  for (let i = 0; i < n; i++) host.children[i].classList.toggle('down', !!slots[i].met && !shellUp);
 }
 function coach() {
   const box = $('coach'), txt = $('coach-text'), btn = $('coach-btn');
@@ -435,6 +457,7 @@ function coach() {
     else { text = `${missionSpecs ? (namedIx >= 0 ? `Knock out the ${describe(missionSpecs[namedIx], weather, metric).target.split(', ').slice(0, 2).join(' ')}. ` : `Targets down: ${slots.filter((S) => S.met).length} of ${slots.length}. `) : ''}${missionSpecs && namedIx < 0 ? 'Get a round through each. ' : GOALS[ch.goal]} Shot ${chUsed + 1} of ${ch.shots}.${best[scn.id] ? `  Best ${starText(best[scn.id])}` : ''}`; }
   }
   if (!(scn.tutorial && !tutorDone)) highlight('');
+  tgtIcons();
   box.hidden = !text; txt.textContent = text; btn.hidden = !action;
   if (action) { btn.textContent = action[0]; btn.onclick = action[1]; }
 }
@@ -772,6 +795,7 @@ const hooks = {
     saveSlot();
     let moving = false;
     slots.forEach((S, i) => {   // every target: its wreck effects, whether it is moving, and where it has got to
+      { const sk = S.mover.userData.skull, on = slots.length > 1 && S.met && !shellUp && !inReplay && !!S.targetSpec; if (sk.visible !== on) sk.visible = on; if (on) { const c = S.panzer3d.center; sk.position.set(c.x, c.y + 1.6 + sk.scale.x * 0.6, c.z); sk.getWorldPosition(_skW); const sz = 1.2 + 0.006 * camera.position.distanceTo(_skW); sk.scale.set(sz, sz, 1); } }   // above the hull, sized with its distance, so it never covers the vehicle   // a downed vehicle among others is marked with a skull, seen through the sight too
       const R = S.route; S.panzer3d.debrisRate = inReplay && replayPhase === 'final' ? 6 : 1;
       if (ch && scn.hold && R.speed > 0 && !S.met && !breached && !finished && !R.coast && !R.frozen && S.targetSpec && (S.targetSpec.rangeYd * 0.9144 + offAtR(R, wclock).dx) < HOLD_LINE_M) { breached = true; coach(); }
       if (R.speed > 0 && R.frozen == null && !(R.coast && wclock > R.coast.t0 + R.coast.T)) moving = true;
@@ -924,13 +948,15 @@ dome.position.copy(camera.position);
 placeCard();
 engine.resize(innerWidth, innerHeight);
 refresh();
-{ const v = document.getElementById('version'); if (v) v.textContent = `v${BUILD.version} · build ${BUILD.build} · ${BUILD.time.replace('T', ' ').replace(/:\d\dZ$/, ' UTC')}`; }
+{ const v = document.getElementById('version'); if (v) { const base = `v${BUILD.version} · build ${BUILD.build} · ${BUILD.time.replace('T', ' ').replace(/:\d\dZ$/, ' UTC')}`; let last = ''; v.textContent = base;
+  engine.onLoad = (l) => { const t = l ? `${base}\nCPU ${Math.round(l.pct)}% · ${Math.round(l.fps)} fps` : `${base}\nCPU idle`; if (t !== last) { last = t; v.textContent = t; } }; } }   // the load of the page's own frame work, shown beside the build
 { const ld = document.getElementById('loading'); if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 500); } }
 const sharedShot = /^#s=/.test(location.hash) ? decodeLink(location.hash) : null;   // a share link: skip the start menu and replay the shot
 if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.getItem('ord-started') && !sharedShot) {   // the start menu: scenario, difficulty, gun; scenario and gun apply on a reload
   const menu = $('menu');
   buildMenu($('mn-box'), {
     editable: new URLSearchParams(location.search).get('setup') === '1',
+    openCampaign: (() => { try { const v = sessionStorage.getItem('ord-opencamp') || ''; sessionStorage.removeItem('ord-opencamp'); return v; } catch { return ''; } })(),
     campaigns: CAMPAIGNS.map((k, ki) => ({ id: k.id, title: k.title, blurb: k.blurb, new: k.new, year: k.year, open: campaignOpen(ki, best), done: doneCount(k, best), total: k.missions.length, status: campaignOpen(ki, best) ? '' : 'Locked: finish 3 missions in the one before.',
       missions: k.missions.map((m, i) => ({ id: m.id, n: i + 1, title: m.title, place: m.place, brief: m.brief, open: missionOpen(k, i, best), star: starText(best[m.id] || 0) })) })),
     scenarios: SCENARIOS.map((s) => ({ ...s, star: s.challenge ? starText(best[s.id] || 0) : (best[s.id] ? '★' : '☆') })), guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),

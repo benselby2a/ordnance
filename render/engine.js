@@ -269,7 +269,18 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
   // ---------------------------------------------- the loop: draw only when needed
   // Nothing draws on a timer. kick() queues one requestAnimationFrame(tick) and does nothing if one
   // is already queued. Never queue a second requestAnimationFrame directly: every frame would draw twice.
-  function tick() {
+  // main-thread load: the share of each second spent in our own frame work (the GPU runs apart from it and cannot be read from a page)
+  let ldStart = 0, ldBusy = 0, ldFrames = 0;
+  function noteLoad(t0) {
+    if (!engine.onLoad) return;
+    const now = performance.now();
+    if (!ldStart) ldStart = t0;
+    ldBusy += now - t0; ldFrames++;
+    if (!rafId && !ambTimer) { engine.onLoad(null); ldStart = ldBusy = ldFrames = 0; return; }   // asleep: nothing is running
+    if (now - ldStart >= 1000) { engine.onLoad({ pct: Math.min(100, 100 * ldBusy / (now - ldStart)), fps: 1000 * ldFrames / (now - ldStart) }); ldStart = now; ldBusy = ldFrames = 0; }
+  }
+  function tick() { const t0 = performance.now(); tickBody(); noteLoad(t0); }
+  function tickBody() {
     rafId = 0;
     const now = performance.now();
     // ease by elapsed time, not per frame, so motion keeps an even pace when frames take longer
