@@ -329,3 +329,9 @@ body.intro #intro-skip { display: block; }
 
 /* a round the player has not fired yet */
 .chip[data-new]::after { content: 'NEW'; margin-left: 6px; padding: 0 4px; font-size: 9px; font-weight: 700; letter-spacing: 0.05em; background: var(--ink, #2b2a24); color: var(--paper, #f3ead2); border-radius: 3px; vertical-align: middle; }
+
+/* the tutorial's next control to press: a steady ring (no animation, so it costs no battery) */
+.tut-hi { outline: 3px solid #e8b100 !important; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(232, 177, 0, 0.35) !important; }
+/* campaign progress */
+#menu .mn-bar { display: block; height: 8px; margin-top: 5px; border: 1px solid currentColor; border-radius: 4px; overflow: hidden; opacity: .9; }
+#menu .mn-bar i { display: block; height: 100%; background: currentColor; }

@@ -575,15 +575,20 @@ const checks = [
     if (!/Step 2 of 5/.test(await text(page))) bad.push('tutorial step 2: ' + await text(page));
     if (!(await page.isVisible('.ammo-menu'))) bad.push('the tutorial did not open the ammo menu for the ammunition step');
     await page.evaluate(() => document.querySelector('[data-round="ap"]').click()); await page.waitForTimeout(500);
+    if (!(await page.$('.tut-hi'))) bad.push('no control is highlighted');
     if (!/Step 3 of 5/.test(await text(page))) bad.push('tutorial step 3 (load) after choosing ammunition: ' + await text(page));
     await page.evaluate(() => document.querySelector('[data-step=load]').click()); await page.waitForTimeout(1500);
     if (!/Step 4 of 5/.test(await text(page))) bad.push('tutorial step 4: ' + await text(page));
     await page.evaluate(() => document.querySelector('#snap').click()); await page.waitForTimeout(800);   // the tips and the cog stay on top of the sight
     if (!(await page.isVisible('#coach')) || !(await page.isVisible('#cog'))) bad.push('the tutorial tip or the cog is hidden in the sight view');
     if (await page.evaluate(() => { const r = document.querySelector('#coach').getBoundingClientRect(), e = document.elementFromPoint(r.left + 10, r.top + 10); return !e.closest('#coach'); })) bad.push('the tutorial tip is under the sight');
+    if (!(await page.$('#controls .tut-hi, #snap.tut-hi, .tut-hi'))) bad.push('the tutorial highlights nothing on step 4');
     await toView(page, 'crew');
-    await page.evaluate(() => window.__ordFire(10, 0));
-    await page.waitForFunction(() => /first shot/.test(document.querySelector('#coach-text').textContent), null, { timeout: 30000 }).catch(() => bad.push('tutorial did not finish'));
+    await page.evaluate(() => window.__ordFire(10, 337));   // the tank stands about 5.6 degrees to the right, so aim there
+    const seen = await page.waitForFunction(() => { const r = document.querySelector('#replay-exit'); return r && !r.hidden && !r.closest('[hidden]'); }, null, { timeout: 40000 }).then(() => true).catch(() => false);
+    if (!seen) bad.push('the tutorial shot did not get the kill camera');
+    await page.click('#replay-exit').catch(() => {});
+    await page.waitForFunction(() => /first shot/.test(document.querySelector('#coach-text').textContent) || !document.querySelector('#gameover').hidden, null, { timeout: 40000 }).catch(() => bad.push('tutorial did not finish'));
     await page.context().close();
     page = await B.openPage(c.browser, c.base, '/index.html?scenario=c-wall', { width: 390, height: 780, query: q, timeout: 60000 });
     if (!/Shot 1 of 2/.test(await text(page))) bad.push('challenge start: ' + await text(page));

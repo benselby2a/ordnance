@@ -166,7 +166,7 @@ const offAt = (t) => {
   return coastOffset(c, t);
 };
 function buildVehicle(spec, off) {
-  const D = spec.rangeYd * 0.9144 + off.dx, z = off.dz, groundY = -trunnion.y;
+  const D = spec.rangeYd * 0.9144 + off.dx, z = off.dz + (spec.zM || 0), groundY = -trunnion.y;
   if (spec.layout === 'panzer') return buildPanzer(panzerSI, { version: spec.version, range: D, z, yaw: spec.yawDeg, turretYaw: spec.turretDeg || 0, groundY });
   if (spec.layout === 'truck' || spec.layout === 'halftrack') return buildSoft(spec.layout, softSI, { range: D, z, yaw: spec.yawDeg, groundY });
   return null;
@@ -193,7 +193,7 @@ function placePlates(spec) {
   const mk = (i, z, slope, thick) => makePlate({ id: 'p' + i, range: D, z, width: 2.0, height: 1.5, e: thick, slope, faceHardened: spec.faceHardened }, ground(D, z));
   tankNow = null; tankState = null; panzer3d.set(null); damageLog = []; lastHit = null; lurchReset();
   if (spec.layout === 'panzer') {
-    tankNow = buildPanzer(panzerSI, { version: spec.version, range: D, yaw: spec.yawDeg, turretYaw: spec.turretDeg || 0, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
+    tankNow = buildPanzer(panzerSI, { version: spec.version, range: D, z: spec.zM || 0, yaw: spec.yawDeg, turretYaw: spec.turretDeg || 0, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
   } else if (spec.layout === 'truck' || spec.layout === 'halftrack') {
     tankNow = buildSoft(spec.layout, softSI, { range: D, yaw: spec.yawDeg, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
   } else if (spec.layout === 'brick' || spec.layout === 'sandbags') {
@@ -296,7 +296,7 @@ const shootRange = (r, e) => shootRange0(r, e).range;
 let aimNow = { elev: 0, trav: 0 };   // minutes of arc, may be fractional (handwheels)
 const clampAim = (a) => ({ elev: Math.max(LIMITS.elevMin, Math.min(LIMITS.elevMax, a.elev)), trav: Math.max(LIMITS.travMin, Math.min(LIMITS.travMax, a.trav)) });
 function layGun(a, fromPanel = true) {
-  aimNow = clampAim(a); { const r = ROUNDS[drill.state.selected] ?? ROUNDS.ap; cams.setLeadRange(aimNow.elev > 5 ? shootRange(r, toRad(aimNow.elev)) / 0.9144 : 1000); } if (aimNow.elev !== 0 || aimNow.trav !== 0) tutorCtx.laid = true; coach();
+  aimNow = clampAim(a); { const r = ROUNDS[drill.state.selected] ?? ROUNDS.ap; cams.setLeadRange(aimNow.elev > 5 ? shootRange(r, toRad(aimNow.elev)) / 0.9144 : 1000); } if (aimNow.elev > 0 && Math.abs(aimNow.trav - tutorTrav()) < 100) tutorCtx.laid = true; coach();
   gun.setElevation(toRad(aimNow.elev)); gun.setTraverse(toRad(aimNow.trav));
   if (!fromPanel) panel.setAim(aimNow);
   engine.invalidate();
@@ -320,16 +320,18 @@ const waves = scn.waves?.length ? scn.waves : null; let wave = 0, breached = fal
 const waveSpec = (i) => { const t = targetFor({ target: waves[i] }); return { ...t, layout: layoutOf(t) }; };
 const onLastWave = () => !waves || wave >= waves.length - 1;
 const HOLD_LINE_M = 100 * 0.9144;
-const tutorCtx = { chosen: false, laid: false, fired: false };
+const tutorCtx = { chosen: false, laid: false, fired: false, view: 'crew' };
+const tutorTrav = () => (targetSpec?.zM ? Math.atan2(targetSpec.zM, targetSpec.rangeYd * 0.9144) * 10800 / Math.PI : 0);   // the target's bearing in minutes of arc: the tutorial wants the gun laid onto it
 let lastTutorStep = 0;
 // ---- game over: when the target is destroyed the result is stored, the stars are locked for the rest of the visit, and a card offers the menu or carrying on
 let finished = false, goPending = false, shellUp = false, sessionShots = 0, sessionHits = 0, results = (() => { try { return parseResults(localStorage.getItem('ord-results') || '[]'); } catch { return []; } })();
 let goStars = 0, killRec = null;
 function flagOver(stars) {
-  if (finished || scn.tutorial) return;
+  if (finished) return;
+  if (scn.tutorial) markDone();   // the tutorial's shot counts as done before the kill cam locks the stars
   finished = true; goPending = true; goStars = stars; killRec = lastRec; killShown = false;
   results = addResult(results, { scn: scn.id, title: scn.title.replace(/\s+[★☆]+$/, ''), t: Date.now(), shots: sessionShots, hits: sessionHits, stars: ch ? stars : 0, year: gunYear });
-  try { localStorage.setItem('ord-results', JSON.stringify(results)); } catch { /* storage full or off */ }
+  if (!scn.tutorial) try { localStorage.setItem('ord-results', JSON.stringify(results)); } catch { /* storage full or off */ }
   if (card.hidden) setTimeout(tryGameOver, 700);   // otherwise the report's closing starts it
 }
 let goReplay = false, goTimer = 0, reportAfter = false, killShown = false, numSnap = '';   // reportAfter: the killing shot's replay comes first, then its report, then the card
@@ -344,7 +346,7 @@ function tryGameOver() {
 function showGameOver() {
   applyView('crew', true);   // the end of the game is seen from the crew view
   const r = results[results.length - 1], box = $('gameover');
-  $('go-title').textContent = ch ? 'Challenge complete' : 'Target destroyed';
+  $('go-title').textContent = scn.tutorial ? 'Tutorial complete' : ch ? 'Challenge complete' : 'Target destroyed';
   $('go-sub').textContent = r.title;
   const body = $('go-body'); body.textContent = '';
   for (const [k, v] of summarise(r, !!ch, goStars)) { const row = body.insertRow(); row.insertCell().textContent = k; row.insertCell().textContent = v; }
@@ -370,12 +372,18 @@ let best = (() => { try { return parseBest(localStorage.getItem('ord-best') || '
 const freeGoal = ['truck', 'halftrack'].includes(scn.target.kind) ? 'knockout' : 'perforate';
 function markDone(stars = 1) { if (finished || (best[scn.id] || 0) >= stars) return; best = { ...best, [scn.id]: stars }; try { localStorage.setItem('ord-best', JSON.stringify(best)); } catch { /* ignore */ } }
 const GOALS = { perforate: 'Get a round through the armour.', knockout: 'Set it on fire or kill two of its crew.' };
+let hiNow = '';
+function highlight(sel) {   // ring the controls the tutorial wants pressed
+  if (sel === hiNow) return; hiNow = sel;
+  document.querySelectorAll('.tut-hi').forEach((e) => e.classList.remove('tut-hi'));
+  if (sel) document.querySelectorAll(sel).forEach((e) => e.classList.add('tut-hi'));
+}
 function coach() {
   const box = $('coach'), txt = $('coach-text'), btn = $('coach-btn');
   let text = '', action = null;
   if (inReplay) { box.hidden = true; return; }
   if (scn.tutorial && !tutorDone) {
-    const step = tutorialStep(drill.state, tutorCtx); text = step.text;
+    tutorCtx.view = cams.view; const step = tutorialStep(drill.state, tutorCtx); text = step.text; highlight(step.hi);
     if (step.i !== lastTutorStep) { lastTutorStep = step.i; if (step.tab === 'ammo' && panel) panel.openAmmo(); }   // the ammunition step opens the ammo menu
     if (step.done) { markDone(); action = ['Got it', () => { tutorDone = true; coach(); }]; }
   } else if (ch) {
@@ -386,6 +394,7 @@ function coach() {
     else if (st.state === 'lost') { text = `Out of shots. ${coachNote}`; action = ['Try again', challengeReset]; }
     else { text = `${waves ? `Target ${wave + 1} of ${waves.length}. ` : ''}${GOALS[ch.goal]} Shot ${chUsed + 1} of ${ch.shots}.${best[scn.id] ? `  Best ${starText(best[scn.id])}` : ''}`; if (chUsed) action = ['Start over', challengeReset]; }
   }
+  if (!(scn.tutorial && !tutorDone)) highlight('');
   box.hidden = !text; txt.textContent = text; btn.hidden = !action;
   if (action) { btn.textContent = action[0]; btn.onclick = action[1]; }
 }
@@ -543,7 +552,8 @@ function shoot(roundId, replay = null) {
     if (!replay) {
       lastRec = rec; tutorCtx.fired = true; if (!inReplay) noteFired(roundId); sessionShots++; if (rec.out.plate != null) sessionHits++; const tankAfter = fired.result.armour?.tank?.state ?? tankState;
       if (ch) challengeShot(rec, fired.result.timeOfFlight, tankAfter);
-      else if (!scn.tutorial && achieved(freeGoal, rec.out.outcome, tankAfter)) { markDone(); if (achieved('knockout', rec.out.outcome, tankAfter)) flagOver(1); }   // game over only when a vehicle is really knocked out   // a free scenario is done the first time its goal is met
+      else if (scn.tutorial) { if (rec.out.plate != null) flagOver(1); }   // the tutorial's first hit gets the kill camera too
+      else if (achieved(freeGoal, rec.out.outcome, tankAfter)) { markDone(); if (achieved('knockout', rec.out.outcome, tankAfter)) flagOver(1); }   // game over only when a vehicle is really knocked out   // a free scenario is done the first time its goal is met
     }
     if (replay) { window.__replayMatch = verify(replay, fired.result); if (!window.__replayMatch) say(`Replay differs from the log (${replay.out.hash} then, ${fired.result.hash} now).`); }   // a match needs no message
     else if (rec.out.plate != null) {   // only shots that hit the target are kept
@@ -634,7 +644,7 @@ function snapIcon(cur) {
   b.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${SNAP_ICONS[next]}</svg>`;
   b.setAttribute('aria-label', 'Switch to ' + SNAP_NAMES[next]); b.title = 'Switch to ' + SNAP_NAMES[next];
 }
-function applyView(n, force = false, dur = 0) { cams.setView(n, false, force, dur); if (cams.view !== 'shell' && cams.view !== 'fire') savePref('view', cams.view); const v = cams.view; panel.setView(v); document.body.dataset.view = v; snapIcon(v); engine.kick(); }
+function applyView(n, force = false, dur = 0) { cams.setView(n, false, force, dur); if (cams.view !== 'shell' && cams.view !== 'fire') savePref('view', cams.view); const v = cams.view; panel.setView(v); document.body.dataset.view = v; snapIcon(v); coach(); engine.kick(); }
 let pendingRestart = null;   // set when a new build is downloaded and waiting
 const applyUpdate = () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } pendingRestart(); };   // a new version starts again from the main menu
 const menuUp = () => { const m = $('menu'); return !!m && !m.hidden; };
@@ -865,7 +875,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   const menu = $('menu');
   buildMenu($('mn-box'), {
     editable: new URLSearchParams(location.search).get('setup') === '1',
-    campaigns: CAMPAIGNS.map((k, ki) => ({ id: k.id, title: k.title, blurb: k.blurb, new: k.new, year: k.year, open: campaignOpen(ki, best), status: campaignOpen(ki, best) ? `${doneCount(k, best)} of ${k.missions.length} done` : 'Locked: finish 3 missions in the one before.',
+    campaigns: CAMPAIGNS.map((k, ki) => ({ id: k.id, title: k.title, blurb: k.blurb, new: k.new, year: k.year, open: campaignOpen(ki, best), done: doneCount(k, best), total: k.missions.length, status: campaignOpen(ki, best) ? '' : 'Locked: finish 3 missions in the one before.',
       missions: k.missions.map((m, i) => ({ id: m.id, n: i + 1, title: m.title, place: m.place, brief: m.brief, open: missionOpen(k, i, best), star: starText(best[m.id] || 0) })) })),
     scenarios: SCENARIOS.map((s) => ({ ...s, star: s.challenge ? starText(best[s.id] || 0) : (best[s.id] ? '★' : '☆') })), guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
     onLog: () => openShotLog(), onHelp: () => { $('help').hidden = false; engine.invalidate(); },

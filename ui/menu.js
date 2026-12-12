@@ -39,6 +39,7 @@ export function buildMenu(box, { editable = false, campaigns = [], scenarios, le
   views.camps.append(back('mn-back-cs', 'main', '‹ Back to the menu'), el('div', 'mn-label', 'Campaign'));
   for (const k of campaigns) {
     const b = btn('', 'mn-camp-' + k.id, 'pw-btn chip mn-opt mn-col-opt mn-camp'); two(b, k.title, k.status); b.disabled = !k.open;
+    if (k.open) { const bar = el('span', 'mn-bar', null, { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(k.total), 'aria-valuenow': String(k.done), 'aria-label': `${k.done} of ${k.total} missions done` }), fill = el('i'); fill.style.width = (100 * k.done / k.total) + '%'; bar.append(fill); b.append(bar); }
     b.addEventListener('click', () => { campFor(k); go('camp'); }); views.camps.append(b);
   }
 
