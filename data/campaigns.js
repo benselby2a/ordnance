@@ -57,8 +57,8 @@ export const campaignById = (id) => CAMPAIGNS.find((c) => c.id === id) || null;
 /** The scenarios the app registers for the missions: challenge-scored, fixed target and weather, locked to the campaign's gun year. */
 export function missionScenarios() {
   return CAMPAIGNS.flatMap((c) => c.missions.map((m) => ({
-    id: m.id, title: m.title, note: m.targets && m.targets.length > 1 ? `${m.brief} ${m.targets.length} targets come up one after another.` : m.brief, tod: m.tod, years: [c.year], campaign: c.id, mission: true, ammo: m.ammo, hard: !!m.hard,
-    challenge: { goal: 'perforate', shots: m.shots, par: m.par }, target: m.targets ? m.targets[0] : m.target, waves: m.targets ?? null, hold: m.objective === 'hold', look: m.look ?? null, env: m.env ?? null, objective: m.objective, weather: m.weather,
+    id: m.id, title: m.title, note: m.targets && m.targets.length > 1 ? `${m.brief} ${m.targets.length} targets are on the range at once.` : m.brief, tod: m.tod, years: [c.year], campaign: c.id, mission: true, ammo: m.ammo, hard: !!m.hard,
+    challenge: { goal: 'perforate', shots: m.shots, par: m.par }, target: m.targets ? m.targets[0] : m.target, targets: m.targets ?? null, named: m.named ?? null, hold: m.objective === 'hold', look: m.look ?? null, env: m.env ?? null, objective: m.objective, weather: m.weather,
   })));
 }
 

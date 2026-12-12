@@ -56,29 +56,32 @@ export function createSim({ range, bus = createBus() }) {
       const ce = cos(elevation);
       const vel = [round.muzzleVelocity * ce * cos(traverse), round.muzzleVelocity * sin(elevation), round.muzzleVelocity * ce * sin(traverse)];
       const t0 = clock;
+      const forPlate = (p) => (spec.targets && p.tgt != null ? spec.targets[p.tgt] : { tank: spec.tank, tankState: spec.tankState });
       const groundAt = spec.groundAtRender ? ballisticGround(spec.groundAtRender, origin) : undefined;
       let flight = fly(round, { pos: [0, 0, 0], vel }, conditions, { baseHeight: origin.y, groundAt });
       let armour = null, burstOn = null;
       if (spec.plates?.length && spec.armourModel) {
         const h = firstPlateHit(flight, spec.plates);
+        const T = h ? forPlate(h.plate) : null;   // the vehicle this plate belongs to (several can stand on the range)
         if (h && round.he) {   // a high-explosive round bursts on the first plate it meets
           const n = h.i + 1;
           flight = { ...flight, t: Float64Array.from([...flight.t.subarray(0, n), h.t]), r: Float64Array.from([...flight.r.subarray(0, 3 * n), ...h.pos]), v: Float64Array.from([...flight.v.subarray(0, 3 * n), ...h.vel]), impact: { t: h.t, pos: h.pos, vel: h.vel } };
           burstOn = h.plate.id;
-          if (h.plate.tankId && spec.tank) {   // fragments of a burst on a vehicle's skin: what gets in through that skin
-            const d = applyDamage(spec.tankState ?? freshState(), h.plate, { outcome: 'burst' }, burstOnVehicle(round, spec.tank, h.pos, h.plate.e), seed);
-            armour = { plateId: h.plate.id, outcome: 'burst', vLimit: 0, vResidual: 0, theta: 0, u: 0, w: 0, eEff: h.plate.e, shattered: false, spall: false, energyFraction: 0, speed: Math.sqrt(h.vel[0] ** 2 + h.vel[1] ** 2 + h.vel[2] ** 2), pos: h.pos, t: h.t, out: null, tank: { area: h.plate.area, effects: d.effects, state: d.state, status: statusOf(d.state, spec.tank), hits: [] } };
+          if (h.plate.tankId && T.tank) {   // fragments of a burst on a vehicle's skin: what gets in through that skin
+            const d = applyDamage(T.tankState ?? freshState(), h.plate, { outcome: 'burst' }, burstOnVehicle(round, T.tank, h.pos, h.plate.e), seed);
+            armour = { tgt: h.plate.tgt, plateId: h.plate.id, outcome: 'burst', vLimit: 0, vResidual: 0, theta: 0, u: 0, w: 0, eEff: h.plate.e, shattered: false, spall: false, energyFraction: 0, speed: Math.sqrt(h.vel[0] ** 2 + h.vel[1] ** 2 + h.vel[2] ** 2), pos: h.pos, t: h.t, out: null, tank: { area: h.plate.area, effects: d.effects, state: d.state, status: statusOf(d.state, T.tank), hits: [] } };
           }
         } else if (h) {
           const pen = round.penetrator ?? { d: round.diameter, m: round.mass, capped: !!round.capped };
-          armour = h.plate.material && spec.tank ? resolveStructure(spec.tank, pen, h) : resolveHit(spec.armourModel, pen, h);
+          armour = h.plate.material && T.tank ? resolveStructure(T.tank, pen, h) : resolveHit(spec.armourModel, pen, h);
+          armour.tgt = h.plate.tgt;
           const T = Array.from(flight.t.subarray(0, h.i + 1)), R = Array.from(flight.r.subarray(0, 3 * (h.i + 1))), V = Array.from(flight.v.subarray(0, 3 * (h.i + 1)));
           T.push(h.t); R.push(...h.pos); V.push(...h.vel);
           let impact = { t: h.t, pos: h.pos, vel: [0, 0, 0] };
-          if (h.plate.tankId && spec.tank) {   // a tank: what the shot and its fragments do inside, folded into the tank's state
-            const rep = armour.outcome === 'perforated' ? traceInside(spec.tank, h, armour, seed) : null;
-            const d = applyDamage(spec.tankState ?? freshState(), h.plate, armour, rep, seed);
-            armour.tank = { area: h.plate.area, effects: d.effects, state: d.state, status: statusOf(d.state, spec.tank), hits: rep ? rep.hits : [] };
+          if (h.plate.tankId && T.tank) {   // a tank: what the shot and its fragments do inside, folded into the tank's state
+            const rep = armour.outcome === 'perforated' ? traceInside(T.tank, h, armour, seed) : null;
+            const d = applyDamage(T.tankState ?? freshState(), h.plate, armour, rep, seed);
+            armour.tank = { area: h.plate.area, effects: d.effects, state: d.state, status: statusOf(d.state, T.tank), hits: rep ? rep.hits : [] };
             if (rep) { const L = Math.min(rep.depth, 3), sp = Math.sqrt(armour.out[0] ** 2 + armour.out[1] ** 2 + armour.out[2] ** 2); impact = { t: h.t + L / sp, pos: h.pos.map((q, k) => q + armour.out[k] / sp * L), vel: [0, 0, 0] }; T.push(impact.t); R.push(...impact.pos); V.push(0, 0, 0); armour.out = null; }
           }
           if (armour.out) {   // through it or off it: fly on from the hit with what is left
@@ -94,12 +97,12 @@ export function createSim({ range, bus = createBus() }) {
       bus.emit(EVENTS.fired, { t: t0, seed, round: round.id });
       bus.emit(EVENTS.shotExit, { t: t0, pos: { x: 0, y: 0, z: 0 }, vel: { x: vel[0], y: vel[1], z: vel[2] }, muzzleSpeed: round.muzzleVelocity });
       const hit = flight.impact;
-      if (round.he && spec.tank && !burstOn) {   // a burst on the ground beside a vehicle: the nearest plate is its skin
+      if (round.he && (spec.tank || spec.targets) && !burstOn) {   // a burst on the ground beside a vehicle: the nearest plate is its skin
         let near = null, nd = Infinity;
         for (const p of spec.plates) { const dd = Math.hypot(p.c[0] - hit.pos[0], p.c[1] - hit.pos[1], p.c[2] - hit.pos[2]); if (dd < nd) { nd = dd; near = p; } }
         if (near && nd < 12) {
-          const d = applyDamage(spec.tankState ?? freshState(), near, { outcome: 'burst' }, burstOnVehicle(round, spec.tank, hit.pos, near.e), seed);
-          armour = { plateId: 'ground', outcome: 'burst', vLimit: 0, vResidual: 0, theta: 0, u: 0, w: 0, eEff: near.e, shattered: false, spall: false, energyFraction: 0, speed: 0, pos: hit.pos, t: hit.t, out: [0, 0, 0], tank: { area: 'ground burst ' + nd.toFixed(1) + ' m away', effects: d.effects, state: d.state, status: statusOf(d.state, spec.tank), hits: [] } };
+          const NT = forPlate(near), d = applyDamage(NT.tankState ?? freshState(), near, { outcome: 'burst' }, burstOnVehicle(round, NT.tank, hit.pos, near.e), seed);
+          armour = { tgt: near.tgt, plateId: 'ground', outcome: 'burst', vLimit: 0, vResidual: 0, theta: 0, u: 0, w: 0, eEff: near.e, shattered: false, spall: false, energyFraction: 0, speed: 0, pos: hit.pos, t: hit.t, out: [0, 0, 0], tank: { area: 'ground burst ' + nd.toFixed(1) + ' m away', effects: d.effects, state: d.state, status: statusOf(d.state, NT.tank), hits: [] } };
         }
       }
       let apex = 0;
@@ -114,7 +117,7 @@ export function createSim({ range, bus = createBus() }) {
       });
       const result = {
         elevation, traverse, timeOfFlight: hit.t, rangeFlat, remainingVelocity: speed, apex,
-        armour: armour && { plateId: armour.plateId, outcome: armour.outcome, vLimit: armour.vLimit, vResidual: armour.vResidual, theta: armour.theta, u: armour.u, w: armour.w, eEff: armour.eEff, shattered: armour.shattered, spall: armour.spall, energyFraction: armour.energyFraction, material: armour.material ?? null, depth: armour.depth ?? null, speed: armour.speed, pos: { x: armour.pos[0], y: armour.pos[1], z: armour.pos[2] }, t: armour.t, tank: armour.tank ?? null },
+        armour: armour && { tgt: armour.tgt, plateId: armour.plateId, outcome: armour.outcome, vLimit: armour.vLimit, vResidual: armour.vResidual, theta: armour.theta, u: armour.u, w: armour.w, eEff: armour.eEff, shattered: armour.shattered, spall: armour.spall, energyFraction: armour.energyFraction, material: armour.material ?? null, depth: armour.depth ?? null, speed: armour.speed, pos: { x: armour.pos[0], y: armour.pos[1], z: armour.pos[2] }, t: armour.t, tank: armour.tank ?? null },
         he: round.he ? burstReport(round, hit.pos, hit.vel, burstOn) : null,
         hash: hashNumbers([elevation, traverse, round.muzzleVelocity, hit.t, ...hit.pos, ...hit.vel, ...(armour ? [armour.vLimit, armour.vResidual, armour.theta] : [])]),
       };

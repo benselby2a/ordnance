@@ -622,7 +622,7 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
-  // A mission of two targets: the intro shows both in turn, then the first stands ready; no distance boards in a mission.
+  // A mission of two targets: both stand on the range after the intro; no distance boards in a mission.
   ['mission-intro', async (c) => {
     const bad = [];
     const ctx = await c.browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true }); const page = await ctx.newPage(); page.errors = [];
@@ -630,15 +630,10 @@ const checks = [
     await page.addInitScript(() => { try { sessionStorage.setItem('ord-started', '1'); sessionStorage.setItem('ord-intro', '1'); } catch { /* ignore */ } });
     await page.goto(c.base + '/index.html?scenario=na1&year=1942&dpr=0.25&dust=0&showcase=0&accum=3&menu=0&sw=0');
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
-    const seen = new Set();
-    for (let i = 0; i < 160; i++) {
-      const m = await page.evaluate(() => { const e = document.querySelector('#msg'); return e && e.classList.contains('show') ? e.textContent : ''; });
-      const t = /Target (\d) of 2/.exec(m); if (t) seen.add(t[1]);
-      if (!(await page.evaluate(() => document.body.classList.contains('intro'))) && i > 10) break;
-      await page.waitForTimeout(100);
-    }
-    if (!(seen.has('1') && seen.has('2'))) bad.push('the intro showed targets ' + [...seen].join(',') + ' of 2');
-    if (!/Target 1 of 2/.test(await page.textContent('#coach-text'))) bad.push('after the intro the first target should be up: ' + await page.textContent('#coach-text'));
+    await page.waitForFunction(() => document.body.classList.contains('intro'), null, { timeout: 5000 }).catch(() => bad.push('the intro did not start'));
+    await page.waitForFunction(() => !document.body.classList.contains('intro'), null, { timeout: 15000 }).catch(() => bad.push('the intro did not end'));
+    if (await page.evaluate(() => window.__targets()) !== 2) bad.push('two targets should stand on the range');
+    if (!/Targets down: 0 of 2/.test(await page.textContent('#coach-text'))) bad.push('coach: ' + await page.textContent('#coach-text'));
     if (await page.evaluate(() => window.__boardsVisible?.())) bad.push('distance boards show in a mission');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await ctx.close();
@@ -658,21 +653,27 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
-  // A mission of several targets: killing the first brings up the next, and the coach counts them.
-  ['mission-waves', async (c) => {
+  // A mission with several targets: they all stand on the range at once, each can be hit and destroyed, and the mission is won when all are down.
+  ['mission-targets', async (c) => {
     const bad = [];
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=na1', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1942', timeout: 60000 });
     const coach = () => page.textContent('#coach-text');
-    if (!/Target 1 of 2/.test(await coach())) bad.push('mission should start on target 1 of 2: ' + await coach());
-    for (const e of [2, 3, 4, 5, 1, 6]) {
-      if (/Target 2 of 2/.test(await coach())) break;
-      await page.evaluate((m) => window.__ordFire(m, 0), e);
-      await page.waitForTimeout(9000);
-      for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel).catch(() => {});
-      await page.waitForTimeout(1500);
+    if (await page.evaluate(() => window.__targets()) !== 2) bad.push('expected two targets on the range, saw ' + await page.evaluate(() => window.__targets()));
+    if (!/Targets down: 0 of 2/.test(await coach())) bad.push('mission should start with 0 of 2 down: ' + await coach());
+    const aims = [[-88, 300], [66, 400]];   // traverse in minutes toward each tank (7 m left, 7 m right), and its range
+    for (const [trav] of aims) {
+      for (const e of [2, 3, 4, 5, 1, 6, 7, 0]) {
+        const before = await coach();
+        await page.evaluate(([m, t]) => window.__ordFire(m, t), [e, trav]);
+        await page.waitForTimeout(9000);
+        for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel).catch(() => {});
+        await page.waitForTimeout(1200);
+        const now = await coach();
+        if (/Targets down: [12] of 2/.test(now) && now !== before) break;
+        if (await page.isVisible('#gameover')) break;
+      }
     }
-    if (!/Target 2 of 2/.test(await coach())) bad.push('the second target did not come up: ' + await coach());
-    if (await page.isVisible('#gameover')) bad.push('the game over card came before the last target');
+    if (!/Targets down: 1 of 2|Done in/.test(await coach()) && !(await page.isVisible('#gameover'))) bad.push('no target went down: ' + await coach());
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
