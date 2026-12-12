@@ -686,11 +686,12 @@ const hooks = {
     const moving = route.speed > 0 && route.frozen == null && !(route.coast && wclock > route.coast.t0 + route.coast.T);
     if (route.speed > 0) { const o = offAt(wclock), px = mover.position.x, pz = mover.position.z; mover.position.set(o.dz, 0, -o.dx); const ddx = mover.position.x - px, ddz = mover.position.z - pz; if ((ddx || ddz) && Math.hypot(ddx, ddz) < 2.5) cams.followTarget(new THREE.Vector3(ddx, 0, ddz)); }   /* the cameras that show the target move with it */   // render x is across (ballistic z), render -z is downrange (ballistic x)
     const blast = muzzleFx.update(sdt) | camFxUpdate(sdt);
-    const dusty = dustOn && dust.update(Math.min(0.05, dtMs / 1000), camera.position, windVector(weather.windMph, weather.windDeg), dustStrength(weather.windMph));
+    const dusty = dustOn && dust.update(Math.min(0.15, dtMs / 1000), camera.position, windVector(weather.windMph, weather.windDeg), dustStrength(weather.windMph));
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
     fx.setFov(camera.fov); const shellDt = inReplay && (replayPhase === 'fire' || replayPhase === 'flight') && fx.flying ? dtMs * flightK : sdt, flying = fx.update(shellDt, camera.position) | panzer3d.update(sdt) | (lurch.active ? (lurch.update(sdt), lurchApply(), 1) : 0);   // both always update: no short-circuit
     if (inReplay && cams.view === 'shell') cams.update();   // the close shell camera must be placed after the shell has moved this frame, or it trails behind
-    return moving || blast || dusty || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
+    engine.ambient = !!dusty;   /* dust alone does not need full-rate frames: the engine draws it slowly (see AMBIENT_MS) */
+    return moving || blast || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
   },
   focusPoint: focus,
   layoutCamera(W, H) { camera.aspect = W / H; cams.resize(W, H); },
@@ -936,6 +937,14 @@ if (prefs.trace === true) fx.setTrace(true);
 if (!sharedShot) applyView('crew');   /* the game always opens on the crew view */
 if (!sharedShot && prefs.pose) cams.setPose(prefs.pose);   // the camera view and the switches (slow-mo, follow, trace) are remembered
 window.__ready = true;
+/* compile every shader the game will use while the loading screen is still up or the page is idle, so the first shot, flash or view change never stalls on a compile: everything hidden is shown for one compile pass and put back */
+function warmShaders() {
+  const hid = []; scene.traverse((o) => { if (!o.visible && !o.isLight) hid.push(o); });
+  for (const o of hid) o.visible = true;
+  try { renderer.compile(scene, camera); } catch { /* the warm-up is only an optimisation */ }
+  for (const o of hid) o.visible = false;
+}
+setTimeout(warmShaders, 600);
 if (sharedShot) { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => replayShot(sharedShot), 600); }
 window.__replay = replayShot; window.__shotLog = () => shotLog;
 

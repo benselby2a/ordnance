@@ -71,8 +71,10 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
     moving: false,          // set by the app while a gesture is held
     renders: 0, taaFrame: 0, nearKey: '',
     focusPoint: new THREE.Vector3(0, 1.5, -20),
+    ambient: false,         // only slow ambient motion (dust) is going on: drawn at AMBIENT_MS intervals
   };
-  let rafId = 0, still = 0, coastUntil = 0, lastT = 0, animating = false;
+  let rafId = 0, still = 0, coastUntil = 0, lastT = 0, animating = false, ambTimer = 0;
+  const AMBIENT_MS = 1000 / Math.max(2, num('ambientfps', 12));   // slow ambient motion (drifting dust) is drawn this often: the biggest battery saving when nothing else moves
 
   // ---------------------------------------------- refine the picture when still (accumulation)
   // Once the camera stops, ACC_N more frames are drawn and averaged, one per screen refresh. Each is
@@ -145,7 +147,23 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
   }
 
   /** Draw one frame now (the plain frame while things move). Restarts refinement. */
+  const PERF = Q.has('perf') && typeof document !== 'undefined';   // ?perf=1: a small readout of what the game costs the phone
+  const perfBox = PERF ? Object.assign(document.body.appendChild(document.createElement('pre')), { id: 'perf' }) : null;
+  if (perfBox) Object.assign(perfBox.style, { position: 'fixed', left: '4px', bottom: '4px', zIndex: 99, margin: 0, padding: '3px 5px', font: '10px/1.3 monospace', color: '#cfe', background: 'rgba(0,0,0,.6)', pointerEvents: 'none', whiteSpace: 'pre' });
+  if (PERF) renderer.info.autoReset = false;   // count the whole frame's passes, not only the last
+  let perfN = 0, perfMs = 0, perfWorst = 0, perfLong = 0, perfT = performance.now();
+  try { if (PERF && typeof PerformanceObserver !== 'undefined') new PerformanceObserver((l) => { perfLong += l.getEntries().length; }).observe({ entryTypes: ['longtask'] }); } catch { /* not every browser has it */ }
   function renderWorld() {
+    if (!PERF) return renderWorldInner();
+    renderer.info.reset(); const t0 = performance.now(); renderWorldInner(); const d = performance.now() - t0; perfN++; perfMs += d; perfWorst = Math.max(perfWorst, d);
+    const now = performance.now();
+    if (now - perfT >= 1000) {
+      const i = renderer.info, mem = performance.memory ? ` · heap ${(performance.memory.usedJSHeapSize / 1048576).toFixed(0)} MB` : '';
+      perfBox.textContent = `draws ${(perfN * 1000 / (now - perfT)).toFixed(1)}/s · JS ${(perfMs / perfN).toFixed(1)} ms avg, ${perfWorst.toFixed(0)} worst\ncalls ${i.render.calls} · tris ${(i.render.triangles / 1000).toFixed(0)}k · tex ${i.memory.textures} · geo ${i.memory.geometries}${mem} · long tasks ${perfLong}`;
+      perfN = 0; perfMs = 0; perfWorst = 0; perfT = now;
+    }
+  }
+  function renderWorldInner() {
     accRestore();
     camera.updateMatrixWorld();
     placeNearShadow(false);
@@ -244,10 +262,13 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
     const dtMs = rawMs ? Math.min(100, Math.max(1, rawMs)) : DAMP_MS;
     lastT = now;
     animating = hooks.update ? !!hooks.update(dtMs, dtMs / DAMP_MS) : false;
-    if (animating || engine.pending) { engine.pending = false; still = 0; renderWorld(); if (rawMs) noteFrame(rawMs, now); } else still++;
+    if (animating || engine.pending) { engine.pending = false; still = 0; renderWorld(); if (rawMs) noteFrame(rawMs, now); }
+    else if (engine.ambient) { still = 0; renderWorld(); }   /* only ambient motion: one slow frame, then sleep until the next */
+    else still++;
     // keep going while something moves or a gesture is active; the 4 s cap on hold() is a backstop so
     // nothing can leave the page redrawing after the gesture has ended
     if (engine.moving || animating || (still < 4 && performance.now() < coastUntil)) { kick(); return; }
+    if (engine.ambient && !suspended) { if (!ambTimer) ambTimer = setTimeout(() => { ambTimer = 0; kick(); }, AMBIENT_MS); return; }   /* a timer, not a frame callback: nothing wakes the CPU in between */
     lastT = 0;
     if (acc.k >= 0) { accFrame(); if (acc.k >= 0) kick(); }   // settled: refine, one frame per refresh
   }
@@ -276,7 +297,7 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
     /** The page is in the background: stop drawing and give the phone its graphics memory back (the screen-sized buffers and the shadow maps), so it is less likely to take the whole context away. */
     suspend() {
       if (suspended) return; suspended = true;
-      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } lastT = 0;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } if (ambTimer) { clearTimeout(ambTimer); ambTimer = 0; } lastT = 0;
       try {
         renderer.setSize(1, 1, false); composer.setSize(1, 1); acc.a.setSize(1, 1); acc.b.setSize(1, 1);
         for (const l of [sun, nearSun]) if (l?.shadow?.map) { l.shadow.map.dispose(); l.shadow.map = null; }
