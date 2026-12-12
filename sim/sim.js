@@ -62,26 +62,26 @@ export function createSim({ range, bus = createBus() }) {
       let armour = null, burstOn = null;
       if (spec.plates?.length && spec.armourModel) {
         const h = firstPlateHit(flight, spec.plates);
-        const T = h ? forPlate(h.plate) : null;   // the vehicle this plate belongs to (several can stand on the range)
+        const TG = h ? forPlate(h.plate) : null;   // the vehicle this plate belongs to (several can stand on the range)
         if (h && round.he) {   // a high-explosive round bursts on the first plate it meets
           const n = h.i + 1;
           flight = { ...flight, t: Float64Array.from([...flight.t.subarray(0, n), h.t]), r: Float64Array.from([...flight.r.subarray(0, 3 * n), ...h.pos]), v: Float64Array.from([...flight.v.subarray(0, 3 * n), ...h.vel]), impact: { t: h.t, pos: h.pos, vel: h.vel } };
           burstOn = h.plate.id;
-          if (h.plate.tankId && T.tank) {   // fragments of a burst on a vehicle's skin: what gets in through that skin
-            const d = applyDamage(T.tankState ?? freshState(), h.plate, { outcome: 'burst' }, burstOnVehicle(round, T.tank, h.pos, h.plate.e), seed);
-            armour = { tgt: h.plate.tgt, plateId: h.plate.id, outcome: 'burst', vLimit: 0, vResidual: 0, theta: 0, u: 0, w: 0, eEff: h.plate.e, shattered: false, spall: false, energyFraction: 0, speed: Math.sqrt(h.vel[0] ** 2 + h.vel[1] ** 2 + h.vel[2] ** 2), pos: h.pos, t: h.t, out: null, tank: { area: h.plate.area, effects: d.effects, state: d.state, status: statusOf(d.state, T.tank), hits: [] } };
+          if (h.plate.tankId && TG.tank) {   // fragments of a burst on a vehicle's skin: what gets in through that skin
+            const d = applyDamage(TG.tankState ?? freshState(), h.plate, { outcome: 'burst' }, burstOnVehicle(round, TG.tank, h.pos, h.plate.e), seed);
+            armour = { tgt: h.plate.tgt, plateId: h.plate.id, outcome: 'burst', vLimit: 0, vResidual: 0, theta: 0, u: 0, w: 0, eEff: h.plate.e, shattered: false, spall: false, energyFraction: 0, speed: Math.sqrt(h.vel[0] ** 2 + h.vel[1] ** 2 + h.vel[2] ** 2), pos: h.pos, t: h.t, out: null, tank: { area: h.plate.area, effects: d.effects, state: d.state, status: statusOf(d.state, TG.tank), hits: [] } };
           }
         } else if (h) {
           const pen = round.penetrator ?? { d: round.diameter, m: round.mass, capped: !!round.capped };
-          armour = h.plate.material && T.tank ? resolveStructure(T.tank, pen, h) : resolveHit(spec.armourModel, pen, h);
+          armour = h.plate.material && TG.tank ? resolveStructure(TG.tank, pen, h) : resolveHit(spec.armourModel, pen, h);
           armour.tgt = h.plate.tgt;
           const T = Array.from(flight.t.subarray(0, h.i + 1)), R = Array.from(flight.r.subarray(0, 3 * (h.i + 1))), V = Array.from(flight.v.subarray(0, 3 * (h.i + 1)));
           T.push(h.t); R.push(...h.pos); V.push(...h.vel);
           let impact = { t: h.t, pos: h.pos, vel: [0, 0, 0] };
-          if (h.plate.tankId && T.tank) {   // a tank: what the shot and its fragments do inside, folded into the tank's state
-            const rep = armour.outcome === 'perforated' ? traceInside(T.tank, h, armour, seed) : null;
-            const d = applyDamage(T.tankState ?? freshState(), h.plate, armour, rep, seed);
-            armour.tank = { area: h.plate.area, effects: d.effects, state: d.state, status: statusOf(d.state, T.tank), hits: rep ? rep.hits : [] };
+          if (h.plate.tankId && TG.tank) {   // a tank: what the shot and its fragments do inside, folded into the tank's state
+            const rep = armour.outcome === 'perforated' ? traceInside(TG.tank, h, armour, seed) : null;
+            const d = applyDamage(TG.tankState ?? freshState(), h.plate, armour, rep, seed);
+            armour.tank = { area: h.plate.area, effects: d.effects, state: d.state, status: statusOf(d.state, TG.tank), hits: rep ? rep.hits : [] };
             if (rep) { const L = Math.min(rep.depth, 3), sp = Math.sqrt(armour.out[0] ** 2 + armour.out[1] ** 2 + armour.out[2] ** 2); impact = { t: h.t + L / sp, pos: h.pos.map((q, k) => q + armour.out[k] / sp * L), vel: [0, 0, 0] }; T.push(impact.t); R.push(...impact.pos); V.push(0, 0, 0); armour.out = null; }
           }
           if (armour.out) {   // through it or off it: fly on from the hit with what is left

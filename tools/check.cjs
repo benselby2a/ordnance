@@ -594,12 +594,16 @@ const checks = [
     if (!/Shot 1 of 2/.test(await text(page))) bad.push('challenge start: ' + await text(page));
     for (let i = 0; i < 2; i++) { await page.evaluate(() => window.__ordFire(0, 0)); await page.waitForFunction((n) => !/on its way/.test(document.querySelector('#coach-text').textContent) && !new RegExp('Shot ' + n + ' of').test(document.querySelector('#coach-text').textContent), i + 1, { timeout: 40000 }).catch(() => {}); await page.waitForTimeout(500); }
     await page.waitForFunction(() => /Out of shots|Done in/.test(document.querySelector('#coach-text').textContent), null, { timeout: 40000 }).catch(() => bad.push('no verdict: ' + '')); 
-    for (let i = 0; i < 80 && !(await page.isVisible('#coach-btn')); i++) {   // the replay, the report and the card come first: close each as a player would
+    const won = () => page.evaluate(() => /Done in/.test(document.querySelector('#coach-text').textContent));
+    for (let i = 0; i < 80 && !(await page.isVisible('#coach-btn')) && !(await won()); i++) {   // the replay, the report and the card come first: close each as a player would
       for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel).catch(() => {});
       await page.waitForTimeout(250);
     }
-    await page.click('#coach-btn', { timeout: 5000 }).catch(() => bad.push('no Try again button'));
-    if (!/Shot 1 of 2/.test(await text(page))) bad.push('challenge did not restart: ' + await text(page));
+    if (await won()) { await page.waitForTimeout(1500); if (await page.isVisible('#coach-btn')) bad.push('a won mission offers to start over'); }   // only a failed mission is offered Try again
+    else {
+      await page.click('#coach-btn', { timeout: 5000 }).catch(() => bad.push('no Try again button'));
+      if (!/Shot 1 of 2/.test(await text(page))) bad.push('challenge did not restart: ' + await text(page));
+    }
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');

@@ -384,7 +384,7 @@ function tryGameOver() {
   showGameOver();
 }
 function showGameOver() {
-  applyView('crew', true);   // the end of the game is seen from the crew view
+  if (!(ch && cams.hasImpact)) applyView('crew', true);   // a won mission stays on the target   // the end of the game is seen from the crew view
   const r = results[results.length - 1], box = $('gameover');
   $('go-title').textContent = scn.tutorial ? 'Tutorial complete' : ch ? 'Challenge complete' : 'Target destroyed';
   $('go-sub').textContent = r.title;
@@ -406,7 +406,7 @@ function killReport() {
 $('go-show').addEventListener('click', () => { const rp = $('go-report'); if (rp.hidden) killReport(); rp.hidden = !rp.hidden; $('go-show').setAttribute('aria-expanded', String(!rp.hidden)); });
 $('go-replay').addEventListener('click', () => { if (!killRec) return; $('gameover').hidden = true; goReplay = true; replayShot(killRec); });
 $('go-link').addEventListener('click', () => { if (!killRec) return; const url = location.origin + location.pathname + '#s=' + encodeLink(killRec); (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => { $('go-link').textContent = 'Link copied'; setTimeout(() => { $('go-link').textContent = 'Copy replay link'; }, 2500); }, () => { prompt('Copy this link', url); }); });
-$('go-continue').addEventListener('click', () => { $('gameover').hidden = true; if (ch) challengeReset(); engine.invalidate(); });
+$('go-continue').addEventListener('click', () => { $('gameover').hidden = true; engine.invalidate(); });
 $('go-menu').addEventListener('click', () => { if (pendingRestart) { applyUpdate(); return; } try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); });
 let best = (() => { try { return parseBest(localStorage.getItem('ord-best') || '{}'); } catch { return {}; } })();
 const freeGoal = ['truck', 'halftrack'].includes(scn.target.kind) ? 'knockout' : 'perforate';
@@ -430,9 +430,9 @@ function coach() {
     const st = chStatus(ch, chUsed, chMet && !breached);
     if (breached) { text = 'It reached the gun. Hold the position, then try again.'; action = ['Try again', challengeReset]; }
     else if (chBusy) text = `Shot ${chUsed} of ${ch.shots} is on its way.`;
-    else if (st.state === 'won') { text = `Done in ${chUsed} shot${chUsed > 1 ? 's' : ''}: ${starText(st.stars)}${best[scn.id] ? `  Best ${starText(best[scn.id])}` : ''}`; action = ['Try again', challengeReset]; }
+    else if (st.state === 'won') { text = `Done in ${chUsed} shot${chUsed > 1 ? 's' : ''}: ${starText(st.stars)}${best[scn.id] ? `  Best ${starText(best[scn.id])}` : ''}`; }
     else if (st.state === 'lost') { text = `Out of shots. ${coachNote}`; action = ['Try again', challengeReset]; }
-    else { text = `${missionSpecs ? (namedIx >= 0 ? `Knock out the ${describe(missionSpecs[namedIx], weather, metric).target.split(', ').slice(0, 2).join(' ')}. ` : `Targets down: ${slots.filter((S) => S.met).length} of ${slots.length}. `) : ''}${missionSpecs && namedIx < 0 ? 'Get a round through each. ' : GOALS[ch.goal]} Shot ${chUsed + 1} of ${ch.shots}.${best[scn.id] ? `  Best ${starText(best[scn.id])}` : ''}`; if (chUsed) action = ['Start over', challengeReset]; }
+    else { text = `${missionSpecs ? (namedIx >= 0 ? `Knock out the ${describe(missionSpecs[namedIx], weather, metric).target.split(', ').slice(0, 2).join(' ')}. ` : `Targets down: ${slots.filter((S) => S.met).length} of ${slots.length}. `) : ''}${missionSpecs && namedIx < 0 ? 'Get a round through each. ' : GOALS[ch.goal]} Shot ${chUsed + 1} of ${ch.shots}.${best[scn.id] ? `  Best ${starText(best[scn.id])}` : ''}`; }
   }
   if (!(scn.tutorial && !tutorDone)) highlight('');
   box.hidden = !text; txt.textContent = text; btn.hidden = !action;
@@ -493,7 +493,7 @@ function endReplay() {
     for (const [id, u, r] of damageLog) plates3d.damage(id, u, r);
     if (lastHit && lastHit.outcome !== 'burst') plates3d.mark(lastHit);
     if (b.tank && tankNow) { tankState = b.tank; const tr = tankState.tracks.map((id) => platesNow.find((q) => q.id.startsWith(id))).filter(Boolean).map((q) => { const v = toRender({ x: q.c[0], y: q.c[1], z: q.c[2] }, trunnion); return new THREE.Vector3(v.x, v.y, v.z); }); panzer3d.restore(tankState, tr); }
-    layGun(b.aim, false); applyView(b.view, true); if (b.pose) cams.setPose(b.pose);
+    layGun(b.aim, false); if (finished && ch && cams.hasImpact) applyView('impact', true); else { applyView(b.view, true); if (b.pose) cams.setPose(b.pose); }
   }
   coach(); refresh(); engine.invalidate();
 }
