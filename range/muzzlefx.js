@@ -3,6 +3,7 @@
 // Particles are sprites with a computed soft round texture (no image files). A tiny local generator
 // (seeded by the shot count) keeps every shot looking the same on every run.
 import * as THREE from 'three';
+import { sabotPetals } from './shell3d.js';
 import { sparkTexture } from './sparktex.js';
 import { FX, FXTEX } from '../render/params.js';
 
@@ -98,8 +99,8 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     }
     sparks.visible = true; spGeo.attributes.position.needsUpdate = true;
     petals.forEach((m, i) => {
-      m.visible = sabot; landed[i] = false; m.rotation.set(0, 0, 0); m.scale.setScalar(replay ? 3.5 : 1);   /* the replay shows the petals falling away, so they are drawn large */
-      if (!sabot) return;
+      m.visible = sabot && !replay; landed[i] = false; m.rotation.set(0, 0, 0); m.scale.setScalar(replay ? 3.5 : 1);   /* the replay shows the petals falling away, so they are drawn large */
+      if (!sabot || replay) return;   /* in a replay the petals peel off the dart itself (see release) */
       const a = i * 2.0944 + 0.4;
       m.position.copy(p).addScaledVector(d, 1.5);
       pv[i].copy(d).multiplyScalar((60 + rng(i + 400) * 30) * (replay ? 0.45 : 1)).add(new THREE.Vector3(Math.cos(a) * 14, Math.sin(a) * 14 + 4, Math.sin(a) * 7));
@@ -198,5 +199,15 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     return true;
   }
 
-  return { group, jet: JET.map((j) => j.s), fire, breechSmoke, update, shake, get active() { return age >= 0; }, dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } };
+  /** A replay of an APDS shot: the petals have peeled off the dart at the muzzle and are let go here, in the shape and place they had, to fall and tumble. */
+  let petalGeos = null;
+  function release(list) {
+    petalGeos ??= sabotPetals().map((q) => { own.push(q.geometry); return q.geometry; });
+    list.forEach((it, i) => {
+      const m = petals[i]; if (!m) return;
+      m.geometry = petalGeos[i]; m.material.side = THREE.DoubleSide;
+      m.position.copy(it.pos); m.quaternion.copy(it.quat); m.scale.setScalar(it.scale); m.visible = true; landed[i] = false; pv[i].copy(it.vel);
+    });
+  }
+  return { group, jet: JET.map((j) => j.s), fire, release, breechSmoke, update, shake, get active() { return age >= 0; }, dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } };
 }

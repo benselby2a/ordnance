@@ -518,7 +518,7 @@ function shoot(roundId, replay = null) {
     reportWanted = !!fired.result.armour; { const r = fired.result.rangeFlat; missText = `No hit: the shell landed ${metric ? Math.round(r) + ' m' : Math.round(r / 0.9144) + ' yd'} from the gun.`; }
     trajectory = cutAtHit(fired.trajectory, fired.result.armour); lastTraj = trajectory; lastBurst = fired.result.he ?? null;
   } catch (err) { say(err.message); return; }
-  say(''); clearTimeout(reportTimer); hideReport(); shellUp = true; fx.setShell(roundId); fx.launch(trajectory, camera.position);
+  say(''); clearTimeout(reportTimer); hideReport(); shellUp = true; fx.setShell(roundId); fx.launch(trajectory, camera.position, inReplay && roundId === 'apds' ? { peel: true, onSabot: (list) => muzzleFx.release(list.map((it) => ({ pos: it.pos, quat: it.quat, scale: it.scale, vel: it.fwd.clone().multiplyScalar(it.speed * flightK * 0.8).addScaledVector(it.out, 1.2).add(new THREE.Vector3(0, 0.4, 0)) }))) } : undefined);
   const repFig = replay?.rep;   // the gun's figures: recorded with the shot, so a replay shows them as they were and does not heat the barrel or count a round
   const rc = shotRecoil(gunSI, { mass: round.mass, muzzleVelocity: shotRound.muzzleVelocity, charge: gunSI.interior.chargeMass, elevation: toRad(aimNow.elev) });
   let inside;
@@ -549,7 +549,7 @@ function shoot(roundId, replay = null) {
     const at = (v, ...k) => { const o = v.clone(); for (const [d, m] of k) o.addScaledVector(d, m); o.y = Math.max(0.4, o.y); return o; };
     const cut = (p, a, f) => { cams.lookFrom(p, a, f); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick(); };
     if (replayCam) replayCam.t0 = performance.now();
-    const d = 2600;   // the whole gun fires in slow motion from the side-on view the replay opened on; then the camera follows the shell
+    const d = roundId === 'apds' ? 3400 : 2600;   /* the sabot petals peel away over the first few metres: stay on the gun for them */ // the whole gun fires in slow motion from the side-on view the replay opened on; then the camera follows the shell
     cutTimers = [setTimeout(() => {
       if (!inReplay) return; const after = replayCuts?.after; replayCuts = null;
       replayPhase = 'flight'; if (fx.flying) applyView('shell'); else after?.();

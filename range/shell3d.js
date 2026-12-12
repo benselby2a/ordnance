@@ -97,3 +97,17 @@ export function staticShot(kind = 'ap') {
   parts.forEach((g) => g.dispose()); sh.dispose();
   return geometry;
 }
+
+/** The three sabot petals of the APDS round, each a separate geometry centred on itself, with where its centre sits on the shell
+ *  (base at y = 0, nose along +y) and its outward direction. For the replay, where they peel away from the dart as it leaves the barrel. */
+export function sabotPetals() {
+  const pts = PROFILES.apds.sabot.map(([r, y]) => new THREE.Vector2(r, y)), out = [];
+  for (let i = 0; i < 3; i++) {
+    const phi0 = i * Math.PI * 2 / 3 + 0.12, len = Math.PI * 2 / 3 - 0.24, g = new THREE.LatheGeometry(pts, 10, phi0, len);
+    g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3());
+    g.translate(-c.x, -c.y, -c.z);
+    const mid = phi0 + len / 2;   // a lathe point at angle phi sits at (r sin phi, y, r cos phi)
+    out.push({ geometry: g, centre: c, dir: new THREE.Vector3(Math.sin(mid), 0, Math.cos(mid)) });
+  }
+  return out;
+}
