@@ -889,6 +889,11 @@ const checks = [
     if (!(await page.$eval('#mn-camp-normandy', (b) => b.disabled))) bad.push('Normandy should be locked until three Sicily missions are done');
     await page.click('#mn-campaign');
     await page.click('#mn-camp-na');
+    if (!(await page.isVisible('#mn-news'))) bad.push("the What's new card is not shown on first opening");
+    await page.click('#mn-news-ok');
+    if (await page.isVisible('#mn-news')) bad.push("the What's new card did not go away");
+    await page.click('#menu .mn-back-c, #mn-back-c'); await page.click('#mn-camp-na');
+    if (await page.isVisible('#mn-news')) bad.push("the What's new card came back after Got it");
     const dis = await page.$$eval('#menu [data-view="camp"] button[data-id]', (b) => b.map((x) => x.disabled));
     if (dis.join() !== 'false,true,true,true,true') bad.push('mission locks: ' + dis.join());
     await page.click('#menu [data-view="camp"] [data-id="na1"]');

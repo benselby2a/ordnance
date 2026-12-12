@@ -46,9 +46,15 @@ export function buildMenu(box, { editable = false, campaigns = [], openCampaign 
   // ---- a campaign: its five missions in order, each locked until the one before is done
   views.camp = el('div', 'mn-view', null, { 'data-view': 'camp' });
   const campTitle = el('div', 'mn-label'), campNote = el('p', 'mn-note'), campHost = el('div', 'mn-scn');
-  views.camp.append(back('mn-back-c', 'camps', '‹ Back to the campaigns'), campTitle, campNote, campHost);
+  const newsBox = el('div', 'mn-news', null, { id: 'mn-news' }), newsText = el('p', 'mn-news-t'), newsOk = el('button', 'pw-btn chip', 'Got it', { type: 'button', id: 'mn-news-ok' });
+  newsBox.append(el('b', null, "What's new"), newsText, newsOk); newsBox.hidden = true;
+  const seenKey = 'ord-seen-news', seen = () => { try { const a = JSON.parse(localStorage.getItem(seenKey) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+  let newsFor = '';
+  newsOk.addEventListener('click', () => { try { localStorage.setItem(seenKey, JSON.stringify([...seen(), newsFor])); } catch { /* ignore */ } newsBox.hidden = true; });
+  views.camp.append(back('mn-back-c', 'camps', '‹ Back to the campaigns'), campTitle, campNote, newsBox, campHost);
   function campFor(k) {
     campTitle.textContent = k.title; campNote.textContent = k.blurb + (k.new ? ' New: ' + k.new : ''); campHost.replaceChildren();
+    newsFor = k.id; newsText.textContent = k.news || ''; newsBox.hidden = !k.news || seen().includes(k.id);   // the card shows once per campaign, until it is dismissed
     for (const m of k.missions) {
       const b = el('button', 'pw-btn chip mn-opt mn-col-opt', null, { type: 'button', 'data-id': m.id });
       two(b, `${m.n}. ${m.title}`, m.open ? `${m.place}: ${m.brief}` : 'Locked: finish the mission before it.'); b.prepend(el('span', 'mn-star', m.star));

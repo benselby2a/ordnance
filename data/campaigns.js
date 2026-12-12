@@ -6,7 +6,7 @@
 const pz = (version, rangeYd, yawDeg, extra = {}) => ({ kind: 'panzer', version, rangeYd, yawDeg, turretDeg: 0, ...extra });
 
 export const CAMPAIGNS = [
-  { id: 'na', title: 'North Africa 1942–43', year: 1942, blurb: 'Gazala to Mareth: the 6-pounder meets the Panzer III and the Italian tanks.', new: 'AP and APCBC rounds.',
+  { id: 'na', title: 'North Africa 1942–43', year: 1942, blurb: 'Gazala to Mareth: the 6-pounder meets the Panzer III and the Italian tanks.', new: 'AP and APCBC rounds.', news: 'The gun fires two armour-piercing rounds. AP is the plain solid shot; APCBC has a soft cap and a windscreen, so it keeps its speed better at long range. Pick the round from the ammunition menu before you load.',
     missions: [
       { id: 'na1', title: 'First Contact', place: 'Gazala, May 1942', brief: 'Two Italian M13/40s have halted on the stony ground in front of your gun. Their armour is thin: lay carefully and put one through each.',
         env: 'hammada', objective: 'destroy', ammo: null, shots: 4, par: 2, tod: 'morning', target: pz('M', 300, 30), weather: {}, targets: [pz('M', 300, 30), pz('M', 400, 60)] },
@@ -21,7 +21,7 @@ export const CAMPAIGNS = [
       { id: 'na5', title: 'Mareth', place: 'Mareth Line, March–April 1943', brief: 'A sandstorm. An Italian tank first, then the Panzer III that leads them, at long range. The APCBC round keeps its speed best.',
         look: 'sandstorm', objective: 'named', ammo: 'apcbc', shots: 6, par: 3, tod: 'evening', target: pz('M', 700, 40), weather: { windMph: 10, windDeg: 170, tempC: 30 }, targets: [pz('M', 700, 40), pz('L', 1000, 20)] },
     ] },
-  { id: 'sicily', title: 'Sicily 1943', year: 1943, blurb: 'Terraced fields, olive groves and stone walls. High explosive joins the gun\'s rounds, and the Panzer IV is the enemy.', new: 'High explosive (HE).',
+  { id: 'sicily', title: 'Sicily 1943', year: 1943, blurb: 'Terraced fields, olive groves and stone walls. High explosive joins the gun\'s rounds, and the Panzer IV is the enemy.', new: 'High explosive (HE).', news: 'The gun now has a high-explosive round. It bursts on impact and sets trucks and halftracks alight, but it will not get through tank armour. Pick it from the ammunition menu, where it is marked NEW until you fire it.',
     missions: [
       // None of these is a "hard" round mission: the simulation (checked in the build) shows AP also kills the crew of a truck or halftrack most of the time, and
       // goes through a brick wall; HE just sets soft vehicles alight every time. So HE is advised, never required.
@@ -36,7 +36,7 @@ export const CAMPAIGNS = [
       { id: 'si5', title: 'Centuripe ridge', place: '1–3 August 1943', brief: 'They will keep coming at dusk. Hold the position.', env: 'sicily',
         objective: 'hold', ammo: null, shots: 8, par: 4, tod: 'evening', target: pz('4G', 900, 0, { speedMph: 10, dir: -1, course: 'along', route: 'once' }), weather: {}, targets: [pz('4G', 900, 0, { speedMph: 10, dir: -1, course: 'along', route: 'once' }), pz('4H', 1000, 0, { speedMph: 10, dir: -1, course: 'along', route: 'once' }), pz('4F', 1000, 0, { speedMph: 10, dir: -1, course: 'along', route: 'once' })] },
     ] },
-  { id: 'normandy', title: 'Normandy 1944', year: 1944, blurb: 'Hedgerows, a stone village and the Panther. Its front shrugs off the gun; its sides do not.', new: 'The APDS round.',
+  { id: 'normandy', title: 'Normandy 1944', year: 1944, blurb: 'Hedgerows, a stone village and the Panther. Its front shrugs off the gun; its sides do not.', new: 'The APDS round.', news: 'The gun now has the APDS round: a light tungsten dart in a discarding sabot, the fastest the gun fires. It is marked NEW in the ammunition menu until you fire it. Its figures are still provisional, so do not count on it over AP.',
     missions: [
       // None of these is a "hard" round mission either. The simulation (checked in the build) shows that a brick wall is perforated by AP and never beaten by HE,
       // and that the APDS round, whose figures are still placeholders, has no edge over AP against the Panther, so no mission can honestly demand one.

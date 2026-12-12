@@ -349,3 +349,6 @@ body.intro #intro-skip { display: block; }
 #menu .mn-bar i { display: block; height: 100%; background: currentColor; }
 /* the mission is over: the gun controls go while the end card is up, and come back if the player closes it to carry on */
 body:has(#gameover:not([hidden])) #controls, body[data-spent="1"] #controls { display: none; }
+
+#menu .mn-news { margin: 4px 0 8px; padding: 8px 10px; border: 1px solid var(--ink-soft); border-radius: 6px; background: rgba(255,255,255,.35); font-size: 12px; text-align: left; }
+#menu .mn-news p { margin: 4px 0 6px; }
