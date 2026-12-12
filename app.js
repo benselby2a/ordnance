@@ -58,6 +58,7 @@ import { layout } from './ui/layout.js';
 import BUILD from './version.js';
 import { SCENARIOS, GUNS, scenarioById, menuChoices } from './ui/scenarios.js';
 import { buildMenu } from './ui/menu.js';
+import { LOOKS } from './data/looks.js';
 import { environmentById } from './data/environments/index.js';
 import { CAMPAIGNS, doneCount, missionOpen, campaignOpen } from './data/campaigns.js';
 import { setupUpdates } from './ui/update.js';
@@ -89,6 +90,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 30000);
 const TOD = { morning: [17, 118], midday: [64, 200], afternoon: [38, 200], evening: [9, 252] };   // sun elevation and azimuth by time of day
 const todName = TOD[new URLSearchParams(location.search).get('tod')] ? new URLSearchParams(location.search).get('tod') : (TOD[scn.tod] ? scn.tod : 'afternoon');   // the scenario sets the time of day
+for (const [k, v] of Object.entries(LOOKS[scn.look] || {})) if (!Q.has(k)) Q.set(k, String(v));   // a mission's atmosphere: haze, fog and sky, unless the address overrides it
 { const air = { morning: [5, 2.8], midday: [2.6, 2.2], afternoon: [3.2, 2.4], evening: [9, 3.4] }[todName]; if (!Q.has('turb')) Q.set('turb', air[0]); if (!Q.has('ray')) Q.set('ray', air[1]); }   // a low sun looks through more haze, so the sky goes warm
 const sunDir = sunDirection(num('elev', TOD[todName][0]), num('az', TOD[todName][1]));
 setEnv(addSky(scene, renderer, sunDir).envTex);

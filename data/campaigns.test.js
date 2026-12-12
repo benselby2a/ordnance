@@ -43,3 +43,9 @@ test('mission scenarios are challenge-scored and locked to the gun year', () => 
   for (const x of s) { assert.ok(x.challenge && x.target && x.years.length === 1); }
   assert.equal(s.find((x) => x.id === 'no4').years[0], 1944);
 });
+
+test('every mission look is a defined preset', async () => {
+  const { LOOKS } = await import('./looks.js');
+  for (const m of allMissions()) assert.ok(!m.look || LOOKS[m.look], m.id);
+  assert.ok(allMissions().some((m) => m.look === 'sandstorm'));
+});

@@ -13,11 +13,11 @@ export const CAMPAIGNS = [
       { id: 'na2', title: 'Knightsbridge', place: 'Gazala, June 1942', brief: 'A column is passing at long range with a crosswind. Allow for the drift.',
         objective: 'destroy', ammo: null, shots: 6, par: 3, tod: 'midday', target: pz('H', 700, 60), weather: { windMph: 8, windDeg: 90 }, targets: [pz('H', 700, 60), pz('H', 750, 70), pz('H', 800, 55)] },
       { id: 'na3', title: 'Snipe', place: 'Kidney Ridge, October 1942', brief: 'They are coming straight at you out of the low sun. Stop the advance before it reaches the gun.',
-        objective: 'hold', ammo: null, shots: 7, par: 3, tod: 'evening', target: pz('L', 600, 0, { speedMph: 12, dir: -1, course: 'along', route: 'once' }), weather: {}, targets: [pz('L', 600, 0, { speedMph: 12, dir: -1, course: 'along', route: 'once' }), pz('M', 700, 0, { speedMph: 12, dir: -1, course: 'along', route: 'once' }), pz('L', 800, 0, { speedMph: 12, dir: -1, course: 'along', route: 'once' })] },
+        look: 'glare', objective: 'hold', ammo: null, shots: 7, par: 3, tod: 'evening', target: pz('L', 600, 0, { speedMph: 12, dir: -1, course: 'along', route: 'once' }), weather: {}, targets: [pz('L', 600, 0, { speedMph: 12, dir: -1, course: 'along', route: 'once' }), pz('M', 700, 0, { speedMph: 12, dir: -1, course: 'along', route: 'once' }), pz('L', 800, 0, { speedMph: 12, dir: -1, course: 'along', route: 'once' })] },
       { id: 'na4', title: 'Medenine', place: 'Medenine, March 1943', brief: 'Side shots at 500 yd or more in ground haze. Choose between AP and APCBC.',
-        objective: 'destroy', ammo: null, shots: 3, par: 2, tod: 'morning', target: pz('L', 800, 90), weather: { windMph: 6, windDeg: 90 } },
+        look: 'groundhaze', objective: 'destroy', ammo: null, shots: 3, par: 2, tod: 'morning', target: pz('L', 800, 90), weather: { windMph: 6, windDeg: 90 } },
       { id: 'na5', title: 'Mareth', place: 'Mareth Line, March–April 1943', brief: 'The up-armoured Panzer III at long range with a limited number of shots. APCBC has the better chance against the thick front.',
-        objective: 'named', ammo: 'apcbc', hard: true, shots: 4, par: 2, tod: 'evening', target: pz('L', 1000, 20), weather: { windMph: 10, windDeg: 170, tempC: 30 } },
+        look: 'sandstorm', objective: 'named', ammo: 'apcbc', hard: true, shots: 4, par: 2, tod: 'evening', target: pz('L', 1000, 20), weather: { windMph: 10, windDeg: 170, tempC: 30 } },
     ] },
   { id: 'sicily', title: 'Sicily 1943', year: 1944, blurb: 'Landings, hills and stone walls. High explosive joins the gun\'s rounds.', new: 'High explosive (HE).',
     missions: [
@@ -39,9 +39,9 @@ export const CAMPAIGNS = [
       { id: 'no2', title: 'Villers-Bocage', place: '13 June 1944', brief: 'Close in the street: take the side or the rear.',
         objective: 'named', ammo: null, shots: 3, par: 1, tod: 'midday', target: pz('L', 200, 80), weather: {} },
       { id: 'no3', title: 'Hedgerow', place: 'Late June 1944', brief: 'A tank in the hedges, in mist. Find it and be quick.',
-        objective: 'destroy', ammo: null, shots: 3, par: 2, tod: 'morning', target: pz('L', 350, 40), weather: {} },
+        look: 'mist', objective: 'destroy', ammo: null, shots: 3, par: 2, tod: 'morning', target: pz('L', 350, 40), weather: {} },
       { id: 'no4', title: 'Hill 112', place: 'July 1944', brief: 'Heavy front, long range, rain. Only the APDS round has the speed to get through.',
-        objective: 'named', ammo: 'apds', hard: true, shots: 3, par: 2, tod: 'midday', target: pz('L', 900, 15), weather: { windMph: 6, windDeg: 120 } },
+        look: 'rain', objective: 'named', ammo: 'apds', hard: true, shots: 3, par: 2, tod: 'midday', target: pz('L', 900, 15), weather: { windMph: 6, windDeg: 120 } },
       { id: 'no5', title: 'Falaise', place: 'August 1944', brief: 'They are retreating across the gap at sunset. Hold the line, then finish them.',
         objective: 'hold', ammo: null, shots: 6, par: 3, tod: 'evening', target: pz('L', 1000, 90, { speedMph: 10, dir: -1 }), weather: {}, targets: [pz('L', 1000, 90, { speedMph: 10, dir: -1 }), pz('H', 900, 90, { speedMph: 10, dir: 1 })] },
     ] },
@@ -56,7 +56,7 @@ export const campaignById = (id) => CAMPAIGNS.find((c) => c.id === id) || null;
 export function missionScenarios() {
   return CAMPAIGNS.flatMap((c) => c.missions.map((m) => ({
     id: m.id, title: m.title, note: m.brief, tod: m.tod, years: [c.year], campaign: c.id, mission: true, ammo: m.ammo, hard: !!m.hard,
-    challenge: { goal: 'perforate', shots: m.shots, par: m.par }, target: m.targets ? m.targets[0] : m.target, waves: m.targets ?? null, hold: m.objective === 'hold', objective: m.objective, weather: m.weather,
+    challenge: { goal: 'perforate', shots: m.shots, par: m.par }, target: m.targets ? m.targets[0] : m.target, waves: m.targets ?? null, hold: m.objective === 'hold', look: m.look ?? null, objective: m.objective, weather: m.weather,
   })));
 }
 

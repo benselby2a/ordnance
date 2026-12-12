@@ -1,5 +1,5 @@
 {
- "build": 230,
+ "build": 231,
  "files": [
   "./",
   "app.js",
@@ -25,6 +25,7 @@
   "data/guns/qf6pdr.js",
   "data/he.js",
   "data/load.js",
+  "data/looks.js",
   "data/panzer3.js",
   "data/range.js",
   "data/required.js",
