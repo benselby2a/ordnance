@@ -688,6 +688,8 @@ const checks = [
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=na1', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1942', timeout: 60000 });
     const vis = (sel) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && !e.hidden && !e.closest('[hidden]'); }, sel);
     if (!/build \d+/.test(await page.textContent('#version'))) bad.push('no build number');
+    await page.waitForTimeout(4200);
+    if (!(await page.evaluate(() => document.querySelector('#coach').classList.contains('away')))) bad.push('the mission banner did not slide away after three seconds');
     await page.evaluate(() => window.__ordFire(3, -88));
     await page.waitForFunction(() => /CPU/.test(document.querySelector('#version').textContent), null, { timeout: 20000 }).catch(() => bad.push('the build line shows no CPU: ' + '' ));
     await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 40000 }).catch(() => bad.push('no shot to report'));

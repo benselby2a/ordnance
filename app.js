@@ -440,6 +440,7 @@ function tgtIcons() {   // one tank icon per target of a mission; a red cross go
   if (host.children.length !== n) { host.innerHTML = ''; for (let i = 0; i < n; i++) { const s = document.createElement('span'); s.innerHTML = TANK_ICON; host.append(s); } }
   for (let i = 0; i < n; i++) host.children[i].classList.toggle('down', !!slots[i].met && !shellUp);
 }
+let coachTimer = 0, lastCoachKey = '';
 function coach() {
   const box = $('coach'), txt = $('coach-text'), btn = $('coach-btn');
   let text = '', action = null;
@@ -458,7 +459,15 @@ function coach() {
   }
   if (!(scn.tutorial && !tutorDone)) highlight('');
   tgtIcons();
-  box.hidden = !text; txt.textContent = text; btn.hidden = !action;
+  box.hidden = !text;
+  // a mission's status slides down for three seconds when it changes, then slides away; a verdict with a button, and the tutorial, stay up
+  const auto = !!ch && !scn.tutorial && !action && !!text, key = text + '|' + (action ? action[0] : '');
+  if (ch && chBusy && !breached) { /* a shot in the air: leave the banner as it is */ }
+  else if (!auto) { clearTimeout(coachTimer); box.classList.remove('away'); lastCoachKey = ''; }
+  else if (key !== lastCoachKey) {
+    lastCoachKey = key; clearTimeout(coachTimer); box.classList.remove('away', 'drop'); void box.offsetWidth; box.classList.add('drop');
+    coachTimer = setTimeout(() => { box.classList.remove('drop'); box.classList.add('away'); }, 3000);
+  } txt.textContent = text; btn.hidden = !action;
   if (action) { btn.textContent = action[0]; btn.onclick = action[1]; }
 }
 function challengeReset() { chUsed = 0; chMet = false; chBusy = false; coachNote = ''; breached = false; if (missionSpecs) placeTargets(missionSpecs); else if (targetSpec) placePlates(targetSpec); coach(); }
@@ -1008,7 +1017,7 @@ function endIntro() {
   if (!introOn) return;
   introOn = false; introTimers.forEach(clearTimeout); introTimers = []; cancelAnimationFrame(introRaf);
   removeEventListener('pointerdown', skipIntro, true);
-  cams.autoOrbit(false); applyView('crew', true); document.body.classList.remove('intro'); coach(); engine.invalidate();
+  cams.autoOrbit(false); applyView('crew', true); document.body.classList.remove('intro'); lastCoachKey = ''; coach(); engine.invalidate();   // the banner slides down fresh when the intro ends
 }
 function skipIntro(e) { e.stopPropagation(); e.preventDefault(); endIntro(); }
 function runIntro() {
