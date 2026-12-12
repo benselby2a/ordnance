@@ -264,7 +264,7 @@ const checks = [
     return bad.length === 0 || bad.join('; ');
   }],
   // Offline play and updates: the app caches itself, starts with no network, finds a newer build, and only switches when told to.
-  ['offline-update', async (c) => {
+  ...[false, true].map((auto) => [auto ? 'update-on-menu' : 'offline-update', async (c) => {   // auto: the main menu is up, so a new build is applied with no tap
     const http = require('http'), fs = require('fs'), path = require('path');
     const root = path.join(__dirname, '..'), types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
     let bump = false;
@@ -292,13 +292,17 @@ const checks = [
       await page.context().setOffline(false);
       // a newer build is published: Check for updates finds it, the bar appears, and the build changes only after Restart
       bump = true;
-      if ((await page.evaluate(() => window.__checkUpdate())) !== 'ready') bad.push('the update check did not find the newer build');
-      await page.evaluate(() => { document.getElementById('menu').hidden = true; });
-      if (await page.$eval('#update-bar', (e) => e.hidden)) bad.push('the update bar did not show');
-      const before = await page.evaluate(() => caches.keys());
-      if (before.length < 2) bad.push('the new build should be cached alongside the old: ' + before);
-      await page.evaluate(() => { window.__marker = 1; sessionStorage.setItem('ord-started', '1'); });
-      await page.click('#update-go');
+      if (!auto) await page.evaluate(() => { document.getElementById('menu').hidden = true; });   // in a game: the bar, not a restart
+      if (auto) await page.evaluate(() => { window.__marker = 1; });
+      const found = await page.evaluate(() => window.__checkUpdate()).catch(() => 'ready');   // on the menu the page restarts under us
+      if (found !== 'ready') bad.push('the update check did not find the newer build');
+      if (!auto && await page.$eval('#update-bar', (e) => e.hidden)) bad.push('the update bar did not show');
+      if (!auto) {
+        const before = await page.evaluate(() => caches.keys());
+        if (before.length < 2) bad.push('the new build should be cached alongside the old: ' + before);
+        await page.evaluate(() => { window.__marker = 1; sessionStorage.setItem('ord-started', '1'); });
+        await page.click('#update-go');
+      }
       await page.waitForFunction(() => window.__marker === undefined && window.__ready === true, null, { timeout: 60000 });
       if (await page.evaluate(() => sessionStorage.getItem('ord-started'))) bad.push('after an update the game should go back to the main menu');
       const after = await page.evaluate(() => caches.keys());
@@ -307,7 +311,7 @@ const checks = [
       await page.context().close();
     } finally { srv.close(); }
     return bad.length === 0 || bad.join('; ');
-  }],
+  }]),
   // Follow: the camera rides the shell while it flies, then goes back to the view it had.
   ['follow-shell', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });

@@ -355,7 +355,7 @@ $('go-show').addEventListener('click', () => { const rp = $('go-report'); if (rp
 $('go-replay').addEventListener('click', () => { if (!killRec) return; $('gameover').hidden = true; goReplay = true; replayShot(killRec); });
 $('go-link').addEventListener('click', () => { if (!killRec) return; const url = location.origin + location.pathname + '#s=' + encodeLink(killRec); (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => { $('go-link').textContent = 'Link copied'; setTimeout(() => { $('go-link').textContent = 'Copy replay link'; }, 2500); }, () => { prompt('Copy this link', url); }); });
 $('go-continue').addEventListener('click', () => { $('gameover').hidden = true; if (ch) challengeReset(); engine.invalidate(); });
-$('go-menu').addEventListener('click', () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); });
+$('go-menu').addEventListener('click', () => { if (pendingRestart) { applyUpdate(); return; } try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); });
 let best = (() => { try { return parseBest(localStorage.getItem('ord-best') || '{}'); } catch { return {}; } })();
 const freeGoal = ['truck', 'halftrack'].includes(scn.target.kind) ? 'knockout' : 'perforate';
 function markDone(stars = 1) { if (finished || (best[scn.id] || 0) >= stars) return; best = { ...best, [scn.id]: stars }; try { localStorage.setItem('ord-best', JSON.stringify(best)); } catch { /* ignore */ } }
@@ -618,7 +618,12 @@ function snapIcon(cur) {
   b.setAttribute('aria-label', 'Switch to ' + SNAP_NAMES[next]); b.title = 'Switch to ' + SNAP_NAMES[next];
 }
 function applyView(n, force = false, dur = 0) { cams.setView(n, false, force, dur); if (cams.view !== 'shell' && cams.view !== 'fire') savePref('view', cams.view); const v = cams.view; panel.setView(v); document.body.dataset.view = v; snapIcon(v); engine.kick(); }
-const updates = setupUpdates({ onReady: (restart) => { const bar = $('update-bar'); bar.hidden = false; $('update-go').onclick = () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } restart(); };   // a new version starts again from the main menu
+let pendingRestart = null;   // set when a new build is downloaded and waiting
+const applyUpdate = () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } pendingRestart(); };   // a new version starts again from the main menu
+const menuUp = () => { const m = $('menu'); return !!m && !m.hidden; };
+// on the main menu nothing is at stake, so a waiting update is applied at once (also when the app comes back to the front); in a game the bar offers it
+document.addEventListener('visibilitychange', () => { if (!document.hidden && pendingRestart && menuUp()) applyUpdate(); });
+const updates = setupUpdates({ onReady: (restart) => { pendingRestart = restart; if (menuUp()) { applyUpdate(); return; } const bar = $('update-bar'); bar.hidden = false; $('update-go').onclick = applyUpdate;   // a new version starts again from the main menu
    $('update-later').onclick = () => { bar.hidden = true; }; } });
 const panel = buildPanel($('controls'), {
   settingsRoot: $('settings-body'),
