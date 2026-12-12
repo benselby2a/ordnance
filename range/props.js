@@ -28,7 +28,7 @@ function labelTexture(text) {
  * @param {{range: typeof import('../data/range.js').default, groundAt: (x:number,z:number)=>number}} opts
  * @returns {{ boards: {yd:number, d:number, position: THREE.Vector3, object: THREE.Object3D}[], group: THREE.Group, dispose: () => void }}
  */
-export function buildProps(scene, { range, groundAt }) {
+export function buildProps(scene, { range, groundAt, boards: showBoards = true }) {
   const tr = trunnionRender(range);
   const group = new THREE.Group(), disposables = [];
   const mat = (p) => { const m = makeLitMaterial(p); disposables.push(m); return m; };
@@ -49,7 +49,7 @@ export function buildProps(scene, { range, groundAt }) {
     const edge = mat({ color: 0xe8e2d0, roughness: 0.8 });
     const b = new THREE.Mesh(boardGeo, [edge, edge, edge, edge, face, edge]);   // +z face looks back at the gun
     b.position.set(0, POST_H - BOARD_H / 2 + 0.3, 0); b.castShadow = b.receiveShadow = true; obj.add(b);
-    group.add(obj); breakables.push({ nodes: [obj], x, z, r: 1.6, h: 3, colour: 0xe8e2d0 });
+    group.add(obj); obj.visible = showBoards; if (showBoards) breakables.push({ nodes: [obj], x, z, r: 1.6, h: 3, colour: 0xe8e2d0 });   // a mission can take the distance boards away
     return { yd, d, position: obj.position, object: obj };
   });
 

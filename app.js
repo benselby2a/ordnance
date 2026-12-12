@@ -51,7 +51,7 @@ import { angleDelta, wheelToDegrees, leverDrag } from './drill/gesturemath.js';
 import { createCameras } from './views/cameras.js';
 import { buildPanel } from './ui/panel.js';
 import { conditionsFromForm } from './ui/conditions.js';
-import { targetFor, weatherFor, layoutOf } from './ui/setup.js';
+import { targetFor, weatherFor, layoutOf, describe } from './ui/setup.js';
 import { bindNumbers } from './ui/numbers.js';
 import { toRad, LIMITS } from './ui/aim.js';
 import { layout } from './ui/layout.js';
@@ -77,14 +77,15 @@ const savePref = (k, v) => { try { localStorage.setItem('ord-ui', JSON.stringify
 const gunYear = new URLSearchParams(location.search).get('year') ? Number(new URLSearchParams(location.search).get('year')) : (prefs.year === 1942 ? 1942 : 1944);
 const scn = scenarioById(new URLSearchParams(location.search).get('scenario') || prefs.scenario);   // chosen on the start menu
 let sayTimer = 0;
-const say = (t) => {   // a small toast at the top right; it fades after a few seconds
+const quietMsgs = !!(scn.mission || scn.tutorial);   // in a mission or the tutorial the coach banner and the report are enough: only warnings and refusals show as toasts
+const say = (t, force = false) => {   // a small toast at the top right; it fades after a few seconds
   const m = $('msg'); clearTimeout(sayTimer);
-  if (!t) { m.classList.remove('show'); return; }
+  if (!t || (quietMsgs && !force)) { m.classList.remove('show'); return; }
   m.textContent = t; m.classList.add('show'); sayTimer = setTimeout(() => m.classList.remove('show'), 5000);
 };
 const canvas = $('gl');
 let renderer;
-try { renderer = createRenderer(canvas); } catch (e) { say('This browser could not start WebGL.'); throw e; }
+try { renderer = createRenderer(canvas); } catch (e) { say('This browser could not start WebGL.', true); throw e; }
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 30000);
@@ -98,11 +99,11 @@ const env = environmentById(new URLSearchParams(location.search).get('env') || s
 const dome = addClouds(scene, sunDir, env.clouds);
 const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400 });
 const terrain = buildTerrain(scene, { seed: env.seed, ground: env.ground, sunDir, detail: qualityName() !== 'low' });
-const props = buildProps(scene, { range, groundAt: terrain.groundAt });
+const props = buildProps(scene, { range, groundAt: terrain.groundAt, boards: !scn.mission });
 const scatters = env.scatter.map((o) => buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), ...o }));
 let dustOn = prefs.weatherFx !== false && new URLSearchParams(location.search).get('dust') !== '0' && !reduceMotion && qualityName() !== 'low';
 const dust = createDust(scene, { groundAt: terrain.groundAt }); dust.setVisible(dustOn);
-const oasis = buildOasis(scene, { groundAt: terrain.groundAt, ...env.trees }); window.__oasis = oasis;
+const oasis = buildOasis(scene, { groundAt: terrain.groundAt, ...env.trees }); window.__oasis = oasis; window.__boardsVisible = () => props.boards.some((b) => b.object.visible);
 buildBackdrop(scene, env.backdrop);
 
 const gunSI = load(gunData, 'gun');
@@ -381,7 +382,7 @@ function highlight(sel) {   // ring the controls the tutorial wants pressed
 function coach() {
   const box = $('coach'), txt = $('coach-text'), btn = $('coach-btn');
   let text = '', action = null;
-  if (inReplay) { box.hidden = true; return; }
+  if (inReplay || !$('card').hidden) { box.hidden = true; return; }   // not over a replay or the shot report
   if (scn.tutorial && !tutorDone) {
     tutorCtx.view = cams.view; const step = tutorialStep(drill.state, tutorCtx); text = step.text; highlight(step.hi);
     if (step.i !== lastTutorStep) { lastTutorStep = step.i; if (step.tab === 'ammo' && panel) panel.openAmmo(); }   // the ammunition step opens the ammo menu
@@ -424,11 +425,11 @@ function refresh() {
 function handle(ev) {
   switch (ev.type) {
     case 'fired': shoot(ev.round); break;
-    case 'misfire': say(`Misfire. Wait ${Math.round(ev.wait)} s, then recock and try again, or open the breech.`); break;
-    case 'hangfire': say('No bang. A hangfire? Stand clear and wait.'); break;
-    case 'danger': say('The breech was opened on a hangfire. That is dangerous.'); break;
+    case 'misfire': say(`Misfire. Wait ${Math.round(ev.wait)} s, then recock and try again, or open the breech.`, true); break;
+    case 'hangfire': say('No bang. A hangfire? Stand clear and wait.', true); break;
+    case 'danger': say('The breech was opened on a hangfire. That is dangerous.', true); break;
     case 'caseEjected': say('Breech open. Empty case ejected.'); break;
-    case 'stuck': say('The round stuck short of home. Ram it home, or take it out.'); break;
+    case 'stuck': say('The round stuck short of home. Ram it home, or take it out.', true); break;
     case 'rammed': say('Rammed home.'); break;
     case 'roundUnloaded': say('Round taken out.'); break;
     default: break;
@@ -483,7 +484,7 @@ function realTimeImpact() {   // 2: the last half second of the flight again, at
   const side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize(), c = L.clone().addScaledVector(d, -7).addScaledVector(side, 8); c.y = Math.max(L.y + 1.8, terrain.groundAt(c.x, c.z) + 1.4);
   impactStage = 2; replayPhase = 'real'; cams.autoOrbit(false);
   if (replayRec?.target) {   // the target goes back to how it stood before the shot: the slow-motion hit's marks, dents and wreck are gone, and the hit is reported again when this shell lands
-    placePlates(replayRec.target); if (replayRec.tank && tankNow) tankState = JSON.parse(JSON.stringify(replayRec.tank));
+    placePlates(replayRec.target); fx.clear(); if (replayRec.tank && tankNow) tankState = JSON.parse(JSON.stringify(replayRec.tank));
     if (replayRec.dx || replayRec.dz) route.frozen = { dx: replayRec.dx || 0, dz: replayRec.dz || 0 };
     held = heldAgain.slice(); numbers.clear(); engine.invalidate();
   }
@@ -492,7 +493,7 @@ function realTimeImpact() {   // 2: the last half second of the flight again, at
 }
 function replayShot(rec, { wait = false, fromMenu = false } = {}, tries = 0) {
   if (!inReplay && !panzer3d.settled && tries < 40) { engine.kick(); setTimeout(() => replayShot(rec, { wait, fromMenu }, tries + 1), 400); return; }   // a wreck's turret and parts come down first
-  if (!ROUNDS[rec.round]) { say('This gun does not have that round.'); return false; }
+  if (!ROUNDS[rec.round]) { say('This gun does not have that round.', true); return false; }
   if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
   if (!inReplay) beforeReplay = { weather: { ...weather }, target: targetSpec ? { ...targetSpec } : null, route: { ...route }, tank: tankState ? JSON.parse(JSON.stringify(tankState)) : null, aim: { ...aimNow }, view: cams.view === 'shell' ? viewBeforeShell : cams.view, pose: cams.getPose(), damageLog: [...damageLog], lastHit };
   if (!inReplay) { traceWas = fx.trace; if (traceWas) fx.setTrace(false); }   // the replay shows the shell, not the earlier shots' trace
@@ -512,7 +513,7 @@ function replayShot(rec, { wait = false, fromMenu = false } = {}, tries = 0) {
     cams.lookFrom(p, mid, fov); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick();
   }
   if (!wait) { say('Replay'); cutTimers.push(setTimeout(() => { say(''); shoot(rec.round, rec); }, 2200)); } else {   // a couple of seconds of the gun standing ready before it fires
-     numbers.clear(); say('Press Play to fire the shot again.'); engine.invalidate(); }
+     numbers.clear(); say('Press Play to fire the shot again.', true); engine.invalidate(); }
   return true;
 }
 function shoot(roundId, replay = null) {
@@ -539,7 +540,7 @@ function shoot(roundId, replay = null) {
     fired = sim.fire({ round: shotRound, elevation: toRad(aimNow.elev), traverse: toRad(aimNow.trav), conditions: conditionsFromForm(weather), seed: seedUsed, plates: platesNow, tank: tankNow, tankState, armourModel, groundAtRender: terrain.groundAt });
     reportWanted = !!fired.result.armour; { const r = fired.result.rangeFlat; missText = `No hit: the shell landed ${metric ? Math.round(r) + ' m' : Math.round(r / 0.9144) + ' yd'} from the gun.`; }
     trajectory = cutAtHit(fired.trajectory, fired.result.armour); lastTraj = trajectory; lastBurst = fired.result.he ?? null;
-  } catch (err) { say(err.message); return; }
+  } catch (err) { say(err.message, true); return; }
   say(''); clearTimeout(reportTimer); hideReport(); shellUp = true; fx.setShell(roundId); fx.launch(trajectory, camera.position, inReplay && roundId === 'apds' ? { peel: true, onSabot: (list) => muzzleFx.release(list.map((it) => ({ pos: it.pos, quat: it.quat, scale: it.scale, vel: it.fwd.clone().multiplyScalar(it.speed * flightK * 0.8).addScaledVector(it.out, 1.2).add(new THREE.Vector3(0, 0.4, 0)) }))) } : undefined);
   const repFig = replay?.rep;   // the gun's figures: recorded with the shot, so a replay shows them as they were and does not heat the barrel or count a round
   const rc = shotRecoil(gunSI, { mass: round.mass, muzzleVelocity: shotRound.muzzleVelocity, charge: gunSI.interior.chargeMass, elevation: toRad(aimNow.elev) });
@@ -599,11 +600,11 @@ const STEP_SAYS = {
 };
 function runStep(id, args = {}) {
   const now = performance.now() / 1000;
-  if (now < busyUntil) { say('Wait: the gun is still moving.'); return false; }
+  if (now < busyUntil) { say('Wait: the gun is still moving.', true); return false; }
   const hadCase = drill.state.chamber?.kind === 'case', before = drill.state.chamber;
   if (id === 'load') args = { ...args, stickScale: LEVELS[level].failScale };   // a round can stick short: more often at the harder levels
   const res = drill.do(id, args, now);
-  if (!res.ok) { for (const ev of res.events) handle(ev); say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1) + '.'); if (res.events.length) refresh(); return false; }
+  if (!res.ok) { for (const ev of res.events) handle(ev); say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1) + '.', true); if (res.events.length) refresh(); return false; }
   if (id === 'chooseRound') { tutorCtx.chosen = true; coach(); }
   say(STEP_SAYS[id]?.(st0()) ?? ''); if (id !== 'chooseRound') { busyUntil = now + res.duration; panel.setBusy(true); clearTimeout(busyTimer); busyTimer = setTimeout(() => panel.setBusy(false), res.duration * 1000 + 30); }   // choosing a round does not tie up the gun
   blast.foley(id, res.duration, { eject: id === 'openBreech' && (hadCase || res.events.some((e) => e.type === 'caseEjected')) });
@@ -768,8 +769,8 @@ let toastTimer = 0, toastHeld = false, toastHide = 0;
 const toastStart = () => { clearTimeout(toastTimer); if (!card.hidden && !toastHeld && !card.classList.contains('more')) toastTimer = setTimeout(hideReport, 3000); };
 card.addEventListener('pointerenter', () => { toastHeld = true; clearTimeout(toastTimer); }); card.addEventListener('pointerleave', () => { toastHeld = false; toastStart(); });
 card.addEventListener('pointerdown', () => { toastHeld = true; clearTimeout(toastTimer); });
-const showReport = () => { clearTimeout(toastHide); setMore(false); $('card-replay').hidden = inReplay || !lastRec; toastHeld = false; card.classList.remove('in'); card.hidden = false; void card.offsetWidth; card.classList.add('in'); toastStart(); engine.invalidate(); };
-function hideReport() { clearTimeout(toastTimer); if (card.hidden) return; card.classList.remove('in'); clearTimeout(toastHide); toastHide = setTimeout(() => { card.hidden = true; engine.invalidate(); setTimeout(tryGameOver, 400); }, reduceMotion ? 0 : 350); engine.invalidate(); }
+const showReport = () => { clearTimeout(toastHide); setMore(false); $('card-replay').hidden = inReplay || !lastRec; toastHeld = false; card.classList.remove('in'); card.hidden = false; coach(); void card.offsetWidth; card.classList.add('in'); toastStart(); engine.invalidate(); };
+function hideReport() { clearTimeout(toastTimer); if (card.hidden) return; card.classList.remove('in'); clearTimeout(toastHide); toastHide = setTimeout(() => { card.hidden = true; coach(); engine.invalidate(); setTimeout(tryGameOver, 400); }, reduceMotion ? 0 : 350); engine.invalidate(); }
 $('card-replay').addEventListener('click', () => { if (lastRec) { hideReport(); replayShot(lastRec); } });
 $('card-close').addEventListener('click', hideReport);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') hideReport(); });
@@ -922,10 +923,12 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
 }
 // ---- the scenario intro: the camera turns round the gun for 1.5 s, pans to the targets and zooms in on them for 2.5 s, then pans back to the crew view. No controls show; a tap skips it.
 let introOn = false, introTimers = [], introRaf = 0;
+let introShown = 0;   // the last extra target the intro put up (0: the first is standing)
 function endIntro() {
   if (!introOn) return;
   introOn = false; introTimers.forEach(clearTimeout); introTimers = []; cancelAnimationFrame(introRaf);
   removeEventListener('pointerdown', skipIntro, true);
+  if (waves && introShown > 0) { placePlates(waveSpec(0)); wave = 0; introShown = 0; say(''); }   // skipped part way: back to the first target
   cams.autoOrbit(false); applyView('crew', true); document.body.classList.remove('intro'); coach(); engine.invalidate();
 }
 function skipIntro(e) { e.stopPropagation(); e.preventDefault(); endIntro(); }
@@ -937,11 +940,22 @@ function runIntro() {
   const at = (ms, fn) => introTimers.push(setTimeout(() => { if (introOn) fn(); }, ms));
   if (!cams.hasImpact) { at(1500, endIntro); return; }
   at(1500, () => { cams.autoOrbit(false); applyView('impact', false, 1000); });   // 2: the pan over to the targets
-  at(2500, () => {   // 3: zoom in on them for 2.5 s, still circling slowly
+  const zoomIn = () => {   // zoom in on the target for a while, still circling slowly
     cams.autoOrbit(true); const t0 = performance.now(); let last = t0;
-    const step = (now) => { if (!introOn) return; const dt = (now - last) / 1000; last = now; cams.zoom(Math.pow(0.55, dt / 2.5)); if (now - t0 < 2500) introRaf = requestAnimationFrame(step); };
+    const step = (now) => { if (!introOn) return; const dt = (now - last) / 1000; last = now; cams.zoom(Math.pow(0.55, dt / 2.5)); if (now - t0 < 1400) introRaf = requestAnimationFrame(step); };
     introRaf = requestAnimationFrame(step);
-  });
+  };
+  if (waves && waves.length > 1) {   // a mission of several targets: each one in turn, named, then back to the first
+    const PER = 1900, n = waves.length;
+    waves.forEach((_, i) => at(2500 + PER * i, () => {
+      if (i > 0) { placePlates(waveSpec(i)); applyView('impact', true); introShown = i; }
+      const t = waveSpec(i); say(`Target ${i + 1} of ${n}: ${describe(t, weather, metric).target}`, true); zoomIn();
+    }));
+    at(2500 + PER * n, () => { placePlates(waveSpec(0)); wave = 0; introShown = 0; say(''); cams.autoOrbit(false); applyView('crew', false, 1000); });
+    at(3550 + PER * n, endIntro);
+    return;
+  }
+  at(2500, zoomIn);   // 3: zoom in on them
   at(5000, () => { cams.autoOrbit(false); applyView('crew', false, 1000); });   // 4: the pan back
   at(6050, endIntro);
 }

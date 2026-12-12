@@ -594,7 +594,11 @@ const checks = [
     if (!/Shot 1 of 2/.test(await text(page))) bad.push('challenge start: ' + await text(page));
     for (let i = 0; i < 2; i++) { await page.evaluate(() => window.__ordFire(0, 0)); await page.waitForFunction((n) => !/on its way/.test(document.querySelector('#coach-text').textContent) && !new RegExp('Shot ' + n + ' of').test(document.querySelector('#coach-text').textContent), i + 1, { timeout: 40000 }).catch(() => {}); await page.waitForTimeout(500); }
     await page.waitForFunction(() => /Out of shots|Done in/.test(document.querySelector('#coach-text').textContent), null, { timeout: 40000 }).catch(() => bad.push('no verdict: ' + '')); 
-    await page.click('#coach-btn').catch(() => bad.push('no Try again button'));
+    for (let i = 0; i < 80 && !(await page.isVisible('#coach-btn')); i++) {   // the replay, the report and the card come first: close each as a player would
+      for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel).catch(() => {});
+      await page.waitForTimeout(250);
+    }
+    await page.click('#coach-btn', { timeout: 5000 }).catch(() => bad.push('no Try again button'));
     if (!/Shot 1 of 2/.test(await text(page))) bad.push('challenge did not restart: ' + await text(page));
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
@@ -610,11 +614,34 @@ const checks = [
     for (let i = 0; i < 600 && !order.includes('G'); i++) {
       const [r, k, g] = [await vis('#replay-exit'), await vis('#card'), await vis('#gameover')];
       for (const [on, ch] of [[r, 'R'], [k, 'K'], [g, 'G']]) if (on && !order.includes(ch)) order += ch;
+      if (await page.evaluate(() => { const v = (q) => { const e = document.querySelector(q); return !!e && !e.hidden && !e.closest('[hidden]'); }; return v('#card') && v('#coach'); })) bad.push('the coach banner overlaps the shot report');
       await page.waitForTimeout(100);
     }
     if (order !== 'RKG') bad.push('expected replay, report, card but saw ' + order);
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // A mission of two targets: the intro shows both in turn, then the first stands ready; no distance boards in a mission.
+  ['mission-intro', async (c) => {
+    const bad = [];
+    const ctx = await c.browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true }); const page = await ctx.newPage(); page.errors = [];
+    page.on('pageerror', (e) => page.errors.push('pageerror: ' + e.message));
+    await page.addInitScript(() => { try { sessionStorage.setItem('ord-started', '1'); sessionStorage.setItem('ord-intro', '1'); } catch { /* ignore */ } });
+    await page.goto(c.base + '/index.html?scenario=na1&year=1942&dpr=0.25&dust=0&showcase=0&accum=3&menu=0&sw=0');
+    await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+    const seen = new Set();
+    for (let i = 0; i < 160; i++) {
+      const m = await page.evaluate(() => { const e = document.querySelector('#msg'); return e && e.classList.contains('show') ? e.textContent : ''; });
+      const t = /Target (\d) of 2/.exec(m); if (t) seen.add(t[1]);
+      if (!(await page.evaluate(() => document.body.classList.contains('intro'))) && i > 10) break;
+      await page.waitForTimeout(100);
+    }
+    if (!(seen.has('1') && seen.has('2'))) bad.push('the intro showed targets ' + [...seen].join(',') + ' of 2');
+    if (!/Target 1 of 2/.test(await page.textContent('#coach-text'))) bad.push('after the intro the first target should be up: ' + await page.textContent('#coach-text'));
+    if (await page.evaluate(() => window.__boardsVisible?.())) bad.push('distance boards show in a mission');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await ctx.close();
     return bad.length === 0 || bad.join('; ');
   }],
   // A round new in 1943-44 shows NEW in the ammunition menu until it has been fired.
