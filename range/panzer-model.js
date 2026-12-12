@@ -284,6 +284,11 @@ export function buildPanzerModel(body, tur, tank) {
   tput(dark, B(0.34, 0.34, 0.5), 1.2, 1.88, 0); tput(turretMat, B(0.16, 0.38, 0.44), 1.12, 1.87, 0);
   for (const sz of [-1, 1]) { tput(dark, B(0.28, 0.3, 0.05), 1.18, 1.88, sz * 0.26); for (const dy of [-0.1, 0.1]) bolt(TB, steel, 1.15 - TC[0], 1.88 + dy, sz * 0.29, 'z', sz, 0.01, 0.01); }
   tput(steel, C(0.12, 0.05, 20), 1.4, 1.88, 0, 0, 0, PI / 2);
+  if (PA) {   // the Panther's rounded cast mantlet (the 'saukopf'): a fat curved cylinder across the front of the turret, with a thinner crown above it and a sloped front plate
+    tput(turretMat, C(0.3, 1.0, 28), 1.13, 1.88, 0, PI / 2, 0, 0); tput(turretMat, C(0.22, 0.9, 24), 1.13, 2.06, 0, PI / 2, 0, 0);
+    tput(turretMat, B(0.09, 0.66, 1.4), 1.0, 1.86, 0, 0, 0, 0.22);
+    for (const sz of [-1, 1]) tput(dark, C(0.05, 0.18, 10), 1.42, 2.0, sz * 0.38, 0, 0, PI / 2);   // the coaxial sight and MG ports
+  }
   if (IV && !M13 && tank.version !== '4F') {   // the spaced side skirts (Schürzen) of the later marks: drawn, not counted as armour
     for (const sz of [-1, 1]) {
       hput(hull, B(4.1, 0.62, 0.012), -0.2, 0.9, sz * 1.56); hput(dark, B(4.1, 0.03, 0.05), -0.2, 1.22, sz * 1.54);

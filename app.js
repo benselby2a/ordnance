@@ -109,7 +109,7 @@ const dust = createDust(scene, { groundAt: terrain.groundAt }); dust.setVisible(
 const oasis = buildOasis(scene, { groundAt: terrain.groundAt, ...env.trees }); window.__oasis = oasis; window.__look = (p, t, fov = 50) => { cams.lookFrom(new THREE.Vector3(...p), new THREE.Vector3(...t), fov); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.invalidate(); };   // test hook: a free camera
 window.__targets = () => slots.length; window.__skulls = () => slots.map((S) => S.mover.userData.skull.visible); window.__setMet = (i) => { slots[i].met = true; coach(); engine.invalidate(); }; window.__boardsVisible = () => props.boards.some((b) => b.object.visible);
 buildBackdrop(scene, env.backdrop);
-const scenery = env.scenery ? buildScenery(scene, { groundAt: terrain.groundAt, items: env.scenery }) : null; window.__scenery = scenery;
+const scenery = env.scenery ? buildScenery(scene, { groundAt: terrain.groundAt, items: env.scenery, lumps: ['low', 'saver'].includes(qualityName()) ? 2 : qualityName() === 'medium' ? 3 : 4 }) : null; window.__scenery = scenery;
 
 const gunSI = load(gunData, 'gun');
 gunSI.firing.misfireProbability = num('misfire', gunSI.firing.misfireProbability);   // ?misfire=0 and ?hangfire=0 for tests
