@@ -868,13 +868,23 @@ const checks = [
     if (page.errors.length) bad.push(page.errors.join('; '));
     return bad.length === 0 || bad.join('; ');
   }],
+  // Normandy: the bocage loads with oaks, hedges and a village, and a Panther mission opens with no page errors.
+  ['normandy-env', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=no4', { width: 390, height: 700, query: B.STD_QUERY, timeout: 60000 });
+    const bad = [];
+    const r = await page.evaluate(() => ({ oaks: window.__oasis?.palms?.length || 0, tris: window.__scenery?.triangles || 0 }));
+    if (!(r.oaks > 20)) bad.push('few oaks: ' + r.oaks);
+    if (!(r.tris > 2000)) bad.push('little scenery: ' + r.tris);
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    return bad.length === 0 || bad.join('; ');
+  }],
   ['campaigns-menu', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
     const bad = [];
-    if ((await page.$$('#menu .mn-camp')).length !== 2) bad.push('North Africa and Sicily should be on the menu');
+    if ((await page.$$('#menu .mn-camp')).length !== 3) bad.push('North Africa, Sicily and Normandy should be on the menu');
     if (await page.$eval('#mn-camp-na', (b) => b.disabled)) bad.push('North Africa should be open');
     if (!(await page.$eval('#mn-camp-sicily', (b) => b.disabled))) bad.push('Sicily should be locked until three North Africa missions are done');
-    if (await page.$('#mn-camp-normandy')) bad.push('Normandy is not finished and should be hidden');
+    if (!(await page.$eval('#mn-camp-normandy', (b) => b.disabled))) bad.push('Normandy should be locked until three Sicily missions are done');
     await page.click('#mn-campaign');
     await page.click('#mn-camp-na');
     const dis = await page.$$eval('#menu [data-view="camp"] button[data-id]', (b) => b.map((x) => x.disabled));

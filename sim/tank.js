@@ -46,7 +46,7 @@ export function buildPanzer(data, { version, range, z = 0, yaw = 0, groundY = 0,
     const nb = vec(n), ub = vec(upL), t1 = cross(ub, nb);
     plates.push({ id, area: areaName, tankId: 'pz3', c: pos(c.map((q) => q * K)), n: nb, up: ub, t1, width: width * K, height: height * K, e, faceHardened: false, slope: 0, yaw, groundY, turret: tur, hideSlab: true, ...extra });
   };
-  const sNU = data.slopes.noseUpper * DEG, sNL = data.slopes.noseLower * DEG, sTF = data.slopes.turretFront * DEG;
+  const SL = V.slopes ?? data.slopes, sNU = SL.noseUpper, sNL = SL.noseLower, sTF = SL.turretFront;   // radians from the vertical (loaded from degrees)
   add('nose-lower', 'lower nose plate', [2.45, 0.78, 0], [cos(sNL), sin(sNL), 0], [-sin(sNL), cos(sNL), 0], 2.4, 0.5 / cos(sNL), V.noseLower, { faceHardened: hardFront });
   add('nose-upper', "driver's front plate", [2.5, 1.27, 0], [cos(sNU), sin(sNU), 0], [-sin(sNU), cos(sNU), 0], 2.4, 0.5 / cos(sNU), V.noseUpper, { faceHardened: hardFront });
   add('hull-left', 'hull side (left)', [-0.05, 1.0, -1.2], [0, 0, -1], up, 5.3, 1.0, V.hullSide);

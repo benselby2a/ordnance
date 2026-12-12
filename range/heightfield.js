@@ -47,9 +47,24 @@ function makeTerraces(seed) {
   };
 }
 
+/** The Normandy bocage: small gentle swells like pasture, a level lane and firing pad, a long rise at the far end. Render frame, metres. */
+function makeBocage(seed) {
+  const n1 = makeNoise(seed ^ 0x1234567), n2 = makeNoise(seed ^ 0x2345678), n3 = makeNoise(seed ^ 0x3456789);
+  return (x, z) => {
+    const d = -z;
+    const pad = Math.min(smooth(30, 90, Math.hypot(x, z)), smooth(45, 95, Math.abs(x)), 1);
+    const lane = 0.35 + 0.65 * smooth(18, 60, Math.abs(x));   // flatter along the line of fire, so targets stand on level ground
+    const swell = (n1(x / 130 + 3, z / 130 + 8) - 0.5) * 2 * (2.2 + 1.6 * n3(x / 500 + 2, z / 500 + 4)) + (n2(x / 45 + 9, z / 45 + 1) - 0.5) * 2 * 0.5;
+    const ridge = smooth(1500, 2400, d) * (18 + 45 * n3(x / 650 + 5, z / 650 + 3));
+    const edge = (1 - smooth(330, 480, Math.abs(x))) * (1 - smooth(3000, 3300, d)) * (1 - smooth(150, 300, z));
+    return edge * (pad * lane * swell + ridge);
+  };
+}
+
 /** @returns {(x:number, z:number)=>number} ground height in metres for any point; 0 beyond the edge. */
 export function makeHeight(seed = 1, style = 'dunes') {
   if (style === 'terraces') return makeTerraces(seed);
+  if (style === 'bocage') return makeBocage(seed);
   const n1 = makeNoise(seed ^ 0x1234567), n2 = makeNoise(seed ^ 0x2345678), n3 = makeNoise(seed ^ 0x3456789), n4 = makeNoise(seed ^ 0x4567890);
   const cs = Math.cos(0.33), sn = Math.sin(0.33);
   return (x, z) => {

@@ -49,3 +49,7 @@ test('every mission look is a defined preset', async () => {
   for (const m of allMissions()) assert.ok(!m.look || LOOKS[m.look], m.id);
   assert.ok(allMissions().some((m) => m.look === 'sandstorm'));
 });
+
+test('no mission is marked hard: the simulation shows no round is the only way through (AP perforates walls and Panzer IVs, APDS has no edge over AP)', () => {
+  assert.equal(allMissions().filter((m) => m.hard).length, 0);
+});

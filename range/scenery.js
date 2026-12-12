@@ -30,6 +30,45 @@ export function farmhouseParts(size = 1) {
   return parts;
 }
 
+const SLATE = [0.24, 0.25, 0.28], NSTONE = [0.62, 0.58, 0.48], BANK = [0.30, 0.24, 0.15], HEDGE = [0.13, 0.24, 0.09];
+
+/** A Norman cottage or barn (door side toward +z): grey-buff stone, a steep slate roof with gable ends, a chimney. */
+export function cottageParts(size = 1, long = 1) {
+  const parts = [], W = 10 * size * long, D = 6 * size, H = 3.6 * size;
+  parts.push(box(W, H, D, 0, H / 2, 0, NSTONE));
+  const roof = new THREE.CylinderGeometry(1, 1, W + 0.8, 3, 1); roof.rotateZ(Math.PI / 2); roof.scale(1, 1.5 * size, (D / 2 + 0.5) / 1); roof.rotateX(0);
+  roof.translate(0, H + 0.35 * size, 0); parts.push(tint(roof.toNonIndexed(), SLATE));
+  parts.push(box(0.8 * size, 1.8 * size, 0.8 * size, W * 0.3, H + 1.4 * size, 0, NSTONE));
+  parts.push(box(1.0 * size, 2.0 * size, 0.1, -W * 0.15, 1.0 * size, D / 2 + 0.02, WOOD));
+  for (const x of [-0.38, 0.1, 0.35]) parts.push(box(0.8 * size, 1.1 * size, 0.08, x * W, 2.2 * size, D / 2 + 0.03, DARK));
+  return parts;
+}
+
+/** A village church: a stone nave with a slate roof and a square tower topped by a slate spire. */
+export function churchParts(size = 1) {
+  const parts = [], L = 16 * size, W = 7 * size, H = 6 * size;
+  parts.push(box(L, H, W, 0, H / 2, 0, NSTONE));
+  const roof = new THREE.CylinderGeometry(1, 1, L + 0.6, 3, 1); roof.rotateZ(Math.PI / 2); roof.scale(1, 1.8 * size, W / 2 + 0.4); roof.translate(0, H + 0.4 * size, 0); parts.push(tint(roof.toNonIndexed(), SLATE));
+  parts.push(box(4.2 * size, 15 * size, 4.2 * size, -L / 2 + 1.5 * size, 7.5 * size, 0, NSTONE));
+  const spire = new THREE.CylinderGeometry(0.05, 1, 7 * size, 4, 1); spire.rotateY(Math.PI / 4); spire.scale(2.7 * size, 1, 2.7 * size); spire.translate(-L / 2 + 1.5 * size, 15 * size + 3.5 * size, 0); parts.push(tint(spire.toNonIndexed(), SLATE));
+  for (const x of [-4, 0, 4]) parts.push(box(0.6 * size, 2.4 * size, 0.1, x * size, 3.2 * size, W / 2 + 0.03, DARK));
+  return parts;
+}
+
+/** A hedgerow from a to b: an earth bank about a metre high topped by a dense hedge, in short lumpy blocks that follow the ground. */
+export function hedgeParts(a, b, groundAt, rnd, gaps = []) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 3)), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), parts = [];
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n, cx = a[0] + (b[0] - a[0]) * t, cz = a[1] + (b[1] - a[1]) * t;
+    if (gaps.some((g) => Math.hypot(cx - g[0], cz - g[1]) < g[2])) continue;   // a gateway
+    const y = groundAt(cx, cz), h = 2.0 + 1.3 * rnd(), seg = L / n + 0.2;
+    parts.push(box(seg, 0.9, 2.0, cx, y + 0.35, cz, BANK, -ang, rnd, 0.25));
+    parts.push(box(seg, h, 1.5 + 0.5 * rnd(), cx, y + 0.8 + h / 2, cz, HEDGE, -ang, rnd, 0.55));
+    if (rnd() < 0.35) parts.push(box(seg * 0.6, 0.5, 1.1, cx, y + 0.8 + h + 0.2, cz, [0.17, 0.29, 0.10], -ang, rnd, 0.4));   // a ragged top
+  }
+  return parts;
+}
+
 /** A dry stone wall from a to b: blocks about 3.5 m long following the ground, each a little different in height and shade. */
 export function wallParts(a, b, groundAt, rnd) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 3.5)), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), parts = [];
@@ -63,6 +102,9 @@ export function buildScenery(scene, { groundAt, items = [], seed = 77 } = {}) {
   for (const it of items) {
     if (it.kind === 'farmhouse') { const y = groundAt(it.x, it.z); parts.push(...place(farmhouseParts(it.size ?? 1), it.x, y - 0.1, it.z, it.yaw ?? 0)); }
     else if (it.kind === 'wall') parts.push(...wallParts(it.from, it.to, groundAt, rnd));
+    else if (it.kind === 'cottage') { const y = groundAt(it.x, it.z); parts.push(...place(cottageParts(it.size ?? 1, it.long ?? 1), it.x, y - 0.1, it.z, it.yaw ?? 0)); }
+    else if (it.kind === 'church') { const y = groundAt(it.x, it.z); parts.push(...place(churchParts(it.size ?? 1), it.x, y - 0.1, it.z, it.yaw ?? 0)); }
+    else if (it.kind === 'hedge') parts.push(...hedgeParts(it.from, it.to, groundAt, rnd, it.gaps ?? []));
     else if (it.kind === 'bridge') { const y = groundAt(it.x, it.z); parts.push(...place(bridgeParts(y), it.x, 0, it.z, Math.PI / 2 * 0)); }
   }
   const mat = makeLitMaterial({ vertexColors: true, roughness: 0.95 });

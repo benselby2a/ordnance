@@ -2,8 +2,9 @@
 import { desert } from './desert.js';
 import { hammada } from './hammada.js';
 import { sicily } from './sicily.js';
+import { normandy } from './normandy.js';
 
-export const ENVIRONMENTS = { desert, hammada, sicily };
+export const ENVIRONMENTS = { desert, hammada, sicily, normandy };
 export const DEFAULT_ENVIRONMENT = 'desert';
 
 /** The environment with this id, or the desert if the id is missing or unknown. */

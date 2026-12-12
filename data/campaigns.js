@@ -36,18 +36,22 @@ export const CAMPAIGNS = [
       { id: 'si5', title: 'Centuripe ridge', place: '1–3 August 1943', brief: 'They will keep coming at dusk. Hold the position.', env: 'sicily',
         objective: 'hold', ammo: null, shots: 8, par: 4, tod: 'evening', target: pz('4G', 900, 0, { speedMph: 10, dir: -1, course: 'along', route: 'once' }), weather: {}, targets: [pz('4G', 900, 0, { speedMph: 10, dir: -1, course: 'along', route: 'once' }), pz('4H', 1000, 0, { speedMph: 10, dir: -1, course: 'along', route: 'once' }), pz('4F', 1000, 0, { speedMph: 10, dir: -1, course: 'along', route: 'once' })] },
     ] },
-  { id: 'normandy', ready: false, title: 'Normandy 1944', year: 1944, blurb: 'Bocage and bunkers. The APDS round can beat the Panther.', new: 'The APDS round.',
+  { id: 'normandy', title: 'Normandy 1944', year: 1944, blurb: 'Hedgerows, a stone village and the Panther. Its front shrugs off the gun; its sides do not.', new: 'The APDS round.',
     missions: [
-      { id: 'no1', title: 'Beach exit', place: 'Sword, 6 June 1944', brief: 'A bunker covers the exit. HE for the bunker, AP for any tank.',
-        objective: 'destroy', ammo: 'he', hard: true, shots: 3, par: 1, tod: 'morning', target: { kind: 'brick', rangeYd: 250, layers: 3, yawDeg: 0 }, weather: {} },
-      { id: 'no2', title: 'Villers-Bocage', place: '13 June 1944', brief: 'Close in the street: take the side or the rear.',
-        objective: 'named', ammo: null, shots: 3, par: 1, tod: 'midday', target: pz('L', 200, 80), weather: {} },
-      { id: 'no3', title: 'Hedgerow', place: 'Late June 1944', brief: 'A tank in the hedges, in mist. Find it and be quick.',
-        look: 'mist', objective: 'destroy', ammo: null, shots: 3, par: 2, tod: 'morning', target: pz('L', 350, 40), weather: {} },
-      { id: 'no4', title: 'Hill 112', place: 'July 1944', brief: 'Heavy front, long range, rain. Only the APDS round has the speed to get through.',
-        look: 'rain', objective: 'named', ammo: 'apds', hard: true, shots: 3, par: 2, tod: 'midday', target: pz('L', 900, 15), weather: { windMph: 6, windDeg: 120 } },
-      { id: 'no5', title: 'Falaise', place: 'August 1944', brief: 'They are retreating across the gap at sunset. Hold the line, then finish them.',
-        objective: 'hold', ammo: null, shots: 6, par: 3, tod: 'evening', target: pz('L', 1000, 90, { speedMph: 10, dir: -1 }), weather: {}, targets: [pz('L', 1000, 90, { speedMph: 10, dir: -1 }), pz('H', 900, 90, { speedMph: 10, dir: 1 })] },
+      // None of these is a "hard" round mission either. The simulation (checked in the build) shows that a brick wall is perforated by AP and never beaten by HE,
+      // and that the APDS round, whose figures are still placeholders, has no edge over AP against the Panther, so no mission can honestly demand one.
+      // What is true is that the Panther's hull front is never perforated and its turret front only inside about 700 yd, so those missions ask for its side.
+      { id: 'no1', title: 'Beach exit', place: 'Sword, 6 June 1944', brief: 'A halftrack, a truck and a Panzer IV cover the road off the beach. HE for the soft vehicles; the Panzer IV needs a round through its armour.', env: 'normandy',
+        objective: 'destroy', ammo: 'he', shots: 6, par: 3, tod: 'morning', target: { kind: 'halftrack', rangeYd: 250, yawDeg: 30 }, weather: {}, targets: [{ kind: 'halftrack', rangeYd: 250, yawDeg: 30 }, { kind: 'truck', rangeYd: 320, yawDeg: 50 }, pz('4H', 400, 25)] },
+      { id: 'no2', title: 'Villers-Bocage', place: '13 June 1944', brief: 'Close in the village street: the side of a Panzer IV, at under 200 yd. One round, well aimed.', env: 'normandy',
+        objective: 'named', ammo: null, shots: 3, par: 1, tod: 'midday', target: pz('4H', 180, 78), weather: {} },
+      { id: 'no3', title: 'Hedgerow', place: 'Late June 1944', brief: 'A Panzer IV is in the hedges, in mist. Find it and be quick.', env: 'normandy',
+        look: 'mist', objective: 'destroy', ammo: null, shots: 3, par: 2, tod: 'morning', target: pz('4G', 350, 40), weather: {} },
+      { id: 'no4', title: 'Hill 112', place: 'July 1944', brief: 'A Panther, in rain. Its front will not go; wait for it to show its side and allow for the wind.', env: 'normandy',
+        look: 'rain', objective: 'named', ammo: null, shots: 4, par: 2, tod: 'midday', target: pz('P', 700, 65), weather: { windMph: 6, windDeg: 120 } },
+      { id: 'no5', title: 'Falaise', place: 'August 1944', brief: 'They are crossing the gap at sunset: a Panther, a Panzer IV and a halftrack. Take them from the side with a limited number of rounds.', env: 'normandy',
+        objective: 'hold', ammo: null, shots: 8, par: 4, tod: 'evening', target: pz('P', 900, 90, { speedMph: 10, dir: -1 }), weather: {},
+        targets: [pz('P', 900, 90, { speedMph: 10, dir: -1 }), pz('4H', 1000, 85, { speedMph: 10, dir: 1 }), { kind: 'halftrack', rangeYd: 700, yawDeg: 70 }] },
     ] },
 ];
 

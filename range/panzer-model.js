@@ -157,7 +157,7 @@ export function buildPanzerModel(body, tur, tank) {
   for (const sz of [-1, 1]) { hput(dark, B(0.1, 0.1, 0.14), 2.5, 0.67, sz * 0.62); hput(dark, TOR(0.045, 0.012, 6, 14), 2.56, 0.67, sz * 0.62, 0, PI / 2, 0); hput(dark, C(0.04, 0.02, 12), 2.5, 1.0, sz * 0.9, 0, 0, PI / 2); }
 
   // ================================================================ running gear: each side
-  const IV = /^4/.test(tank.version);   // the Panzer IV: eight small road wheels, four return rollers, a longer gun, and skirts on the later marks
+  const PA = tank.version === 'P', IV = /^4/.test(tank.version) || PA;   // the Panzer IV: eight small road wheels, four return rollers, a longer gun, and skirts on the later marks
   const ZT = 1.30, wheelX = IV ? [1.30, 0.84, 0.38, -0.08, -0.54, -1.0, -1.46, -1.92] : [1.255, 0.702, 0.143, -0.432, -0.991, -1.55], wheelY = IV ? 0.30 : 0.333, wheelR = IV ? 0.235 : 0.275, dk = wheelR / 0.275;
   const sprocket = [2.007, 0.713, 0.33], idler = [-2.25, 0.808, 0.37], rollers = IV ? [[1.2, 0.99], [0.3, 0.99], [-0.6, 0.99], [-1.5, 0.99]] : [[1.146, 0.99], [-0.12, 0.99], [-1.13, 0.99]];
   const circles = [[sprocket[0], sprocket[1], sprocket[2] + 0.045], [idler[0], idler[1], idler[2] + 0.045], [wheelX[0], wheelY, wheelR + 0.025], [wheelX[wheelX.length - 1], wheelY, wheelR + 0.025]];

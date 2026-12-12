@@ -1,5 +1,5 @@
 {
- "build": 244,
+ "build": 245,
  "files": [
   "./",
   "app.js",
@@ -23,6 +23,7 @@
   "data/environments/desert.js",
   "data/environments/hammada.js",
   "data/environments/index.js",
+  "data/environments/normandy.js",
   "data/environments/sicily.js",
   "data/guns/qf6pdr.js",
   "data/he.js",

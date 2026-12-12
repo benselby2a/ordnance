@@ -89,3 +89,14 @@ test('the Panzer IV versions build at 1.07 scale with the sourced thicknesses', 
     assert.ok(Math.abs(t.plates.find((p) => p.id === 'hull-rear').e - 0.02) < 1e-9, v + ' hull rear');
   }
 });
+
+test('the Panther has an 80 mm glacis sloped 55 degrees from the vertical, and slopes are real angles', () => {
+  const t = buildPanzer(pz, { version: 'P', range: 500, yaw: 0 });
+  const nu = t.plates.find((p) => p.id === 'nose-upper');
+  assert.ok(Math.abs(nu.e - 0.08) < 1e-9);
+  const lean = Math.asin(nu.n[1]) * 180 / Math.PI;   // the plate's normal tilts up by its angle from the vertical
+  assert.ok(Math.abs(lean - 55) < 0.01, 'glacis lean ' + lean);
+  assert.ok(Math.abs(t.plates.find((p) => p.id === 'turret-front').e - 0.1) < 1e-9);
+  const g = buildPanzer(pz, { version: '4G', range: 500, yaw: 0 }).plates.find((p) => p.id === 'nose-upper');
+  assert.ok(Math.abs(Math.asin(g.n[1]) * 180 / Math.PI - 9) < 0.01, 'the Panzer IV keeps its 9 degrees');
+});
