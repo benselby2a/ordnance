@@ -891,7 +891,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   }
   try { if (sessionStorage.getItem('ord-openlog')) { sessionStorage.removeItem('ord-openlog'); setTimeout(() => openShotLog(), 0); } } catch { /* ignore */ }
 }
-// ---- the scenario intro: the camera turns round the gun for 3 s, pans to the targets and zooms in on them for 5 s, then pans back to the crew view. No controls show; a tap skips it.
+// ---- the scenario intro: the camera turns round the gun for 1.5 s, pans to the targets and zooms in on them for 2.5 s, then pans back to the crew view. No controls show; a tap skips it.
 let introOn = false, introTimers = [], introRaf = 0;
 function endIntro() {
   if (!introOn) return;
@@ -906,15 +906,15 @@ function runIntro() {
   addEventListener('pointerdown', skipIntro, true);
   applyView('crew', true); cams.autoOrbit(true);   // 1: turning round the gun
   const at = (ms, fn) => introTimers.push(setTimeout(() => { if (introOn) fn(); }, ms));
-  if (!cams.hasImpact) { at(3000, endIntro); return; }
-  at(3000, () => { cams.autoOrbit(false); applyView('impact', false, 2000); });   // 2: the pan over to the targets
-  at(5000, () => {   // 3: zoom in on them for 5 s, still circling slowly
+  if (!cams.hasImpact) { at(1500, endIntro); return; }
+  at(1500, () => { cams.autoOrbit(false); applyView('impact', false, 1000); });   // 2: the pan over to the targets
+  at(2500, () => {   // 3: zoom in on them for 2.5 s, still circling slowly
     cams.autoOrbit(true); const t0 = performance.now(); let last = t0;
-    const step = (now) => { if (!introOn) return; const dt = (now - last) / 1000; last = now; cams.zoom(Math.pow(0.55, dt / 5)); if (now - t0 < 5000) introRaf = requestAnimationFrame(step); };
+    const step = (now) => { if (!introOn) return; const dt = (now - last) / 1000; last = now; cams.zoom(Math.pow(0.55, dt / 2.5)); if (now - t0 < 2500) introRaf = requestAnimationFrame(step); };
     introRaf = requestAnimationFrame(step);
   });
-  at(10000, () => { cams.autoOrbit(false); applyView('crew', false, 2000); });   // 4: the pan back
-  at(12100, endIntro);
+  at(5000, () => { cams.autoOrbit(false); applyView('crew', false, 1000); });   // 4: the pan back
+  at(6050, endIntro);
 }
 try { if (sessionStorage.getItem('ord-intro') && !sharedShot && $('menu').hidden) { sessionStorage.removeItem('ord-intro'); setTimeout(runIntro, 600); } } catch { /* ignore */ }
 {

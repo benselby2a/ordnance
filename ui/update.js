@@ -16,7 +16,15 @@ export function setupUpdates({ onReady }) {
   const announce = (w) => {
     if (announced || !navigator.serviceWorker.controller) return;   // the very first install is not an update
     announced = true; waiting = w;
-    onReady(() => { restarting = true; w.postMessage('skip'); });
+    onReady(() => {
+      restarting = true;
+      (reg?.waiting || waiting || w).postMessage('skip');   // the worker that is waiting now (a newer build may have replaced the one first announced)
+      // if the switch does not happen (the worker was dropped, or the message was lost) do not leave the button dead: clear the old copy and load fresh
+      setTimeout(async () => {
+        try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) if (k.startsWith('ordnance-b')) await caches.delete(k); } catch { /* ignore */ }
+        location.reload();
+      }, 2500);
+    });
   };
   const watch = (w) => w.addEventListener('statechange', () => { if (w.state === 'installed') announce(w); });
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (restarting) location.reload(); });
