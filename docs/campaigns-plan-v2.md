@@ -7,6 +7,12 @@ Decisions made so far:
 - **At most two tank types per campaign:** one already built or reused, one new. Variety comes from range, weather, light, terrain, movement and ammunition, not from new models.
 - **Five missions per campaign.** Each unlocks the next; a campaign opens when 3 of 5 are done in the one before.
 - **One Mk II gun model.** The round list changes by year (AP and APCBC 1942, HE 1943, APDS 1944).
+- **Objectives are mixed per mission:** destroy all targets, knock out a named target, hold the position for N rounds, and destroy within a shot or time limit.
+- **Stars reward** few shots used, and using the intended ammunition. Not time, not weak-spot hits.
+- **Story:** a one-paragraph briefing as today. No debrief, no map.
+- **Menu:** campaigns replace the scenario list. Tutorial and a Free Range sandbox stay; old challenges are folded into missions or retired.
+- **Failure:** a card with Try again and Back to campaign. No penalty, no attempt counter.
+- **Required ammunition:** soft on most missions (a star for the right round), hard on four or five key ones.
 
 ---
 
@@ -101,3 +107,54 @@ Size: framework is one session. Campaign 1 is one to two sessions (one model). C
 3. **Names and years:** keep the historical mission names above, or use shorter generic names? Default: historical.
 4. **Optional later campaign:** Burma is out for now. Tell me if you want to reserve a slot.
 5. **Performance:** continues in parallel. Battery stays the priority; the remaining items are the worker for the shot simulation, caching the height field and textures, and baking the sky.
+
+
+---
+
+## 8. Rules as decided
+
+### Objective per mission
+
+| Mission | Objective | Ammunition rule |
+|---|---|---|
+| NA 1 First Contact | Destroy all (M13/40s) | soft |
+| NA 2 Knightsbridge | Destroy all (column) | soft |
+| NA 3 Snipe | Hold the position: stop the advance in N rounds | soft |
+| NA 4 Medenine | Destroy all, within a shot limit | soft: AP or APCBC |
+| NA 5 Mareth | Knock out the named Panzer III variant, others optional | **hard: APCBC** (thick front) |
+| Sicily 1 Ponte Grande | Destroy all (halftracks, trucks) | **hard: HE** for the soft vehicles |
+| Sicily 2 Gela plain | Destroy all | soft |
+| Sicily 3 Primosole | Knock out the named Panzer IV crossing the bridge | soft |
+| Sicily 4 Catania | Destroy all within a shot limit | **hard: HE** for walls and emplacements |
+| Sicily 5 Centuripe | Hold the position for N rounds | soft |
+| Normandy 1 Beach exit | Destroy all (bunkers, Panzer IV) | **hard: HE** on bunkers |
+| Normandy 2 Villers-Bocage | Knock out the named Panzer IV | soft |
+| Normandy 3 Hedgerow | Destroy all within a shot or time limit | soft |
+| Normandy 4 Hill 112 | Knock out the Panther | **hard: APDS** for the front |
+| Normandy 5 Falaise | Hold the position, then destroy all | soft |
+
+This gives each objective kind at least three uses. Hard-ammunition missions are 5 of 15: where a target is immune to the wrong round, the briefing says so plainly.
+
+### Stars
+- **Shots:** each mission has a shot budget. Within budget is 3 stars, one over is 2, two over is 1. Missions with a hard shot limit fail instead when it is exceeded.
+- **Ammunition:** soft missions give a bonus star instead of the third shot star if the intended round is used for the kill. So a mission's stars are: complete (1), efficient (2), right round (3).
+
+### Menu
+Start menu: **Tutorial, Free Range, then three campaigns.** Free Range is today's Proving Ground with its range, weather and gun controls and no stars. Old challenge stars stay in the save file but are not shown. The wall, plate and brick challenge targets are reused as scenery and as targets in missions.
+
+### Failure
+Out of shots, or the enemy reaches the gun: a short card, "Try again" and "Back to campaign". A failed mission leaves earlier stars untouched.
+
+### What I would build first
+1. Campaign data and the mission player (objective kinds, shot budget, hold-position wave logic, hard-ammunition immunity).
+2. The start menu rewrite (Tutorial, Free Range, campaigns).
+3. Then the content in the order in section 6.
+
+---
+
+## 9. Still open
+
+1. **Hold-the-position missions:** how do waves arrive? Proposal: targets spawn at long range and advance at a fixed speed; you fail if one reaches 100 yd. Is that the right feel?
+2. **Hard-ammunition immunity:** the real 6-pounder AP can perforate a Panther's front only close in. Proposal: the data stays honest, and the mission range is chosen so the wrong round fails. Say if you would rather the rule be explicit (an immune flag).
+3. **Free Range:** keep it fully open (any gun year, any target) as today?
+4. **Names:** historical mission names as in section 3?
