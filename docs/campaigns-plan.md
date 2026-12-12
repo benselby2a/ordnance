@@ -1,5 +1,7 @@
 # Campaigns, new scenery and enemies, and a performance pass: plan for review
 
+> **Superseded in part:** the campaign sections (B to H) are replaced by `campaigns-plan-v2.md`. Part A (performance) still applies.
+
 Status: **proposal, nothing built yet.** Two parts: (A) performance work that spends load time to save frame time and CPU, and (B) campaign structure per gun, with the scenery, enemy vehicles, menus and gun upgrades it needs. Part C sequences it all. Part D lists the decisions I need from you.
 
 Historical details below are from memory and need checking against sources before they go into the game. The project's data gate (`docs/data-gate.md`) already requires a source for every armour and ballistics number, so each new vehicle goes through that.
