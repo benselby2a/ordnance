@@ -11,7 +11,7 @@ export const normandy = {
   title: 'Normandy bocage',
   seed: 6,
   terrain: 'bocage',
-  ground: { base: [0.20, 0.31, 0.11], speck: 0.05 },        // wet pasture
+  ground: { base: [0.20, 0.31, 0.11], speck: 0.05, texture: 'grass', fields: { w: 100, h: 130, alt: [[0.20, 0.31, 0.11], [0.24, 0.34, 0.12], [0.17, 0.27, 0.10], [0.30, 0.34, 0.14], [0.22, 0.30, 0.15]] } },        // wet pasture in small fields
   clouds: { cover: 0.85, offset: [1500, 4500] },
   scatter: [
     { seed: 7, pebbles: 200, scrub: 60, rocks: 6 },

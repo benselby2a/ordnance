@@ -9,9 +9,26 @@ import { makeGrid, OASIS } from './heightfield.js';
 
 const GROUND_TILE = 6;   // metres per texture repeat
 
+/** Pasture detail that tiles (greyscale: the vertex colour sets the hue): dense short blades in two tones, bare earth and clover flecks, a few stones, no cracks. */
+function grassTexture(seed) {
+  const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+  const rnd = mulberry32(seed ^ 0x51ed270b);
+  g.fillStyle = '#d6d6d6'; g.fillRect(0, 0, N, N);
+  const wrap = (fn) => { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { g.save(); g.translate(dx, dy); fn(); g.restore(); } };
+  for (let i = 0; i < 70; i++) { const x = rnd() * N, y = rnd() * N, r = 10 + rnd() * 28, v = 150 + rnd() * 40; wrap(() => { g.fillStyle = `rgba(${v},${v},${v},0.32)`; g.beginPath(); g.ellipse(x, y, r, r * 0.7, rnd() * 3, 0, 7); g.fill(); }); }   // bare and wet patches
+  for (let i = 0; i < 9000; i++) {   // blades: short slightly leaning strokes, darker at the root
+    const x = rnd() * N, y = rnd() * N, l = 3 + rnd() * 7, lean = (rnd() - 0.5) * 4, v = 120 + rnd() * 135;
+    wrap(() => { g.strokeStyle = `rgba(${v},${v},${v},0.55)`; g.lineWidth = 1 + rnd(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + lean, y - l); g.stroke(); });
+  }
+  for (let i = 0; i < 260; i++) { const x = rnd() * N, y = rnd() * N, r = 1 + rnd() * 2.2, t = 200 + rnd() * 55; wrap(() => { g.fillStyle = `rgb(${t},${t},${t})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }); }   // clover and daisy flecks
+  for (let i = 0; i < 40; i++) { const x = rnd() * N, y = rnd() * N, r = 1.5 + rnd() * 3.5; wrap(() => { g.fillStyle = 'rgba(70,70,70,0.5)'; g.beginPath(); g.ellipse(x + r * 0.3, y + r * 0.3, r * 1.1, r * 0.9, 0, 0, 7); g.fill(); g.fillStyle = 'rgb(190,190,186)'; g.beginPath(); g.ellipse(x, y, r, r * 0.8, 0, 0, 7); g.fill(); }); }   // stones
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
 /** Sand detail that tiles: fine grain, scattered pebbles with a tiny shadow, ripples and a few dry cracks. Mid-grey so the vertex colour still sets the hue. */
-function groundTexture(seed) {
+function groundTexture(seed, kind = 'sand') {
   if (typeof document === 'undefined') return null;
+  if (kind === 'grass') return grassTexture(seed);
   const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
   const rnd = mulberry32(seed ^ 0x9e3779b9);
   g.fillStyle = '#efefef'; g.fillRect(0, 0, N, N);
@@ -54,10 +71,15 @@ export function buildTerrain(scene, { seed = 1, style = 'dunes', sunDir = null, 
       const hc = h[k], curv = (hf(xs[i] - CE, zs[j]) + hf(xs[i] + CE, zs[j]) + hf(xs[i], zs[j] - CE) + hf(xs[i], zs[j] + CE) - 4 * hc) / (CE * CE);
       const cv = 1 - Math.max(-0.14, Math.min(0.14, curv * 2.2));
       const speck = rnd() < gnd.speck ? 0.8 : 1;
-      const v = patch * speck * cv;
+      let v = patch * speck * cv, tone = null;
+      if (gnd.fields) {   // fields: each rectangle of pasture, crop or stubble has its own tone, with crisp edges, so the ground reads as farmland
+        const fw = gnd.fields.w ?? 110, fh = gnd.fields.h ?? 140, ci = Math.floor(wx / fw), cj = Math.floor(wz / fh), hsh = (a, b) => { const t = Math.sin(a * 127.1 + b * 311.7 + seed) * 43758.5453; return t - Math.floor(t); };
+        tone = gnd.fields.alt[Math.floor(hsh(ci, cj) * gnd.fields.alt.length)]; v *= 0.9 + 0.2 * hsh(cj, ci);
+      }
       // pale Saharan gold; round the oasis the sand darkens and greens with damp and scrub
       const od = style === 'dunes' ? Math.hypot(xs[i] - OASIS.x, zs[j] - OASIS.z) : 1e9, t = Math.min(1, Math.max(0, (OASIS.hollow * 1.3 - od) / (OASIS.hollow * 1.3 - OASIS.pond))), gr = t * t * (3 - 2 * t);
-      col[3 * k] = (gnd.base[0] * (1 - gr) + 0.28 * gr) * v; col[3 * k + 1] = (gnd.base[1] * (1 - gr) + 0.33 * gr) * v; col[3 * k + 2] = (gnd.base[2] * (1 - gr) + 0.14 * gr) * v;
+      const bs = tone ?? gnd.base;
+      col[3 * k] = (bs[0] * (1 - gr) + 0.28 * gr) * v; col[3 * k + 1] = (bs[1] * (1 - gr) + 0.33 * gr) * v; col[3 * k + 2] = (bs[2] * (1 - gr) + 0.14 * gr) * v;
     }
   }
   const idx = new Uint32Array((W - 1) * (H - 1) * 6);
@@ -89,7 +111,7 @@ export function buildTerrain(scene, { seed = 1, style = 'dunes', sunDir = null, 
   }
   geo.computeBoundingSphere();
 
-  const tex = groundTexture(seed), texOwn = tex ? [tex] : [];
+  const tex = groundTexture(seed, gnd.texture), texOwn = tex ? [tex] : [];
   const mat = makeLitMaterial({ vertexColors: true, roughness: 0.96, ...(tex ? { map: tex, bumpMap: tex, bumpScale: 2.5 } : {}) });
   if (tex && detail) {   // medium and high quality: the sand texture is sampled so its 6 m repeat does not show, and a second bump scale (never lining up with the first) is added
     const prev = mat.onBeforeCompile;

@@ -67,7 +67,14 @@ function numberTexture(text) {
  */
 export function buildPanzerModel(body, tur, tank) {
   const TC = tank.turretCentre.map((q) => q / (tank.scale || 1));   // the model is drawn full size; the body group scales it
-  const sand = tank.version === 'M' ? { base: 0xa39465, camo: { colour: 0x6e6a44 } } : { base: 0xb8995a, camo: { colour: 0x646a38 } };   // the Italian tank: a duller sand with a grey-green mottle
+  // paint by tank and theatre: the Italian tank a duller sand with a grey-green mottle; the Panzer IV in Sicily the German sand-yellow with a green camouflage; the later
+  // Panzer IV and the Panther the 1944 dark yellow with a green and brown ambush pattern, dirtier (mud, not desert dust)
+  const V4 = tank.version === '4F' ? 1 : /^4[GH]$/.test(tank.version) ? 2 : tank.version === 'P' ? 3 : 0;
+  const sand = tank.version === 'M' ? { base: 0xa39465, camo: { colour: 0x6e6a44 } }
+    : V4 === 1 ? { base: 0xb09658, camo: { colour: 0x5e6636, bands: 9 } }
+    : V4 === 2 ? { base: 0x948a4c, camo: { colour: 0x3a4a26, bands: 13, blobs: 14 }, dustColour: 0x6a5a3a }
+    : V4 === 3 ? { base: 0x8c844c, camo: { colour: 0x33441f, bands: 15, blobs: 16 }, dustColour: 0x54442c }
+    : { base: 0xb8995a, camo: { colour: 0x646a38 } };
   const hull = paintedMaterial({ ...sand, seed: 11, dust: 0.3, rust: 0.1, chips: 0.3, streaks: 0.6, panels: true }), turretMat = paintedMaterial({ ...sand, seed: 12, dust: 0.25, rust: 0.08, chips: 0.35, streaks: 0.5 });
   const fenderMat = paintedMaterial({ ...sand, seed: 18, dust: 0.45, rust: 0.12, chips: 0.4, streaks: 0.4 });
   const dark = paintedMaterial({ base: 0x2e2d29, seed: 13, dust: 0.2, rust: 0.2, chips: 0.5, streaks: 0.2 }, { metalness: 0.5, roughness: 0.55 });

@@ -8,7 +8,7 @@ export const sicily = {
   title: 'Sicilian fields',
   seed: 4,
   terrain: 'terraces',
-  ground: { base: [0.36, 0.40, 0.18], speck: 0.07 },        // dry grass and earth
+  ground: { base: [0.36, 0.40, 0.18], speck: 0.07, texture: 'grass', fields: { w: 150, h: 190, alt: [[0.36, 0.40, 0.18], [0.46, 0.42, 0.20], [0.30, 0.36, 0.16], [0.52, 0.44, 0.24], [0.40, 0.32, 0.17]] } },        // dry grass and earth
   clouds: { cover: 0.35, offset: [2500, 6500] },
   scatter: [
     { seed: 7, pebbles: 500, scrub: 120, rocks: 40 },
