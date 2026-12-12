@@ -58,6 +58,7 @@ import { layout } from './ui/layout.js';
 import BUILD from './version.js';
 import { SCENARIOS, GUNS, scenarioById, menuChoices } from './ui/scenarios.js';
 import { buildMenu } from './ui/menu.js';
+import { environmentById } from './data/environments/index.js';
 import { CAMPAIGNS, doneCount, missionOpen, campaignOpen } from './data/campaigns.js';
 import { setupUpdates } from './ui/update.js';
 import { makeRecord, append, parseLog, toCsv, encodeLink, decodeLink, verify } from './sim/shotlog.js';
@@ -91,15 +92,16 @@ const todName = TOD[new URLSearchParams(location.search).get('tod')] ? new URLSe
 { const air = { morning: [5, 2.8], midday: [2.6, 2.2], afternoon: [3.2, 2.4], evening: [9, 3.4] }[todName]; if (!Q.has('turb')) Q.set('turb', air[0]); if (!Q.has('ray')) Q.set('ray', air[1]); }   // a low sun looks through more haze, so the sky goes warm
 const sunDir = sunDirection(num('elev', TOD[todName][0]), num('az', TOD[todName][1]));
 setEnv(addSky(scene, renderer, sunDir).envTex);
-const dome = addClouds(scene, sunDir, { cover: 0.52, offset: [4000, 9000] });
+const env = environmentById(new URLSearchParams(location.search).get('env'));   // the scene's numbers (data/environments)
+const dome = addClouds(scene, sunDir, env.clouds);
 const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400 });
-const terrain = buildTerrain(scene, { sunDir, detail: qualityName() !== 'low' });
+const terrain = buildTerrain(scene, { seed: env.seed, sunDir, detail: qualityName() !== 'low' });
 const props = buildProps(scene, { range, groundAt: terrain.groundAt });
-const scatters = [buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), seed: 3 }), buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), seed: 9, radius: 380, pebbles: 1, scrub: 60, rocks: 90 })];
+const scatters = env.scatter.map((o) => buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), ...o }));
 let dustOn = prefs.weatherFx !== false && new URLSearchParams(location.search).get('dust') !== '0' && !reduceMotion && qualityName() !== 'low';
 const dust = createDust(scene, { groundAt: terrain.groundAt }); dust.setVisible(dustOn);
-const oasis = buildOasis(scene, { groundAt: terrain.groundAt }); window.__oasis = oasis;
-buildBackdrop(scene, { seed: 5 });
+const oasis = buildOasis(scene, { groundAt: terrain.groundAt, ...env.trees }); window.__oasis = oasis;
+buildBackdrop(scene, env.backdrop);
 
 const gunSI = load(gunData, 'gun');
 gunSI.firing.misfireProbability = num('misfire', gunSI.firing.misfireProbability);   // ?misfire=0 and ?hangfire=0 for tests
