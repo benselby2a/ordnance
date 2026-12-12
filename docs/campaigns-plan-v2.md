@@ -152,9 +152,13 @@ Out of shots, or the enemy reaches the gun: a short card, "Try again" and "Back 
 
 ---
 
-## 9. Still open
+## 9. Decided since
 
-1. **Hold-the-position missions:** how do waves arrive? Proposal: targets spawn at long range and advance at a fixed speed; you fail if one reaches 100 yd. Is that the right feel?
-2. **Hard-ammunition immunity:** the real 6-pounder AP can perforate a Panther's front only close in. Proposal: the data stays honest, and the mission range is chosen so the wrong round fails. Say if you would rather the rule be explicit (an immune flag).
-3. **Free Range:** keep it fully open (any gun year, any target) as today?
-4. **Names:** historical mission names as in section 3?
+1. **Hold-the-position waves:** targets start at long range and advance at a set speed; the mission fails if one reaches 100 yd. Needs an advancing-target path toward the gun and a rounds-left counter.
+2. **Hard ammunition:** honest data, no immune flag. Mission ranges are chosen so the wrong round really fails, and the briefing hints at the right one. A data check (test) confirms for each hard mission that the wrong round cannot perforate and the right one can.
+3. **Free Range:** fully open: any gun year, round, range, weather and target, including all three new tanks.
+4. **Names:** historical mission names (default, not yet confirmed).
+
+## 10. Next question for you
+
+Say "go" to start on the campaign framework (data, mission player, objectives, menu rewrite), or tell me what to change first.
