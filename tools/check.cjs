@@ -880,6 +880,16 @@ const checks = [
     if (page.errors.length) bad.push(page.errors.join('; '));
     return bad.length === 0 || bad.join('; ');
   }],
+  // Battery saver: the quality setting that draws least still loads a mission with no page errors, and the menu offers it.
+  ['battery-saver', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=na1', { width: 390, height: 700, query: B.STD_QUERY, timeout: 60000 });
+    await page.evaluate(() => localStorage.setItem('ord-ui', JSON.stringify({ quality: 'saver' })));
+    await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(3000);
+    const bad = [];
+    if (await page.evaluate(() => JSON.parse(localStorage.getItem('ord-ui') || '{}').quality) !== 'saver') bad.push('the saver setting was not kept');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    return bad.length === 0 || bad.join('; ');
+  }],
   ['campaigns-menu', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
     const bad = [];

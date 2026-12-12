@@ -22,4 +22,5 @@ import { QUALITY, qualityName } from './params.js';
 test('quality presets: high is the engine default, lower ones turn costly effects down, and Node (no localStorage) gets high', () => {
   assert.ok(QUALITY.low.accum < QUALITY.medium.accum && QUALITY.low.ao === 0 && QUALITY.high.dprMax === 2);
   assert.equal(qualityName(), 'high');
+  assert.ok(QUALITY.saver.accum <= QUALITY.low.accum && QUALITY.saver.ambientfps < 12 && QUALITY.saver.dprMax === 1, 'battery saver draws least');
 });
