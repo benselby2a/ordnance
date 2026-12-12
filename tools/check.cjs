@@ -595,6 +595,26 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // A killing shot: the replay plays first, then the shot report, then the game over card.
+  ['replay-before-report', async (c) => {
+    const bad = [];
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
+    await page.evaluate(() => window.__setTarget({ kind: 'plate', rangeYd: 100, set: 'one', thicknessMm: 30 })); await page.evaluate(() => { window.__ordFire(4, 0); window.__gameOver(1); });   // as in play: the kill is known the moment the shot is fired
+    const vis = (sel) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && !e.hidden && !e.closest('[hidden]'); }, sel);
+    let reportFirst = false;
+    for (let i = 0; i < 400 && !(await vis('#replay-exit')); i++) { if (await vis('#card')) reportFirst = true; await page.waitForTimeout(100); }
+    if (reportFirst) bad.push('the report showed before the replay');
+    if (!(await vis('#replay-exit'))) bad.push('the replay never started');
+    await page.click('#replay-exit').catch(() => {});
+    await page.waitForFunction(() => { const e = document.querySelector('#card'); return e && !e.hidden; }, null, { timeout: 10000 }).catch(() => bad.push('the report did not follow the replay'));
+    if (await vis('#gameover')) bad.push('the card came before the report');
+    await page.click('#card-close').catch(() => {});
+    await page.waitForFunction(() => !document.querySelector('#gameover').hidden, null, { timeout: 15000 }).catch(() => bad.push('the card did not follow the report'));
+    if (await vis('#replay-exit')) bad.push('the replay played a second time');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // Game over: the card opens after the report, the result is stored, stars are locked from then on, and the buttons work.
   ['game-over', async (c) => {
     const bad = [];
