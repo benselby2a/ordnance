@@ -16,6 +16,13 @@ export default {
     // Turret sides and rear, slopes and the shape of the plates are not given: estimates. It is 4.9 x 2.3 x 2.4 m against about 5.5 x 2.9 x 2.5 m for
     // the Panzer III, so the Panzer III's plates are drawn at 0.9 scale (`scale`), a simplification.
     M: { label: 'M13/40', scale: 0.9, ...area(C(30, 'S40'), C(30, 'S40'), C(25, 'S40'), C(25, 'S40'), C(42, 'S40'), E(25, 'not given; sides assumed like the hull'), E(25, 'not given; assumed like the hull rear'), C(15, 'S40'), C(6, 'S40'), E(15, 'not given; assumed like the hull roof')) },
+    // The Panzer IV (S41), the tank of the Sicily campaign. The Ausf. H figures are from the infobox; the F2 (50 mm hull front) and G (50 mm plus a 30 mm
+    // bolted or welded plate on the front, summed to 80) come from the comparison table as summarised, so they are less certain. Spaced side skirts
+    // (5 to 8 mm) are drawn but not counted as armour. It is 5.92 x 2.88 x 2.68 m: the Panzer III's plates and model are drawn at 1.07 scale (a simplification),
+    // and the slopes, roof and floor of the F2 and G and all inside places are the Panzer III's estimates.
+    '4F': { label: 'Pz IV Ausf. F2', scale: 1.07, ...area(C(50, 'S41'), C(50, 'S41'), C(30, 'S41'), C(20, 'S41'), C(50, 'S41'), C(30, 'S41'), C(30, 'S41'), C(10, 'S41'), C(10, 'S41'), C(10, 'S41')) },
+    '4G': { label: 'Pz IV Ausf. G', scale: 1.07, ...area(C(80, 'S41'), C(80, 'S41'), C(30, 'S41'), C(20, 'S41'), C(50, 'S41'), C(30, 'S41'), C(30, 'S41'), C(10, 'S41'), C(10, 'S41'), C(10, 'S41')) },
+    '4H': { label: 'Pz IV Ausf. H', scale: 1.07, ...area(C(80, 'S41'), C(80, 'S41'), C(30, 'S41'), C(20, 'S41'), C(50, 'S41'), C(30, 'S41'), C(30, 'S41'), C(10, 'S41'), C(10, 'S41'), C(10, 'S41')) },
     L: { label: 'Ausf. L', ...area(C(70), C(70), C(30), C(50), C(77), C(30), E(30)) },
   },
   slopes: {

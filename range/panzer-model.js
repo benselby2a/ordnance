@@ -157,9 +157,10 @@ export function buildPanzerModel(body, tur, tank) {
   for (const sz of [-1, 1]) { hput(dark, B(0.1, 0.1, 0.14), 2.5, 0.67, sz * 0.62); hput(dark, TOR(0.045, 0.012, 6, 14), 2.56, 0.67, sz * 0.62, 0, PI / 2, 0); hput(dark, C(0.04, 0.02, 12), 2.5, 1.0, sz * 0.9, 0, 0, PI / 2); }
 
   // ================================================================ running gear: each side
-  const ZT = 1.30, wheelX = [1.255, 0.702, 0.143, -0.432, -0.991, -1.55], wheelY = 0.333, wheelR = 0.275;
-  const sprocket = [2.007, 0.713, 0.33], idler = [-2.25, 0.808, 0.37], rollers = [[1.146, 0.99], [-0.12, 0.99], [-1.13, 0.99]];
-  const circles = [[sprocket[0], sprocket[1], sprocket[2] + 0.045], [idler[0], idler[1], idler[2] + 0.045], [wheelX[0], wheelY, wheelR + 0.025], [wheelX[5], wheelY, wheelR + 0.025]];
+  const IV = /^4/.test(tank.version);   // the Panzer IV: eight small road wheels, four return rollers, a longer gun, and skirts on the later marks
+  const ZT = 1.30, wheelX = IV ? [1.30, 0.84, 0.38, -0.08, -0.54, -1.0, -1.46, -1.92] : [1.255, 0.702, 0.143, -0.432, -0.991, -1.55], wheelY = IV ? 0.30 : 0.333, wheelR = IV ? 0.235 : 0.275, dk = wheelR / 0.275;
+  const sprocket = [2.007, 0.713, 0.33], idler = [-2.25, 0.808, 0.37], rollers = IV ? [[1.2, 0.99], [0.3, 0.99], [-0.6, 0.99], [-1.5, 0.99]] : [[1.146, 0.99], [-0.12, 0.99], [-1.13, 0.99]];
+  const circles = [[sprocket[0], sprocket[1], sprocket[2] + 0.045], [idler[0], idler[1], idler[2] + 0.045], [wheelX[0], wheelY, wheelR + 0.025], [wheelX[wheelX.length - 1], wheelY, wheelR + 0.025]];
   for (const r of rollers) circles.push([r[0], r[1], 0.12 + 0.015]);
   const path = trackPath(circles, 0.105);
   // one link: the plate, two cleats on the outside, a centre guide horn inside, the end pins and two wear plates; long axis along x, +y inward
@@ -182,11 +183,11 @@ export function buildPanzerModel(body, tur, tank) {
     for (const x of wheelX) {
       HB.put(rubber, C(wheelR, 0.1, 30), x, wheelY, zc, PI / 2, 0, 0);
       HB.put(rubber, TOR(wheelR - 0.02, 0.022, 6, 30), x, wheelY, zc + out * 0.05);
-      HB.put(steel, C(0.205, 0.108, 28), x, wheelY, zc, PI / 2, 0, 0);
+      HB.put(steel, C(0.205 * dk, 0.108, 28), x, wheelY, zc, PI / 2, 0, 0);
       for (const f of [-1, 1]) {
-        HB.put(dark, C(0.17, 0.004, 24), x, wheelY, zc + f * 0.056, PI / 2, 0, 0);
-        HB.put(steel, TOR(0.19, 0.01, 5, 28), x, wheelY, zc + f * 0.054);
-        for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; HB.put(black, C(0.03, 0.006, 10), x + Math.cos(a) * 0.125, wheelY + Math.sin(a) * 0.125, zc + f * 0.057, PI / 2, 0, 0); }
+        HB.put(dark, C(0.17 * dk, 0.004, 24), x, wheelY, zc + f * 0.056, PI / 2, 0, 0);
+        HB.put(steel, TOR(0.19 * dk, 0.01, 5, 28), x, wheelY, zc + f * 0.054);
+        for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; HB.put(black, C(0.03, 0.006, 10), x + Math.cos(a) * 0.125 * dk, wheelY + Math.sin(a) * 0.125 * dk, zc + f * 0.057, PI / 2, 0, 0); }
         HB.put(steel, C(0.07, 0.022, 16), x, wheelY, zc + f * 0.066, PI / 2, 0, 0);
         for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; bolt(HB, dark, x + Math.cos(a) * 0.048, wheelY + Math.sin(a) * 0.048, zc + f * 0.079, 'z', f, 0.009, 0.007); }
       }
@@ -213,7 +214,7 @@ export function buildPanzerModel(body, tur, tank) {
     HB.put(steel, C(0.14, 0.07, 24), ix, iy, zc, PI / 2, 0, 0); HB.put(dark, C(0.1, 0.09, 20), ix, iy, zc, PI / 2, 0, 0);
     for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; bolt(HB, steel, ix + Math.cos(a) * 0.06, iy + Math.sin(a) * 0.06, zc + out * 0.05, 'z', out, 0.01, 0.01); }
     HB.put(dark, B(0.55, 0.05, 0.05), ix + 0.3, iy + 0.1, sz * 1.16); HB.put(dark, B(0.18, 0.18, 0.2), ix + 0.58, iy + 0.1, sz * 1.15);   // the tension arm and its box
-    for (const x of [1.43, -1.35]) {   // coil-spring shock absorbers over the first and last road wheel stations
+    for (const x of IV ? [] : [1.43, -1.35]) {   // coil-spring shock absorbers over the first and last road wheel stations
       HB.put(steel, C(0.045, 0.45, 12), x, 0.78, sz * 1.2);
       for (let i = 0; i < 9; i++) HB.put(dark, TOR(0.048, 0.007, 5, 14), x, 0.6 + i * 0.044, sz * 1.2, PI / 2, 0, 0);
       HB.put(dark, B(0.08, 0.06, 0.08), x, 1.03, sz * 1.2);
@@ -265,12 +266,19 @@ export function buildPanzerModel(body, tur, tank) {
   tput(dark, B(0.34, 0.34, 0.5), 1.2, 1.88, 0); tput(turretMat, B(0.16, 0.38, 0.44), 1.12, 1.87, 0);
   for (const sz of [-1, 1]) { tput(dark, B(0.28, 0.3, 0.05), 1.18, 1.88, sz * 0.26); for (const dy of [-0.1, 0.1]) bolt(TB, steel, 1.15 - TC[0], 1.88 + dy, sz * 0.29, 'z', sz, 0.01, 0.01); }
   tput(steel, C(0.12, 0.05, 20), 1.4, 1.88, 0, 0, 0, PI / 2);
+  if (IV && tank.version !== '4F') {   // the spaced side skirts (Schürzen) of the later marks: drawn, not counted as armour
+    for (const sz of [-1, 1]) {
+      hput(hull, B(4.1, 0.62, 0.012), -0.2, 0.9, sz * 1.56); hput(dark, B(4.1, 0.03, 0.05), -0.2, 1.22, sz * 1.54);
+      for (let i = 0; i < 8; i++) hput(dark, B(0.03, 0.62, 0.014), -2.1 + i * 0.55, 0.9, sz * 1.568);
+      tput(turretMat, B(1.5, 0.42, 0.012), 0.1, 1.9, sz * 1.0); tput(dark, B(1.5, 0.03, 0.05), 0.1, 2.11, sz * 0.98);
+    }
+  }
   // the gun group pivots about the mantlet so a hit can bend it down
   const gun = new THREE.Group(); gun.name = 'gun'; gun.position.set(1.25 - TC[0], 1.88, 0); tur.add(gun); tur.userData.gun = gun;
   const GB = makeBaker(gun, 'gunDetail'); bakers.push(GB);
-  const barrel = new THREE.LatheGeometry(V2([[0.1, 0.0], [0.105, 0.04], [0.098, 0.2], [0.075, 0.42], [0.05, 0.46], [0.046, 0.8], [0.044, 1.6], [0.042, 2.0], [0.05, 2.04], [0.05, 2.12], [0.038, 2.14]]), 32); barrel.rotateZ(-PI / 2);
+  const barrel = new THREE.LatheGeometry(V2(IV ? [[0.1, 0.0], [0.105, 0.04], [0.098, 0.2], [0.075, 0.42], [0.05, 0.46], [0.047, 0.8], [0.045, 2.0], [0.043, 3.0], [0.062, 3.04], [0.062, 3.12], [0.05, 3.16], [0.062, 3.2], [0.062, 3.28], [0.04, 3.3]] : [[0.1, 0.0], [0.105, 0.04], [0.098, 0.2], [0.075, 0.42], [0.05, 0.46], [0.046, 0.8], [0.044, 1.6], [0.042, 2.0], [0.05, 2.04], [0.05, 2.12], [0.038, 2.14]]), 32); barrel.rotateZ(-PI / 2);
   geos.push(barrel); GB.put(dark, barrel, 0.15, 0, 0);
-  GB.put(steel, TOR(0.052, 0.008, 6, 24), 2.17, 0, 0, 0, PI / 2, 0); GB.put(steel, TOR(0.05, 0.006, 6, 24), 1.25, 0, 0, 0, PI / 2, 0);
+  GB.put(steel, TOR(0.052, 0.008, 6, 24), IV ? 3.0 : 2.17, 0, 0, 0, PI / 2, 0); GB.put(steel, TOR(0.05, 0.006, 6, 24), 1.25, 0, 0, 0, PI / 2, 0);
   GB.put(dark, C(0.0155, 0.45, 8), 0.45, 0.02, 0.17, 0, 0, PI / 2); GB.put(dark, C(0.02, 0.06, 8), 0.2, 0.02, 0.17, 0, 0, PI / 2);   // the co-axial machine gun
   GB.put(dark, B(0.3, 0.1, 0.12), -0.12, -0.14, 0);   // the recoil guard under the gun
   // the cupola on the centre line at the rear: a stepped base, a drum with five vision blocks, a hatch ring and a two-leaf cover

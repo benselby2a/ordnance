@@ -79,3 +79,13 @@ test('a shell that is stopped by the running gear does not break the track; high
   assert.ok(high.plate.overHull);
   assert.ok(high.plate.e > 0.045, 'track plus hull side');
 });
+
+test('the Panzer IV versions build at 1.07 scale with the sourced thicknesses', () => {
+  for (const [v, front] of [['4F', 0.05], ['4G', 0.08], ['4H', 0.08]]) {
+    const t = buildPanzer(pz, { version: v, range: 500, yaw: 0 });
+    assert.equal(t.scale, 1.07);
+    assert.ok(Math.abs(t.plates.find((p) => p.id === 'nose-upper').e - front) < 1e-9, v + ' hull front');
+    assert.ok(Math.abs(t.plates.find((p) => p.id === 'turret-front').e - 0.05) < 1e-9, v + ' turret front');
+    assert.ok(Math.abs(t.plates.find((p) => p.id === 'hull-rear').e - 0.02) < 1e-9, v + ' hull rear');
+  }
+});

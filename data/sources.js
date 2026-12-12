@@ -34,4 +34,5 @@ export default {
   S26: { title: 'Wikipedia, Sandbag (wikitext; cites a 1941 War Office pamphlet on sand-in-bags protection)', type: 'tertiary', where: 'https://en.wikipedia.org/w/index.php?title=Sandbag&action=raw' },
   S27: { title: 'Wikipedia, Sd.Kfz. 251, M3 half-track and Bedford QL (wikitext; vehicle armour range and weights only)', type: 'tertiary', where: 'https://en.wikipedia.org/w/index.php?title=Sd.Kfz._251&action=raw' },
   S28: { title: 'Soft-target, penetration-depth and fill-mass values recalled or derived by the build for Phase 6 (Petry form, Gurney worked example); not checked against a source', type: 'estimate', where: 'data/research.md, Phase 6 research' },
+  S41: { title: 'Wikipedia, Panzer IV (infobox for the Ausf. H: hull front 80 mm, sides 30, rear 20, roof and floor 10, turret front 50, sides and rear 30, 5.92 x 2.88 x 2.68 m; the comparison table for the F2 and G was read only in summary form, so those figures are less certain)', type: 'tertiary', where: 'https://en.wikipedia.org/wiki/Panzer_IV' },
 };
