@@ -11,8 +11,8 @@ const UP = new THREE.Vector3(0, 1, 0);
  * focus: the point the wide map is centred on; half: half-size of the wide map in metres
  * (the canyon used 650). Returns the lights and the sun basis the engine needs.
  */
-export function addSun(scene, sunDir, focus, { half = 650, farDist = 1500 } = {}) {
-  const sun = new THREE.DirectionalLight(0xffd9b0, num('sun', 3.4));
+export function addSun(scene, sunDir, focus, { half = 650, farDist = 1500, light = {} } = {}) {
+  const sun = new THREE.DirectionalLight(light.sunColour ?? 0xffd9b0, num('sun', light.sun ?? 3.4));
   sun.position.copy(focus).addScaledVector(sunDir, farDist);
   sun.target.position.copy(focus);
   sun.castShadow = true;
@@ -32,7 +32,7 @@ export function addSun(scene, sunDir, focus, { half = 650, farDist = 1500 } = {}
     nearSun.shadow.autoUpdate = false;
     scene.add(nearSun, nearSun.target);
   }
-  const hemi = new THREE.HemisphereLight(new THREE.Color(Q.get('hsky') ?? '#c4b2a6'), 0xa8552f, num('hemi', 1.35));
+  const hemi = new THREE.HemisphereLight(new THREE.Color(Q.get('hsky') ?? light.sky ?? '#c4b2a6'), light.ground ?? 0xa8552f, num('hemi', light.hemi ?? 1.35));   // an environment's light (data/environments `light`): the colour and strength of the sun and the sky/ground fill
   scene.add(hemi);
   const sunU = new THREE.Vector3().crossVectors(sunDir, UP).normalize();
   const sunV = new THREE.Vector3().crossVectors(sunU, sunDir);

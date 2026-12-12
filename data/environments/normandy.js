@@ -8,6 +8,7 @@ const H = (from, to, gaps) => ({ kind: 'hedge', from, to, gaps });
 export const normandy = {
   ...desert,
   id: 'normandy',
+  light: { sunColour: 0xe4e2dc, sun: 2.5, sky: '#b4bdc6', ground: 0x4a5a3a, hemi: 1.6 },   // a pale, cool, overcast light with a green bounce from the fields
   title: 'Normandy bocage',
   seed: 6,
   terrain: 'bocage',
@@ -36,7 +37,7 @@ export const normandy = {
     // a village on the right a few hundred metres out
     { kind: 'church', x: 128, z: -560, yaw: Math.PI / 2, size: 1 },
     { kind: 'cottage', x: 100, z: -500, yaw: -0.15 }, { kind: 'cottage', x: 108, z: -610, yaw: 0.2, long: 1.3 }, { kind: 'cottage', x: 150, z: -480, yaw: 0.3, size: 0.9 },
-    { kind: 'cottage', x: 160, z: -640, yaw: -0.1, long: 1.5 }, { kind: 'cottage', x: -100, z: -260, yaw: 0.25 }, { kind: 'cottage', x: -110, z: -700, yaw: -0.2, long: 1.6, size: 1.1 },
+    { kind: 'cottage', x: 160, z: -640, yaw: -0.1, long: 1.5 }, { kind: 'ruin', x: 128, z: -520, yaw: 0.6 }, { kind: 'ruin', x: 190, z: -560, yaw: -0.3, size: 1.1 }, { kind: 'ruin', x: -105, z: -430, yaw: 0.2 }, { kind: 'cottage', x: -100, z: -260, yaw: 0.25 }, { kind: 'cottage', x: -110, z: -700, yaw: -0.2, long: 1.6, size: 1.1 },
   ],
 };
 
@@ -44,6 +45,7 @@ export const normandy = {
 export const beach = {
   ...normandy,
   id: 'beach',
+  light: { sunColour: 0xece6da, sun: 3.0, sky: '#bcc6d0', ground: 0x8a8068, hemi: 1.5 },
   terrain: 'shore',
   title: 'Normandy beach',
   seed: 11,

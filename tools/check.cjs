@@ -877,6 +877,7 @@ const checks = [
     const r = await page.evaluate(() => ({ oaks: window.__oasis?.palms?.length || 0, tris: window.__scenery?.triangles || 0 }));
     if (!(r.oaks > 20)) bad.push('few oaks: ' + r.oaks);
     if (!(r.tris > 2000)) bad.push('little scenery: ' + r.tris);
+    if (!(await page.isVisible('#rain'))) bad.push('the rain mission shows no rain');
     if (page.errors.length) bad.push(page.errors.join('; '));
     return bad.length === 0 || bad.join('; ');
   }],
@@ -894,7 +895,8 @@ const checks = [
   ['beach-env', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=no1', { width: 390, height: 700, query: B.STD_QUERY, timeout: 60000 });
     const tris = await page.evaluate(() => window.__scenery?.triangles || 0);
-    const bad = []; if (!(tris > 1000)) bad.push('little scenery on the beach: ' + tris);
+    const dry = await page.isVisible('#rain');
+    const bad = []; if (dry) bad.push('rain on a dry beach'); if (!(tris > 1000)) bad.push('little scenery on the beach: ' + tris);
     if (page.errors.length) bad.push(page.errors.join('; '));
     return bad.length === 0 || bad.join('; ');
   }],

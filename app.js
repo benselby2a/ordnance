@@ -72,6 +72,7 @@ import { tutorialStep } from './ui/tutorial.js';
 
 const $ = (id) => document.getElementById(id);
 // the gun's date is chosen on the start menu (or remembered from last time); ?menu=0 skips the menu
+const rainEl = document.getElementById('rain');   // set below once quality and motion settings are known
 const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;   // no camera shake or smear for people who ask for less motion
 const prefs = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}'); } catch { return {}; } })();
 const savePref = (k, v) => { try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), [k]: v })); } catch { /* ignore */ } };
@@ -92,13 +93,14 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 30000);
 const TOD = { morning: [17, 118], midday: [64, 200], afternoon: [38, 200], evening: [9, 252] };   // sun elevation and azimuth by time of day
 const todName = TOD[new URLSearchParams(location.search).get('tod')] ? new URLSearchParams(location.search).get('tod') : (TOD[scn.tod] ? scn.tod : 'afternoon');   // the scenario sets the time of day
+if (rainEl) rainEl.hidden = !(scn.look === 'rain' && qualityName() !== 'saver' && !reduceMotion);   // falling streaks over the picture in the rain missions
 for (const [k, v] of Object.entries(LOOKS[scn.look] || {})) if (!Q.has(k)) Q.set(k, String(v));   // a mission's atmosphere: haze, fog and sky, unless the address overrides it
 { const air = { morning: [5, 2.8], midday: [2.6, 2.2], afternoon: [3.2, 2.4], evening: [9, 3.4] }[todName]; if (!Q.has('turb')) Q.set('turb', air[0]); if (!Q.has('ray')) Q.set('ray', air[1]); }   // a low sun looks through more haze, so the sky goes warm
 const sunDir = sunDirection(num('elev', TOD[todName][0]), num('az', TOD[todName][1]));
 setEnv(addSky(scene, renderer, sunDir).envTex);
 const env = environmentById(new URLSearchParams(location.search).get('env') || scn.env);   // the scene's numbers (data/environments)
 const dome = addClouds(scene, sunDir, env.clouds);
-const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400 });
+const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400, light: env.light });
 const terrain = buildTerrain(scene, { seed: env.seed, style: env.terrain, ground: env.ground, sunDir, detail: !['low', 'saver'].includes(qualityName()) });
 const props = buildProps(scene, { range, groundAt: terrain.groundAt, boards: !scn.mission });
 const scatters = env.scatter.map((o) => buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), ...o }));
@@ -165,10 +167,19 @@ function skullSprite() {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, transparent: true, fog: false }));
   s.scale.set(1.5, 1.5, 1); s.renderOrder = 999; s.visible = false; return s;
 }
+function scorchMesh() {   // the burnt ground under a wreck: a dark irregular patch with a ragged edge
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(12,9,6,.85)'); gr.addColorStop(0.55, 'rgba(18,14,9,.6)'); gr.addColorStop(1, 'rgba(20,16,10,0)');
+  g.fillStyle = gr; g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * 6.2832, r = 56 + 8 * Math.sin(a * 5 + 1) + 5 * Math.sin(a * 11); i ? g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r) : g.moveTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } g.closePath(); g.fill();
+  for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(8,6,4,.25)'; g.beginPath(); g.arc(20 + Math.random() * 88, 20 + Math.random() * 88, 2 + Math.random() * 5, 0, 7); g.fill(); }   // soot flecks
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: true }));
+  m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 1; return m;
+}
 function newParts() {
   const p3 = createPlates(scene, trunnion), pz = createPanzer3d(scene, trunnion), mv = new THREE.Group(), lu = createLurch();
   scene.add(mv); mv.add(p3.group, pz.group); p3.group.matrixAutoUpdate = pz.group.matrixAutoUpdate = false;   // a struck vehicle is shoved back and rocks on its tracks: the model and its plates move together
-  const sk = skullSprite(); mv.add(sk); mv.userData.skull = sk;   // the mark over a knocked-out vehicle while others still stand
+  const sk = skullSprite(); mv.add(sk); mv.userData.skull = sk; const sc = scorchMesh(); mv.add(sc); mv.userData.scorch = sc;   // the mark over a knocked-out vehicle while others still stand
   return { plates3d: p3, panzer3d: pz, mover: mv, lurch: lu };
 }
 let { plates3d, panzer3d, mover, lurch } = newParts();
@@ -811,7 +822,8 @@ const hooks = {
     saveSlot();
     let moving = false;
     slots.forEach((S, i) => {   // every target: its wreck effects, whether it is moving, and where it has got to
-      { const sk = S.mover.userData.skull, on = slots.length > 1 && S.met && !shellUp && !inReplay && !!S.targetSpec; if (sk.visible !== on) sk.visible = on; if (on) { const c = S.panzer3d.center; sk.position.set(c.x, c.y + 1.6 + sk.scale.x * 0.6, c.z); sk.getWorldPosition(_skW); const sz = 1.2 + 0.006 * camera.position.distanceTo(_skW); sk.scale.set(sz, sz, 1); } }   // above the hull, sized with its distance, so it never covers the vehicle   // a downed vehicle among others is marked with a skull, seen through the sight too
+      { const sk = S.mover.userData.skull, on = slots.length > 1 && S.met && !shellUp && !inReplay && !!S.targetSpec; { const sc = S.mover.userData.scorch, burnt = S.met && !shellUp && !inReplay && !!S.targetSpec; if (sc.visible !== burnt) sc.visible = burnt; if (burnt) { const c = S.panzer3d.center; sc.position.set(c.x, terrain.groundAt(c.x + S.mover.position.x, c.z + S.mover.position.z) - S.mover.position.y + 0.05, c.z); } }
+      if (sk.visible !== on) sk.visible = on; if (on) { const c = S.panzer3d.center; sk.position.set(c.x, c.y + 1.6 + sk.scale.x * 0.6, c.z); sk.getWorldPosition(_skW); const sz = 1.2 + 0.006 * camera.position.distanceTo(_skW); sk.scale.set(sz, sz, 1); } }   // above the hull, sized with its distance, so it never covers the vehicle   // a downed vehicle among others is marked with a skull, seen through the sight too
       const R = S.route; S.panzer3d.debrisRate = inReplay && replayPhase === 'final' ? 6 : 1;
       if (ch && scn.hold && R.speed > 0 && !S.met && !breached && !finished && !R.coast && !R.frozen && S.targetSpec && (S.targetSpec.rangeYd * 0.9144 + offAtR(R, wclock).dx) < HOLD_LINE_M) { breached = true; coach(); }
       if (R.speed > 0 && R.frozen == null && !(R.coast && wclock > R.coast.t0 + R.coast.T)) moving = true;

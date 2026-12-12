@@ -5,6 +5,7 @@ import { desert } from './desert.js';
 export const sicily = {
   ...desert,
   id: 'sicily',
+  light: { sunColour: 0xffcf96, sun: 3.6, sky: '#cdbda0', ground: 0x8a7040, hemi: 1.3 },   // a warm, golden Sicilian light
   title: 'Sicilian fields',
   seed: 4,
   terrain: 'terraces',

@@ -53,9 +53,9 @@ export function crownGeometry(rnd, size) {
 }
 
 /** An olive crown: a loose cluster of flattened, rounded blobs in silvery grey-green, wider than it is tall. */
-export function oliveCrownGeometry(rnd, size, tint = [0.30, 0.38, 0.22]) {
+export function oliveCrownGeometry(rnd, size, tint = [0.30, 0.38, 0.22], blobs = 8) {
   const parts = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < blobs; i++) {
     const g = new THREE.IcosahedronGeometry(1, 1), a = rnd() * Math.PI * 2, r = size * 0.55 * Math.sqrt(rnd()), s = size * (0.45 + 0.3 * rnd());
     g.scale(s * 1.25, s * 0.8, s * 1.25); g.translate(Math.cos(a) * r, (rnd() - 0.3) * size * 0.4, Math.sin(a) * r);
     const n = g.attributes.position.count, col = new Float32Array(n * 3), tone = 0.85 + 0.3 * rnd();
@@ -71,7 +71,7 @@ export function buildOasis(scene, { groundAt, seed = 21, count = 26, kind = 'pal
   const rnd = mulberry32(seed), group = new THREE.Group(), own = [];
   const trunkMat = makeLitMaterial({ vertexColors: true, roughness: 1 }), leafMat = makeLitMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.75, env: 0.1 }); own.push(trunkMat, leafMat);
   const variants = [0, 1, 2].map(() => {
-    const h = oak ? 3.2 + rnd() * 1.4 : olive ? 1.6 + rnd() * 0.9 : 6 + rnd() * 5, lean = olive ? 0.12 + rnd() * 0.2 : 0.05 + rnd() * 0.12, dir = rnd() * 6.283, t = trunkGeometry(rnd, h, lean, dir), c = oak ? oliveCrownGeometry(rnd, 3.6 + rnd() * 1.2, [0.14, 0.26, 0.10]) : olive ? oliveCrownGeometry(rnd, 2.2 + rnd() * 0.8) : crownGeometry(rnd, 2.6 + rnd() * 0.8);
+    const h = oak ? 3.2 + rnd() * 1.4 : olive ? 1.6 + rnd() * 0.9 : 6 + rnd() * 5, lean = olive ? 0.12 + rnd() * 0.2 : 0.05 + rnd() * 0.12, dir = rnd() * 6.283, t = trunkGeometry(rnd, h, lean, dir), c = oak ? oliveCrownGeometry(rnd, 3.6 + rnd() * 1.2, [0.14, 0.26, 0.10], 15) : olive ? oliveCrownGeometry(rnd, 2.2 + rnd() * 0.8) : crownGeometry(rnd, 2.6 + rnd() * 0.8);
     c.translate(t.top.x, t.top.y, t.top.z); own.push(t.geometry, c); return { t, c, h, slots: [] };
   });
   const perVar = Math.ceil(count / variants.length);
