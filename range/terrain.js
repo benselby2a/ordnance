@@ -36,7 +36,7 @@ function groundTexture(seed) {
  * @returns {{ groundAt: (x:number, z:number) => number, mesh: THREE.Object3D, dispose: () => void }}
  *   groundAt: ground height (m) at render-frame x, z, for any point; flat (0) beyond the generated edge.
  */
-export function buildTerrain(scene, { seed = 1, sunDir = null, detail = true } = {}) {
+export function buildTerrain(scene, { seed = 1, sunDir = null, detail = true, ground: gnd = { base: [0.70, 0.54, 0.31], speck: 0.04 } } = {}) {
   const grid = makeGrid(seed);
   const { xs, zs, h } = grid, W = xs.length, H = zs.length, hf = grid.height;
   const NE = 0.8, CE = 3;   // metres: the step for the slope, and the wider one for the curvature (crest or trough)
@@ -53,11 +53,11 @@ export function buildTerrain(scene, { seed = 1, sunDir = null, detail = true } =
       // curvature from the height function: crests a little paler, troughs a little darker
       const hc = h[k], curv = (hf(xs[i] - CE, zs[j]) + hf(xs[i] + CE, zs[j]) + hf(xs[i], zs[j] - CE) + hf(xs[i], zs[j] + CE) - 4 * hc) / (CE * CE);
       const cv = 1 - Math.max(-0.14, Math.min(0.14, curv * 2.2));
-      const speck = rnd() < 0.04 ? 0.8 : 1;
+      const speck = rnd() < gnd.speck ? 0.8 : 1;
       const v = patch * speck * cv;
       // pale Saharan gold; round the oasis the sand darkens and greens with damp and scrub
       const od = Math.hypot(xs[i] - OASIS.x, zs[j] - OASIS.z), t = Math.min(1, Math.max(0, (OASIS.hollow * 1.3 - od) / (OASIS.hollow * 1.3 - OASIS.pond))), gr = t * t * (3 - 2 * t);
-      col[3 * k] = (0.70 * (1 - gr) + 0.28 * gr) * v; col[3 * k + 1] = (0.54 * (1 - gr) + 0.33 * gr) * v; col[3 * k + 2] = (0.31 * (1 - gr) + 0.14 * gr) * v;
+      col[3 * k] = (gnd.base[0] * (1 - gr) + 0.28 * gr) * v; col[3 * k + 1] = (gnd.base[1] * (1 - gr) + 0.33 * gr) * v; col[3 * k + 2] = (gnd.base[2] * (1 - gr) + 0.14 * gr) * v;
     }
   }
   const idx = new Uint32Array((W - 1) * (H - 1) * 6);

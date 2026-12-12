@@ -1,7 +1,8 @@
-// The environments a campaign can name. Only the desert exists so far.
+// The environments a campaign can name. The desert and its rocky variant so far.
 import { desert } from './desert.js';
+import { hammada } from './hammada.js';
 
-export const ENVIRONMENTS = { desert };
+export const ENVIRONMENTS = { desert, hammada };
 export const DEFAULT_ENVIRONMENT = 'desert';
 
 /** The environment with this id, or the desert if the id is missing or unknown. */

@@ -4,6 +4,7 @@ export const desert = {
   id: 'desert',
   title: 'Desert',
   seed: 1,                                    // height field and ground texture (range/heightfield.js, range/terrain.js)
+  ground: { base: [0.70, 0.54, 0.31], speck: 0.04 },   // vertex sand colour (range/terrain.js) and the share of dark gravel specks
   clouds: { cover: 0.52, offset: [4000, 9000] },
   scatter: [                                  // ground clutter sets around the gun (range/scatter.js)
     { seed: 3 },

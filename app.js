@@ -94,10 +94,10 @@ for (const [k, v] of Object.entries(LOOKS[scn.look] || {})) if (!Q.has(k)) Q.set
 { const air = { morning: [5, 2.8], midday: [2.6, 2.2], afternoon: [3.2, 2.4], evening: [9, 3.4] }[todName]; if (!Q.has('turb')) Q.set('turb', air[0]); if (!Q.has('ray')) Q.set('ray', air[1]); }   // a low sun looks through more haze, so the sky goes warm
 const sunDir = sunDirection(num('elev', TOD[todName][0]), num('az', TOD[todName][1]));
 setEnv(addSky(scene, renderer, sunDir).envTex);
-const env = environmentById(new URLSearchParams(location.search).get('env'));   // the scene's numbers (data/environments)
+const env = environmentById(new URLSearchParams(location.search).get('env') || scn.env);   // the scene's numbers (data/environments)
 const dome = addClouds(scene, sunDir, env.clouds);
 const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400 });
-const terrain = buildTerrain(scene, { seed: env.seed, sunDir, detail: qualityName() !== 'low' });
+const terrain = buildTerrain(scene, { seed: env.seed, ground: env.ground, sunDir, detail: qualityName() !== 'low' });
 const props = buildProps(scene, { range, groundAt: terrain.groundAt });
 const scatters = env.scatter.map((o) => buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), ...o }));
 let dustOn = prefs.weatherFx !== false && new URLSearchParams(location.search).get('dust') !== '0' && !reduceMotion && qualityName() !== 'low';
