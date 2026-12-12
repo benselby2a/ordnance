@@ -137,7 +137,7 @@ function cutAtHit(tr, a) {
 let held = [], heldAgain = [], replayRec = null;   // heldAgain: what the first landing of a replay reported, kept so the real-time hit can show it on a clean target
 const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { shellUp = false; knockDown(p); if (cams.view === 'shell' && !inReplay && !(goPending && killRec)) applyView(viewBeforeShell);   /* a killing shot goes straight to its replay: no flick back to the old view between */ blast.bang({ power: lastHe ? 1.6 : 0.3, ears: false, delay: Math.min(8, dist / 343) }); if (inReplay && impactStage === 0) heldAgain = held.slice(); for (const [n, e] of held) display.emit(n, e); held = []; if (inReplay) replayImpact();   // after the shell lands a replay shows the impact again, from other angles and speeds
  if (goReplay) { clearTimeout(goTimer); goTimer = setTimeout(() => { if (goReplay) endReplay(); }, 20000); }   /* a safety net: the replay's own last stage ends it sooner */
- clearTimeout(reportTimer); reportDue = reportWanted && reportShown && !deadBefore; reportTimer = setTimeout(() => { reportDue = false; if (inReplay) return; if (reportWanted && reportShown && !deadBefore) { if (goPending && killRec && !replayRec) { goReplay = reportAfter = true; replayShot(killRec); return; } showReport(); } else if (!reportWanted) say(missText); if (!(reportWanted && reportShown && !deadBefore)) setTimeout(tryGameOver, 700); }, 2000); engine.invalidate(); } });
+ clearTimeout(reportTimer); reportDue = reportWanted && reportShown && !deadBefore; reportTimer = setTimeout(() => { reportDue = false; if (inReplay) return; if (reportWanted && reportShown && !deadBefore) { if (goPending && killRec && !replayRec) { goReplay = reportAfter = true; numSnap = $('numbers').innerHTML; replayShot(killRec); return; } showReport(); } else if (!reportWanted) say(missText); if (!(reportWanted && reportShown && !deadBefore)) setTimeout(tryGameOver, 700); }, 2000); engine.invalidate(); } });
 // ---- armour plates
 const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
@@ -322,7 +322,7 @@ function flagOver(stars) {
   try { localStorage.setItem('ord-results', JSON.stringify(results)); } catch { /* storage full or off */ }
   if (card.hidden) setTimeout(tryGameOver, 700);   // otherwise the report's closing starts it
 }
-let goReplay = false, goTimer = 0, reportAfter = false, killShown = false;   // reportAfter: the killing shot's replay comes first, then its report, then the card
+let goReplay = false, goTimer = 0, reportAfter = false, killShown = false, numSnap = '';   // reportAfter: the killing shot's replay comes first, then its report, then the card
 function tryGameOver() {
   if (!goPending || !card.hidden || shellUp || chBusy || inReplay || reportDue) return;   // reportDue: the shot's report has not shown yet (the killing shot's replay comes first, then it)
   goPending = false;
@@ -421,7 +421,7 @@ let traceWas = false, replayCam = null;   // the side-on camera of a replay's op
 const stopCuts = () => { cutTimers.forEach(clearTimeout); cutTimers = []; replayCuts = null; replayCam = null; };
 /** Leave a replay inside a game: the aim, weather, target and its damage, the camera and the panel go back as they were. */
 function endReplay() {
-  if (goReplay) { goReplay = false; clearTimeout(goTimer); if (reportAfter) { reportAfter = false; killShown = true; setTimeout(showReport, 400); } else setTimeout(showGameOver, 300); }
+  if (goReplay) { goReplay = false; clearTimeout(goTimer); if (reportAfter) { reportAfter = false; killShown = true; setTimeout(() => { $('numbers').innerHTML = numSnap; showReport(); }, 400);   /* the replay cleared the figures: put back the ones of the real shot */ } else setTimeout(showGameOver, 300); }
   const b = beforeReplay; beforeReplay = null; inReplay = false; if (traceWas) { fx.setTrace(true); traceWas = false; } stopCuts(); clearTimeout(reportTimer); reportDue = false; hideReport(); fx.clear(); numbers.clear();
   cams.autoOrbit(false); cams.locked = false; panel.setReplay(false); window.__replayMatch = undefined;
   if (b) {

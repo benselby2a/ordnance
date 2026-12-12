@@ -625,6 +625,7 @@ const checks = [
     await page.click('#replay-exit').catch(() => {});
     await page.waitForFunction(() => { const e = document.querySelector('#card'); return e && !e.hidden; }, null, { timeout: 10000 }).catch(() => bad.push('the report did not follow the replay'));
     if (await vis('#gameover')) bad.push('the card came before the report');
+    if (/--/.test(await page.textContent('#numbers'))) bad.push('the report after the replay has empty figures: ' + (await page.textContent('#numbers')).replace(/\s+/g, ' ').slice(0, 120));
     await page.click('#card-close').catch(() => {});
     await page.waitForFunction(() => !document.querySelector('#gameover').hidden, null, { timeout: 15000 }).catch(() => bad.push('the card did not follow the report'));
     if (await vis('#replay-exit')) bad.push('the replay played a second time');
