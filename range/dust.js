@@ -22,7 +22,7 @@ export function stepGrains(pos, k, dt, wind, gust, cx, cz, R) {
   return wrapped;
 }
 
-export function createDust(scene, { groundAt, count = 900, veils = 12, R = 45 } = {}) {
+export function createDust(scene, { groundAt, count = 1400, veils = 64, R = 45 } = {}) {
   const group = new THREE.Group(), own = [];
   const pos = new Float32Array(count * 3), k = new Float32Array(count), h0 = new Float32Array(count);
   const place = (i, cx, cz) => { pos[3 * i] = cx + (Math.random() * 2 - 1) * R; pos[3 * i + 2] = cz + (Math.random() * 2 - 1) * R; h0[i] = Math.random() < 0.7 ? 0.05 + Math.random() * 1.2 : 1 + Math.random() * 6; pos[3 * i + 1] = groundAt(pos[3 * i], pos[3 * i + 2]) + h0[i]; };
@@ -34,8 +34,9 @@ export function createDust(scene, { groundAt, count = 900, veils = 12, R = 45 } 
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; group.add(pts);
   // low veils: big faint puffs of dust sliding along the ground
   const smokeTex = smokeTexture(31); own.push(smokeTex);
-  const vs = Array.from({ length: veils }, (_, i) => { const m = new THREE.SpriteMaterial({ map: smokeTex, color: 0xd9bf92, transparent: true, depthWrite: false, opacity: 0 }); own.push(m); const s = new THREE.Sprite(m); group.add(s); return { s, k: 0.7 + Math.random() * 0.6, size: 7 + Math.random() * 9, h: 0.6 + Math.random() * 1.6, ph: Math.random() * 6 }; });
-  const vp = vs.map(() => new THREE.Vector3((Math.random() * 2 - 1) * R * 1.4, 0, (Math.random() * 2 - 1) * R * 1.4));
+  const vs = Array.from({ length: veils }, (_, i) => { const m = new THREE.SpriteMaterial({ map: smokeTex, color: 0xd9bf92, transparent: true, depthWrite: false, opacity: 0 }); own.push(m); const s = new THREE.Sprite(m); group.add(s); const wisp = i >= 12;   /* the first dozen are broad low veils; the rest are thin wispy streaks at all heights, drifting slower and swaying */
+    if (wisp) m.color.setHex(0xf3e8d0); if (wisp) m.rotation = (Math.random() - 0.5) * 0.5; return { s, wisp, asp: wisp ? 0.12 + Math.random() * 0.2 : 0.45, k: wisp ? 0.35 + Math.random() * 0.5 : 0.7 + Math.random() * 0.6, size: wisp ? 5 + Math.random() * 11 : 7 + Math.random() * 9, h: wisp ? 0.3 + Math.random() * Math.random() * 6 : 0.6 + Math.random() * 1.6, ph: Math.random() * 6 }; });
+  const vp = vs.map((v) => { const sp = v.wisp ? R * 0.8 : R * 1.4; return new THREE.Vector3((Math.random() * 2 - 1) * sp, 0, (Math.random() * 2 - 1) * sp); });
   scene.add(group);
   let t = 0;
   return {
@@ -50,9 +51,9 @@ export function createDust(scene, { groundAt, count = 900, veils = 12, R = 45 } 
       vs.forEach((v, i) => {
         const p = vp[i]; p.x += (wind.x + 0.8) * Math.max(0.2, gust) * v.k * dt * (0.8 + str); p.z += (wind.z + 0.3) * Math.max(0.2, gust) * v.k * dt * (0.8 + str);
         const R2 = R * 1.5; for (const o of ['x', 'z']) { const c = cam[o], d = p[o] - c; if (d > R2 || d < -R2) p[o] = c + (((d + R2) % (2 * R2)) + 2 * R2) % (2 * R2) - R2; }
-        v.s.position.set(p.x, groundAt(p.x, p.z) + v.h, p.z); v.s.scale.set(v.size * (1 + 0.1 * Math.sin(t * 0.5 + v.ph)), v.size * 0.45, 1);
+        v.s.position.set(p.x + (v.wisp ? 0.8 * Math.sin(t * 0.4 + v.ph) : 0), groundAt(p.x, p.z) + v.h + (v.wisp ? 0.35 * Math.sin(t * 0.7 + v.ph * 2) : 0), p.z); v.s.scale.set(v.size * (1 + 0.1 * Math.sin(t * 0.5 + v.ph)), v.size * v.asp * (1 + (v.wisp ? 0.35 * Math.sin(t * 0.6 + v.ph) : 0)), 1); if (v.wisp) v.s.material.rotation += 0.02 * Math.sin(t * 0.3 + v.ph) * dt;
         const edge = 1 - Math.min(1, Math.hypot(p.x - cam.x, p.z - cam.z) / (R * 1.5));   // fades in and out at the edge of the box
-        v.s.material.opacity = 0.3 * str * Math.min(1, edge * 3);
+        v.s.material.opacity = (v.wisp ? 0.55 * (0.6 + 0.4 * Math.sin(t * 0.35 + v.ph)) * (0.55 + 0.45 * Math.min(1, str)) : 0.3 * str) * Math.min(1, edge * 3);   /* the wisps thicken and thin as they drift */
       });
       return true;
     },

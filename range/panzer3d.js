@@ -167,7 +167,7 @@ export function createPanzer3d(scene, origin) {
     body.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o === turretNode || o.userData.crumpled) return; box.setFromObject(o); box.getCenter(c); const d = c.distanceTo(P); if (d < bd) { bd = d; best = o; } });
     if (!best || bd > 1.6) return; best.userData.crumpled = true;
     const n = N ? N.clone() : new THREE.Vector3(0, 1, 0), ln = best.parent.worldToLocal(best.getWorldPosition(new THREE.Vector3()).sub(n.clone().multiplyScalar(0.12 * Math.min(2, power + 0.5))));
-    best.position.copy(ln); best.rotation.x += 0.18 * (Math.random() - 0.5) * 2; best.rotation.z += 0.18 * (Math.random() - 0.5) * 2; best.scale.multiplyScalar(0.9); best.updateMatrix();
+    best.position.copy(ln); best.rotation.x += 0.04 * (Math.random() - 0.5) * 2; best.rotation.z += 0.04 * (Math.random() - 0.5) * 2; best.scale.multiplyScalar(0.94); best.updateMatrix();
   }
   /** A chunk blown out of the hull: small fittings within reach are torn away, and a jagged black crater with glowing edges and bent plate petals is left where the shot went in. */
   function bite(P, N, power) {
@@ -179,15 +179,18 @@ export function createPanzer3d(scene, origin) {
     cand.sort((x, y) => x[0] - y[0]);
     for (const [, o] of cand.slice(0, 3)) {
       if (!o.userData.charMat) { o.material = o.material.clone(); o.userData.charMat = true; own.push(o.material); }
-      const m = o.material, loc = P.clone().addScaledVector(N, -0.12), r = R * 1.15;   /* world space: the parts are scaled boxes, so a local sphere would be stretched */
-      m.side = THREE.DoubleSide; m.userData.hole = { c: loc, r }; m.userData.uHole = m.userData.uHole || { value: new THREE.Vector4() }; m.userData.uHole.value.set(loc.x, loc.y, loc.z, r);
+      const m = o.material, loc = P.clone().addScaledVector(N, -0.12);
+      const bx = new THREE.Box3().setFromObject(o), ax = Math.abs(N.x) > Math.abs(N.y) && Math.abs(N.x) > Math.abs(N.z) ? 'x' : Math.abs(N.y) > Math.abs(N.z) ? 'y' : 'z';
+      let r = R * 1.15; for (const a of ['x', 'y', 'z']) if (a !== ax) r = Math.min(r, P[a] - bx.min[a], bx.max[a] - P[a]);   /* the cut stays inside the plate it is in: nothing breaks the outline of the tank */
+      r = Math.max(0.1, r * 0.85); if (r < 0.12) continue;   /* world space: the parts are scaled boxes, so a local sphere would be stretched */
+      m.side = THREE.DoubleSide; m.userData.hole = { c: loc, r }; m.userData.uHole = m.userData.uHole || { value: new THREE.Vector4() }; m.userData.uHole.value.set(loc.x, loc.y, loc.z, r); m.userData.uNrm = m.userData.uNrm || { value: new THREE.Vector3() }; m.userData.uNrm.value.copy(N);
       if (!m.userData.holed) {
-        m.userData.holed = true; const u = m.userData.uHole;
+        m.userData.holed = true; const u = m.userData.uHole, un = m.userData.uNrm;
         m.onBeforeCompile = (sh) => {
-          sh.uniforms.uHole = u;
+          sh.uniforms.uHole = u; sh.uniforms.uNrm = un;
           sh.vertexShader = 'varying vec3 vLoc;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-          sh.fragmentShader = 'varying vec3 vLoc;\nuniform vec4 uHole;\n' + sh.fragmentShader
-            .replace('void main() {', 'void main() {\n float hd = distance(vLoc, uHole.xyz); float hedge = uHole.w * (0.88 + 0.22 * sin(vLoc.x * 8.0 + vLoc.y * 5.0) * sin(vLoc.z * 7.0 + vLoc.x * 4.0) + 0.1 * sin(vLoc.y * 13.0 + vLoc.z * 9.0)); if (uHole.w > 0.0 && hd < hedge) discard;')
+          sh.fragmentShader = 'varying vec3 vLoc;\nuniform vec4 uHole;\nuniform vec3 uNrm;\n' + sh.fragmentShader
+            .replace('void main() {', 'void main() {\n vec3 hq = vLoc - uHole.xyz; float hn = dot(hq, uNrm); float hd = length(hq - uNrm * hn) + max(0.0, abs(hn) - 0.3) * 6.0; float hedge = uHole.w * (0.88 + 0.22 * sin(vLoc.x * 8.0 + vLoc.y * 5.0) * sin(vLoc.z * 7.0 + vLoc.x * 4.0) + 0.1 * sin(vLoc.y * 13.0 + vLoc.z * 9.0)); if (uHole.w > 0.0 && hd < hedge) discard;')
             .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n if (uHole.w > 0.0) { if (!gl_FrontFacing) gl_FragColor.rgb *= 0.15; float glow = 1.0 - smoothstep(hedge, hedge * 1.3, hd); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.05, 0.03, 0.02) + vec3(1.0, 0.32, 0.05) * glow * glow, glow * 0.85); }');
         };
         m.needsUpdate = true;
@@ -211,7 +214,6 @@ export function createPanzer3d(scene, origin) {
     chips(P, N, power);
     { const Nn = N ?? new THREE.Vector3(0, 1, 0), up = new THREE.Vector3(0, 1, 0), pw = Math.min(2, power + 0.4);
       crumple(P, Nn, power); bite(P, Nn, power); charAround(P, 0.9 * pw, 0.8);
-      decal(new THREE.Vector3(P.x, groundY, P.z), up, 4.2 * pw, 0.7, 0x080706);   /* the ground charred under the hit */
       wfx.pop(P, 4.5 * pw, 0.9, { rise: 1.4, hot: 0xffe0a0, cool: 0xff6a20 });
       for (let k = 0; k < 7; k++) wfx.puff(P.clone().addScaledVector(Nn, 0.2 + k * 0.1), 1.4, 2 + k * 0.5, { rise: 2.2 + k * 0.6, vx: Nn.x * 2, vz: Nn.z * 2, grow: 3.4, color: 0x151311, color2: 0x4a4540, opacity: 0.8, delay: k * 0.12 });   /* thick black smoke rolls off the burning paint */
       for (let k = 0; k < 6; k++) later.push({ t: 0.1 + k * 0.12, fn: () => wfx.pop(P.clone().addScaledVector(Nn, 0.15), 1.5 * pw, 0.5, { rise: 1.2, hot: 0xffd070, cool: 0xe04a10 }) });

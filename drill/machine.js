@@ -11,6 +11,7 @@ const CONDITIONS = {
   breechOpen: (s) => s.breech === 'open',
   breechClosed: (s) => s.breech === 'closed',
   chamberEmpty: (s) => s.chamber === null,
+  chamberOccupied: (s) => s.chamber !== null,
   chamberHasLive: (s) => s.chamber !== null && s.chamber.kind === 'live',
   chamberHasCase: (s) => s.chamber !== null && s.chamber.kind === 'case',
   roundSelected: (s) => s.selected !== null,
@@ -21,7 +22,7 @@ const CONDITIONS = {
 };
 const WHY = {
   breechOpen: 'the breech is not open', breechClosed: 'the breech is not closed', chamberEmpty: 'the chamber is not empty',
-  chamberHasLive: 'there is no live round in the chamber', chamberHasCase: 'there is no case in the chamber',
+  chamberOccupied: 'there is nothing in the chamber to take out', chamberHasLive: 'there is no live round in the chamber', chamberHasCase: 'there is no case in the chamber',
   roundSelected: 'no round has been chosen', roundHome: 'the round is not home', roundShort: 'the round is already home', cocked: 'the gun is not cocked', noPending: 'a hangfire is still burning',
 };
 

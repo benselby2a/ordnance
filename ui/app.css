@@ -314,3 +314,10 @@ body.intro #intro-skip { display: block; }
 .mn-sum { margin: 8px 0 10px; text-align: left; }
 .mn-sum p { margin: 4px 0 8px; font-size: 14px; line-height: 1.35; }
 .mn-sum .mn-label { text-align: left; }
+
+/* the settings buttons: a tidy two-column grid, every button the same size, text centred, nothing overlapping */
+#settings-body { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+#settings-body > .row { display: contents; }
+#settings-body .pw-btn, #settings-body .sound, #settings-body .chip { width: 100%; min-width: 0; min-height: 48px; margin: 0; padding: 6px 8px; display: flex; align-items: center; justify-content: center; text-align: center; box-sizing: border-box; white-space: normal; line-height: 1.15; font-size: 13px; }
+#settings-body > #set-log, #settings-body > #set-date { grid-column: 1 / -1; }
+#settings #set-date { margin-top: 0; }

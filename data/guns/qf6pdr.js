@@ -78,7 +78,7 @@ export default {
       failures: ['will not close on a round that is not home'] },
     { id: 'fire', label: 'Fire', requires: ['breechClosed', 'chamberHasLive', 'cocked', 'noPending'], duration: E(0.2, 's'), touch: 'press and hold the firing lever', key: ' ',
       failures: ['misfire', 'hangfire'] },
-    { id: 'unload', label: 'Take the round out', requires: ['breechOpen'], duration: E(1.0, 's'), touch: 'drag the round out of the chamber', key: 'u' },
+    { id: 'unload', label: 'Take the round out', requires: ['breechOpen', 'chamberOccupied'], duration: E(1.0, 's'), touch: 'drag the round out of the chamber', key: 'u' },
     { id: 'recock', label: 'Recock', requires: ['breechClosed', 'chamberHasLive', 'noPending'], duration: E(0.6, 's'), touch: 'pull the cocking lever', key: 'r' },
   ],
 };

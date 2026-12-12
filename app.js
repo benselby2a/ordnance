@@ -434,7 +434,16 @@ function replayImpact() {
   const orbit = () => { cams.autoOrbit(false); applyView(cams.hasImpact ? 'impact' : 'crew', true); cams.autoOrbit(true); };
   if (impactStage === 0) {   // 1: the shell camera stays with the hit, in slow motion; a pause; then the real-time hit
     impactStage = 1; replayPhase = 'final';
-    const go = () => { cutTimers.push(setTimeout(realTimeImpact, 4500)); };
+    const go = () => {
+      cutTimers.push(setTimeout(() => {   /* the close view of the hit has had its moment: cut out to take in the whole target */
+        if (!inReplay || impactStage !== 1 || !lastTraj) return;
+        const n = lastTraj.t.length, P = lastTraj.pos, L = new THREE.Vector3(P[3 * (n - 1)], P[3 * (n - 1) + 1], P[3 * (n - 1) + 2]), i0 = Math.max(0, n - 6);
+        const d = new THREE.Vector3(L.x - P[3 * i0], 0, L.z - P[3 * i0 + 2]).normalize(), side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize();
+        const C = panzer3d.center.y > 0 && panzer3d.center.distanceTo(L) < 15 ? panzer3d.center : L, c = C.clone().addScaledVector(d, -9).addScaledVector(side, 11); c.y = Math.max(C.y + 3.2, terrain.groundAt(c.x, c.z) + 2.5);
+        cams.lookFrom(c, new THREE.Vector3(C.x, C.y, C.z), 40); document.body.dataset.view = 'fire'; engine.invalidate();
+      }, 1300));
+      cutTimers.push(setTimeout(realTimeImpact, 3800));
+    };
     if (replayCuts) replayCuts.after = go; else go();
   } else if (impactStage === 2) {   // 3: the real-time hit has landed: the static camera stays on it a few seconds, then circles the target
     cutTimers.push(setTimeout(() => { if (inReplay) { replayPhase = 'final'; impactStage = 3; orbit(); if (goReplay) { clearTimeout(goTimer); goTimer = setTimeout(() => { if (goReplay) endReplay(); }, 5000); } } }, 5000));

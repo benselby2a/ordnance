@@ -37,20 +37,26 @@ export function shellVertexCount(kind) { return PROFILES[kind] ? Object.values(P
 export function buildShell(kind = 'ap') {
   const prof = PROFILES[kind] ?? PROFILES.ap, own = [], group = new THREE.Group();
   const mat = (c, metal, rough, extra = {}) => { const m = new THREE.MeshStandardMaterial({ color: c, metalness: metal, roughness: rough, ...extra }); own.push(m); return m; };
-  const steel = mat(0x8a8d90, 0.9, 0.28), dark = mat(0x1f2022, 0.7, 0.4), brass = mat(0xb5792f, 0.85, 0.32), cap = mat(0xbfc2c4, 0.9, 0.22), paintHE = mat(0x6b6a2c, 0.3, 0.6), yellow = mat(0xd9b73a, 0.2, 0.6);
+  const steel = mat(0x8a8d90, 0.9, 0.28), dark = mat(0x1f2022, 0.7, 0.4), brass = mat(0xb5792f, 0.85, 0.32), copper = mat(0xb4693b, 0.9, 0.3), black = mat(0x141415, 0.15, 0.55), white = mat(0xeceae4, 0.05, 0.5, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), red = mat(0xd4301a, 0.05, 0.5, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), cap = mat(0xbfc2c4, 0.9, 0.22), paintHE = mat(0x6b6a2c, 0.3, 0.6), yellow = mat(0xd9b73a, 0.2, 0.6);
   const lathe = (pts, material, seg = 36, phi0 = 0, phiLen = Math.PI * 2) => {
     const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg, phi0, phiLen); own.push(g);
     const m = new THREE.Mesh(g, material); group.add(m); return m;
   };
   const centre = kind === 'apds' ? 0.13 : 0.115;
-  const bodyMat = kind === 'he' ? paintHE : kind === 'ap' ? dark : steel;
+  const paintedAP = kind === 'ap' || kind === 'apcbc';   /* the museum round: black body, white painted nose with a red band, copper driving band */
+  const bodyMat = kind === 'he' ? paintHE : paintedAP ? black : steel;
   if (prof.body) lathe(prof.body, bodyMat);
-  if (prof.cap) lathe(prof.cap, cap);
-  if (prof.wind) lathe(prof.wind, steel, 24);
+  if (prof.cap) lathe(prof.cap, paintedAP ? white : cap);
+  if (prof.wind && !paintedAP) lathe(prof.wind, steel, 24);   /* the painted round is blunt: a white cap and no spike */
   if (prof.fuze) lathe(prof.fuze, steel, 24);
-  if (kind === 'ap') lathe([[R * 0.2, 0.225], [R * 0.06, 0.229], [0, 0.23]], cap, 16);   // the white-painted tip
+  { /* paint over the nose: white from the ogive up, then a red band across it */
+    const rAt = (pts, y) => { for (let i = 1; i < pts.length; i++) if (pts[i][1] >= y && pts[i][1] > pts[i - 1][1]) { const a = pts[i - 1], b = pts[i], k = (y - a[1]) / (b[1] - a[1]); return a[0] + (b[0] - a[0]) * k; } return 0; };
+    const slice = (pts, y0, y1, sc, n = 8) => Array.from({ length: n + 1 }, (_, i) => { const y = y0 + (y1 - y0) * i / n; return [rAt(pts, y) * sc, y]; });
+    if (kind === 'ap') { lathe(slice(prof.body, 0.138, 0.2295, 1.012, 14), white, 40); lathe(slice(prof.body, 0.168, 0.186, 1.02, 4), red, 40); }
+    if (kind === 'apcbc') { lathe(slice(prof.cap, 0.18, 0.235, 1.012, 10), white, 40); lathe(slice(prof.cap, 0.195, 0.208, 1.02, 4), red, 40); }
+  }
   if (prof.stripe) lathe(prof.stripe, yellow, 36);
-  if (prof.band) lathe(prof.band, brass, 36);
+  if (prof.band) lathe(prof.band, paintedAP ? copper : brass, 36);
   if (prof.core) lathe(prof.core, mat(0x2a2a2c, 0.5, 0.45), 20);
   const sabot = [];   // the petals: they fall away at the muzzle (range/muzzlefx.js throws them), so the shell in flight is the bare dart
   if (prof.sabot) for (let i = 0; i < 3; i++) sabot.push(lathe(prof.sabot, steel, 10, i * Math.PI * 2 / 3 + 0.12, Math.PI * 2 / 3 - 0.24));
