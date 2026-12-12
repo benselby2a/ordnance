@@ -21,7 +21,7 @@ export const CAMPAIGNS = [
       { id: 'na5', title: 'Mareth', place: 'Mareth Line, March–April 1943', brief: 'A sandstorm. An Italian tank first, then the Panzer III that leads them, at long range. The APCBC round keeps its speed best.',
         look: 'sandstorm', objective: 'named', ammo: 'apcbc', shots: 6, par: 3, tod: 'evening', target: pz('M', 700, 40), weather: { windMph: 10, windDeg: 170, tempC: 30 }, targets: [pz('M', 700, 40), pz('L', 1000, 20)] },
     ] },
-  { id: 'sicily', title: 'Sicily 1943', year: 1944, blurb: 'Landings, hills and stone walls. High explosive joins the gun\'s rounds.', new: 'High explosive (HE).',
+  { id: 'sicily', ready: false, title: 'Sicily 1943', year: 1944, blurb: 'Landings, hills and stone walls. High explosive joins the gun\'s rounds.', new: 'High explosive (HE).',
     missions: [
       { id: 'si1', title: 'Ponte Grande', place: '9–10 July 1943', brief: 'A truck has stopped short of the bridge. Armour-piercing goes straight through soft vehicles: use HE.',
         objective: 'destroy', ammo: 'he', hard: true, shots: 4, par: 2, tod: 'morning', target: { kind: 'truck', rangeYd: 250, yawDeg: 45 }, weather: {}, targets: [{ kind: 'truck', rangeYd: 250, yawDeg: 45 }, { kind: 'halftrack', rangeYd: 300, yawDeg: 60 }] },
@@ -34,7 +34,7 @@ export const CAMPAIGNS = [
       { id: 'si5', title: 'Centuripe ridge', place: '1–3 August 1943', brief: 'They will keep coming at dusk. Hold the position.',
         objective: 'hold', ammo: null, shots: 8, par: 4, tod: 'evening', target: pz('L', 900, 0, { speedMph: 10, dir: -1, course: 'along', route: 'once' }), weather: {}, targets: [pz('L', 900, 0, { speedMph: 10, dir: -1, course: 'along', route: 'once' }), pz('H', 1000, 0, { speedMph: 10, dir: -1, course: 'along', route: 'once' }), pz('L', 1000, 0, { speedMph: 10, dir: -1, course: 'along', route: 'once' })] },
     ] },
-  { id: 'normandy', title: 'Normandy 1944', year: 1944, blurb: 'Bocage and bunkers. The APDS round can beat the Panther.', new: 'The APDS round.',
+  { id: 'normandy', ready: false, title: 'Normandy 1944', year: 1944, blurb: 'Bocage and bunkers. The APDS round can beat the Panther.', new: 'The APDS round.',
     missions: [
       { id: 'no1', title: 'Beach exit', place: 'Sword, 6 June 1944', brief: 'A bunker covers the exit. HE for the bunker, AP for any tank.',
         objective: 'destroy', ammo: 'he', hard: true, shots: 3, par: 1, tod: 'morning', target: { kind: 'brick', rangeYd: 250, layers: 3, yawDeg: 0 }, weather: {} },

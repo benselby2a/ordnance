@@ -966,7 +966,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   buildMenu($('mn-box'), {
     editable: new URLSearchParams(location.search).get('setup') === '1',
     openCampaign: (() => { try { const v = sessionStorage.getItem('ord-opencamp') || ''; sessionStorage.removeItem('ord-opencamp'); return v; } catch { return ''; } })(),
-    campaigns: CAMPAIGNS.map((k, ki) => ({ id: k.id, title: k.title, blurb: k.blurb, new: k.new, year: k.year, open: campaignOpen(ki, best), done: doneCount(k, best), total: k.missions.length, status: campaignOpen(ki, best) ? '' : 'Locked: finish 3 missions in the one before.',
+    campaigns: CAMPAIGNS.map((k, ki) => ({ k, ki })).filter(({ k }) => k.ready !== false).map(({ k, ki }) => ({ id: k.id, title: k.title, blurb: k.blurb, new: k.new, year: k.year, open: campaignOpen(ki, best), done: doneCount(k, best), total: k.missions.length, status: campaignOpen(ki, best) ? '' : 'Locked: finish 3 missions in the one before.',
       missions: k.missions.map((m, i) => ({ id: m.id, n: i + 1, title: m.title, place: m.place, brief: m.brief, open: missionOpen(k, i, best), star: starText(best[m.id] || 0) })) })),
     scenarios: SCENARIOS.map((s) => ({ ...s, star: s.challenge ? starText(best[s.id] || 0) : (best[s.id] ? '★' : '☆') })), guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
     onLog: () => openShotLog(), onHelp: () => { $('help').hidden = false; engine.invalidate(); },

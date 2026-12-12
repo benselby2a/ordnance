@@ -860,9 +860,9 @@ const checks = [
   ['campaigns-menu', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
     const bad = [];
-    if ((await page.$$('#menu .mn-camp')).length !== 3) bad.push('expected three campaigns');
+    if ((await page.$$('#menu .mn-camp')).length !== 1) bad.push('only the finished campaign should be on the menu');
     if (await page.$eval('#mn-camp-na', (b) => b.disabled)) bad.push('North Africa should be open');
-    if (!(await page.$eval('#mn-camp-sicily', (b) => b.disabled))) bad.push('Sicily should be locked at the start');
+    if (await page.$('#mn-camp-sicily')) bad.push('Sicily is not finished and should be hidden');
     await page.click('#mn-campaign');
     await page.click('#mn-camp-na');
     const dis = await page.$$eval('#menu [data-view="camp"] button[data-id]', (b) => b.map((x) => x.disabled));
