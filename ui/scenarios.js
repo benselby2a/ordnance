@@ -2,6 +2,8 @@
 // A scenario only sets where things start; the target and weather are set on the start menu (ui/setup.js).
 // target keys are the panel's (kind, rangeYd, version, yawDeg, thicknessMm, set, layers ...); weather keys are the conditions form's.
 
+import { missionScenarios } from '../data/campaigns.js';
+
 export const SCENARIOS = [
   { id: 'tutorial', title: 'Tutorial: your first shot', note: 'A guided first shot at a Panzer III 100 yd away: open, load, lay, fire.', tutorial: true,
     target: { kind: 'panzer', version: 'J', rangeYd: 100, yawDeg: 30, turretDeg: 0 }, weather: {} },
@@ -34,6 +36,7 @@ export const SCENARIOS = [
     target: { kind: 'panzer', version: 'J', rangeYd: 500, yawDeg: 90, speedMph: 8, dir: -1 }, weather: {} },
   { id: 'c-wall', title: 'Challenge: through the wall', note: 'Challenge: put a round through a double brick wall at 200 yd in 2 shots.', challenge: { goal: 'perforate', shots: 2, par: 1 },
     target: { kind: 'brick', rangeYd: 200, layers: 2, yawDeg: 0 }, weather: {} },
+  ...missionScenarios(),   // the campaign missions (data/campaigns.js); the menu lists them under their campaign, not under Free Range
 ];
 
 export const DEFAULT_SCENARIO = 'proving';

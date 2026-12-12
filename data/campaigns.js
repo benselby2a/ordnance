@@ -1,0 +1,76 @@
+// The three campaigns and their missions, as plain data, plus the pure rules for unlocks and stars. Tested in Node (data/campaigns.test.js).
+// Until the new vehicle models exist, a mission stands in on the Panzer III and the existing brick wall; `objective`, `ammo` and `hard` record
+// what the finished mission will ask of the player (docs/campaigns-plan-v2.md section 8). The gun is not named here, only its year, so another gun could be added.
+// Each mission becomes a scenario (ui/scenarios.js) scored by the challenge rules: `shots` is the budget, `par` the number that earns three stars.
+
+const pz = (version, rangeYd, yawDeg, extra = {}) => ({ kind: 'panzer', version, rangeYd, yawDeg, turretDeg: 0, ...extra });
+
+export const CAMPAIGNS = [
+  { id: 'na', title: 'North Africa 1942–43', year: 1942, blurb: 'Gazala to Mareth: the 6-pounder meets the Panzer III and the Italian tanks.', new: 'AP and APCBC rounds.',
+    missions: [
+      { id: 'na1', title: 'First Contact', place: 'Gazala, May 1942', brief: 'An enemy tank has halted in front of your gun. Lay carefully and put one through it.',
+        objective: 'destroy', ammo: null, shots: 3, par: 1, tod: 'morning', target: pz('J', 300, 30), weather: {} },
+      { id: 'na2', title: 'Knightsbridge', place: 'Gazala, June 1942', brief: 'A column is passing at long range with a crosswind. Allow for the drift.',
+        objective: 'destroy', ammo: null, shots: 3, par: 2, tod: 'midday', target: pz('H', 700, 60), weather: { windMph: 8, windDeg: 90 } },
+      { id: 'na3', title: 'Snipe', place: 'Kidney Ridge, October 1942', brief: 'They are coming straight at you out of the low sun. Stop the advance before it reaches the gun.',
+        objective: 'hold', ammo: null, shots: 4, par: 2, tod: 'evening', target: pz('L', 600, 0, { speedMph: 12, dir: -1, course: 'along', route: 'once' }), weather: {} },
+      { id: 'na4', title: 'Medenine', place: 'Medenine, March 1943', brief: 'Side shots at 500 yd or more in ground haze. Choose between AP and APCBC.',
+        objective: 'destroy', ammo: null, shots: 3, par: 2, tod: 'morning', target: pz('L', 800, 90), weather: { windMph: 6, windDeg: 90 } },
+      { id: 'na5', title: 'Mareth', place: 'Mareth Line, March–April 1943', brief: 'The up-armoured Panzer III at long range with a limited number of shots. APCBC has the better chance against the thick front.',
+        objective: 'named', ammo: 'apcbc', hard: true, shots: 4, par: 2, tod: 'evening', target: pz('L', 1000, 20), weather: { windMph: 10, windDeg: 170, tempC: 30 } },
+    ] },
+  { id: 'sicily', title: 'Sicily 1943', year: 1944, blurb: 'Landings, hills and stone walls. High explosive joins the gun\'s rounds.', new: 'High explosive (HE).',
+    missions: [
+      { id: 'si1', title: 'Ponte Grande', place: '9–10 July 1943', brief: 'A truck has stopped short of the bridge. Armour-piercing goes straight through soft vehicles: use HE.',
+        objective: 'destroy', ammo: 'he', hard: true, shots: 3, par: 1, tod: 'morning', target: { kind: 'truck', rangeYd: 250, yawDeg: 45 }, weather: {} },
+      { id: 'si2', title: 'Gela plain', place: '10–11 July 1943', brief: 'Panzers on the plain beyond the fields. Range and wind again.',
+        objective: 'destroy', ammo: null, shots: 3, par: 2, tod: 'midday', target: pz('H', 800, 50), weather: { windMph: 8, windDeg: 100 } },
+      { id: 'si3', title: 'Primosole Bridge', place: '14–16 July 1943', brief: 'A tank is crossing the bridge road. Lead it.',
+        objective: 'named', ammo: null, shots: 4, par: 2, tod: 'midday', target: pz('J', 500, 90, { speedMph: 8, dir: -1 }), weather: {} },
+      { id: 'si4', title: 'Catania plain', place: 'Late July 1943', brief: 'A wall hides the enemy and only HE will break it down.',
+        objective: 'destroy', ammo: 'he', hard: true, shots: 2, par: 1, tod: 'evening', target: { kind: 'brick', rangeYd: 300, layers: 2, yawDeg: 0 }, weather: {} },
+      { id: 'si5', title: 'Centuripe ridge', place: '1–3 August 1943', brief: 'They will keep coming at dusk. Hold the position.',
+        objective: 'hold', ammo: null, shots: 5, par: 3, tod: 'evening', target: pz('L', 900, 0, { speedMph: 10, dir: -1, course: 'along', route: 'once' }), weather: {} },
+    ] },
+  { id: 'normandy', title: 'Normandy 1944', year: 1944, blurb: 'Bocage and bunkers. The APDS round can beat the Panther.', new: 'The APDS round.',
+    missions: [
+      { id: 'no1', title: 'Beach exit', place: 'Sword, 6 June 1944', brief: 'A bunker covers the exit. HE for the bunker, AP for any tank.',
+        objective: 'destroy', ammo: 'he', hard: true, shots: 3, par: 1, tod: 'morning', target: { kind: 'brick', rangeYd: 250, layers: 3, yawDeg: 0 }, weather: {} },
+      { id: 'no2', title: 'Villers-Bocage', place: '13 June 1944', brief: 'Close in the street: take the side or the rear.',
+        objective: 'named', ammo: null, shots: 3, par: 1, tod: 'midday', target: pz('L', 200, 80), weather: {} },
+      { id: 'no3', title: 'Hedgerow', place: 'Late June 1944', brief: 'A tank in the hedges, in mist. Find it and be quick.',
+        objective: 'destroy', ammo: null, shots: 3, par: 2, tod: 'morning', target: pz('L', 350, 40), weather: {} },
+      { id: 'no4', title: 'Hill 112', place: 'July 1944', brief: 'Heavy front, long range, rain. Only the APDS round has the speed to get through.',
+        objective: 'named', ammo: 'apds', hard: true, shots: 3, par: 2, tod: 'midday', target: pz('L', 900, 15), weather: { windMph: 6, windDeg: 120 } },
+      { id: 'no5', title: 'Falaise', place: 'August 1944', brief: 'They are retreating across the gap at sunset. Hold the line, then finish them.',
+        objective: 'hold', ammo: null, shots: 5, par: 3, tod: 'evening', target: pz('L', 1000, 90, { speedMph: 10, dir: -1 }), weather: {} },
+    ] },
+];
+
+export const missionId = (m) => m.id;
+export const allMissions = () => CAMPAIGNS.flatMap((c) => c.missions.map((m) => ({ ...m, campaign: c.id })));
+export const missionById = (id) => allMissions().find((m) => m.id === id) || null;
+export const campaignById = (id) => CAMPAIGNS.find((c) => c.id === id) || null;
+
+/** The scenarios the app registers for the missions: challenge-scored, fixed target and weather, locked to the campaign's gun year. */
+export function missionScenarios() {
+  return CAMPAIGNS.flatMap((c) => c.missions.map((m) => ({
+    id: m.id, title: m.title, note: m.brief, tod: m.tod, years: [c.year], campaign: c.id, mission: true, ammo: m.ammo, hard: !!m.hard,
+    challenge: { goal: 'perforate', shots: m.shots, par: m.par }, target: m.target, weather: m.weather,
+  })));
+}
+
+/** Missions done in a campaign, given the best-stars record. */
+export const doneCount = (c, best) => c.missions.filter((m) => (best[m.id] || 0) >= 1).length;
+
+/** Is a mission open? The first is, the rest need the one before it done. */
+export function missionOpen(c, index, best) { return index === 0 || (best[c.missions[index - 1].id] || 0) >= 1; }
+
+/** A campaign opens when 3 of the 5 missions in the one before are done; the first is always open. */
+export function campaignOpen(index, best) { return index === 0 || doneCount(CAMPAIGNS[index - 1], best) >= 3; }
+
+/** The next mission to play in a campaign: the first not done, or null when all are. */
+export function nextMission(c, best) { return c.missions.find((m, i) => missionOpen(c, i, best) && !(best[m.id] > 0)) || null; }
+
+/** Stars for a finished mission: 1 for completing it, 2 within one shot of par, 3 at par; a soft round bonus is not needed with the shot rule. */
+export function missionStars(m, used) { return used <= m.par ? 3 : used <= m.par + 1 ? 2 : 1; }

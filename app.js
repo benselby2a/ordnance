@@ -58,6 +58,7 @@ import { layout } from './ui/layout.js';
 import BUILD from './version.js';
 import { SCENARIOS, GUNS, scenarioById, menuChoices } from './ui/scenarios.js';
 import { buildMenu } from './ui/menu.js';
+import { CAMPAIGNS, doneCount, missionOpen, campaignOpen } from './data/campaigns.js';
 import { setupUpdates } from './ui/update.js';
 import { makeRecord, append, parseLog, toCsv, encodeLink, decodeLink, verify } from './sim/shotlog.js';
 import { renderLog } from './ui/logview.js';
@@ -848,6 +849,8 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   const menu = $('menu');
   buildMenu($('mn-box'), {
     editable: new URLSearchParams(location.search).get('setup') === '1',
+    campaigns: CAMPAIGNS.map((k, ki) => ({ id: k.id, title: k.title, blurb: k.blurb, new: k.new, year: k.year, open: campaignOpen(ki, best), status: campaignOpen(ki, best) ? `${doneCount(k, best)} of ${k.missions.length} done` : 'Locked: finish 3 missions in the one before.',
+      missions: k.missions.map((m, i) => ({ id: m.id, n: i + 1, title: m.title, place: m.place, brief: m.brief, open: missionOpen(k, i, best), star: starText(best[m.id] || 0) })) })),
     scenarios: SCENARIOS.map((s) => ({ ...s, star: s.challenge ? starText(best[s.id] || 0) : (best[s.id] ? '★' : '☆') })), guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
     onLog: () => openShotLog(), onHelp: () => { $('help').hidden = false; engine.invalidate(); },
     onExport: () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportData(localStorage)], { type: 'application/json' })); a.download = 'ordnance-save.json'; a.style.display = 'none'; document.body.append(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 2000); return 'Saved data exported.'; } catch { return 'Could not export the saved data.'; } },

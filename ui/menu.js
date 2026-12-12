@@ -11,7 +11,7 @@ const el = (tag, cls, text, attrs = {}) => { const e = document.createElement(ta
  *          setupFor:(id:string)=>{fixed:boolean, target:object, weather:object},
  *          onStart:(choice:object)=>void, onLog:()=>void}} cfg
  */
-export function buildMenu(box, { editable = false, scenarios, levels, guns, choice, onStart, setupFor, onLog = () => {}, onHelp = () => {}, onExport = () => {}, onImport = async () => '' }) {
+export function buildMenu(box, { editable = false, campaigns = [], scenarios, levels, guns, choice, onStart, setupFor, onLog = () => {}, onHelp = () => {}, onExport = () => {}, onImport = async () => '' }) {
   const c = { ...choice };
   const btn = (text, id, cls = '') => el('button', 'pw-btn ' + cls, text, { type: 'button', id });
   const views = {};
@@ -27,10 +27,25 @@ export function buildMenu(box, { editable = false, scenarios, levels, guns, choi
 
   // ---- main
   views.main = el('div', 'mn-view', null, { 'data-view': 'main' });
-  const pick = btn('Pick Scenario', 'mn-pick', 'mn-main'), settings = btn('Settings', 'mn-settings', 'mn-main'), log = btn('Shot Log', 'mn-log', 'mn-main');
+  const tut = btn('Tutorial', 'mn-tutorial', 'mn-main'), pick = btn('Free Range', 'mn-pick', 'mn-main'), settings = btn('Settings', 'mn-settings', 'mn-main'), log = btn('Shot Log', 'mn-log', 'mn-main');
+  tut.addEventListener('click', () => { const t = scenarios.find((x) => x.tutorial); if (t) { c.scenario = t.id; brief(t); go('brief'); } });
   pick.addEventListener('click', () => go('weapon')); settings.addEventListener('click', () => go('settings')); log.addEventListener('click', () => onLog());
+  const campBtns = campaigns.map((k) => { const b = btn('', 'mn-camp-' + k.id, 'mn-main mn-camp'); two(b, k.title, k.status); b.disabled = !k.open; b.addEventListener('click', () => { campFor(k); go('camp'); }); return b; });
   const logo = el('img', 'mn-logo'); logo.src = 'icons/icon-192.png'; logo.alt = ''; logo.width = logo.height = 96;
-  views.main.append(logo, el('div', 'mn-title', 'ORDNANCE'), el('div', 'mn-sub', 'QF 6-pounder 7 cwt'), pick, settings, log);
+  views.main.append(logo, el('div', 'mn-title', 'ORDNANCE'), el('div', 'mn-sub', 'QF 6-pounder 7 cwt'), tut, pick, ...campBtns, settings, log);
+
+  // ---- a campaign: its five missions in order, each locked until the one before is done
+  views.camp = el('div', 'mn-view', null, { 'data-view': 'camp' });
+  const campTitle = el('div', 'mn-label'), campNote = el('p', 'mn-note'), campHost = el('div', 'mn-scn');
+  views.camp.append(back('mn-back-c', 'main', '‹ Back to the menu'), campTitle, campNote, campHost);
+  function campFor(k) {
+    campTitle.textContent = k.title; campNote.textContent = k.blurb + (k.new ? ' New: ' + k.new : ''); campHost.replaceChildren();
+    for (const m of k.missions) {
+      const b = el('button', 'pw-btn chip mn-opt mn-col-opt', null, { type: 'button', 'data-id': m.id });
+      two(b, `${m.n}. ${m.title}`, m.open ? `${m.place}: ${m.brief}` : 'Locked: finish the mission before it.'); b.prepend(el('span', 'mn-star', m.star));
+      b.disabled = !m.open; b.addEventListener('click', () => { c.scenario = m.id; c.year = k.year; const s = scenarios.find((x) => x.id === m.id); brief(s); backTo = 'camp'; go('brief'); }); campHost.append(b);
+    }
+  }
 
   // ---- weapon (and year)
   views.weapon = el('div', 'mn-view', null, { 'data-view': 'weapon' });
@@ -47,11 +62,11 @@ export function buildMenu(box, { editable = false, scenarios, levels, guns, choi
   function listFor() {
     listTitle.textContent = 'Scenarios: ' + (guns.find((g) => g.year === c.year)?.label ?? c.year);
     listHost.replaceChildren();
-    const ok = scenarios.filter((s) => !s.years || s.years.includes(c.year));
+    const ok = scenarios.filter((s) => !s.mission && !s.tutorial && (!s.years || s.years.includes(c.year)));
     for (const s of ok) {
       const b = el('button', 'pw-btn chip mn-opt mn-col-opt', null, { type: 'button', role: 'radio', 'aria-checked': String(s.id === c.scenario), 'data-id': s.id });
       two(b, s.title, s.note); b.prepend(el('span', 'mn-star', s.star ?? '☆', { 'aria-label': (s.star ?? '☆').includes('★') ? 'completed' : 'not completed' }));
-      b.addEventListener('click', () => { c.scenario = s.id; brief(s); go('brief'); }); listHost.append(b);
+      b.addEventListener('click', () => { c.scenario = s.id; brief(s); backTo = 'list'; go('brief'); }); listHost.append(b);
     }
   }
 
@@ -60,13 +75,14 @@ export function buildMenu(box, { editable = false, scenarios, levels, guns, choi
   const briefTitle = el('div', 'mn-t mn-bt'), briefNote = el('p', 'mn-note'), details = el('details', 'mn-setup'), host = el('div', 'mn-setup-body');
   details.append(el('summary', null, 'Target and weather'), host);
   const start = btn('Start', 'mn-start');
-  let setup = null;
+  let setup = null, backTo = 'list';
   const sumT = el('p', 'mn-sum-t'), sumW = el('p', 'mn-sum-w'), sum = el('div', 'mn-sum'); sum.append(el('div', 'mn-label', 'Target'), sumT, el('div', 'mn-label', 'Weather'), sumW);
   const refresh = () => { const d = describe(setup.target(), setup.weather(), !!c.metric); sumT.textContent = d.target; sumW.textContent = d.weather; };
   // the controls are built either way (the app reads the values from them) but only show with ?setup=1; a scenario's own conditions are not the player's to change
   function brief(s) { briefTitle.textContent = s.title.replace(/\s+[★☆]+$/, ''); briefNote.textContent = s.note; const d = setupFor(s.id); details.hidden = !editable || !!d.fixed; details.open = false; setup = buildSetup(host, { target: d.target, weather: d.weather, onChange: refresh }); refresh(); }
   start.addEventListener('click', () => onStart({ ...c, target: setup.target(), weather: setup.weather() }));
-  views.brief.append(back('mn-back-b', 'list', '‹ Back to scenarios'), briefTitle, briefNote, sum, details, start);
+  const backB = btn('‹ Back', 'mn-back-b', 'mn-back'); backB.addEventListener('click', () => go(backTo));
+  views.brief.append(backB, briefTitle, briefNote, sum, details, start);
 
   // ---- settings: difficulty and units
   views.settings = el('div', 'mn-view', null, { 'data-view': 'settings' });
@@ -83,7 +99,7 @@ export function buildMenu(box, { editable = false, scenarios, levels, guns, choi
     radio('Graphics quality', [{ id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }], 'quality', (b, q) => two(b, q.label)),
     el('p', 'note', 'Low and Medium are lighter on a phone. A change reloads the game when you start.'), el('div', 'mn-h', 'Saved data'), el('p', 'note', 'Settings, best stars and the shot log. Export them to a file to keep or move to another browser; importing replaces what is saved here.'), exp, imp, file, dataMsg, helpBtn, done);
 
-  box.replaceChildren(views.main, views.weapon, views.list, views.brief, views.settings);
+  box.replaceChildren(views.main, views.camp, views.weapon, views.list, views.brief, views.settings);
   brief(scenarios.find((s) => s.id === c.scenario) ?? scenarios[0]);
   listFor();
   go('main');

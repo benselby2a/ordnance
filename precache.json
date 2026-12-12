@@ -1,5 +1,5 @@
 {
- "build": 226,
+ "build": 227,
  "files": [
   "./",
   "app.js",
@@ -19,6 +19,7 @@
   "core/rng.js",
   "core/units.js",
   "data/armour.js",
+  "data/campaigns.js",
   "data/guns/qf6pdr.js",
   "data/he.js",
   "data/load.js",
