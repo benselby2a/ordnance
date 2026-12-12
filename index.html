@@ -48,12 +48,13 @@ html, body { background: #2c2c24; margin: 0; }
   <div class="app-units"><button class="pw-btn" id="card-replay" type="button">Replay</button><button class="pw-btn" id="card-more" type="button" aria-expanded="false">More</button><button class="pw-btn" id="card-close" type="button">Close</button></div>
 </section>
 <div id="gameover" role="dialog" aria-label="Game over" aria-modal="true" hidden><div class="go-box pw-panel">
+  <button class="pw-btn x-close" id="go-continue" type="button" aria-label="Close and keep playing">&times;</button>
   <h1 class="pw-title" id="go-title">Target destroyed</h1><p class="pw-sub" id="go-sub"></p>
   <table class="pw-form app-numbers"><tbody id="go-body"></tbody></table>
   <table class="pw-form app-numbers" id="go-report-t"><tbody id="go-report" hidden></tbody></table>
   <div class="app-units go-extra"><button class="pw-btn" id="go-show" type="button" aria-expanded="false">Killing shot report</button><button class="pw-btn" id="go-replay" type="button">Replay</button><button class="pw-btn" id="go-link" type="button">Copy replay link</button></div>
   <p class="go-note">Your result is saved. Shots from here on will not change this scenario's stars.</p>
-  <div class="app-units"><button class="pw-btn" id="go-menu" type="button">Scenario menu</button><button class="pw-btn" id="go-continue" type="button">Continue</button></div>
+  <div class="app-units"><button class="pw-btn" id="go-menu" type="button">End Scenario</button></div>
 </div></div>
 <div id="coach" role="status" hidden><span id="coach-text"></span><button class="pw-btn" id="coach-btn" type="button" hidden></button></div>
 <button class="pw-btn app-cog app-snap" id="snap" type="button" aria-label="Take a photo" title="Take a photo"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button>

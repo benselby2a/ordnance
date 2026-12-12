@@ -684,7 +684,7 @@ const hooks = {
     const sdt = dtMs * slowK();
     wclock += sdt / 1000;
     const moving = route.speed > 0 && route.frozen == null && !(route.coast && wclock > route.coast.t0 + route.coast.T);
-    if (route.speed > 0) { const o = offAt(wclock); mover.position.set(o.dz, 0, -o.dx); }   // render x is across (ballistic z), render -z is downrange (ballistic x)
+    if (route.speed > 0) { const o = offAt(wclock), px = mover.position.x, pz = mover.position.z; mover.position.set(o.dz, 0, -o.dx); const ddx = mover.position.x - px, ddz = mover.position.z - pz; if ((ddx || ddz) && Math.hypot(ddx, ddz) < 2.5) cams.followTarget(new THREE.Vector3(ddx, 0, ddz)); }   /* the cameras that show the target move with it */   // render x is across (ballistic z), render -z is downrange (ballistic x)
     const blast = muzzleFx.update(sdt) | camFxUpdate(sdt);
     const dusty = dustOn && dust.update(Math.min(0.05, dtMs / 1000), camera.position, windVector(weather.windMph, weather.windDeg), dustStrength(weather.windMph));
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }

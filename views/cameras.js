@@ -172,6 +172,12 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     /** What the depth of field should keep sharp in the views that look at something: the hit, or the shell. */
     get focusTarget() { return view === 'impact' && impactPose ? impactPose.at : view === 'shell' ? shellT : null; },
     clearImpact() { impactPose = null; },
+    /** The target moved by `d` (render frame): cameras that show it move with it, so a moving target stays where it was in the picture. The crew view, the sight and the shell camera do not follow. */
+    followTarget(d) {
+      if (impactPose) { impactPose.at.add(d); impactPose.pos.add(d); }
+      if (view === 'crew' || view === 'sight' || view === 'shell') return;
+      if (tween) { tween.to.pos.add(d); tween.from.pos.add(d); } else { s.pos.add(d); apply(); }
+    },
     get hasImpact() { return !!impactPose; },
     /** Free look (not in the sight). */
     look(dyaw, dpitch) {
