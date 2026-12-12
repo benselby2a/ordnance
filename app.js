@@ -197,7 +197,7 @@ function placePlates(spec) {
   platesNow = spec.layout === 'one' ? [mk(1, 0, spec.slopeDeg, e)]
     : spec.layout === 'slopes' ? [mk(1, -2.4, 0, e), mk(2, 0, 30, e), mk(3, 2.4, 60, e)]
     : spec.layout === 'ladder' ? [mk(1, -2.4, spec.slopeDeg, e * 0.6), mk(2, 0, spec.slopeDeg, e), mk(3, 2.4, spec.slopeDeg, e * 1.5)] : [];
-  plates3d.set(platesNow); aimAtTarget(null); engine.invalidate();
+  plates3d.set(platesNow); aimAtTarget(null); if (tankNow) setTimeout(() => panzer3d.warm(renderer, camera, scene), 0);   /* build and compile the explosion's parts now, not at impact */ engine.invalidate();
 }
 const sim = createSim({ range });
 let lastHe = false, lastTraj = null, lastBurst = null;

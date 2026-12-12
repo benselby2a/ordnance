@@ -53,7 +53,7 @@ export function createPanzer3d(scene, origin) {
     wfx.clear(); later = []; engineSmoke = knockedOut = false; wispT = 0;
     for (const p of pieces) { group.remove(p.obj); p.obj.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); } pieces = [];
     if (blast) { group.remove(blast); blast.material.dispose(); blast = null; } blastAge = -1; exploded = false; turretNode = null;
-    burn = 0;
+    burn = 0; shared = null;
   }
 
   /** Build the extras for a tank from sim/tank.js buildPanzer. */
@@ -88,7 +88,7 @@ export function createPanzer3d(scene, origin) {
     scorch.rotation.x = -Math.PI / 2; scorch.position.set(b.x, b.y + 0.04, b.z); scorch.scale.setScalar(9); scorch.visible = false; group.add(scorch);
     fireLight = new THREE.PointLight(0xff7a30, 0, 28, 2); fireLight.position.set(b.x, b.y + 2.2, b.z); group.add(fireLight);
     hitLight = new THREE.PointLight(0xffc880, 0, 9, 2); hitLight.position.set(b.x, b.y + 1.5, b.z); group.add(hitLight);
-    tankPos.set(b.x, b.y + (tank.id === 'pz3' ? 1.6 : 1.3), b.z); groundY = b.y;
+    tankPos.set(b.x, b.y + (tank.id === 'pz3' ? 1.6 : 1.3), b.z); groundY = b.y; shared = null; armHoles();
     blast = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false })); blast.visible = false; group.add(blast);
     for (let i = 0; i < 26 * EK; i++) {
       const mt = new THREE.SpriteMaterial({ map: smokeTex, color: 0x201e1c, transparent: true, depthWrite: false, opacity: 0 }); const s = new THREE.Sprite(mt); s.visible = false; group.add(s); smoke.push(s);
@@ -123,8 +123,7 @@ export function createPanzer3d(scene, origin) {
       pieces.push({ obj, rad: Math.max(0.03, Math.min(size.x, size.y, size.z) * 0.5), v: new THREE.Vector3(Math.cos(a) * sp, (heavy ? 13 : 4 + (i % 6) * 1.8), Math.sin(a) * sp), w: new THREE.Vector3(Math.sin(a * 3) * (heavy ? 1.5 : 7), Math.cos(a * 2) * 4, Math.sin(a * 5) * (heavy ? 1.2 : 6)), lift: c.y - obj.position.y, rest: false });
     });
     // the hull itself breaks up: torn plates, hatch covers and bent angle iron thrown out of it, in the tank's own paint and in scorched steel
-    { let base = 0x6f6a55; body.traverse((o) => { if (o.isMesh && o.material?.color && !o.material.map && base === 0x6f6a55) base = o.material.color.getHex(); });
-      const mats = [0, 1, 2].map((k) => { const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(base).multiplyScalar(k === 2 ? 0.25 : k ? 0.6 : 1), roughness: 0.75, metalness: 0.5, emissive: k === 2 ? 0x3a1000 : 0x000000 }); own.push(m); return m; });
+    { const mats = assets().plateMats;
       for (let i = 0; i < 42; i++) {
         const w = 0.25 + ((i * 37) % 11) * 0.09, d = 0.18 + ((i * 53) % 7) * 0.08, h = 0.025 + ((i * 17) % 4) * 0.02, g = new THREE.BoxGeometry(w, h, d);
         const m = new THREE.Mesh(g, mats[i % 3]); m.castShadow = true; const a = i * 2.399963 + 0.7, sp = 3 + (i % 7) * 1.7;
@@ -145,7 +144,7 @@ export function createPanzer3d(scene, origin) {
     wfx.shock(new THREE.Vector3(tankPos.x, groundY, tankPos.z), 18); wfx.spray(tankPos, 170, 20, null, groundY);
     for (const t of [0.4, 0.75, 1.15, 1.6, 2.2, 3.0]) later.push({ t, fn: () => { const a = Math.random() * 6.28, r = 0.6 + Math.random() * 2.2, q = new THREE.Vector3(tankPos.x + Math.cos(a) * r, groundY + 0.6 + Math.random() * 1.6, tankPos.z + Math.sin(a) * r); wfx.pop(q, 4 + Math.random() * 3, 0.55, { rise: 2 }); wfx.puff(q, 2.2, 2.4, { rise: 6, vx: 1, grow: 3.5, opacity: 0.6 }); wfx.spray(q, 34, 11, null, groundY); flashT = Math.max(flashT, 0.45); if (!mute) onPop?.(); } });
     for (let i = 0; i < 9; i++) {   // loose rounds and shards thrown out of the hull
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.28, 8), new THREE.MeshStandardMaterial({ color: 0x8a6a3a, emissive: 0xff5a10, emissiveIntensity: 0.6, roughness: 0.5, metalness: 0.7 })); own.push(m.material);
+      const m = new THREE.Mesh(assets().roundGeo, assets().roundMat);
       m.position.set(tankPos.x, tankPos.y + 0.8, tankPos.z); group.add(m); const a = i * 2.4 + 0.5, sp = 6 + (i % 4) * 2.5;
       pieces.push({ obj: m, rad: 0.05, v: new THREE.Vector3(Math.cos(a) * sp, 8 + (i % 3) * 3, Math.sin(a) * sp), w: new THREE.Vector3(9, 5, 7) });
     }
@@ -175,31 +174,60 @@ export function createPanzer3d(scene, origin) {
     const torn = []; body.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o === turretNode || !o.visible) return; box.setFromObject(o); box.getCenter(c); box.getSize(sz); if (sz.length() < 1.3 && c.distanceTo(P) < R * 1.6) torn.push(o); });
     for (const o of torn.slice(0, 8)) { group.attach(o); const a = Math.random() * 6.283; pieces.push({ obj: o, rad: 0.05, v: new THREE.Vector3(N.x * 4 + Math.cos(a) * 3, N.y * 4 + 3 + Math.random() * 3, N.z * 4 + Math.sin(a) * 3), w: new THREE.Vector3(Math.random() * 12 - 6, Math.random() * 12 - 6, Math.random() * 12 - 6), rest: false }); }
     /* the hole is cut out of the plates themselves: fragments inside a ragged sphere are discarded, so the hull is eaten away and its dark hollow inside shows, with a glowing charred edge */
-    const cand = []; body.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.visible || !o.material?.color) return; box.setFromObject(o); box.getSize(sz); if (sz.length() < 0.7) return; const d = box.distanceToPoint(P); if (d < 0.3) cand.push([d - sz.length() * 0.02, o]); });
+    const cand = []; body.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.visible || !o.material?.color) return; box.setFromObject(o); box.getSize(sz); if (sz.length() < 0.7 || !o.userData.holed) return; const d = box.distanceToPoint(P); if (d < 0.3) cand.push([d - sz.length() * 0.02, o]); });
     cand.sort((x, y) => x[0] - y[0]);
     for (const [, o] of cand.slice(0, 3)) {
-      if (!o.userData.charMat) { o.material = o.material.clone(); o.userData.charMat = true; own.push(o.material); }
       const m = o.material, loc = P.clone().addScaledVector(N, -0.12);
       const bx = new THREE.Box3().setFromObject(o), ax = Math.abs(N.x) > Math.abs(N.y) && Math.abs(N.x) > Math.abs(N.z) ? 'x' : Math.abs(N.y) > Math.abs(N.z) ? 'y' : 'z';
       let r = R * 1.15; for (const a of ['x', 'y', 'z']) if (a !== ax) r = Math.min(r, P[a] - bx.min[a], bx.max[a] - P[a]);   /* the cut stays inside the plate it is in: nothing breaks the outline of the tank */
       r = Math.max(0.1, r * 0.85); if (r < 0.12) continue;   /* world space: the parts are scaled boxes, so a local sphere would be stretched */
-      m.side = THREE.DoubleSide; m.userData.hole = { c: loc, r }; m.userData.uHole = m.userData.uHole || { value: new THREE.Vector4() }; m.userData.uHole.value.set(loc.x, loc.y, loc.z, r); m.userData.uNrm = m.userData.uNrm || { value: new THREE.Vector3() }; m.userData.uNrm.value.copy(N);
-      if (!m.userData.holed) {
-        m.userData.holed = true; const u = m.userData.uHole, un = m.userData.uNrm;
-        m.onBeforeCompile = (sh) => {
-          sh.uniforms.uHole = u; sh.uniforms.uNrm = un;
-          sh.vertexShader = 'varying vec3 vLoc;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-          sh.fragmentShader = 'varying vec3 vLoc;\nuniform vec4 uHole;\nuniform vec3 uNrm;\n' + sh.fragmentShader
-            .replace('void main() {', 'void main() {\n vec3 hq = vLoc - uHole.xyz; float hn = dot(hq, uNrm); float hd = length(hq - uNrm * hn) + max(0.0, abs(hn) - 0.3) * 6.0; float hedge = uHole.w * (0.88 + 0.22 * sin(vLoc.x * 8.0 + vLoc.y * 5.0) * sin(vLoc.z * 7.0 + vLoc.x * 4.0) + 0.1 * sin(vLoc.y * 13.0 + vLoc.z * 9.0)); if (uHole.w > 0.0 && hd < hedge) discard;')
-            .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n if (uHole.w > 0.0) { if (!gl_FrontFacing) gl_FragColor.rgb *= 0.15; float glow = 1.0 - smoothstep(hedge, hedge * 1.3, hd); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.05, 0.03, 0.02) + vec3(1.0, 0.32, 0.05) * glow * glow, glow * 0.85); }');
-        };
-        m.needsUpdate = true;
-      }
+      m.userData.uHole.value.set(loc.x, loc.y, loc.z, r); m.userData.uNrm.value.copy(N);
     }
   }
   function decal(P, N, size, opacity, color) {
     const m = new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     const q = new THREE.Mesh(new THREE.PlaneGeometry(size, size), m); q.position.copy(P).addScaledVector(N, 0.03); q.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), N); q.rotateZ(Math.random() * 6.28); group.add(q); decals.push(q);
+  }
+  /* Everything an explosion or a hit needs is made and compiled when the target is set, so nothing is built (and no shader compiled) at the moment of impact. */
+  let shared = null;
+  function assets() {
+    if (shared) return shared;
+    let base = 0x6f6a55; if (body) body.traverse((o) => { if (o.isMesh && o.material?.color && !o.material.map && base === 0x6f6a55) base = o.material.color.getHex(); });
+    const std = (o) => { const m = new THREE.MeshStandardMaterial(o); own.push(m); return m; };
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, -0.028, 0.02, 0.002, 0.016, -0.014, -0.002, 0.012, 0.006, 0.012, 0.0]), 3)); sg.setIndex([0, 1, 2, 0, 3, 1, 1, 3, 2, 2, 3, 0]); sg.computeVertexNormals();
+    const roundGeo = new THREE.CylinderGeometry(0.04, 0.05, 0.28, 8); own.push(sg, roundGeo);
+    shared = {
+      plateMats: [0, 1, 2].map((k) => std({ color: new THREE.Color(base).multiplyScalar(k === 2 ? 0.25 : k ? 0.6 : 1), roughness: 0.75, metalness: 0.5, emissive: k === 2 ? 0x3a1000 : 0x000000 })),
+      tornMats: [0, 1, 2].map((q) => std({ color: [0x6f6a55, 0x3a372c, 0x120f0c][q], roughness: 0.7, metalness: 0.6, emissive: q === 2 ? 0x4a1400 : 0x000000, side: THREE.DoubleSide })),
+      roundMat: std({ color: 0x8a6a3a, emissive: 0xff5a10, emissiveIntensity: 0.6, roughness: 0.5, metalness: 0.7 }), roundGeo,
+      chipGeo: sg, chipMats: [std({ color: 0x6d6c5c, roughness: 0.9, side: THREE.DoubleSide }), std({ color: 0xd8d4c8, roughness: 0.25, metalness: 0.9, side: THREE.DoubleSide, emissive: 0x2a2018 }), std({ color: 0x1c1a17, roughness: 0.8, side: THREE.DoubleSide })],
+    };
+    chipGeo = sg; chipMats = shared.chipMats; return shared;
+  }
+  /** Give every big hull part its own material with the hole shader already in it (switched off), so a hit only sets uniforms: no shader is compiled when the shell lands. */
+  function armHoles() {
+    if (!body) return; const box = new THREE.Box3(), sz = new THREE.Vector3(); body.updateMatrixWorld(true);
+    body.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || !o.material?.color || o.userData.holed) return; box.setFromObject(o); box.getSize(sz); if (sz.length() < 0.7) return;
+      const m = o.material = o.material.clone(); own.push(m); o.userData.holed = true; o.userData.charMat = true; m.side = THREE.DoubleSide;
+      const u = m.userData.uHole = { value: new THREE.Vector4(0, 0, 0, 0) }, un = m.userData.uNrm = { value: new THREE.Vector3(0, 1, 0) };
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uHole = u; sh.uniforms.uNrm = un;
+        sh.vertexShader = 'varying vec3 vLoc;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = 'varying vec3 vLoc;\nuniform vec4 uHole;\nuniform vec3 uNrm;\n' + sh.fragmentShader
+          .replace('void main() {', 'void main() {\n vec3 hq = vLoc - uHole.xyz; float hn = dot(hq, uNrm); float hd = length(hq - uNrm * hn) + max(0.0, abs(hn) - 0.3) * 6.0; float hedge = uHole.w * (0.88 + 0.22 * sin(vLoc.x * 8.0 + vLoc.y * 5.0) * sin(vLoc.z * 7.0 + vLoc.x * 4.0) + 0.1 * sin(vLoc.y * 13.0 + vLoc.z * 9.0)); if (uHole.w > 0.0 && hd < hedge) discard;')
+          .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n if (uHole.w > 0.0) { if (!gl_FrontFacing) gl_FragColor.rgb *= 0.15; float glow = 1.0 - smoothstep(hedge, hedge * 1.3, hd); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.05, 0.03, 0.02) + vec3(1.0, 0.32, 0.05) * glow * glow, glow * 0.85); }');
+      };
+    });
+  }
+  /** Make the explosion's parts and compile their shaders now, while the scenario loads: tiny stand-ins are drawn once by the renderer's compile and then removed. */
+  function warm(renderer, camera, scene) {
+    if (!body || !renderer?.compile) return; assets(); armHoles();
+    const A = shared, dummies = [], put = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.scale.setScalar(0.0001); m.position.copy(tankPos); m.frustumCulled = false; group.add(m); dummies.push(m); };
+    for (const m of [...A.plateMats, ...A.tornMats]) put(new THREE.BoxGeometry(1, 1, 1), m);
+    put(A.roundGeo, A.roundMat); for (const m of A.chipMats) put(A.chipGeo, m);
+    const done = () => { for (const d of dummies) { group.remove(d); if (d.geometry !== A.roundGeo && d.geometry !== A.chipGeo) d.geometry.dispose(); } };
+    try { renderer.compile(scene, camera); } catch { /* a failed warm-up only costs the old hitch */ } done();
   }
   /** A shot has hit the tank: a flash and sparks, then whatever it did: a track thrown off, the gun bent, engine or crew smoke, a fuel fire. */
   function react(effects, state, at, normal = null, power = 1) {
@@ -217,7 +245,7 @@ export function createPanzer3d(scene, origin) {
       wfx.pop(P, 4.5 * pw, 0.9, { rise: 1.4, hot: 0xffe0a0, cool: 0xff6a20 });
       for (let k = 0; k < 7; k++) wfx.puff(P.clone().addScaledVector(Nn, 0.2 + k * 0.1), 1.4, 2 + k * 0.5, { rise: 2.2 + k * 0.6, vx: Nn.x * 2, vz: Nn.z * 2, grow: 3.4, color: 0x151311, color2: 0x4a4540, opacity: 0.8, delay: k * 0.12 });   /* thick black smoke rolls off the burning paint */
       for (let k = 0; k < 6; k++) later.push({ t: 0.1 + k * 0.12, fn: () => wfx.pop(P.clone().addScaledVector(Nn, 0.15), 1.5 * pw, 0.5, { rise: 1.2, hot: 0xffd070, cool: 0xe04a10 }) });
-      const hm = [0, 1, 2].map((q) => { const mt = new THREE.MeshStandardMaterial({ color: [0x6f6a55, 0x3a372c, 0x120f0c][q], roughness: 0.7, metalness: 0.6, emissive: q === 2 ? 0x4a1400 : 0x000000, side: THREE.DoubleSide }); own.push(mt); return mt; });
+      const hm = assets().tornMats;
       for (let i = 0; i < 12; i++) {   /* torn plate flung off the point of impact */
         const w = 0.08 + Math.random() * 0.16, m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.012 + Math.random() * 0.02, w * (0.5 + Math.random())), hm[i % 3]); m.castShadow = true; m.position.copy(P); group.add(m); own.push(m.geometry);
         const a = Math.random() * 6.283, sp = 3 + Math.random() * 6;
@@ -246,7 +274,7 @@ export function createPanzer3d(scene, origin) {
   }
   /** Flakes of paint and slivers of steel knocked off by a hit: small dark and bright pieces thrown out, which tumble and settle on the ground. */
   function chips(P, N, power) {
-    if (!chipGeo) { { const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, -0.028, 0.02, 0.002, 0.016, -0.014, -0.002, 0.012, 0.006, 0.012, 0.0]), 3)); sg.setIndex([0, 1, 2, 0, 3, 1, 1, 3, 2, 2, 3, 0]); sg.computeVertexNormals(); chipGeo = sg; } /* a thin, pointed shard of paint and steel, not a square */ chipMats = [new THREE.MeshStandardMaterial({ color: 0x6d6c5c, roughness: 0.9, side: THREE.DoubleSide }), new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 0.25, metalness: 0.9, side: THREE.DoubleSide, emissive: 0x2a2018 }), new THREE.MeshStandardMaterial({ color: 0x1c1a17, roughness: 0.8, side: THREE.DoubleSide })]; own.push(chipGeo, ...chipMats); }
+    assets();
     const n = Math.round((9 + 8 * Math.min(2, power)) * 2.2);
     for (let i = 0; i < n; i++) {
       const m = new THREE.Mesh(chipGeo, chipMats[i % 3]); m.scale.setScalar(0.4 + Math.random() * 1.1); m.position.copy(P); m.castShadow = true; group.add(m);
@@ -333,5 +361,5 @@ export function createPanzer3d(scene, origin) {
     return live || moving;
   }
 
-  return { group, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, restore, set onPop(f) { onPop = f; }, get exploded() { return exploded; }, set debrisRate(v) { debrisRate = v; }, get settled() { return pieces.every((p) => p.rest); }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
+  return { group, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, restore, warm, set onPop(f) { onPop = f; }, get exploded() { return exploded; }, set debrisRate(v) { debrisRate = v; }, get settled() { return pieces.every((p) => p.rest); }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
 }
