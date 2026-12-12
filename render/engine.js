@@ -251,6 +251,21 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
     stats.textContent = `${med.toFixed(0)} ms/frame (${(1000 / med).toFixed(0)} fps) · worst ${sorted[sorted.length - 1].toFixed(0)} ms · ${W}×${H} px`;
   }
 
+  // ---------------------------------------------- quality governor: a phone that cannot hold the pace draws fewer pixels (less heat, less battery)
+  const GOV = !Q.has('dpr') && !Q.has('nogov');
+  let govN = 0, govSum = 0, govScale = 1, lastW = 0, lastH = 0;
+  function govern(ms) {
+    if (!GOV || ms > 120) { govN = govSum = 0; return; }   /* a stall (tab switch, shader build) says nothing about steady cost */
+    govSum += ms; govN++;
+    if (govN < 48) return;
+    const avg = govSum / govN; govN = govSum = 0;
+    if (avg > 22 && govScale > 0.55 && lastW) {
+      govScale = Math.max(0.55, govScale - 0.15);
+      renderer.setPixelRatio(DPR * govScale);
+      engine.resize(lastW, lastH);
+    }
+  }
+
   // ---------------------------------------------- the loop: draw only when needed
   // Nothing draws on a timer. kick() queues one requestAnimationFrame(tick) and does nothing if one
   // is already queued. Never queue a second requestAnimationFrame directly: every frame would draw twice.
@@ -262,7 +277,7 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
     const dtMs = rawMs ? Math.min(100, Math.max(1, rawMs)) : DAMP_MS;
     lastT = now;
     animating = hooks.update ? !!hooks.update(dtMs, dtMs / DAMP_MS) : false;
-    if (animating || engine.pending) { engine.pending = false; still = 0; renderWorld(); if (rawMs) noteFrame(rawMs, now); }
+    if (animating || engine.pending) { engine.pending = false; still = 0; renderWorld(); if (rawMs) { noteFrame(rawMs, now); if (animating) govern(rawMs); } }
     else if (engine.ambient) { still = 0; renderWorld(); }   /* only ambient motion: one slow frame, then sleep until the next */
     else still++;
     // keep going while something moves or a gesture is active; the 4 s cap on hold() is a backstop so
@@ -283,6 +298,7 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
     hold(ms) { coastUntil = performance.now() + Math.min(4000, ms); kick(); },
     /** Set the size and draw; refinement then starts. */
     resize(W, H) {
+      lastW = W; lastH = H;
       renderer.setSize(W, H);
       hooks.layoutCamera?.(W, H);
       camera.updateProjectionMatrix();

@@ -51,10 +51,12 @@ export function buildScatter(scene, { groundAt, centre, seed = 3, pebbles = 700,
   // rocks: a few boulders and many small stones, in several colours
   const rockG = new THREE.DodecahedronGeometry(1, 0); own.push(rockG);
   const rockMats = [[0.50, 0.42, 0.34], [0.58, 0.40, 0.30], [0.42, 0.38, 0.35], [0.66, 0.52, 0.38]].map((c) => { const m = makeLitMaterial({ color: new THREE.Color(...c), roughness: 1 }); own.push(m); return m; });
+  const per = Math.ceil(rocks / rockMats.length), rockI = rockMats.map((m) => { const im = new THREE.InstancedMesh(rockG, m, per); im.castShadow = im.receiveShadow = true; im.count = 0; group.add(im); return im; });
   for (let i = 0; i < rocks; i++) {
-    const [x, z] = pos(), big = rnd() < 0.25, r = big ? 0.5 + rnd() * 0.9 : 0.12 + rnd() * 0.3, o = new THREE.Mesh(rockG, rockMats[i % rockMats.length]);
-    o.scale.set(r * (0.9 + rnd() * 0.5), r * (0.55 + rnd() * 0.3), r * (0.9 + rnd() * 0.5)); o.rotation.set(rnd() * 0.5, rnd() * 6, rnd() * 0.5); o.position.set(x, groundAt(x, z) + r * 0.25, z); o.castShadow = o.receiveShadow = true;
-    group.add(o); items.push({ obj: o, x, z, r: r * 1.1, h: r, colour: 0x7a6a58 });
+    const [x, z] = pos(), big = rnd() < 0.25, r = big ? 0.5 + rnd() * 0.9 : 0.12 + rnd() * 0.3, im = rockI[i % rockMats.length];
+    s.set(r * (0.9 + rnd() * 0.5), r * (0.55 + rnd() * 0.3), r * (0.9 + rnd() * 0.5)); e.set(rnd() * 0.5, rnd() * 6, rnd() * 0.5); q.setFromEuler(e); v.set(x, groundAt(x, z) + r * 0.25, z);
+    m4.compose(v, q, s); const k = im.count++; im.setMatrixAt(k, m4);
+    items.push({ inst: im, i: k, x, z, r: r * 1.1, h: r, colour: 0x7a6a58, rock: true });
   }
   scene.add(group);
   /** Knock out everything within r metres of (x, z) on the ground (a shell strike or burst); height limit: ignore what a shell passes over. Returns [{x, y, z, colour}] of what broke. */
@@ -65,7 +67,7 @@ export function buildScatter(scene, { groundAt, centre, seed = 3, pebbles = 700,
       if (Math.hypot(it.x - x, it.z - z) > r + it.r) continue;
       it.gone = true;
       if (it.obj) it.obj.visible = false; else { it.inst.setMatrixAt(it.i, zero); it.inst.instanceMatrix.needsUpdate = true; }
-      if (it.obj) broke.push({ x: it.x, y: groundAt(it.x, it.z) + it.h * 0.5, z: it.z, colour: it.colour });
+      if (it.obj || it.rock) broke.push({ x: it.x, y: groundAt(it.x, it.z) + it.h * 0.5, z: it.z, colour: it.colour });
     }
     return broke;
   }

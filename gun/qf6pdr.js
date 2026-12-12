@@ -13,6 +13,7 @@ import { makeLitMaterial } from '../render/materials.js';
 import { addDetail } from './detail.js';
 import { addDetail2, barrelRadius } from './detail2.js';
 import { rbox } from './rbox.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { contactBlob } from '../render/contact.js';
 
 const BREECH_BACK = 0.45;   // m, trunnion axis to the breech face (placeholder until measured)
@@ -225,6 +226,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   hit(lever, 0.14, 'leverHit', 'lever', 0, -0.25, 0.02);
   const ctx = { add, geo, group, bar, lower, top, cradle, rec, blockG, parts, gun, H, wr, axleZ, Lbarrel, BREECH_BACK, trailEnd, M: { paint, sandMetal, steel, gunmetal, rubber, brass, boltSteel, boltDark } };
   addDetail(ctx); addDetail2(ctx);
+  mergeStatic(root, parts, own);
   // contact shadows under the tyres and spades, so the gun sits on the ground
   for (const sx of [-1, 1]) {
     root.add(contactBlob(0.5, 0.9, sx * gun.carriage.track / 2, 0, axleZ, 0, 0.6));
@@ -294,4 +296,42 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   };
   api.setElevation(0); api.setTraverse(0); api.setRecoil(0); api.setBreech(0);
   return api;
+}
+
+/** Fold the loose, unnamed meshes of each group that share a material into one, so the gun costs far fewer draw calls.
+ *  Named parts (anything that animates or is looked up) stay as they are. Meshes ahead of the shield (z <= -0.45) are
+ *  kept in their own batch, because the sight view hides them by position. */
+function mergeStatic(node, parts, own) {
+  for (const c of node.children) if (c.isGroup) mergeStatic(c, parts, own);
+  const named = new Set(Object.values(parts));
+  const batches = new Map();
+  for (const c of node.children) {
+    if (!c.isMesh || c.isInstancedMesh || c.name || named.has(c) || c.children.length) continue;
+    if (Array.isArray(c.material) || !c.visible) continue;
+    const front = node.name === 'top' && c.position.z <= -0.45;
+    const key = c.material.uuid + (c.castShadow ? 'c' : '') + (c.receiveShadow ? 'r' : '') + (front ? 'f' : '');
+    if (!batches.has(key)) batches.set(key, { m: c.material, front, list: [] });
+    batches.get(key).list.push(c);
+  }
+  for (const b of batches.values()) {
+    if (b.list.length < 2) continue;
+    const geos = [];
+    for (const c of b.list) {
+      c.updateMatrix();
+      const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      g.applyMatrix4(c.matrix);
+      if (b.front) g.translate(0, 0, 0.5);
+      geos.push(g);
+    }
+    const merged = mergeGeometries(geos, false);
+    geos.forEach((g) => g.dispose());
+    if (!merged) continue;
+    const m = new THREE.Mesh(merged, b.m);
+    m.castShadow = b.list[0].castShadow; m.receiveShadow = b.list[0].receiveShadow;
+    if (b.front) m.position.set(0, 0, -0.5);
+    for (const c of b.list) node.remove(c);
+    node.add(m); own.push(merged);
+  }
 }
