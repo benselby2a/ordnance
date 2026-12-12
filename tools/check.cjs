@@ -595,6 +595,23 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // A challenge won with one shot: the replay comes before the report there too (the win is known when the shot is fired).
+  ['replay-before-report-challenge', async (c) => {
+    const bad = [];
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=c-wall', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
+    await page.evaluate(() => window.__ordFire(10, 0));
+    const vis = (sel) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && !e.hidden && !e.closest('[hidden]'); }, sel);
+    let order = '';
+    for (let i = 0; i < 600 && !order.includes('G'); i++) {
+      const [r, k, g] = [await vis('#replay-exit'), await vis('#card'), await vis('#gameover')];
+      for (const [on, ch] of [[r, 'R'], [k, 'K'], [g, 'G']]) if (on && !order.includes(ch)) order += ch;
+      await page.waitForTimeout(100);
+    }
+    if (order !== 'RKG') bad.push('expected replay, report, card but saw ' + order);
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // A killing shot: the replay plays first, then the shot report, then the game over card.
   ['replay-before-report', async (c) => {
     const bad = [];

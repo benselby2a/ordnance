@@ -381,10 +381,14 @@ function coach() {
 function challengeReset() { chUsed = 0; chMet = false; chBusy = false; coachNote = ''; if (targetSpec) placePlates(targetSpec); coach(); }
 function challengeShot(rec, tof, tankAfter) {
   chUsed++; chMet = achieved(ch.goal, rec.out.outcome, tankAfter); chBusy = true; coach();
-  setTimeout(() => {   // the verdict waits for the shell to land
-    chBusy = false; const st = chStatus(ch, chUsed, chMet);
+  const win = () => {
+    const st = chStatus(ch, chUsed, chMet);
     if (st.state === 'won' && !finished && st.stars > (best[scn.id] || 0)) { best = { ...best, [scn.id]: st.stars }; try { localStorage.setItem('ord-best', JSON.stringify(best)); } catch { /* ignore */ } }
     if (st.state === 'won') flagOver(st.stars);
+  };
+  win();   // a winning shot is known the moment it is fired: flag it now so its replay comes before the shot report
+  setTimeout(() => {   // the rest of the verdict waits for the shell to land
+    chBusy = false; win();
     coach();
   }, 3500 + tof * 1000);
 }
