@@ -422,7 +422,9 @@ $('go-replay').addEventListener('click', () => { if (!killRec) return; $('gameov
 $('go-link').addEventListener('click', () => { if (!killRec) return; const url = location.origin + location.pathname + '#s=' + encodeLink(killRec); (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => { $('go-link').textContent = 'Link copied'; setTimeout(() => { $('go-link').textContent = 'Copy replay link'; }, 2500); }, () => { prompt('Copy this link', url); }); });
 $('go-continue').addEventListener('click', () => { $('gameover').hidden = true; engine.invalidate(); });
 const campaignOfScn = () => CAMPAIGNS.find((k) => k.missions.some((m) => m.id === scn.id));
-$('go-menu').addEventListener('click', () => { try { const k = campaignOfScn(); if (k) sessionStorage.setItem('ord-opencamp', k.id); else sessionStorage.removeItem('ord-opencamp'); } catch { /* ignore */ } if (pendingRestart) { applyUpdate(); return; } try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); });   // a campaign mission ends on its campaign's mission list
+{ const sub = $('card-sub'); if (sub) sub.textContent = scn.title.replace(/\s+[★☆]+$/, ''); }   // the shot report is headed with the scenario, not always the proving ground
+function leaveToMenu() { try { const k = campaignOfScn(); if (k) sessionStorage.setItem('ord-opencamp', k.id); else sessionStorage.removeItem('ord-opencamp'); } catch { /* ignore */ } if (pendingRestart) { applyUpdate(); return; } try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); }   // a campaign mission ends on its campaign's mission list
+$('go-menu').addEventListener('click', leaveToMenu);
 let best = (() => { try { return parseBest(localStorage.getItem('ord-best') || '{}'); } catch { return {}; } })();
 const freeGoal = ['truck', 'halftrack'].includes(scn.target.kind) ? 'knockout' : 'perforate';
 function markDone(stars = 1) { if (finished || (best[scn.id] || 0) >= stars) return; best = { ...best, [scn.id]: stars }; try { localStorage.setItem('ord-best', JSON.stringify(best)); } catch { /* ignore */ } }
@@ -442,8 +444,8 @@ function tgtIcons() {   // one tank icon per target of a mission; a red cross go
 }
 let coachTimer = 0, lastCoachKey = '';
 function coach() {
-  const box = $('coach'), txt = $('coach-text'), btn = $('coach-btn');
-  let text = '', action = null;
+  const box = $('coach'), txt = $('coach-text'), btn = $('coach-btn'), btn2 = $('coach-btn2');
+  let text = '', action = null, action2 = null;
   if (inReplay || !$('card').hidden) { box.hidden = true; return; }   // not over a replay or the shot report
   if (scn.tutorial && !tutorDone) {
     tutorCtx.view = cams.view; const step = tutorialStep(drill.state, tutorCtx); text = step.text; highlight(step.hi);
@@ -451,10 +453,10 @@ function coach() {
     if (step.done) { markDone(); action = ['Got it', () => { tutorDone = true; coach(); }]; }
   } else if (ch) {
     const st = chStatus(ch, chUsed, chMet && !breached);
-    if (breached) { text = 'It reached the gun. Hold the position, then try again.'; action = ['Try again', challengeReset]; }
+    if (breached) { text = 'It reached the gun. Hold the position, then try again.'; action = ['Try again', challengeReset]; action2 = ['Back to campaign', leaveToMenu]; }
     else if (chBusy) text = `Shot ${chUsed} of ${ch.shots} is on its way.`;
     else if (st.state === 'won') { text = `Done in ${chUsed} shot${chUsed > 1 ? 's' : ''}: ${starText(st.stars)}${best[scn.id] ? `  Best ${starText(best[scn.id])}` : ''}`; }
-    else if (st.state === 'lost') { text = `Out of shots. ${coachNote}`; action = ['Try again', challengeReset]; }
+    else if (st.state === 'lost') { text = `Out of shots. ${coachNote}`; action = ['Try again', challengeReset]; action2 = ['Back to campaign', leaveToMenu]; }
     else { text = `${missionSpecs ? (namedIx >= 0 ? `Knock out the ${describe(missionSpecs[namedIx], weather, metric).target.split(', ').slice(0, 2).join(' ')}. ` : `Targets down: ${slots.filter((S) => S.met).length} of ${slots.length}. `) : ''}${missionSpecs && namedIx < 0 ? 'Get a round through each. ' : GOALS[ch.goal]} Shot ${chUsed + 1} of ${ch.shots}.${best[scn.id] ? `  Best ${starText(best[scn.id])}` : ''}`; }
   }
   if (!(scn.tutorial && !tutorDone)) highlight('');
@@ -469,6 +471,7 @@ function coach() {
     coachTimer = setTimeout(() => { box.classList.remove('drop'); box.classList.add('away'); }, 3000);
   } txt.textContent = text; btn.hidden = !action;
   if (action) { btn.textContent = action[0]; btn.onclick = action[1]; }
+  btn2.hidden = !action2; if (action2) { btn2.textContent = action2[0]; btn2.onclick = action2[1]; }
 }
 function challengeReset() { chUsed = 0; chMet = false; chBusy = false; coachNote = ''; breached = false; if (missionSpecs) placeTargets(missionSpecs); else if (targetSpec) placePlates(targetSpec); coach(); }
 function challengeShot(rec, tof, tankAfter) {

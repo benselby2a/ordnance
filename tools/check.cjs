@@ -601,7 +601,8 @@ const checks = [
     }
     if (await won()) { await page.waitForTimeout(1500); if (await page.isVisible('#coach-btn')) bad.push('a won mission offers to start over'); }   // only a failed mission is offered Try again
     else {
-      await page.click('#coach-btn', { timeout: 5000 }).catch(() => bad.push('no Try again button'));
+      if (!(await page.isVisible('#coach-btn2')) || !/Back to campaign/.test(await page.textContent('#coach-btn2'))) bad.push('a failed mission has no Back to campaign button');
+    await page.click('#coach-btn', { timeout: 5000 }).catch(() => bad.push('no Try again button'));
       if (!/Shot 1 of 2/.test(await text(page))) bad.push('challenge did not restart: ' + await text(page));
     }
     if (page.errors.length) bad.push(page.errors.join('; '));
