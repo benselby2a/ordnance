@@ -76,8 +76,8 @@ const rainEl = document.getElementById('rain');   // set below once quality and 
 const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;   // no camera shake or smear for people who ask for less motion
 const prefs = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}'); } catch { return {}; } })();
 const savePref = (k, v) => { try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), [k]: v })); } catch { /* ignore */ } };
-const gunYear = new URLSearchParams(location.search).get('year') ? Number(new URLSearchParams(location.search).get('year')) : (prefs.year === 1942 ? 1942 : 1944);
 const scn = scenarioById(new URLSearchParams(location.search).get('scenario') || prefs.scenario);   // chosen on the start menu
+const gunYear = new URLSearchParams(location.search).get('year') ? Number(new URLSearchParams(location.search).get('year')) : (scn.mission ? (scn.years[0] <= 1942 ? 1942 : 1944) : (prefs.year === 1942 ? 1942 : 1944));   // a campaign mission is fought with its own year's gun, whatever the menu last chose
 let sayTimer = 0;
 const quietMsgs = !!(scn.mission || scn.tutorial);   // in a mission or the tutorial the coach banner and the report are enough: only warnings and refusals show as toasts
 const say = (t, force = false) => {   // a small toast at the top right; it fades after a few seconds
@@ -788,7 +788,7 @@ const panel = buildPanel($('controls'), {
   levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
   onLevel: (id) => { setLevel(id); refresh(); },
   sound: soundOn, onSound: (on) => { blast.setEnabled(on); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), sound: on })); } catch { /* ignore */ } },
-  rounds: Object.entries(ROUNDS).map(([id, r]) => ({ id, label: r.label, from: r.from })),
+  rounds: Object.entries(ROUNDS).filter(([id]) => !(scn.mission && scn.years[0] === 1943 && id === 'apds')).map(([id, r]) => ({ id, label: r.label, from: r.from })),   // Sicily (1943) has HE but not yet the APDS round
   fresh: Object.entries(ROUNDS).filter(([id, r]) => (r.from ?? 0) > 1942 && !firedRounds.includes(id)).map(([id]) => id),
   onStep: runStep,
   onAim: (a) => layGun(a),

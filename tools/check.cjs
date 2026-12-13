@@ -651,7 +651,7 @@ const checks = [
   // A round new in 1943-44 shows NEW in the ammunition menu until it has been fired.
   ['new-badge', async (c) => {
     const bad = [];
-    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=si1', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=no1', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
     const news = () => page.$$eval('.ammo-menu .chip[data-new]', (b) => b.map((x) => x.dataset.round).join());
     if (await news() !== 'he,apds') bad.push('NEW on ' + await news());
     await page.evaluate(() => window.__ordFire(3, 0, 'he'));

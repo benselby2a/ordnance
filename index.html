@@ -45,7 +45,7 @@ html, body { background: #2c2c24; margin: 0; }
   window.__ld = function (f, t) { if (!bar) return; if (f > top) { top = f; bar.style.width = Math.min(100, f * 100).toFixed(1) + '%'; } if (t && !upd && txt) txt.textContent = t + '…'; };
   var expect = 100, seen = 0;
   try {
-    fetch('precache.json').then(function (r) { return r.json(); }).then(function (j) { var n = (j.files || []).filter(function (f) { return /\.js$/.test(f) && !/^(tools|audio\/lab)/.test(f); }).length; if (n > 10) expect = n; }).catch(function () {});
+    if (navigator.onLine) fetch('precache.json').then(function (r) { return r.json(); }).then(function (j) { var n = (j.files || []).filter(function (f) { return /\.js$/.test(f) && !/^(tools|audio\/lab)/.test(f); }).length; if (n > 10) expect = n; }).catch(function () {});
     new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (/\.js(\?|$)/.test(e.name)) seen++; }); window.__ld(0.04 + 0.36 * Math.min(1, seen / expect), 'Loading the program'); }).observe({ type: 'resource', buffered: true });
   } catch (e) { /* older browsers: the later stages still move the bar */ }
   window.__ld(0.04);
