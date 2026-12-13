@@ -599,6 +599,7 @@ const checks = [
       for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel).catch(() => {});
       await page.waitForTimeout(250);
     }
+    if (!(await page.isVisible('#endscn'))) bad.push('no End Scenario button once the scenario is decided');
     if (await won()) { await page.waitForTimeout(1500); if (await page.isVisible('#coach-btn')) bad.push('a won mission offers to start over'); }   // only a failed mission is offered Try again
     else {
       if (!(await page.isVisible('#coach-btn2')) || !/Back to campaign/.test(await page.textContent('#coach-btn2'))) bad.push('a failed mission has no Back to campaign button');
@@ -606,6 +607,7 @@ const checks = [
     await page.click('#coach-btn', { timeout: 5000 }).catch(() => bad.push('no Try again button'));
       if (!/Shot 1 of 2/.test(await text(page))) bad.push('challenge did not restart: ' + await text(page));
       if (!(await page.isVisible('#controls'))) bad.push('the controls did not come back after Try again');
+      if (await page.isVisible('#endscn')) bad.push('End Scenario still showing after Try again');
     }
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();

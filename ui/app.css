@@ -164,6 +164,8 @@ body:has(#menu:not([hidden])) > *:not(#gl):not(#menu):not(#loading):not(#shotlog
 }
 
 /* Settings: the cog, top left, and the dialog it opens */
+.app-end { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: calc(60px + env(safe-area-inset-left, 0px)); z-index: 8; width: auto; height: 44px; margin: 0; padding: 0 14px; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; }
+body.intro .app-end { display: none; }
 .app-cog { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: calc(8px + env(safe-area-inset-left, 0px)); z-index: 8; width: 44px; height: 44px; padding: 0; font-size: 24px; line-height: 1; }
 #settings { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30; width: min(380px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; box-shadow: 0 8px 30px rgba(0,0,0,.55); }
 #settings[hidden], #shotlog[hidden], #help[hidden] { display: none; }

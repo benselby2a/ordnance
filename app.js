@@ -446,6 +446,7 @@ const campaignOfScn = () => CAMPAIGNS.find((k) => k.missions.some((m) => m.id ==
 { const sub = $('card-sub'); if (sub) sub.textContent = scn.title.replace(/\s+[★☆]+$/, ''); }   // the shot report is headed with the scenario, not always the proving ground
 function leaveToMenu() { try { const k = campaignOfScn(); if (k) sessionStorage.setItem('ord-opencamp', k.id); else sessionStorage.removeItem('ord-opencamp'); } catch { /* ignore */ } if (pendingRestart) { applyUpdate(); return; } try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); }   // a campaign mission ends on its campaign's mission list
 $('go-menu').addEventListener('click', leaveToMenu);
+$('endscn').addEventListener('click', leaveToMenu);
 let best = (() => { try { return parseBest(localStorage.getItem('ord-best') || '{}'); } catch { return {}; } })();
 const freeGoal = ['truck', 'halftrack'].includes(scn.target.kind) ? 'knockout' : 'perforate';
 function markDone(stars = 1) { if (finished || (best[scn.id] || 0) >= stars) return; best = { ...best, [scn.id]: stars }; try { localStorage.setItem('ord-best', JSON.stringify(best)); } catch { /* ignore */ } }
@@ -482,6 +483,7 @@ function coach() {
   }
   if (!(scn.tutorial && !tutorDone)) highlight('');
   document.body.dataset.spent = ch && !chBusy && (breached || chStatus(ch, chUsed, chMet && !breached).state === 'lost') ? '1' : '';   // out of shots (or overrun): the controls go until Try again
+  { const over = finished || (!!ch && !chBusy && (breached || chStatus(ch, chUsed, chMet && !breached).state !== 'playing')), b = $('endscn'); if (b) b.hidden = !over || scn.tutorial && !finished; }   // the scenario is won or lost: it can be ended
   tgtIcons();
   box.hidden = !text;
   // a mission's status slides down for three seconds when it changes, then slides away; a verdict with a button, and the tutorial, stay up
