@@ -281,6 +281,12 @@ function knockDown(p) {
   if (out.length) engine.invalidate();
 }
 const focusHit = (r) => { if (!inReplay && r.armour && r.armour.tgt != null) useSlot(r.armour.tgt); };   // the target that was hit becomes the current one
+/** Where a shot truly met the model's skin (the sim's armour plates are flat boxes and do not follow its profile), for the marks and sparks to sit on. */
+const _sd = new THREE.Vector3();
+function skinHit(armour) {
+  if (!armour?.tank && !armour?.tankId) return null; const q = toRender(armour.pos, trunnion), P = new THREE.Vector3(q.x, q.y, q.z); _sd.set(q.x, 0, q.z); if (_sd.lengthSq() < 1e-6) return null;
+  return panzer3d.surfaceAt(P, _sd.clone().normalize());
+}
 const hitNormal = (r) => { const pl = r.armour && platesNow.find((q) => q.id === r.armour.plateId); if (!pl) return null; const n = toRender({ x: pl.n[0], y: pl.n[1], z: pl.n[2] }, trunnion, true); return { x: n.x, y: n.y, z: n.z }; };
 sim.bus.on(EVENTS.shotResult, (r) => { focusHit(r); lastHe = !!r.he; fx.setBurst(r.he || r.armour ? { craterRadius: r.he ? r.he.craterRadius : 0, big: !!r.he, hit: !!r.armour && !r.armour.material && r.armour.outcome !== 'burst', normal: hitNormal(r), at: r.armour && r.armour.outcome !== 'burst' ? toRender(r.armour.pos, trunnion) : null, debris: r.armour?.material === 'brick' ? 0x9a4a35 : r.armour?.material === 'sandbags' ? 0xa89868 : 0 } : null); });
 display.on(EVENTS.shotResult, (r) => {
@@ -290,9 +296,9 @@ display.on(EVENTS.shotResult, (r) => {
     say(lastLead.across >= lastLead.travel * 0.7 ? `The target moved ${far} while the shell flew: a lead of ${a.toFixed(0)}' at this range.` : `The target moved ${far} along the range while the shell flew: allow for it in elevation.`);
   }
   if (r.armour) {
-    if (r.armour.outcome !== 'burst') plates3d.mark(r.armour);
+    const skin = r.armour.tank && r.armour.outcome !== 'burst' ? skinHit(r.armour) : null; if (r.armour.outcome !== 'burst') plates3d.mark(r.armour, skin);
     { const dr = r.he ? Math.min(3, Math.max(0.8, r.he.blastRadius * 0.3)) : 0.35; if (!inReplay) { damageLog.push([r.armour.plateId, r.armour.u, dr]); lastHit = r.armour; } const at = plates3d.damage(r.armour.plateId, r.armour.u, dr); if (at) fx.debris(at, r.armour.material === 'brick' ? 0x9a4a35 : 0xa89868); }   // a wall comes down where it is hit
-    if (r.armour.tank) { tankState = r.armour.tank.state; { const ip = toRender(r.armour.pos, trunnion), nrm = hitNormal(r), power = (r.armour.outcome === 'ricochet' ? 0.45 : r.armour.outcome === 'perforated' ? 1.5 : r.armour.outcome === 'burst' ? 1.2 : 0.9) * Math.min(1.4, Math.max(0.7, r.armour.energyFraction ?? 1));
+    if (r.armour.tank) { tankState = r.armour.tank.state; { const ip = skin ? { x: skin.point.x, y: skin.point.y, z: skin.point.z } : toRender(r.armour.pos, trunnion), nrm = skin ? { x: skin.normal.x, y: skin.normal.y, z: skin.normal.z } : hitNormal(r), power = (r.armour.outcome === 'ricochet' ? 0.45 : r.armour.outcome === 'perforated' ? 1.5 : r.armour.outcome === 'burst' ? 1.2 : 0.9) * Math.min(1.4, Math.max(0.7, r.armour.energyFraction ?? 1));
       panzer3d.react(r.armour.tank.effects ?? [], tankState, ip, nrm, power);
       const c = panzer3d.center; lurch.kick({ x: ip.x, z: ip.z }, { x: c.x, y: panzer3d.groundY, z: c.z }, power); lurchApply(); engine.invalidate(); } panzer3d.setFire(tankState.fire || tankState.ammoBlown || tankState.wrecked); if ((tankState.ammoBlown || tankState.wrecked) && !panzer3d.exploded) { panzer3d.explode(); blast.bang({ power: 2.4, ears: false }); } }   // fire: a burning wreck; ammunition: it blows apart
     const pl = platesNow.find((q) => q.id === r.armour.plateId);
@@ -542,7 +548,7 @@ function endReplay() {
     Object.assign(weather, b.weather); placePlates(b.target ?? { kind: 'none' }); if (b.route) route = b.route;
     damageLog = b.damageLog; lastHit = b.lastHit; plates3d.clearMarks(); lurchReset();
     for (const [id, u, r] of damageLog) plates3d.damage(id, u, r);
-    if (lastHit && lastHit.outcome !== 'burst') plates3d.mark(lastHit);
+    if (lastHit && lastHit.outcome !== 'burst') plates3d.mark(lastHit, skinHit(lastHit));
     if (b.tank && tankNow) { tankState = b.tank; const tr = tankState.tracks.map((id) => platesNow.find((q) => q.id.startsWith(id))).filter(Boolean).map((q) => { const v = toRender({ x: q.c[0], y: q.c[1], z: q.c[2] }, trunnion); return new THREE.Vector3(v.x, v.y, v.z); }); panzer3d.restore(tankState, tr); }
     layGun(b.aim, false); if (finished && ch && cams.hasImpact) applyView('impact', true); else { applyView(b.view, true); if (b.pose) cams.setPose(b.pose); }
   }

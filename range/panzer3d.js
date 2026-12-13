@@ -187,6 +187,16 @@ export function createPanzer3d(scene, origin) {
       m.userData.uHole.value.set(loc.x, loc.y, loc.z, r); m.userData.uNrm.value.copy(N);
     }
   }
+  /** Where a shot travelling along `dir` first meets the model itself, which is not the same as the flat armour plate the sim used: {point, normal} in the world frame, or null. */
+  const ray = new THREE.Raycaster(), nm = new THREE.Matrix3();
+  function surfaceAt(P, dir) {
+    if (!body) return null; body.updateMatrixWorld(true);
+    const list = []; body.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.visible && o.geometry && !o.userData.decal) list.push(o); });
+    ray.set(P.clone().addScaledVector(dir, -3), dir); ray.far = 6;
+    const h = ray.intersectObjects(list, false)[0]; if (!h || !h.face) return null;
+    const n = h.face.normal.clone().applyMatrix3(nm.getNormalMatrix(h.object.matrixWorld)).normalize(); if (n.dot(dir) > 0) n.negate();
+    return { point: h.point.clone(), normal: n };
+  }
   function decal(P, N, size, opacity, color) {
     const m = new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
     const q = new THREE.Mesh(new THREE.PlaneGeometry(size, size), m); q.position.copy(P).addScaledVector(N, 0.03); q.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), N); q.rotateZ(Math.random() * 6.28); group.add(q); decals.push(q);
@@ -380,5 +390,5 @@ export function createPanzer3d(scene, origin) {
     return live || moving;
   }
 
-  return { group, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, restore, warm, set onPop(f) { onPop = f; }, get exploded() { return exploded; }, set debrisRate(v) { debrisRate = v; }, get settled() { return pieces.every((p) => p.rest); }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest, big: !!p.big, low: p.big ? lowestY(p.obj) : p.obj.position.y - p.rad })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
+  return { group, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, surfaceAt, restore, warm, set onPop(f) { onPop = f; }, get exploded() { return exploded; }, set debrisRate(v) { debrisRate = v; }, get settled() { return pieces.every((p) => p.rest); }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest, big: !!p.big, low: p.big ? lowestY(p.obj) : p.obj.position.y - p.rad })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
 }

@@ -95,7 +95,7 @@ export function createPlates(scene, origin) {
   }
 
   /** A mark where the shot arrived: `armour` is the shotResult.armour object (u, w across and up the plate). */
-  function mark(armour) {
+  function mark(armour, snap = null) {   // snap: {point, normal} in the world frame: where the model's own skin is, if it is not where the plate is
     const it = byId.get(armour.plateId); if (!it) return;
     const kind = armour.outcome === 'perforated' ? 'hole' : armour.outcome === 'ricochet' ? 'skid' : 'dent';
     const size = kind === 'skid' ? 0.36 : 0.16 + 0.07 * Math.min(2, armour.energyFraction);
@@ -103,7 +103,11 @@ export function createPlates(scene, origin) {
     const lay = (kindTex, w, h, off, order, roll = 0) => {   // one decal layer; later layers sit a hair closer to the viewer
       const m = new THREE.MeshBasicMaterial({ map: tex[kindTex], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -order, polygonOffsetUnits: -order });
       const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); plane.userData.mat = m; plane.rotation.z = roll;
-      plane.position.set(armour.u, armour.w, z0 + off); it.node.add(plane); return plane;
+      if (snap) {   // lie on the model's skin: the normal, turned into the plate's frame, and a hair off the surface
+        it.node.updateWorldMatrix(true, false); const inv = it.node.matrixWorld.clone().invert(), p = snap.point.clone().addScaledVector(snap.normal, 0.004 + 4 * off).applyMatrix4(inv), nl = snap.normal.clone().transformDirection(inv).normalize();
+        plane.position.copy(p); plane.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nl); plane.rotateZ(roll);
+      } else plane.position.set(armour.u, armour.w, z0 + off);
+      it.node.add(plane); return plane;
     };
     if (tank) {   // on a vehicle a hit leaves a scorched patch, a scatter of chipped paint and a dished mark, each turned a different way
       const big = Math.min(1.6, 0.8 + 0.4 * armour.energyFraction);

@@ -9,7 +9,7 @@ export function tutorialStep(st, ctx) {
   if (ctx.fired && !st.pending) return mk(6, 'That was your first shot. The report shows where it hit and whether it got through. Settings, then Shot log, lets you replay or share any shot.', true);
   if (st.pending) return mk(5, 'The round is on its way. Watch it fly.');
   if (st.breech === 'closed') {
-    if (!st.chamber || st.chamber.kind === 'case') return mk(1, 'Step 1 of 5: press OPEN BREECH. A gun is loaded from the rear.', false, null, '[data-step="openBreech"]');
+    if (!st.chamber || st.chamber.kind === 'case') return mk(1, 'Step 1 of 5: press OPEN BREECH. A gun is loaded from the rear. Tip: click and drag (or swipe) the view to look around the gun.', false, null, '[data-step="openBreech"]');
     if (!ctx.laid) return mk(4, ctx.view === 'sight' ? 'Step 4 of 5: lay the gun. The tank is off to one side: tap the TRAV arrows to swing the crosshair onto it, then the ELEV up arrow a few times to raise the barrel a little (it is only 100 yd away).' : 'Step 4 of 5: lay the gun. Press the camera button to go to the sight, where the target is. The tank is off to one side, so you will have to aim at it.', false, 'view', ctx.view === 'sight' ? '[aria-label^=\"Traverse\"], [aria-label=\"Elevation up one minute\"]' : '#snap');
     return st.cocked ? mk(5, 'Step 5 of 5: press FIRE.', false, null, '.ctl-fire') : mk(5, 'Press RECOCK, then FIRE.', false, null, '[data-step="recock"]');
   }
