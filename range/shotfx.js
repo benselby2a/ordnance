@@ -272,7 +272,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
         tracer.position.copy(p); reveal(clock, false);
         const dist = Math.hypot(p.x - lastCam.x, p.y - lastCam.y, p.z - lastCam.z);
         let tk = (0.04 + 0.0035 * dist) * (0.2 + 0.8 * Math.min(1, dist / 90)), fade = 1;
-        if (narrow) { const L = traj.pos.length - 3, left = Math.hypot(traj.pos[L] - p.x, traj.pos[L + 1] - p.y, traj.pos[L + 2] - p.z); fade = Math.max(0, Math.min(1, (left - 25) / 60)); tk *= 2.2 * fade; }   // in the sight the tracer is bigger, then fades out over the last 85 m so it never covers the target
+        if (narrow) { const L = traj.pos.length - 3, left = Math.hypot(traj.pos[L] - p.x, traj.pos[L + 1] - p.y, traj.pos[L + 2] - p.z); fade = Math.max(0, Math.min(1, (left - 25) / 60)); tk *= 0.7 * fade; }   // in the sight the tracer is a small hot dot (it was a disc that hid the shell), then fades out over the last 85 m so it never covers the target
         tracer.scale.setScalar(tk); halo.position.copy(tracer.position); halo.scale.setScalar(tk * 2.6); halo.visible = narrow && fade > 0.02; haloMat.opacity = 0.35 * fade;   // near, only a small hot glow at the base
         if (shellObj) {
           const q = sampleAt(Math.min(clock + 0.02, end)); _d.set(q.x - p.x, q.y - p.y, q.z - p.z); if (_d.lengthSq() < 1e-12) _d.set(0, 0, -1); const simSpeed = _d.length() / 0.02;

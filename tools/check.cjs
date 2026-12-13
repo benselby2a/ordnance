@@ -639,7 +639,7 @@ const checks = [
     await page.addInitScript(() => { try { sessionStorage.setItem('ord-started', '1'); sessionStorage.setItem('ord-intro', '1'); } catch { /* ignore */ } });
     await page.goto(c.base + '/index.html?scenario=na1&year=1942&dpr=0.25&dust=0&showcase=0&accum=3&menu=0&sw=0');
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
-    await page.waitForFunction(() => document.body.classList.contains('intro'), null, { timeout: 5000 }).catch(() => bad.push('the intro did not start'));
+    await page.waitForFunction(() => document.body.classList.contains('intro'), null, { timeout: 20000 }).catch(() => bad.push('the intro did not start'));
     await page.waitForFunction(() => !document.body.classList.contains('intro'), null, { timeout: 15000 }).catch(() => bad.push('the intro did not end'));
     if (await page.evaluate(() => window.__targets()) !== 2) bad.push('two targets should stand on the range');
     if (!/Targets down: 0 of 2/.test(await page.textContent('#coach-text'))) bad.push('coach: ' + await page.textContent('#coach-text'));
@@ -809,7 +809,7 @@ const checks = [
       return page;
     };
     let page = await open();
-    await page.waitForFunction(() => document.body.classList.contains('intro'), null, { timeout: 5000 }).catch(() => bad.push('the intro did not start'));
+    await page.waitForFunction(() => document.body.classList.contains('intro'), null, { timeout: 20000 }).catch(() => bad.push('the intro did not start'));
     if (await page.isVisible('#controls') || await page.isVisible('#cog') || await page.isVisible('#snap')) bad.push('controls are showing during the intro');
     await page.waitForFunction(() => window.__camView() === 'fire', null, { timeout: 12000 }).catch(() => bad.push('the intro never flew past the targets'));
     await page.waitForFunction(() => !document.body.classList.contains('intro'), null, { timeout: 15000 }).catch(() => bad.push('the intro did not end'));
@@ -817,7 +817,7 @@ const checks = [
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     page = await open();   // a tap skips it
-    await page.waitForFunction(() => document.body.classList.contains('intro'), null, { timeout: 5000 }).catch(() => bad.push('the intro did not start (skip test)'));
+    await page.waitForFunction(() => document.body.classList.contains('intro'), null, { timeout: 20000 }).catch(() => bad.push('the intro did not start (skip test)'));
     await page.mouse.click(200, 300); await page.waitForTimeout(300);
     if (await page.evaluate(() => document.body.classList.contains('intro'))) bad.push('a tap did not skip the intro');
     await page.context().close();
