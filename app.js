@@ -757,7 +757,14 @@ function snapIcon(cur) {
 }
 function applyView(n, force = false, dur = 0) { cams.setView(n, false, force, dur); if (cams.view !== 'shell' && cams.view !== 'fire') savePref('view', cams.view); const v = cams.view; panel.setView(v); document.body.dataset.view = v; snapIcon(v); coach(); engine.kick(); }
 let pendingRestart = null;   // set when a new build is downloaded and waiting
-const applyUpdate = () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } pendingRestart(); };   // a new version starts again from the main menu
+const UPDATE_TEXT = 'Restarting to Pick up App Update';
+const applyUpdate = () => {
+  try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-updating', '1'); } catch { /* ignore */ }
+  { let ld = document.getElementById('loading');   // the reload screen says why it is reloading, now and again when the new page starts
+    if (!ld) { ld = document.createElement('div'); ld.id = 'loading'; ld.setAttribute('role', 'status'); ld.innerHTML = '<div class="ld-box"><div class="ld-title">ORDNANCE</div><div class="ld-bar"><i></i></div><div class="ld-txt"></div></div>'; document.body.appendChild(ld); }
+    ld.classList.remove('done'); const t = ld.querySelector('.ld-txt'); if (t) t.textContent = UPDATE_TEXT + '…'; }
+  pendingRestart();
+};   // a new version starts again from the main menu
 const menuUp = () => { const m = $('menu'); return !!m && !m.hidden; };
 // on the main menu nothing is at stake, so a waiting update is applied at once (also when the app comes back to the front); in a game the bar offers it
 document.addEventListener('visibilitychange', () => { if (!document.hidden && pendingRestart && menuUp()) applyUpdate(); });
@@ -991,7 +998,7 @@ engine.resize(innerWidth, innerHeight);
 refresh();
 { const v = document.getElementById('version'); if (v) { const base = `v${BUILD.version} · build ${BUILD.build} · ${BUILD.time.replace('T', ' ').replace(/:\d\dZ$/, ' UTC')}`; let last = ''; v.textContent = base;
   engine.onLoad = (l) => { const t = l ? `${base}\nCPU ${Math.round(l.pct)}% · ${Math.round(l.fps)} fps` : `${base}\nCPU idle`; if (t !== last) { last = t; v.textContent = t; } }; } }   // the load of the page's own frame work, shown beside the build
-{ const ld = document.getElementById('loading'); if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 500); } }
+{ try { sessionStorage.removeItem('ord-updating'); } catch { /* ignore */ } const ld = document.getElementById('loading'); if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 500); } }
 const sharedShot = /^#s=/.test(location.hash) ? decodeLink(location.hash) : null;   // a share link: skip the start menu and replay the shot
 if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.getItem('ord-started') && !sharedShot) {   // the start menu: scenario, difficulty, gun; scenario and gun apply on a reload
   const menu = $('menu');

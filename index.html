@@ -39,6 +39,7 @@ html, body { background: #2c2c24; margin: 0; }
 </head>
 <body class="paperwork app">
 <div id="loading" role="status" aria-live="polite"><div class="ld-box"><div class="ld-title">ORDNANCE</div><div class="ld-bar"><i></i></div><div class="ld-txt">Loading the gun and the range…</div></div></div>
+<script>try { if (sessionStorage.getItem('ord-updating')) document.querySelector('#loading .ld-txt').textContent = 'Restarting to Pick up App Update…'; } catch (e) { /* ignore */ }</script>
 <canvas id="gl"></canvas>
 <div id="menu" role="dialog" aria-label="Start menu" hidden><div class="mn-box" id="mn-box"></div></div>
 <div id="version" aria-label="Version"></div>
