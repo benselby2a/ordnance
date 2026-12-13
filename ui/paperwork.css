@@ -32,10 +32,6 @@ body.paperwork {
   color: var(--ink); border: 1px solid var(--rule);
   box-shadow: 0 2px 0 var(--paper-dark), 0 6px 14px rgba(0,0,0,.45);
 }
-.pw-panel::before {            /* the folder tab */
-  content: ""; position: absolute; right: 18px; top: 0; width: 64px; height: 6px;
-  background: var(--paper-dark); border: 1px solid var(--rule); border-top: 0;
-}
 .pw-title, .pw-h {
   font-family: var(--stencil-font); font-weight: 900; text-transform: uppercase;
   letter-spacing: .22em; color: var(--stencil); margin: 0;
