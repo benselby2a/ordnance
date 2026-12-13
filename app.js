@@ -89,6 +89,9 @@ const canvas = $('gl');
 let renderer;
 try { renderer = createRenderer(canvas); } catch (e) { say('This browser could not start WebGL.', true); throw e; }
 
+// the loading bar: each stage sets it and lets the page paint before the next heavy piece of work (a long run of synchronous building would otherwise freeze it)
+const ldStage = (f, t) => { window.__ld?.(f, t); return new Promise((r) => { let d = false; const go = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 60); }); };
+await ldStage(0.42, 'Setting the scene');
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 30000);
 const TOD = { morning: [17, 118], midday: [64, 200], afternoon: [38, 200], evening: [9, 252] };   // sun elevation and azimuth by time of day
@@ -101,7 +104,9 @@ setEnv(addSky(scene, renderer, sunDir).envTex);
 const env = environmentById(new URLSearchParams(location.search).get('env') || scn.env);   // the scene's numbers (data/environments)
 const dome = addClouds(scene, sunDir, env.clouds);
 const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400, light: env.light });
+await ldStage(0.5, 'Laying the ground');
 const terrain = buildTerrain(scene, { seed: env.seed, style: env.terrain, ground: env.ground, sunDir, detail: !['low', 'saver'].includes(qualityName()) });
+await ldStage(0.62, 'Setting out the range');
 const props = buildProps(scene, { range, groundAt: terrain.groundAt, boards: !scn.mission });
 const scatters = env.scatter.map((o) => buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), ...o }));
 const oasis = buildOasis(scene, { groundAt: terrain.groundAt, ...env.trees }); window.__oasis = oasis; window.__look = (p, t, fov = 50) => { cams.lookFrom(new THREE.Vector3(...p), new THREE.Vector3(...t), fov); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.invalidate(); };   // test hook: a free camera
@@ -109,6 +114,7 @@ window.__targets = () => slots.length; window.__skulls = () => slots.map((S) => 
 buildBackdrop(scene, env.backdrop);
 const scenery = env.scenery ? buildScenery(scene, { groundAt: terrain.groundAt, items: env.scenery, lumps: ['low', 'saver'].includes(qualityName()) ? 2 : qualityName() === 'medium' ? 3 : 4 }) : null; window.__scenery = scenery;
 
+await ldStage(0.74, 'Loading the gun data');
 const gunSI = load(gunData, 'gun');
 gunSI.firing.misfireProbability = num('misfire', gunSI.firing.misfireProbability);   // ?misfire=0 and ?hangfire=0 for tests
 gunSI.firing.hangfireProbability = num('hangfire', gunSI.firing.hangfireProbability);
@@ -129,6 +135,7 @@ const soundOn = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') 
 blast.setEnabled(soundOn);
 addEventListener('pointerdown', () => blast.unlock(), { passive: true });
 const trunnion = trunnionRender(range);
+await ldStage(0.82, 'Building the gun');
 const gun = buildQF6(scene, gunSI, { trunnion, mark: 'II' });
 window.__gun = gun;
 
@@ -760,7 +767,7 @@ const applyUpdate = () => {
   try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-updating', '1'); } catch { /* ignore */ }
   { let ld = document.getElementById('loading');   // the reload screen says why it is reloading, now and again when the new page starts
     if (!ld) { ld = document.createElement('div'); ld.id = 'loading'; ld.setAttribute('role', 'status'); ld.innerHTML = '<div class="ld-box"><div class="ld-title">ORDNANCE</div><div class="ld-bar"><i></i></div><div class="ld-txt"></div></div>'; document.body.appendChild(ld); }
-    ld.classList.remove('done'); const t = ld.querySelector('.ld-txt'); if (t) t.textContent = UPDATE_TEXT + '…'; }
+    ld.classList.remove('done'); const t = ld.querySelector('.ld-txt'); if (t) t.textContent = UPDATE_TEXT + '…'; const bi = ld.querySelector('.ld-bar i'); if (bi) bi.style.width = '100%'; }
   pendingRestart();
 };   // a new version starts again from the main menu
 const menuUp = () => { const m = $('menu'); return !!m && !m.hidden; };
@@ -996,7 +1003,7 @@ engine.resize(innerWidth, innerHeight);
 refresh();
 { const v = document.getElementById('version'); if (v) { const base = `v${BUILD.version} · build ${BUILD.build} · ${BUILD.time.replace('T', ' ').replace(/:\d\dZ$/, ' UTC')}`; let last = ''; v.textContent = base;
   engine.onLoad = (l) => { const t = l ? `${base}\nCPU ${Math.round(l.pct)}% · ${Math.round(l.fps)} fps` : `${base}\nCPU idle`; if (t !== last) { last = t; v.textContent = t; } }; } }   // the load of the page's own frame work, shown beside the build
-{ try { sessionStorage.removeItem('ord-updating'); } catch { /* ignore */ } const ld = document.getElementById('loading'); if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 500); } }
+{ try { sessionStorage.removeItem('ord-updating'); } catch { /* ignore */ } window.__ld?.(1, 'Ready'); const ld = document.getElementById('loading'); if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 500); } }
 const sharedShot = /^#s=/.test(location.hash) ? decodeLink(location.hash) : null;   // a share link: skip the start menu and replay the shot
 if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.getItem('ord-started') && !sharedShot) {   // the start menu: scenario, difficulty, gun; scenario and gun apply on a reload
   const menu = $('menu');
