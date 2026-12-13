@@ -369,4 +369,6 @@ body:has(#gameover:not([hidden])) #controls, body[data-spent="1"] #controls { di
 .shell-ico .cut { fill: none; stroke: var(--paper, #e8dcae); stroke-width: 1; }
 .chip[aria-checked="true"] .shell-ico .cut { stroke: var(--ink, #2c2c24); }
 .ammo-btn, .ammo-menu .chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.ammo-menu .chip { flex-direction: column; gap: 2px; }
+.ammo-menu .chip { flex-direction: row; gap: 6px; }
+.ammo-menu .chip .shell-ico { transform: rotate(-90deg); margin: 14px -14px; }   /* standing upright beside the name, so the buttons stay a single line tall */
+.ammo-menu .chip[data-new]::after { margin-left: 2px; }
