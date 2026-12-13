@@ -91,12 +91,12 @@ export function createPanzer3d(scene, origin) {
     tankPos.set(b.x, b.y + (tank.id === 'pz3' ? 1.6 : 1.3), b.z); groundY = b.y; shared = null; armHoles();
     blast = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false })); blast.visible = false; group.add(blast);
     for (let i = 0; i < 26 * EK; i++) {
-      const mt = new THREE.SpriteMaterial({ map: smokeTex, color: 0x201e1c, transparent: true, depthWrite: false, opacity: 0 }); const s = new THREE.Sprite(mt); s.visible = false; group.add(s); smoke.push(s);
+      const mt = new THREE.SpriteMaterial({ map: smokeTex, color: 0x201e1c, transparent: true, depthWrite: true, alphaTest: 0.03, opacity: 0 }); const s = new THREE.Sprite(mt); s.visible = false; group.add(s); smoke.push(s);
     }
     const gm = new THREE.SpriteMaterial({ map: fireTex, color: 0xff8a2a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false });
     flame = new THREE.Sprite(gm); flame.visible = false; group.add(flame); flames.push(flame);   // flames[0]: the glow at the base of the fire
     for (let i = 0; i < 18 * EK; i++) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, color: 0xff9a30, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false })); f.visible = false; group.add(f); flames.push(f); }   // tongues of flame that rise, lick and die
-    for (let i = 0; i < 10 * EK; i++) { const w = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: 0x8a8782, transparent: true, depthWrite: false, opacity: 0 })); w.visible = false; group.add(w); wisps.push(w); }   // thinner smoke: an engine hit, or a knocked-out crew
+    for (let i = 0; i < 10 * EK; i++) { const w = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, color: 0x8a8782, transparent: true, depthWrite: true, alphaTest: 0.03, opacity: 0 })); w.visible = false; group.add(w); wisps.push(w); }   // thinner smoke: an engine hit, or a knocked-out crew
   }
 
   /** Set the tank burning (or out). */

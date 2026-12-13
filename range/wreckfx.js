@@ -21,7 +21,7 @@ export function createWreckFx(group, tex, smokeTex = tex) {
   // smoke and dust: normal-blended puffs that grow, drift and thin out; they start dense and dark (or pale for dust) and fade
   const puffs = [], NPF = 44 * FX;
   for (let i = 0; i < NPF; i++) {
-    const m = new THREE.SpriteMaterial({ map: smokeTex, color: 0x222222, transparent: true, depthWrite: false, opacity: 0 });
+    const m = new THREE.SpriteMaterial({ map: smokeTex, color: 0x222222, transparent: true, depthWrite: true, alphaTest: 0.03, opacity: 0 })   /* depth written: the haze pass works from depth, and smoke must be hazed as far off as it is, not as the hills behind it */;
     const s = new THREE.Sprite(m); s.visible = false; group.add(s); puffs.push({ s, on: false, age: 0, dur: 1, size: 1, grow: 3, rise: 0, vx: 0, vz: 0, op: 0.8, c0: 0x111111, c1: 0x666666, spin: 0, p: new THREE.Vector3() });
   }
   /** A smoke or dust puff at p: starts `size` m across, grows to size*grow over `dur` s while rising `rise` m and drifting (vx, vz) m/s. */

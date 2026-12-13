@@ -164,8 +164,9 @@ function skullSprite() {
   g.beginPath(); g.moveTo(64, 72); g.lineTo(58, 84); g.lineTo(70, 84); g.fill();
   g.strokeStyle = '#14110d'; g.lineWidth = 3; for (const x of [55, 64, 73]) { g.beginPath(); g.moveTo(x, 90); g.lineTo(x, 98); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, transparent: true, fog: false }));
-  s.scale.set(1.5, 1.5, 1); s.renderOrder = 999; s.visible = false; return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true, alphaTest: 0.3, transparent: true, fog: false }));
+  s.scale.set(1.5, 1.5, 1); s.renderOrder = 999;   // it writes its own depth, so the haze pass hazes it as far away as the vehicle it marks and not as the hills behind it
+  s.visible = false; return s;
 }
 function scorchMesh() {   // the burnt ground under a wreck: a dark irregular patch with a ragged edge
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
@@ -823,7 +824,10 @@ const hooks = {
     let moving = false;
     slots.forEach((S, i) => {   // every target: its wreck effects, whether it is moving, and where it has got to
       { const sk = S.mover.userData.skull, on = slots.length > 1 && S.met && !shellUp && !inReplay && !!S.targetSpec; { const sc = S.mover.userData.scorch, burnt = S.met && !shellUp && !inReplay && !!S.targetSpec; if (sc.visible !== burnt) sc.visible = burnt; if (burnt) { const c = S.panzer3d.center; sc.position.set(c.x, terrain.groundAt(c.x + S.mover.position.x, c.z + S.mover.position.z) - S.mover.position.y + 0.05, c.z); } }
-      if (sk.visible !== on) sk.visible = on; if (on) { const c = S.panzer3d.center; sk.position.set(c.x, c.y + 1.6 + sk.scale.x * 0.6, c.z); sk.getWorldPosition(_skW); const sz = 1.2 + 0.006 * camera.position.distanceTo(_skW); sk.scale.set(sz, sz, 1); } }   // above the hull, sized with its distance, so it never covers the vehicle   // a downed vehicle among others is marked with a skull, seen through the sight too
+      if (sk.visible !== on) sk.visible = on; if (on) { const c = S.panzer3d.center; sk.position.set(c.x, c.y + 1.6 + sk.scale.x * 0.6, c.z); sk.getWorldPosition(_skW); const dist = camera.position.distanceTo(_skW), sz = 1.2 + 0.006 * dist;
+        { const K = dist > 60 ? 60 / dist : 1;   // seen from afar, it is drawn on the line to the vehicle but at most 60 m from the eye, and scaled to match: the haze pass works from depth, and at the vehicle's range the mark would be washed out
+          if (K < 1) { _skW.sub(camera.position).multiplyScalar(K).add(camera.position); S.mover.worldToLocal(_skW); sk.position.copy(_skW); }
+          sk.scale.set(sz * K, sz * K, 1); } } }   // above the hull, sized with its distance, so it never covers the vehicle   // a downed vehicle among others is marked with a skull, seen through the sight too
       const R = S.route; S.panzer3d.debrisRate = inReplay && replayPhase === 'final' ? 6 : 1;
       if (ch && scn.hold && R.speed > 0 && !S.met && !breached && !finished && !R.coast && !R.frozen && S.targetSpec && (S.targetSpec.rangeYd * 0.9144 + offAtR(R, wclock).dx) < HOLD_LINE_M) { breached = true; coach(); }
       if (R.speed > 0 && R.frozen == null && !(R.coast && wclock > R.coast.t0 + R.coast.T)) moving = true;
