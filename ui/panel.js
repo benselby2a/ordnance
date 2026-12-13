@@ -82,7 +82,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const dateBtn = btn('End scenario', 'chip', { id: 'set-date' }); dateBtn.addEventListener('click', () => onGunDate());
   if (settingsRoot) settingsRoot.append(
     (() => { const r = el('div', 'row'); r.append(toggle('Sound', sound, (v) => onSound?.(v)), toggle('Shot report', report, onReport)); return r; })(),
-    ...(onWeatherFx ? [(() => { const r = el('div', 'row'); r.append(toggle('Weather effects', weatherFx, onWeatherFx)); if (onPhoto) { const b = btn('Take a photo', 'chip', { id: 'set-photo' }); b.addEventListener('click', () => onPhoto()); r.append(b); } return r; })()] : []),
+    ...(onPhoto ? [(() => { const r = el('div', 'row'); if (onPhoto) { const b = btn('Take a photo', 'chip', { id: 'set-photo' }); b.addEventListener('click', () => onPhoto()); r.append(b); } return r; })()] : []),
     ...(onShotLog ? [(() => { const b = btn('Shot log for this scenario', 'chip', { id: 'set-log' }); b.addEventListener('click', () => onShotLog()); return b; })()] : []),
     dateBtn);
 

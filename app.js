@@ -14,7 +14,6 @@ import { buildProps } from './range/props.js';
 import { createLurch } from './range/lurch.js';
 import { buildScatter } from './range/scatter.js';
 import { buildOasis } from './range/oasis.js';
-import { createDust, windVector, strength as dustStrength } from './range/dust.js';
 import { buildBackdrop } from './range/backdrop.js';
 import { flyCase, poseAt, duration } from './range/casephys.js';
 import range from './data/range.js';
@@ -105,8 +104,6 @@ const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, 
 const terrain = buildTerrain(scene, { seed: env.seed, style: env.terrain, ground: env.ground, sunDir, detail: !['low', 'saver'].includes(qualityName()) });
 const props = buildProps(scene, { range, groundAt: terrain.groundAt, boards: !scn.mission });
 const scatters = env.scatter.map((o) => buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), ...o }));
-let dustOn = (prefs.weatherFx === true || new URLSearchParams(location.search).get('dust') === '1') && new URLSearchParams(location.search).get('dust') !== '0' && !reduceMotion && !['low', 'saver'].includes(qualityName());
-const dust = createDust(scene, { groundAt: terrain.groundAt }); dust.setVisible(dustOn);
 const oasis = buildOasis(scene, { groundAt: terrain.groundAt, ...env.trees }); window.__oasis = oasis; window.__look = (p, t, fov = 50) => { cams.lookFrom(new THREE.Vector3(...p), new THREE.Vector3(...t), fov); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.invalidate(); };   // test hook: a free camera
 window.__targets = () => slots.length; window.__skulls = () => slots.map((S) => S.mover.userData.skull.visible); window.__setMet = (i) => { slots[i].met = true; coach(); engine.invalidate(); }; window.__boardsVisible = () => props.boards.some((b) => b.object.visible);
 buildBackdrop(scene, env.backdrop);
@@ -790,7 +787,7 @@ const panel = buildPanel($('controls'), {
   onAim: (a) => layGun(a),
   onView: (n) => { applyView(n); },
   onPhoto: () => { $('settings').hidden = true; setTimeout(takePhoto, 60); },
-  weatherFx: dustOn, onWeatherFx: (on) => { dustOn = on; dust.setVisible(on); savePref('weatherFx', on); engine.invalidate(); },
+  
   onFollow: (on) => { followShell = on; savePref('follow', on); say('Follow shell: ' + (on ? 'on' : 'off')); },
   report: reportOn, onReport: (on) => { reportShown = on; if (!on) hideReport(); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), report: on })); } catch { /* ignore */ } },
   onFire: () => runStep('fire'),
@@ -851,11 +848,10 @@ const hooks = {
           S.mover.rotation.y = dl; S.mover.position.set(o.dz + Px - (Px * cs + Pz * sn), 0, -o.dx + Pz - (-Px * sn + Pz * cs)); } const ddx = o.dz - px, ddz = -o.dx - pz; S._lx = o.dz; S._lz = -o.dx;   /* the cameras follow the vehicle itself, not the pivot of its turn */ if (i === cur && (ddx || ddz) && Math.hypot(ddx, ddz) < 2.5) cams.followTarget(new THREE.Vector3(ddx, 0, ddz)); }   /* the cameras that show the target move with it */   // render x is across (ballistic z), render -z is downrange (ballistic x)
     });
     const blast = muzzleFx.update(sdt) | camFxUpdate(sdt);
-    const dusty = dustOn && dust.update(Math.min(0.15, dtMs / 1000), camera.position, windVector(weather.windMph, weather.windDeg), dustStrength(weather.windMph));
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
     fx.setFov(camera.fov); const shellDt = inReplay && (replayPhase === 'fire' || replayPhase === 'flight') && fx.flying ? dtMs * flightK : sdt, flying = fx.update(shellDt, camera.position) | slots.reduce((f, S) => f | S.panzer3d.update(sdt) | (S.lurch.active ? (S.lurch.update(sdt), lurchApplyTo(S), 1) : 0), 0);   // all always update: no short-circuit
     if (inReplay && cams.view === 'shell') cams.update();   // the close shell camera must be placed after the shell has moved this frame, or it trails behind
-    engine.ambient = !!dusty;   /* dust alone does not need full-rate frames: the engine draws it slowly (see AMBIENT_MS) */
+    engine.ambient = false;
     return moving || blast || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
   },
   focusPoint: focus,
