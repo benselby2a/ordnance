@@ -792,7 +792,7 @@ const checks = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
-  // The scenario intro: round the gun, a pan to the targets, a zoom, a pan back; no controls on screen meanwhile; a tap skips it.
+  // The scenario intro: round the gun, a fly-past of each target, a pan back; no controls on screen meanwhile; a tap skips it.
   ['intro', async (c) => {
     const bad = [];
     const open = async () => {
@@ -806,7 +806,7 @@ const checks = [
     let page = await open();
     await page.waitForFunction(() => document.body.classList.contains('intro'), null, { timeout: 5000 }).catch(() => bad.push('the intro did not start'));
     if (await page.isVisible('#controls') || await page.isVisible('#cog') || await page.isVisible('#snap')) bad.push('controls are showing during the intro');
-    await page.waitForFunction(() => document.body.dataset.view === 'impact', null, { timeout: 12000 }).catch(() => bad.push('the intro never panned to the targets'));
+    await page.waitForFunction(() => window.__camView() === 'fire', null, { timeout: 12000 }).catch(() => bad.push('the intro never flew past the targets'));
     await page.waitForFunction(() => !document.body.classList.contains('intro'), null, { timeout: 15000 }).catch(() => bad.push('the intro did not end'));
     if ((await page.evaluate(() => document.body.dataset.view)) !== 'crew' || !(await page.isVisible('#controls'))) bad.push('after the intro the crew view and the controls should be back');
     if (page.errors.length) bad.push(page.errors.join('; '));

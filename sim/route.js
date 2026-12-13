@@ -11,14 +11,36 @@ export function routeZ(t, speed, dir = 1, half = ROUTE_HALF, once = false) {
   return x <= 2 * half ? x - half : 3 * half - x;
 }
 
+export const TURN_R = 8;   // m: the radius a vehicle steers round at the end of its run
+
+// The path along the route, at distance u from the middle of the near leg: lateral position, offset from the near leg (positive = away from the gun / out to the side) and
+// the direction of travel in those two. A racetrack: a straight leg across the field of fire, a half-circle turn, the straight leg back on a parallel lane, a turn the other way.
+function trackAt(u0, half, r) {
+  const L = 2 * half, A = Math.PI * r, P = 2 * L + 2 * A, u = ((u0 % P) + P) % P;
+  if (u < L) return { lat: -half + u, off: 0, tl: 1, to: 0 };
+  if (u < L + A) { const f = (u - L) / r; return { lat: half + r * Math.sin(f), off: r * (1 - Math.cos(f)), tl: Math.cos(f), to: Math.sin(f) }; }
+  if (u < 2 * L + A) return { lat: half - (u - L - A), off: 2 * r, tl: -1, to: 0 };
+  const f = (u - 2 * L - A) / r; return { lat: -half - r * Math.sin(f), off: r * (1 + Math.cos(f)), tl: -Math.cos(f), to: -Math.sin(f) };
+}
+
 /**
  * Where the target is, as offsets from its starting place in the ballistic frame: dx along the range (positive away from the gun),
- * dz across it (to the right). `r` = {speed, dir, course: 'across'|'along', kind: 'fro'|'once'|'weave'}. A weave sways toward and away from the
+ * dz across it (to the right), and `yaw` (degrees, the Panzer convention: 0 = nose to the gun) it is steering at. `r` = {speed, dir, course: 'across'|'along', kind: 'fro'|'once'|'weave'}.
+ * 'fro' drives a racetrack: along the leg, round a turn of radius TURN_R, back on the next lane. A weave sways toward and away from the
  * gun while it crosses (up to 8 m each way), so the range keeps changing.
  */
 export function routeOffset(t, r, half = ROUTE_HALF) {
-  const s = routeZ(t, r.speed, r.dir, half, r.kind === 'once'), sway = r.kind === 'weave' ? 8 * Math.sin(s / half * Math.PI * 1.5) : 0;
-  return r.course === 'along' ? { dx: s, dz: sway } : { dx: sway, dz: s };
+  const sg = r.dir >= 0 ? 1 : -1, along = r.course === 'along';
+  const at = (tt) => {
+    let lat, off, tl, to;
+    if (r.kind === 'fro' && r.speed > 0) { const k = trackAt(r.speed * tt + half, half, TURN_R); lat = sg * k.lat; off = k.off; tl = sg * k.tl; to = k.to; }
+    else { lat = routeZ(tt, r.speed, r.dir, half, r.kind === 'once'); off = r.kind === 'weave' ? 8 * Math.sin(lat / half * Math.PI * 1.5) : 0; tl = sg; to = 0; }
+    return along ? { dx: lat + 0, dz: off, ux: tl, uz: to } : { dx: off, dz: lat, ux: to, uz: tl };
+  };
+  const p = at(t);
+  let ux = p.ux, uz = p.uz;
+  if (r.kind === 'weave' && r.speed > 0) { const a = at(t + 0.05), b = at(t - 0.05), n = Math.hypot(a.dx - b.dx, a.dz - b.dz); if (n > 1e-9) { ux = (a.dx - b.dx) / n; uz = (a.dz - b.dz) / n; } }
+  return { dx: p.dx, dz: p.dz, yaw: Math.atan2(-uz, -ux) * 180 / Math.PI };
 }
 
 /**
@@ -27,7 +49,7 @@ export function routeOffset(t, r, half = ROUTE_HALF) {
  */
 export function coastOffset(c, t) {
   const tau = Math.max(0, Math.min(t - c.t0, c.T)), d = c.v * tau - c.v * tau * tau / (2 * c.T);
-  return { dx: c.p0.dx + c.ux * d, dz: c.p0.dz + c.uz * d };
+  return { dx: c.p0.dx + c.ux * d, dz: c.p0.dz + c.uz * d, yaw: Math.atan2(-c.uz, -c.ux) * 180 / Math.PI };
 }
 
 /** Lateral speed (m/s, signed) at time t: for the lead, and to know which way it faces. */

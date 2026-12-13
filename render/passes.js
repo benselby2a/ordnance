@@ -29,7 +29,7 @@ export class AtmospherePass extends Pass {
         uCamPos: { value: new THREE.Vector3() }, uSunDir: { value: sunDir.clone() },
         uSunCol: { value: sun.color.clone().multiplyScalar(sun.intensity) },
         uDust: { value: lin(Q.get('fog') ?? '#c9a98d') }, uFar: { value: lin('#b4bfca') },
-        uDens: { value: num('fogd', 0.0005) }, uHaze: { value: num('haze', 0.0016) }, uHazeH: { value: 30 },
+        uDens: { value: num('fogd', 0.0003) }, uHaze: { value: num('haze', 0.0009) }, uHazeH: { value: 30 },
         uScatter: { value: num('shafts', 0.09) }, uFrame: { value: 0 }, uHasShadow: { value: 0 },
         uProj: { value: new THREE.Matrix4() }, uAO: { value: 0 }, uAOStr: { value: AO_STRENGTH }, uAORad: { value: AO_RADIUS },
         uSunUV: { value: new THREE.Vector2() }, uFlare: { value: 0 }, uAspect: { value: 1 },

@@ -261,7 +261,7 @@ export function createPanzer3d(scene, origin) {
       else if (/engine|transmission/.test(e)) { engineSmoke = true; wfx.pop(P, 3, 0.8, { rise: 1.5, hot: 0xb0a090, cool: 0x504840 }); }
       else if (e === 'fuel fire') { wfx.pop(tankPos, 8, 1.1, { rise: 3 }); wfx.pop(tankPos, 5, 0.7, { rise: 1.5, delay: 0.15 }); wfx.spray(tankPos, 60, 8, null, groundY); }
     }
-    if (state && (state.dead.length >= 2 || state.ammoBlown)) { knockedOut = true; charAround(tankPos, 9, 0.75); }   /* a knocked-out tank is blackened all over */
+    if (state && (state.dead.length >= 2 || state.ammoBlown || state.wrecked)) { knockedOut = true; charAround(tankPos, 9, 0.75); }   /* a knocked-out tank is blackened all over */
     if (effects.some((e) => /killed/.test(e)) && !knockedOut) { wfx.spray(P, 12, 5, null, groundY); }
   }
   /** Put a tank back as it was (the state from sim/tank.js), with no flashes or sounds: the wreck is already settled. `tracks` are the render-frame points of the broken tracks. */
@@ -270,9 +270,9 @@ export function createPanzer3d(scene, origin) {
     for (const P of tracks) dropTrack(P);
     if (state.gunOut) droopGun();
     if (state.engineOut) engineSmoke = true;
-    if (state.dead.length >= 2 || state.ammoBlown) { knockedOut = true; charAround(tankPos, 9, 0.75); }
-    setFire(state.fire || state.ammoBlown);
-    if (state.ammoBlown) { explode(); for (let i = 0; i < 160; i++) update(50); }
+    if (state.dead.length >= 2 || state.ammoBlown || state.wrecked) { knockedOut = true; charAround(tankPos, 9, 0.75); }
+    setFire(state.fire || state.ammoBlown || state.wrecked);
+    if (state.ammoBlown || state.wrecked) { explode(); for (let i = 0; i < 160; i++) update(50); }
     mute = false;
   }
   /** Flakes of paint and slivers of steel knocked off by a hit: small dark and bright pieces thrown out, which tumble and settle on the ground. */

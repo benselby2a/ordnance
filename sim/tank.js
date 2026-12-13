@@ -118,7 +118,7 @@ export function traceInside(tank, h, armour, seed) {
 }
 
 /** A fresh state for a tank that has taken no damage. */
-export const freshState = () => ({ dead: [], gunOut: false, engineOut: false, tracks: [], fire: false, ammoBlown: false, hits: 0, perforations: 0 });
+export const freshState = () => ({ dead: [], gunOut: false, engineOut: false, tracks: [], fire: false, ammoBlown: false, wrecked: false, hits: 0, perforations: 0 });
 
 /**
  * Fold one shot into the tank's state. `report` is {hits, depth} from traceInside (or null when the shot did not get in);
@@ -142,6 +142,8 @@ export function applyDamage(state, plate, armour, report, seed) {
     }
     if (!effects.length) effects.push(armour.outcome === 'burst' ? 'burst: nothing vital reached' : 'penetrated: nothing vital hit');
   } else if (!effects.length) effects.push(armour.outcome === 'burst' ? 'burst: nothing vital reached' : armour.outcome === 'ricochet' ? 'ricochet' : 'stopped by the armour');
+  // A high-explosive burst that sets a lorry or half-track alight or kills most of those aboard blows it apart: thin skin, fuel, ammunition and stores all go at once
+  if (armour.outcome === 'burst' && (plate.tankId === 'truck' || plate.tankId === 'halftrack') && !s.wrecked && (s.fire || s.dead.length >= 2)) { s.wrecked = true; effects.push('blown apart'); }
   return { state: s, effects };
 }
 
@@ -162,6 +164,7 @@ export function statusOf(s, tank) {
 
 /** One line for a soft vehicle: how many of its people are down, and whether it can still move. */
 function softStatus(s, tank) {
+  if (s.wrecked) return 'Destroyed, burning';
   if (s.fire) return 'Burning';
   const people = tank.parts.filter((p) => p.kind === 'crew').length, down = s.dead.length;
   const bits = [];
