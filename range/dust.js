@@ -34,7 +34,7 @@ export function createDust(scene, { groundAt, count = 1000, veils = 26, R = 45 }
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; group.add(pts);
   // low veils: big faint puffs of dust sliding along the ground
   const smokeTex = smokeTexture(31); own.push(smokeTex);
-  const vs = Array.from({ length: veils }, (_, i) => { const m = new THREE.SpriteMaterial({ map: smokeTex, color: 0xd9bf92, transparent: true, depthWrite: false, opacity: 0 }); own.push(m); const s = new THREE.Sprite(m); group.add(s); const wisp = i >= 12;   /* the first dozen are broad low veils; the rest are thin wispy streaks at all heights, drifting slower and swaying */
+  const vs = Array.from({ length: Math.min(veils, 12) }, (_, i) => { const m = new THREE.SpriteMaterial({ map: smokeTex, color: 0xd9bf92, transparent: true, depthWrite: false, opacity: 0 }); own.push(m); const s = new THREE.Sprite(m); group.add(s); const wisp = i >= 12;   /* the first dozen are broad low veils; the rest are thin wispy streaks at all heights, drifting slower and swaying */
     if (wisp) m.color.setHex(0xf3e8d0); if (wisp) m.rotation = (Math.random() - 0.5) * 0.5; return { s, wisp, asp: wisp ? 0.12 + Math.random() * 0.2 : 0.45, k: wisp ? 0.35 + Math.random() * 0.5 : 0.7 + Math.random() * 0.6, size: wisp ? 5 + Math.random() * 11 : 7 + Math.random() * 9, h: wisp ? 0.3 + Math.random() * Math.random() * 6 : 0.6 + Math.random() * 1.6, ph: Math.random() * 6 }; });
   const vp = vs.map((v) => { const sp = v.wisp ? R * 0.8 : R * 1.4; return new THREE.Vector3((Math.random() * 2 - 1) * sp, 0, (Math.random() * 2 - 1) * sp); });
   scene.add(group);
