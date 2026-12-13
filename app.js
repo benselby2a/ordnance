@@ -69,6 +69,7 @@ import { shoot as shootRange0 } from './sim/solve.js';
 import { routeOffset, coastOffset, leadAngle, MPH } from './sim/route.js';
 import { achieved, status as chStatus, starText, parseBest } from './ui/challenges.js';
 import { tutorialStep } from './ui/tutorial.js';
+import { briefing } from './ui/briefing.js';
 
 const $ = (id) => document.getElementById(id);
 // the gun's date is chosen on the start menu (or remembered from last time); ?menu=0 skips the menu
@@ -896,7 +897,8 @@ let toastTimer = 0, toastHeld = false, toastHide = 0;
 const toastStart = () => { clearTimeout(toastTimer); if (!card.hidden && !toastHeld && !card.classList.contains('more')) toastTimer = setTimeout(hideReport, 3000); };
 card.addEventListener('pointerenter', () => { toastHeld = true; clearTimeout(toastTimer); }); card.addEventListener('pointerleave', () => { toastHeld = false; toastStart(); });
 card.addEventListener('pointerdown', () => { toastHeld = true; clearTimeout(toastTimer); });
-const showReport = () => { clearTimeout(toastHide); setMore(false); $('card-replay').hidden = inReplay || !lastRec; toastHeld = false; card.classList.remove('in'); card.hidden = false; coach(); void card.offsetWidth; card.classList.add('in'); toastStart(); engine.invalidate(); };
+const TIP = 'This is your shot report. REPLAY watches the shot again in slow motion (you can skip it). MORE adds every figure and a section through the armour. CLOSE puts you back on the range.';
+const showReport = () => { { const tip = $('card-tip'); tip.hidden = !scn.tutorial; if (scn.tutorial) tip.textContent = TIP; document.querySelectorAll('#card .tut-hi').forEach((e) => e.classList.remove('tut-hi')); if (scn.tutorial) for (const id of ['card-replay', 'card-more', 'card-close']) $(id).classList.add('tut-hi'); } clearTimeout(toastHide); setMore(false); $('card-replay').hidden = inReplay || !lastRec; toastHeld = false; card.classList.remove('in'); card.hidden = false; coach(); void card.offsetWidth; card.classList.add('in'); toastStart(); engine.invalidate(); };
 function hideReport() { clearTimeout(toastTimer); if (card.hidden) return; card.classList.remove('in'); clearTimeout(toastHide); toastHide = setTimeout(() => { card.hidden = true; coach(); engine.invalidate(); setTimeout(tryGameOver, 400); }, reduceMotion ? 0 : 350); engine.invalidate(); }
 $('card-replay').addEventListener('click', () => { if (lastRec) { hideReport(); replayShot(lastRec); } });
 $('card-close').addEventListener('click', hideReport);
@@ -1056,11 +1058,21 @@ function endIntro() {
   if (!introOn) return;
   introOn = false; introTimers.forEach(clearTimeout); introTimers = []; cancelAnimationFrame(introRaf);
   removeEventListener('pointerdown', skipIntro, true);
-  cams.autoOrbit(false); applyView('crew', true); document.body.classList.remove('intro'); lastCoachKey = ''; coach(); engine.invalidate();   // the banner slides down fresh when the intro ends
+  cams.autoOrbit(false); applyView('crew', true); document.body.classList.remove('intro'); lastCoachKey = ''; coach(); engine.invalidate(); showBriefing();   // the banner slides down fresh when the intro ends
 }
+// the briefing: what the scenario is for and how far off the targets are; shown when it starts (after the intro), closed with the X
+function showBriefing() {
+  if (new URLSearchParams(location.search).get('brief') === '0' || sharedShot) return;
+  const b = briefing({ ...scn, target: targetSpec ?? scn.target, targets: slots.length > 1 ? slots.map((S) => S.targetSpec).filter(Boolean) : null }, metric);
+  $('br-title').textContent = b.title; const body = $('br-body'); body.textContent = '';
+  for (const l of b.lines) { const p = document.createElement('p'); p.textContent = l; body.appendChild(p); }
+  $('briefing').hidden = false; $('brief-x').focus?.(); engine.invalidate();
+}
+$('brief-x').addEventListener('click', () => { $('briefing').hidden = true; engine.invalidate(); });
 function skipIntro(e) { e.stopPropagation(); e.preventDefault(); endIntro(); }
 function runIntro() {
-  if (introOn || reduceMotion || sharedShot || new URLSearchParams(location.search).get('intro') === '0') return;
+  if (introOn || sharedShot) return;
+  if (reduceMotion || new URLSearchParams(location.search).get('intro') === '0') { showBriefing(); return; }
   introOn = true; document.body.classList.add('intro'); $('settings').hidden = true; panel.closeAmmo?.();
   addEventListener('pointerdown', skipIntro, true);
   applyView('crew', true); cams.autoOrbit(true);   // 1: turning round the gun

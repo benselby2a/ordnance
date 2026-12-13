@@ -177,7 +177,7 @@ const checks = [
   }],
   // The start menu: scenario, difficulty and gun are chosen outside the game; 1942 has no APDS round; the scenario sets the target and weather.
   ['start-menu', async (c) => {
-    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1&setup=1', timeout: 60000 });
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1&setup=1&free=1', timeout: 60000 });
     const bad = [];
     if (await page.$eval('#menu', (e) => e.hidden)) bad.push('the menu did not show');
     const box = await page.$eval('#mn-box', (e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, h: innerHeight }; });
@@ -279,7 +279,7 @@ const checks = [
     await new Promise((r) => srv.listen(0, '127.0.0.1', r));
     const base = 'http://localhost:' + srv.address().port, bad = [];
     try {
-      const page = await B.openPage(c.browser, base, '/index.html', { width: 390, height: 780, query: B.STD_QUERY + '&sw=1&menu=1', timeout: 60000 });
+      const page = await B.openPage(c.browser, base, '/index.html', { width: 390, height: 780, query: B.STD_QUERY + '&sw=1&menu=1&free=1', timeout: 60000 });
       await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
       const info = await page.evaluate(async () => { const ks = await caches.keys(); const n = (await (await caches.open(ks[0])).keys()).length; return { ks, n }; });
       const want = JSON.parse(fs.readFileSync(path.join(root, 'precache.json'), 'utf8'));
@@ -450,7 +450,7 @@ const checks = [
   }],
   // Saved data: export to a file, import it back (a bad file is refused), and an applied update returns to the main menu.
   ['save-data', async (c) => {
-    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1&free=1', timeout: 60000 });
     const bad = [], fs = require('fs'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ord-save-'));
     await page.evaluate(() => { localStorage.setItem('ord-best', JSON.stringify({ lead: 2 })); });
     await page.click('#mn-settings');
@@ -471,7 +471,7 @@ const checks = [
   }],
   // On a phone the menu must scroll: the page cancels touchmoves outside its scrolling panels, so each panel must be on the allow-list.
   ['menu-scroll', async (c) => {
-    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 500, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 500, query: B.STD_QUERY + '&menu=1&free=1', timeout: 60000 });
     const bad = [];
     const probe = (sel) => page.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return 'missing'; const t = new Touch({ identifier: 1, target: el, clientX: 100, clientY: 200 }); const ev = new TouchEvent('touchmove', { touches: [t], targetTouches: [t], changedTouches: [t], bubbles: true, cancelable: true }); el.dispatchEvent(ev); return { prevented: ev.defaultPrevented, scrolls: el.scrollHeight > el.clientHeight }; }, sel);
     for (const sel of ['#menu .mn-box']) { const r = await probe(sel); if (r === 'missing' || r.prevented) bad.push(sel + ' touchmove is cancelled, so it cannot scroll on a phone'); }
@@ -787,7 +787,10 @@ const checks = [
     if (!(await page.isVisible('#ammo-btn'))) bad.push('the ammo button is missing with the breech open');
     await page.click('#ammo-btn'); await page.click('[data-round="he"]');
     await page.waitForFunction(() => document.querySelector('#ammo-btn').textContent.startsWith('HE'), null, { timeout: 5000 }).catch(() => bad.push('choosing HE did not change the ammo button'));
-    if (await page.isVisible('.ammo-menu')) bad.push('the round list should close after a choice');
+    if (!(await page.isVisible('.ammo-menu'))) bad.push('the round list should stay up after a choice, so the rounds can be read');
+    await page.click('#ammo-btn'); if (await page.isVisible('.ammo-menu')) bad.push('the ammo button should close the round list');
+    await page.click('#ammo-btn'); await page.click('#controls [data-step="closeBreech"]'); await page.waitForTimeout(1500); if (await page.isVisible('.ammo-menu')) bad.push('using another control should close the round list');
+    await page.click('#controls [data-step="openBreech"]'); await page.waitForTimeout(1800);
     await toView(page, 'crew'); await page.waitForTimeout(400);
     if (!(await page.isVisible('#ammo-btn'))) bad.push('the ammo menu should stay outside the sight');
     if (page.errors.length) bad.push(page.errors.join('; '));
@@ -903,7 +906,7 @@ const checks = [
     return bad.length === 0 || bad.join('; ');
   }],
   ['campaigns-menu', async (c) => {
-    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1&free=1', timeout: 60000 });
     const bad = [];
     if ((await page.$$('#menu .mn-camp')).length !== 3) bad.push('North Africa, Sicily and Normandy should be on the menu');
     if (await page.$eval('#mn-camp-na', (b) => b.disabled)) bad.push('North Africa should be open');
@@ -925,7 +928,7 @@ const checks = [
   }],
   // A scenario's briefing summarises the target and weather and does not let the player change them (unless ?setup=1).
   ['brief-locked', async (c) => {
-    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1', timeout: 60000 });
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1&free=1', timeout: 60000 });
     const bad = [];
     await page.click('#mn-pick'); await page.click('.mn-col-opt[data-year="1944"]'); await page.click('#menu [aria-label="Scenario"] [data-id="long"]');
     if (!(await page.isVisible('.mn-sum'))) bad.push('the briefing has no summary');
@@ -940,7 +943,7 @@ const checks = [
     const probe = () => [...document.querySelectorAll('button, .pw-btn, summary')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1); }).map((e) => (e.id || e.dataset.step || e.className.slice(0, 24)) + ' "' + e.textContent.trim().slice(0, 24) + '"');
     const bad = [], noBreak = 'button,.pw-btn,summary{overflow-wrap:normal!important;word-break:normal!important}';   // a word wider than its button now shows as overflow
     for (const [w, h] of [[320, 568], [390, 780], [780, 390]]) {
-      let page = await B.openPage(c.browser, c.base, '/index.html?scenario=duel', { width: w, height: h, query: B.STD_QUERY + '&menu=1&setup=1', timeout: 60000 });
+      let page = await B.openPage(c.browser, c.base, '/index.html?scenario=duel', { width: w, height: h, query: B.STD_QUERY + '&menu=1&setup=1&free=1', timeout: 60000 });
       await page.addStyleTag({ content: noBreak }); await page.evaluate(() => { document.querySelector('#mn-pick').click(); document.querySelector('.mn-col-opt[data-year="1944"]').click(); document.querySelector('#menu [data-id="duel"]').click(); document.querySelector('#menu summary').click(); });
       for (const k of ['Test plate', 'Panzer III', '3-ton truck', 'Brick wall', 'Sandbags']) { await page.evaluate((k) => [...document.querySelectorAll('.mn-setup .chip')].find((b) => b.textContent === k).click(), k); for (const x of await page.evaluate(probe)) bad.push(`${w}x${h} menu/${k}: ${x}`); }
       await page.context().close();

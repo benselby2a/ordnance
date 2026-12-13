@@ -4,6 +4,7 @@
 // It only builds the DOM and reports what the player did through callbacks; app.js decides what happens.
 import { stepAim, newAim } from './aim.js';
 import { arc } from './format.js';
+import { shellIcon } from './shellicons.js';
 
 const el = (tag, cls, text, attrs) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; for (const k in attrs || {}) e.setAttribute(k, attrs[k]); return e; };
 const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { type: 'button', ...attrs });
@@ -26,7 +27,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   unload.addEventListener('click', () => onStep('unload'));
   recock.addEventListener('click', () => onStep('recock'));
   const chips = el('div', 'chips', null, { role: 'radiogroup', 'aria-label': 'Round' });
-  const chipBtns = rounds.map((r) => { const b = btn(r.label, 'chip', { role: 'radio', 'aria-checked': 'false', 'data-round': r.id }); b.addEventListener('click', () => onStep('chooseRound', { round: r.id })); chips.append(b); return b; });
+  const chipBtns = rounds.map((r) => { const b = btn('', 'chip', { role: 'radio', 'aria-checked': 'false', 'data-round': r.id }); b.innerHTML = `${shellIcon(r.id, 13)}<span>${r.label}</span>`; b.addEventListener('click', () => onStep('chooseRound', { round: r.id })); chips.append(b); return b; });
   // The gun's date (1942 or 1944) is chosen outside the game, on a menu to be built later: for now the 1944 set.
   chipBtns.forEach((b) => { if (fresh.includes(b.dataset.round)) b.dataset.new = '1'; });   // a round new to the player shows a NEW mark until it has been fired
   const visibleRounds = () => chipBtns.forEach((b, i) => { b.hidden = (rounds[i].from ?? 0) > year; });
@@ -102,7 +103,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const ammoTop = el('div', 'ammo-top'), ammoBtn = btn('AP', 'ammo-btn', { id: 'ammo-btn', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-label': 'Choose the round' });
   const roundMenu = el('div', 'ammo-menu'); roundMenu.hidden = true;
   const closeMenu = () => { roundMenu.hidden = true; ammoBtn.setAttribute('aria-expanded', 'false'); };
-  for (const b of chipBtns) b.addEventListener('click', closeMenu);
+  for (const b of [open, load, ram, unload, recock, fire]) b.addEventListener('click', closeMenu, true);   // the list stays up (to read the rounds) until the ammo button is pressed again or another control is used
   // the follow button: the same setting as Follow shell in the bar, as an icon beside the ammo and camera buttons
   const followBtn = btn('', 'follow-btn', { id: 'follow-btn', 'aria-label': 'Follow the shell', title: 'Follow the shell', 'aria-pressed': String(follow0) }); followBtn.dataset.icon = '1'; followBtn.dataset.follow = '1'; followSwitches.push(followBtn);
   followBtn.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="12" r="3" fill="currentColor"/><path d="M2 12h9M4 7h7M4 17h7"/></svg>';
@@ -147,7 +148,7 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
       set(open, st.breech === 'open' ? 'closeBreech' : 'openBreech'); set(load, 'load'); set(unload, 'unload'); set(recock, 'recock'); set(ram, 'ram'); set(fire, 'fire');
       chipBtns.forEach((b) => { b.disabled = busy || !can('chooseRound').ok; });
       visibleRounds();
-      ammoBtn.textContent = (rounds.find((r) => r.id === st.selected)?.label ?? 'Round') + ' ▾'; ammoBtn.hidden = !can('chooseRound').ok; ammoBtn.disabled = busy; if (ammoBtn.hidden) closeMenu();
+      ammoBtn.innerHTML = `${shellIcon(st.selected, 12)}<span>${rounds.find((r) => r.id === st.selected)?.label ?? 'Round'} ▾</span>`; ammoBtn.hidden = !can('chooseRound').ok; ammoBtn.disabled = busy; if (ammoBtn.hidden) closeMenu();
       open.textContent = st.breech === 'open' ? 'Close breech' : 'Open breech'; open.dataset.step = st.breech === 'open' ? 'closeBreech' : 'openBreech';
       chipBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.round === st.selected)));
       desc.textContent = ROUND_INFO[st.selected] || ''; desc.hidden = !ROUND_INFO[st.selected];
