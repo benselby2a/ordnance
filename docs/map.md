@@ -16,7 +16,8 @@ Find the code with `grep -n "<function name>" app.js`, then `Read` with `offset`
 | shot report card | `showReport`, `hideReport`, `placeCard` |
 | pointers (drag/pinch) | `// ---- pointers` |
 | debug hooks | `// ---- test hooks` (`__ordFire`, `__look`, `__setTarget`, `__camView`) |
-| intro, briefing | `runIntro`, `showBriefing`, `endIntro` |
+| intro, briefing | `ui/intro.js` (`createIntro`) |
+| photo, shader warm-up, lost graphics context | `ui/lifecycle.js` (`createLifecycle`) |
 | update restart | `applyUpdate` |
 
 ## Folders
