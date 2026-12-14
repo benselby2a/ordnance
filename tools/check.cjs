@@ -1030,8 +1030,9 @@ const checks = [
 (async () => {
   const t0 = Date.now();
   const i = process.argv.indexOf('--only');
-  const only = i > 0 ? process.argv[i + 1] : null;
-  if (only && !checks.some(([n]) => n === only)) { console.log(`FAIL  unknown check "${only}" (have: ${checks.map(([n]) => n).join(', ')})`); process.exit(1); }
+  const only = i > 0 ? process.argv[i + 1] : null, onlySet = only ? new Set(only.split(',')) : null;   // --only a,b runs just those
+  const unknown = onlySet ? [...onlySet].filter((o) => !checks.some(([n]) => n === o)) : [];
+  if (unknown.length) { console.log(`FAIL  unknown check "${unknown[0]}" (have: ${checks.map(([n]) => n).join(', ')})`); process.exit(1); }
   let failed = 0;
   // Without --only the checks run in worker processes, each with its own Chromium (jobs = CPUs - 1 up to 3; --jobs N to change, --jobs 1 for one after another).
   const ji = process.argv.indexOf('--jobs'), jobs = ji > 0 ? Math.max(1, Number(process.argv[ji + 1]) || 1) : Math.min(3, Math.max(1, require('os').cpus().length - 1));
@@ -1072,7 +1073,7 @@ const checks = [
   const ctx = { browser, base: srv.base, page: null };
   try {
     for (const [name, fn] of checks) {
-      if (only && name !== only) continue;
+      if (onlySet && !onlySet.has(name)) continue;
       const t = Date.now();
       let res;
       try {

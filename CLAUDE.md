@@ -8,7 +8,7 @@ Read **only the sections your task's "Read" line names**. Don't load every docum
 
 | Doing | Read |
 |---|---|
-| Anything | This file, then your task in `docs/tasks.md` |
+| Anything | This file, then `docs/map.md` (where code lives; saves searching) and your task in `docs/tasks.md` |
 | Units, frames, data format, tests | `docs/conventions.md` |
 | Physics (`core/`) | `docs/physics.md` |
 | Rendering, scenes, effects | `docs/engine.md` |
