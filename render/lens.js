@@ -9,7 +9,7 @@ export const TONE = Q.get('tone') || 'agx';
 export function makeLensPass() {
   return new ShaderPass({
     uniforms: { uHeat0: { value: new THREE.Vector4() }, uHeat1: { value: new THREE.Vector4() }, uHeatR: { value: 0 },
-      tDiffuse: { value: null }, uVig: { value: num('vignette', 0.32) }, uGrain: { value: num('grain', 0.035) }, uGrade: { value: num('grade', 1) }, uAspect: { value: 1 }, uExpo: { value: 1 }, uZoom: { value: 0 }, uFx: { value: num('lensfx', 1) } },
+      tDiffuse: { value: null }, uVig: { value: num('vignette', 0.32) }, uGrain: { value: num('grain', 0.014) }, uGrade: { value: num('grade', 1) }, uAspect: { value: 1 }, uExpo: { value: 1 }, uZoom: { value: 0 }, uFx: { value: num('lensfx', 1) } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig, uGrain, uGrade, uAspect, uHeatR, uFx, uExpo, uZoom; uniform vec4 uHeat0, uHeat1; varying vec2 vUv;
       // heat shimmer: hot exhaust bends light, so the picture ripples in a band behind each engine
