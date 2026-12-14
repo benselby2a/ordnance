@@ -14,7 +14,7 @@ Find the code with `grep -n "<function name>" app.js`, then `Read` with `offset`
 | replay | `replayShot`, `endReplay`, `replayImpact` |
 | firing a shot | `function shoot`, `runStep` |
 | shot report card | `showReport`, `hideReport`, `placeCard` |
-| pointers (drag/pinch) | `// ---- pointers` |
+| pointers (drag/pinch) | `ui/pointers.js` (`createPointers`) |
 | debug hooks | `// ---- test hooks` (`__ordFire`, `__look`, `__setTarget`, `__camView`) |
 | intro, briefing | `ui/intro.js` (`createIntro`) |
 | photo, shader warm-up, lost graphics context | `ui/lifecycle.js` (`createLifecycle`) |

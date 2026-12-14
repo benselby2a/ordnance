@@ -1,5 +1,5 @@
 {
- "build": 271,
+ "build": 273,
  "files": [
   "./",
   "app.js",
@@ -119,6 +119,7 @@
   "ui/palette.js",
   "ui/panel.js",
   "ui/paperwork.css",
+  "ui/pointers.js",
   "ui/report.js",
   "ui/results.js",
   "ui/scenarios.js",
