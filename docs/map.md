@@ -32,4 +32,4 @@ Find the code with `grep -n "<function name>" app.js`, then `Read` with `offset`
 - Haze: `render/passes.js` defaults, `data/looks.js`. Grain/vignette: `render/lens.js`.
 
 ## Checks
-- `npm test` (~4 s). Browser checks: `node tools/check.cjs --only a,b` (names in `tools/check.cjs`; comma-separated). Full run ~8 min in the background, output to a file, then grep `^FAIL|all passed`. Run `node tools/stamp.mjs` first.
+- `npm test` (~4 s). Browser checks: `node tools/check.cjs --only a,b` (checks live in `tools/checks/{engine-shots,ui-dialogs,missions,envs-app}.cjs`; `grep -n "\['name'" tools/checks/*.cjs` finds one; comma-separated names). Full run ~8 min in the background, output to a file, then grep `^FAIL|all passed`. Run `node tools/stamp.mjs` first.

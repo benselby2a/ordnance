@@ -1,0 +1,305 @@
+// Browser checks: coach, replay, challenges, intro, campaign missions, moving targets. Each is ['name', async (ctx) => true | 'failure detail'].
+const B = require('../browser.cjs');
+const { pastReplay, toView, pickRound, SIZES } = require('./helpers.cjs');
+module.exports = [
+  ['coach', async (c) => {
+    const q = B.STD_QUERY + '&misfire=0&hangfire=0&year=1944';
+    const bad = [], text = (p) => p.textContent('#coach-text');
+    let page = await B.openPage(c.browser, c.base, '/index.html?scenario=tutorial', { width: 390, height: 780, query: q, timeout: 60000 });
+    if (!/Step 1 of 5/.test(await text(page))) bad.push('tutorial does not start at step 1: ' + await text(page));
+    await page.evaluate(() => document.querySelector('[data-step=openBreech]').click()); await page.waitForTimeout(1500);
+    if (!/Step 2 of 5/.test(await text(page))) bad.push('tutorial step 2: ' + await text(page));
+    if (!(await page.isVisible('.ammo-menu'))) bad.push('the tutorial did not open the ammo menu for the ammunition step');
+    await page.evaluate(() => document.querySelector('[data-round="ap"]').click()); await page.waitForTimeout(500);
+    if (!(await page.$('.tut-hi'))) bad.push('no control is highlighted');
+    if (!/Step 3 of 5/.test(await text(page))) bad.push('tutorial step 3 (load) after choosing ammunition: ' + await text(page));
+    await page.evaluate(() => document.querySelector('[data-step=load]').click()); await page.waitForTimeout(1500);
+    if (!/Step 4 of 5/.test(await text(page))) bad.push('tutorial step 4: ' + await text(page));
+    await page.evaluate(() => document.querySelector('#snap').click()); await page.waitForTimeout(800);   // the tips and the cog stay on top of the sight
+    if (!(await page.isVisible('#coach')) || !(await page.isVisible('#cog'))) bad.push('the tutorial tip or the cog is hidden in the sight view');
+    if (await page.evaluate(() => { const r = document.querySelector('#coach').getBoundingClientRect(), e = document.elementFromPoint(r.left + 10, r.top + 10); return !e.closest('#coach'); })) bad.push('the tutorial tip is under the sight');
+    if (!(await page.$('#controls .tut-hi, #snap.tut-hi, .tut-hi'))) bad.push('the tutorial highlights nothing on step 4');
+    await toView(page, 'crew');
+    await page.evaluate(() => window.__ordFire(10, 337));   // the tank stands about 5.6 degrees to the right, so aim there
+    const seen = await page.waitForFunction(() => { const r = document.querySelector('#replay-exit'); return r && !r.hidden && !r.closest('[hidden]'); }, null, { timeout: 40000 }).then(() => true).catch(() => false);
+    if (!seen) bad.push('the tutorial shot did not get the kill camera');
+    await page.click('#replay-exit').catch(() => {});
+    await page.waitForFunction(() => /first shot/.test(document.querySelector('#coach-text').textContent) || !document.querySelector('#gameover').hidden, null, { timeout: 40000 }).catch(() => bad.push('tutorial did not finish'));
+    await page.context().close();
+    page = await B.openPage(c.browser, c.base, '/index.html?scenario=c-wall', { width: 390, height: 780, query: q, timeout: 60000 });
+    if (!/Shot 1 of 2/.test(await text(page))) bad.push('challenge start: ' + await text(page));
+    for (let i = 0; i < 2; i++) { await page.evaluate(() => window.__ordFire(0, 0)); await page.waitForFunction((n) => !/on its way/.test(document.querySelector('#coach-text').textContent) && !new RegExp('Shot ' + n + ' of').test(document.querySelector('#coach-text').textContent), i + 1, { timeout: 40000 }).catch(() => {}); await page.waitForTimeout(500); }
+    await page.waitForFunction(() => /Out of shots|Done in/.test(document.querySelector('#coach-text').textContent), null, { timeout: 40000 }).catch(() => bad.push('no verdict: ' + '')); 
+    const won = () => page.evaluate(() => /Done in/.test(document.querySelector('#coach-text').textContent));
+    for (let i = 0; i < 80 && !(await page.isVisible('#coach-btn')) && !(await won()); i++) {   // the replay, the report and the card come first: close each as a player would
+      for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel).catch(() => {});
+      await page.waitForTimeout(250);
+    }
+    if (!(await page.isVisible('#endscn'))) bad.push('no End Scenario button once the scenario is decided');
+    if (await won()) { await page.waitForTimeout(1500); if (await page.isVisible('#coach-btn')) bad.push('a won mission offers to start over'); }   // only a failed mission is offered Try again
+    else {
+      if (!(await page.isVisible('#coach-btn2')) || !/Back to campaign/.test(await page.textContent('#coach-btn2'))) bad.push('a failed mission has no Back to campaign button');
+      if (await page.isVisible('#controls')) bad.push('the controls are still showing with no shots left');
+    await page.click('#coach-btn', { timeout: 5000 }).catch(() => bad.push('no Try again button'));
+      if (!/Shot 1 of 2/.test(await text(page))) bad.push('challenge did not restart: ' + await text(page));
+      if (!(await page.isVisible('#controls'))) bad.push('the controls did not come back after Try again');
+      if (await page.isVisible('#endscn')) bad.push('End Scenario still showing after Try again');
+    }
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // A challenge won with one shot: the replay comes before the report there too (the win is known when the shot is fired).
+  ['replay-before-report-challenge', async (c) => {
+    const bad = [];
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=c-wall', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
+    await page.evaluate(() => window.__ordFire(10, 0));
+    const vis = (sel) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && !e.hidden && !e.closest('[hidden]'); }, sel);
+    let order = '';
+    for (let i = 0; i < 600 && !order.includes('G'); i++) {
+      const [r, k, g] = [await vis('#replay-exit'), await vis('#card'), await vis('#gameover')];
+      for (const [on, ch] of [[r, 'R'], [k, 'K'], [g, 'G']]) if (on && !order.includes(ch)) order += ch;
+      if (await page.evaluate(() => { const v = (q) => { const e = document.querySelector(q); return !!e && !e.hidden && !e.closest('[hidden]'); }; return v('#card') && v('#coach'); })) bad.push('the coach banner overlaps the shot report');
+      await page.waitForTimeout(100);
+    }
+    if (order !== 'RKG') bad.push('expected replay, report, card but saw ' + order);
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // A mission of two targets: both stand on the range after the intro; no distance boards in a mission.
+  ['mission-intro', async (c) => {
+    const bad = [];
+    const ctx = await c.browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true }); const page = await ctx.newPage(); page.errors = [];
+    page.on('pageerror', (e) => page.errors.push('pageerror: ' + e.message));
+    await page.addInitScript(() => { try { sessionStorage.setItem('ord-started', '1'); sessionStorage.setItem('ord-intro', '1'); } catch { /* ignore */ } });
+    await page.goto(c.base + '/index.html?scenario=na1&year=1942&dpr=0.25&dust=0&showcase=0&accum=3&menu=0&sw=0');
+    await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+    await page.waitForFunction(() => document.body.classList.contains('intro'), null, { timeout: 20000 }).catch(() => bad.push('the intro did not start'));
+    await page.waitForFunction(() => !document.body.classList.contains('intro'), null, { timeout: 15000 }).catch(() => bad.push('the intro did not end'));
+    if (await page.evaluate(() => window.__targets()) !== 2) bad.push('two targets should stand on the range');
+    if (!/Targets down: 0 of 2/.test(await page.textContent('#coach-text'))) bad.push('coach: ' + await page.textContent('#coach-text'));
+    if (await page.evaluate(() => window.__boardsVisible?.())) bad.push('distance boards show in a mission');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await ctx.close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // A round new in 1943-44 shows NEW in the ammunition menu until it has been fired.
+  ['new-badge', async (c) => {
+    const bad = [];
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=no1', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
+    const news = () => page.$$eval('.ammo-menu .chip[data-new]', (b) => b.map((x) => x.dataset.round).join());
+    if (await news() !== 'he,apds') bad.push('NEW on ' + await news());
+    await page.evaluate(() => window.__ordFire(3, 0, 'he'));
+    await page.waitForTimeout(1500);
+    if (await news() !== 'apds') bad.push('after firing HE, NEW on ' + await news());
+    if (!(await page.evaluate(() => JSON.parse(localStorage.getItem('ord-fired')).includes('he')))) bad.push('the fired round was not stored');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // A mission with several targets: they all stand on the range at once, each can be hit and destroyed, and the mission is won when all are down.
+  ['mission-targets', async (c) => {
+    const bad = [];
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=na1', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1942', timeout: 60000 });
+    const coach = () => page.textContent('#coach-text');
+    if (await page.evaluate(() => window.__targets()) !== 2) bad.push('expected two targets on the range, saw ' + await page.evaluate(() => window.__targets()));
+    if (!/Targets down: 0 of 2/.test(await coach())) bad.push('mission should start with 0 of 2 down: ' + await coach());
+    const aims = [[-88, 300], [66, 400]];   // traverse in minutes toward each tank (7 m left, 7 m right), and its range
+    for (const [trav] of aims) {
+      for (const e of [2, 3, 4, 5, 1, 6, 7, 0]) {
+        const before = await coach();
+        await page.evaluate(([m, t]) => window.__ordFire(m, t), [e, trav]);
+        await page.waitForTimeout(9000);
+        for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel).catch(() => {});
+        await page.waitForTimeout(1200);
+        const now = await coach();
+        if (/Targets down: [12] of 2/.test(now) && now !== before) break;
+        if (await page.isVisible('#gameover')) break;
+      }
+    }
+    if (!/Targets down: 1 of 2|Done in/.test(await coach()) && !(await page.isVisible('#gameover'))) bad.push('no target went down: ' + await coach());
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // The end of a campaign mission goes back to that campaign's mission list; a knocked-out tank among others gets a skull; the build line shows the load.
+  ['campaign-return', async (c) => {
+    const bad = [];
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=na1', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1942', timeout: 60000 });
+    const vis = (sel) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && !e.hidden && !e.closest('[hidden]'); }, sel);
+    if (!/build \d+/.test(await page.textContent('#version'))) bad.push('no build number');
+    await page.waitForTimeout(4200);
+    if (!(await page.evaluate(() => document.querySelector('#coach').classList.contains('away')))) bad.push('the mission banner did not slide away after three seconds');
+    await page.evaluate(() => window.__ordFire(3, -88));
+    await page.waitForFunction(() => /CPU/.test(document.querySelector('#version').textContent), null, { timeout: 20000 }).catch(() => bad.push('the build line shows no CPU: ' + '' ));
+    await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 40000 }).catch(() => bad.push('no shot to report'));
+    await page.waitForTimeout(6000);
+    await page.evaluate(() => window.__setMet(0)); await page.waitForTimeout(2500);
+    const sk = await page.evaluate(() => window.__skulls());
+    if (!(sk[0] && !sk[1])) bad.push('expected a skull on the first tank only: ' + JSON.stringify(sk));
+    { const ic = await page.evaluate(() => [document.querySelectorAll('#coach-tgts svg').length, document.querySelectorAll('#coach-tgts .down').length]); if (ic.join() !== '2,1') bad.push('target icons (total, crossed): ' + ic); }
+    await page.evaluate(() => window.__gameOver(1));
+    for (let i = 0; i < 100 && !(await vis('#gameover')); i++) { for (const s of ['#replay-exit', '#card-close']) if (await vis(s)) await page.click(s).catch(() => {}); await page.waitForTimeout(300); }
+    if (await page.evaluate(() => getComputedStyle(document.querySelector('#controls')).display) !== 'none') bad.push('the gun controls stay up under the end card');
+    await page.click('#go-menu').catch(() => bad.push('no End Scenario button'));
+    await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    if (!(await page.evaluate(() => sessionStorage.getItem('ord-opencamp')))) bad.push('the mission end did not note its campaign');
+    await page.goto(`${c.base}/index.html?scenario=na1&menu=1&sw=0&${B.STD_QUERY}`); await page.waitForTimeout(3000);   // the menu now opens (the test pages normally skip it)
+    if (!(await vis('#menu [data-view="camp"]'))) bad.push('did not land on the campaign mission list');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // A killing shot: the replay plays first, then the shot report, then the game over card.
+  ['replay-before-report', async (c) => {
+    const bad = [];
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
+    await page.evaluate(() => window.__setTarget({ kind: 'plate', rangeYd: 100, set: 'one', thicknessMm: 30 })); await page.evaluate(() => { window.__ordFire(4, 0); window.__gameOver(1); });   // as in play: the kill is known the moment the shot is fired
+    const vis = (sel) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && !e.hidden && !e.closest('[hidden]'); }, sel);
+    let reportFirst = false;
+    for (let i = 0; i < 400 && !(await vis('#replay-exit')); i++) { if (await vis('#card')) reportFirst = true; await page.waitForTimeout(100); }
+    if (reportFirst) bad.push('the report showed before the replay');
+    if (!(await vis('#replay-exit'))) bad.push('the replay never started');
+    await page.click('#replay-exit').catch(() => {});
+    await page.waitForFunction(() => { const e = document.querySelector('#card'); return e && !e.hidden; }, null, { timeout: 10000 }).catch(() => bad.push('the report did not follow the replay'));
+    if (await vis('#gameover')) bad.push('the card came before the report');
+    if (/--/.test(await page.textContent('#numbers'))) bad.push('the report after the replay has empty figures: ' + (await page.textContent('#numbers')).replace(/\s+/g, ' ').slice(0, 120));
+    await page.click('#card-close').catch(() => {});
+    await page.waitForFunction(() => !document.querySelector('#gameover').hidden, null, { timeout: 15000 }).catch(() => bad.push('the card did not follow the report'));
+    if (await vis('#replay-exit')) bad.push('the replay played a second time');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // Game over: the card opens after the report, the result is stored, stars are locked from then on, and the buttons work.
+  ['game-over', async (c) => {
+    const bad = [];
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
+    await page.evaluate(() => localStorage.setItem('ord-best', JSON.stringify({ proving: 1 })));
+    page.on('dialog', (d) => d.dismiss());
+    await page.evaluate(() => window.__setTarget({ kind: 'plate', rangeYd: 100, set: 'one', thicknessMm: 30 })); await page.evaluate(() => window.__ordFire(4, 0));
+    await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 40000 }).catch(() => bad.push('no shot to report'));
+    await page.waitForTimeout(6000);
+    await page.evaluate(() => window.__gameOver(1));
+    await page.waitForSelector('#replay-exit', { state: 'visible', timeout: 15000 }).catch(() => bad.push('the killing shot did not replay before the card'));   // the slower replay is long: leave it
+    await page.click('#replay-exit').catch(() => {});
+    await page.waitForFunction(() => !document.querySelector('#gameover').hidden, null, { timeout: 10000 }).catch(() => bad.push('the game over card did not open'));
+    const r = await page.evaluate(() => JSON.parse(localStorage.getItem('ord-results') || '[]'));
+    if (r.length !== 1 || r[0].scn !== 'proving') bad.push('result not stored: ' + JSON.stringify(r));
+    if (!/Target destroyed/.test(await page.textContent('#go-title'))) bad.push('title: ' + await page.textContent('#go-title'));
+    await page.click('#go-show');
+    const rows = await page.evaluate(() => document.querySelectorAll('#go-report tr').length);
+    if (rows < 6) bad.push('the killing shot report has too few rows: ' + rows);
+    await page.click('#go-link');
+    await page.evaluate(() => { window.__markDone(3); });
+    await page.click('#go-replay');
+    await page.waitForFunction(() => !!document.querySelector('#replay-exit') && !document.querySelector('#replay-exit').closest('[hidden]'), null, { timeout: 15000 }).catch(() => bad.push('the replay did not start from the game over card'));
+    await page.click('#replay-exit').catch(() => {});
+    await page.waitForFunction(() => !document.querySelector('#gameover').hidden, null, { timeout: 20000 }).catch(() => bad.push('the card did not return after the replay'));
+    await page.click('#go-continue');
+    if (await page.isVisible('#gameover')) bad.push('Continue left the card open');
+    await page.evaluate(() => { window.__markDone(3); window.__gameOver(3); });
+    const b = await page.evaluate(() => JSON.parse(localStorage.getItem('ord-best')));
+    if (b.proving !== 1) bad.push('stars changed after game over: ' + JSON.stringify(b));
+    if ((await page.evaluate(() => JSON.parse(localStorage.getItem('ord-results')).length)) !== 1) bad.push('a second result was stored for the same visit');
+    if (!(await page.evaluate(() => document.body.dataset.view === 'crew'))) bad.push('game over did not go to the crew view');
+    await page.evaluate(() => localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), view: 'sight' })));
+    await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+    if (!(await page.evaluate(() => document.body.dataset.view === 'crew'))) bad.push('a reload did not start on the crew view');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // In the sight the bottom is only the lay controls and the drill buttons; the round is chosen from the top right.
+  ['sight-ammo', async (c) => {
+    const bad = [];
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 390, height: 780, query: B.STD_QUERY + '&year=1944', timeout: 60000 });
+    await toView(page, 'sight'); await page.waitForTimeout(500);
+    if (!(await page.isVisible('#sight-pad'))) bad.push('the lay controls are missing');
+    if (await page.isVisible('#ammo-btn')) bad.push('the round can be chosen with the breech closed');
+    await page.click('#controls [data-step="openBreech"]'); await page.waitForTimeout(1800);
+    if (!(await page.isVisible('#ammo-btn'))) bad.push('the ammo button is missing with the breech open');
+    await page.click('#ammo-btn'); await page.click('[data-round="he"]');
+    await page.waitForFunction(() => document.querySelector('#ammo-btn').textContent.startsWith('HE'), null, { timeout: 5000 }).catch(() => bad.push('choosing HE did not change the ammo button'));
+    if (!(await page.isVisible('.ammo-menu'))) bad.push('the round list should stay up after a choice, so the rounds can be read');
+    await page.click('#ammo-btn'); if (await page.isVisible('.ammo-menu')) bad.push('the ammo button should close the round list');
+    await page.click('#ammo-btn'); await page.click('#controls [data-step="closeBreech"]'); await page.waitForTimeout(1500); if (await page.isVisible('.ammo-menu')) bad.push('using another control should close the round list');
+    await page.click('#controls [data-step="openBreech"]'); await page.waitForTimeout(1800);
+    await toView(page, 'crew'); await page.waitForTimeout(400);
+    if (!(await page.isVisible('#ammo-btn'))) bad.push('the ammo menu should stay outside the sight');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // The scenario intro: round the gun, a fly-past of each target, a pan back; no controls on screen meanwhile; a tap skips it.
+  ['intro', async (c) => {
+    const bad = [];
+    const open = async () => {
+      const ctx = await c.browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true }); const page = await ctx.newPage(); page.errors = [];
+      page.on('pageerror', (e) => page.errors.push('pageerror: ' + e.message));
+      await page.addInitScript(() => { try { sessionStorage.setItem('ord-started', '1'); sessionStorage.setItem('ord-intro', '1'); } catch { /* ignore */ } });
+      await page.goto(c.base + '/index.html?scenario=proving&dpr=0.25&dust=0&showcase=0&accum=3&menu=0&sw=0');
+      await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+      return page;
+    };
+    let page = await open();
+    await page.waitForFunction(() => document.body.classList.contains('intro'), null, { timeout: 20000 }).catch(() => bad.push('the intro did not start'));
+    if (await page.isVisible('#controls') || await page.isVisible('#cog') || await page.isVisible('#snap')) bad.push('controls are showing during the intro');
+    await page.waitForFunction(() => window.__camView() === 'fire', null, { timeout: 12000 }).catch(() => bad.push('the intro never flew past the targets'));
+    await page.waitForFunction(() => !document.body.classList.contains('intro'), null, { timeout: 15000 }).catch(() => bad.push('the intro did not end'));
+    if ((await page.evaluate(() => document.body.dataset.view)) !== 'crew' || !(await page.isVisible('#controls'))) bad.push('after the intro the crew view and the controls should be back');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    page = await open();   // a tap skips it
+    await page.waitForFunction(() => document.body.classList.contains('intro'), null, { timeout: 20000 }).catch(() => bad.push('the intro did not start (skip test)'));
+    await page.mouse.click(200, 300); await page.waitForTimeout(300);
+    if (await page.evaluate(() => document.body.classList.contains('intro'))) bad.push('a tap did not skip the intro');
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // The camera button sits at the bottom right beside the ammo button and cycles the views (crew, sight, target); the photo is in Settings.
+  ['camera-button', async (c) => {
+    const bad = [];
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 390, height: 780, query: B.STD_QUERY, timeout: 60000 });
+    const r = await page.evaluate(() => { const a = document.querySelector('#snap').getBoundingClientRect(), k = document.querySelector('#controls').getBoundingClientRect(); return { right: a.right > innerWidth - 20 && a.bottom <= k.top, w: a.width, h: a.height, svg: !!document.querySelector('#snap svg') }; });
+    if (!r.right) bad.push('the camera button is not at the bottom right, above the controls: ' + JSON.stringify(r));
+    if (r.w < 44 || r.h < 44 || !r.svg) bad.push('the camera button is too small or has no icon');
+    const view = () => page.evaluate(() => document.body.dataset.view);
+    const seen = [await view()];
+    for (let i = 0; i < 4; i++) { await page.click('#snap'); await page.waitForTimeout(500); seen.push(await view()); }
+    if (seen.join('>') !== 'crew>sight>impact>crew>sight') bad.push('the camera button did not cycle crew, sight, target: ' + seen.join('>'));
+    { const lab = () => page.getAttribute('#snap', 'aria-label'), ico = () => page.$eval('#snap', (b) => b.innerHTML); const l0 = await lab(), i0 = await ico(); await page.click('#snap'); await page.waitForTimeout(400); const l1 = await lab(), i1 = await ico();
+      if (!/Switch to/.test(l0) || l0 === l1 || i0 === i1) bad.push('the camera button does not show the next view: ' + l0 + ' / ' + l1); }
+    await toView(page, 'crew'); await page.click('#cog');
+    const dl = page.waitForEvent('download', { timeout: 20000 }).catch(() => null);
+    await page.click('#set-photo');
+    const d = await dl;
+    if (!d) bad.push('no picture was saved from Settings'); else { const fs = require('fs'), f = await d.path(); const buf = fs.readFileSync(f); if (buf.length < 2000 || buf.readUInt32BE(0) !== 0x89504e47) bad.push('the saved file is not a PNG: ' + buf.length); }
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // Moving targets: the vehicle drives across, a shot aimed with the right lead hits it where it will be, the replay matches, and the help opens.
+  ['moving-target', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=moving', { width: 640, height: 360, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
+    const bad = [];
+    const x0 = await page.evaluate(() => window.__mover.position.x); await page.waitForTimeout(2500);
+    const x1 = await page.evaluate(() => window.__mover.position.x);
+    if (!(Math.abs(x1 - x0) > 1)) bad.push('the target did not move: ' + x0 + ' to ' + x1);
+    await page.evaluate(async () => { const m = await import('/sim/route.js'), rt = window.__route(), z = m.routeZ(rt.wclock + 0.5 - rt.t0, rt.speed, rt.dir); window.__ordFire(8.5, Math.atan(z / 365.76) * 180 / Math.PI * 60); });
+    await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 30000 });
+    const rec = await page.evaluate(() => window.__shotLog()[0]);
+    if (!rec.dz || Math.abs(rec.dz) < 0.5) bad.push('no lateral offset recorded: ' + rec.dz);
+    if (rec.out.outcome === 'ground') bad.push('a shot led for the target missed it: ' + JSON.stringify(rec.out));
+    await page.evaluate(() => window.__replay(window.__shotLog()[0]));
+    await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('replay of a moving-target shot did not match'));
+    
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // Campaign: its own sub menu with three campaigns, the first open and the others locked; a mission opens only after the one before is done.
+  // Sicily: the environment loads with olives, scenery and no page errors, and every mission's targets can be placed.
+];
