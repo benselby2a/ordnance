@@ -1,5 +1,5 @@
 {
- "build": 269,
+ "build": 270,
  "files": [
   "./",
   "app.js",
@@ -110,6 +110,7 @@
   "ui/challenges.js",
   "ui/conditions.js",
   "ui/format.js",
+  "ui/intro.js",
   "ui/layout.js",
   "ui/logview.js",
   "ui/menu.js",
