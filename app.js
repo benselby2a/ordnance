@@ -187,9 +187,11 @@ const offAtR = (r, t) => {
 const offAt = (t) => offAtR(route, t);
 function buildVehicle(spec, off) {
   const D = spec.rangeYd * 0.9144 + off.dx, z = off.dz + (spec.zM || 0), groundY = -trunnion.y, yaw = Number.isFinite(off.yaw) ? off.yaw : spec.yawDeg;   // a moving vehicle is pointed along its path
-  if (spec.layout === 'panzer') return buildPanzer(panzerSI, { version: spec.version, range: D, z, yaw, turretYaw: spec.turretDeg || 0, groundY });
-  if (spec.layout === 'truck' || spec.layout === 'halftrack') return buildSoft(spec.layout, softSI, { range: D, z, yaw, groundY });
-  return null;
+  let tk = null;
+  if (spec.layout === 'panzer') tk = buildPanzer(panzerSI, { version: spec.version, range: D, z, yaw, turretYaw: spec.turretDeg || 0, groundY });
+  else if (spec.layout === 'truck' || spec.layout === 'halftrack') tk = buildSoft(spec.layout, softSI, { range: D, z, yaw, groundY });
+  if (tk && spec.mark) tk.mark = spec.mark;   // the number painted on it
+  return tk;
 }
 const panzerSI = load(panzerData, 'panzer'), softSI = load(softData, 'soft'), structSI = load(structureData, 'structure');
 let tankNow = null, tankState = null;
@@ -222,9 +224,9 @@ function placePlates(spec) {
   const mk = (i, z, slope, thick) => makePlate({ id: 'p' + i, range: D, z, width: 2.0, height: 1.5, e: thick, slope, faceHardened: spec.faceHardened }, ground(D, z));
   tankNow = null; tankState = null; panzer3d.set(null); damageLog = []; lastHit = null; lurchReset();
   if (spec.layout === 'panzer') {
-    tankNow = buildPanzer(panzerSI, { version: spec.version, range: D, z: spec.zM || 0, yaw: spec.yawDeg, turretYaw: spec.turretDeg || 0, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
+    tankNow = buildPanzer(panzerSI, { version: spec.version, range: D, z: spec.zM || 0, yaw: spec.yawDeg, turretYaw: spec.turretDeg || 0, groundY: ground() }); tankState = freshState(); if (spec.mark) tankNow.mark = spec.mark; platesNow = tankNow.plates; panzer3d.set(tankNow);
   } else if (spec.layout === 'truck' || spec.layout === 'halftrack') {
-    tankNow = buildSoft(spec.layout, softSI, { range: D, z: spec.zM || 0, yaw: spec.yawDeg, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
+    tankNow = buildSoft(spec.layout, softSI, { range: D, z: spec.zM || 0, yaw: spec.yawDeg, groundY: ground() }); tankState = freshState(); if (spec.mark) tankNow.mark = spec.mark; platesNow = tankNow.plates; panzer3d.set(tankNow);
   } else if (spec.layout === 'brick' || spec.layout === 'sandbags') {
     tankNow = buildStructure(spec.layout, structSI, { range: D, z: spec.zM || 0, yaw: spec.yawDeg, layers: spec.layers || 1, groundY: ground() }); tankState = freshState(); platesNow = tankNow.plates; panzer3d.set(tankNow);
   } else
@@ -248,6 +250,8 @@ function removeExtras() {
 /** Several targets at once, spread across the range so they do not stand on each other. */
 function placeTargets(specs) {
   removeExtras();
+  const kinds = specs.map((sp) => (sp.kind === 'panzer' ? 'panzer' : sp.kind)), seen = {};
+  specs = specs.map((sp, i) => { const k = kinds[i]; if (kinds.filter((x) => x === k).length < 2) return sp; seen[k] = (seen[k] || 0) + 1; return { ...sp, mark: (k === 'panzer' ? 210 : k === 'halftrack' ? 30 : 40) + seen[k] + '' }; });   // targets of one kind each get their own number
   const n = specs.length, spread = (sp, i) => (sp.zM != null ? sp : { ...sp, zM: (i - (n - 1) / 2) * 14 });
   placePlates(spread(specs[0], 0));
   for (let i = 1; i < n; i++) addTarget(spread(specs[i], i));
@@ -446,7 +450,7 @@ const TANK_ICON = '<svg viewBox="0 0 38 22"><path class="tk" d="M3 15h32l-2 5H6z
 function tgtIcons() {   // one tank icon per target of a mission; a red cross goes through each as it is destroyed
   const host = $('coach-tgts'); if (!host) return;
   const n = ch && missionSpecs ? slots.length : 0;
-  if (host.children.length !== n) { host.innerHTML = ''; for (let i = 0; i < n; i++) { const s = document.createElement('span'); s.innerHTML = TANK_ICON; host.append(s); } }
+  if (host.children.length !== n) { host.innerHTML = ''; for (let i = 0; i < n; i++) { const s = document.createElement('span'), mk = slots[i].targetSpec?.mark; s.innerHTML = TANK_ICON + (mk ? `<i>${mk}</i>` : ''); host.append(s); } }
   for (let i = 0; i < n; i++) host.children[i].classList.toggle('down', !!slots[i].met && !shellUp);
 }
 let coachTimer = 0, lastCoachKey = '';

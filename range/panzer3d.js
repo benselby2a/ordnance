@@ -70,9 +70,9 @@ export function createPanzer3d(scene, origin) {
     if (tank.id === 'pz3') {
       const tur = new THREE.Group(); tur.rotation.y = -(tank.turretYaw || 0) * Math.PI / 180; body.add(tur); turretNode = tur;
       disposeModel = buildPanzerModel(body, tur, tank);
-    } else if (tank.id === 'truck') disposeModel = buildTruckModel(body, tank.parts);
+    } else if (tank.id === 'truck') disposeModel = buildTruckModel(body, tank.parts, tank.mark);
     else if (tank.id === 'wall') disposeModel = buildWallMen(body, tank.parts);
-    else disposeModel = buildHalftrackModel(body, tank.parts);
+    else disposeModel = buildHalftrackModel(body, tank.parts, tank.mark);
     group.add(body);
     // ruts behind the vehicle, a scorch mark and a firelight (for when it burns) on the ground
     const flat = (w, l, x0, z0, tex, opacity, color = 0x000000) => {

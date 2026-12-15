@@ -3,6 +3,7 @@
 // vehicle's local frame (x forward, y up, z right, ground at y = 0).
 import * as THREE from 'three';
 import { paintedMaterial, disposePaint } from './paint.js';
+import { addNumberDecals } from './marks.js';
 
 const V2 = (a) => a.map(([x, y]) => new THREE.Vector2(x, y));
 function extrudeXY(pts, depth, bevel = 0) {
@@ -28,6 +29,7 @@ function shared() {
   for (const k in m) if (m[k].userData.textures) for (const t of m[k].userData.textures) t.repeat.set(0.45, 0.45);
   return m;
 }
+const withMark = (dispose, body, mark, spots) => { const dm = mark ? addNumberDecals(body, mark, spots) : null; return () => { dispose(); dm?.(); }; };   // a unique number on the sides, for targets of one kind that stand together
 const disposeAll = (m) => () => { for (const k in m) { if (m[k].userData.textures) disposePaint(m[k]); else m[k].dispose(); } };
 
 /** A man: standing or sitting, in a helmet and tunic. (x, y, z) is where his feet (standing) or seat (sitting) are. */
@@ -53,7 +55,7 @@ function wheel(parent, m, x, y, z, r, w) {
   for (let i = 0; i < 20; i++) { const a = i * 0.31416; put(parent, B(r * 0.07, r * 0.07, w + 0.01), m.rubber, x + Math.cos(a) * r, y + Math.sin(a) * r, z, [0, 0, a]); }   // tread blocks
 }
 
-export function buildTruckModel(body, parts) {
+export function buildTruckModel(body, parts, mark) {
   const m = shared(), add = (g, mat, x, y, z, rot) => put(body, g, mat, x, y, z, rot);
   add(B(6.3, 0.2, 1.2), m.dark, 0, 0.62, 0);                                                    // chassis rails
   add(B(0.5, 0.1, 2.0), m.dark, 3.1, 0.5, 0);                                                    // the front bumper
@@ -76,10 +78,10 @@ export function buildTruckModel(body, parts) {
   add(B(0.15, 0.4, 0.3), m.dark, 0.0, 0.9, -1.0);                                                  // a petrol tank on the rail
   // the driver and mate in the cab, heads and shoulders
   for (const p of parts) if (p.id === 'driver' || p.id === 'co-driver') addMan(body, m, (p.box[0] + p.box[1]) / 2 - 0.1, 1.05, (p.box[4] + p.box[5]) / 2, { sit: true, rifle: false });
-  return disposeAll(m);
+  return withMark(disposeAll(m), body, mark, [[1.1, 1.25, 1.075], [1.1, 1.25, -1.075]]);
 }
 
-export function buildHalftrackModel(body, parts) {
+export function buildHalftrackModel(body, parts, mark) {
   const m = shared(), add = (g, mat, x, y, z, rot) => put(body, g, mat, x, y, z, rot);
   put(body, extrudeXY([[0.5, 0.55], [2.7, 0.55], [2.95, 1.0], [2.9, 1.3], [1.9, 1.45], [0.5, 1.5]], 2.1, 0.015), m.grey, 0, 0, 0);   // the engine bay and nose, sloped
   add(B(1.5, 0.06, 1.7), m.grey, 1.55, 1.48, 0);                                                    // the bonnet top
@@ -105,7 +107,7 @@ export function buildHalftrackModel(body, parts) {
   }
   add(Cy(0.3, 0.3, 0.18, 14), m.rubber, -3.0, 1.0, 0.0, [0, 0, Math.PI / 2]);   // the spare wheel on the rear
   for (const p of parts) if (p.kind === 'crew') addMan(body, m, (p.box[0] + p.box[1]) / 2 - 0.1, p.id.startsWith('passenger') ? 0.9 : 0.6, (p.box[4] + p.box[5]) / 2, { sit: true });
-  return disposeAll(m);
+  return withMark(disposeAll(m), body, mark, [[-1.0, 1.1, 1.08], [-1.0, 1.1, -1.08]]);
 }
 
 export function buildWallMen(body, parts) {

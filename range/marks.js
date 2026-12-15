@@ -23,3 +23,21 @@ export function scorchMesh() {   // the burnt ground under a wreck: a dark irreg
   const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: true }));
   m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 1; return m;
 }
+
+/** A white number with a dark outline on a transparent canvas, for hulls, turrets and doors. */
+export function numberTexture(text, band = null) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
+  if (band) { g.fillStyle = band; g.fillRect(14, 112, 228, 14); g.strokeStyle = 'rgba(25,25,20,0.9)'; g.lineWidth = 3; g.strokeRect(14, 112, 228, 14); }   // a coloured bar under it, so the targets differ even when the digits blur
+  g.font = 'bold 104px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 10; g.strokeStyle = 'rgba(25,25,20,0.9)'; g.lineJoin = 'round'; g.strokeText(text, 128, 70); g.fillStyle = '#ece8dc'; g.fillText(text, 128, 70);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
+/** Number decals on the sides of a soft vehicle. `spots` are [x, y, z] in its local frame; z > 0 is the right side. Returns a dispose function. */
+export const bandFor = (text) => ['#e3c93a', '#d9d4c4', '#c4402f', '#3f7fbf'][(Number(String(text).slice(-1)) + 3) % 4];   // by the last digit
+export function addNumberDecals(body, text, spots, size = [0.9, 0.45]) {
+  const tex = numberTexture(text, bandFor(text)), mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const geo = new THREE.PlaneGeometry(size[0], size[1]);
+  for (const [x, y, z] of spots) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = z > 0 ? 0 : Math.PI; body.add(m); }
+  return () => { tex.dispose(); mat.dispose(); geo.dispose(); };
+}

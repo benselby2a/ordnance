@@ -201,6 +201,8 @@ body.intro .app-end { display: none; }
 @media (prefers-reduced-motion: reduce) { #coach, #coach.drop { transition: none; animation: none; } }
 #coach-tgts { display: flex; gap: 8px; }
 #coach-tgts:empty { display: none; }
+#coach-tgts span { display: flex; flex-direction: column; align-items: center; }
+#coach-tgts i { font: 700 10px var(--type); font-style: normal; line-height: 1.1; }
 #coach-tgts svg { width: 38px; height: 22px; display: block; }
 #coach-tgts .tk { fill: #3b3a2c; }
 #coach-tgts .down .tk { opacity: .45; }

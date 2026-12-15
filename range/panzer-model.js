@@ -9,6 +9,7 @@
 // (range/bake.js); the loose fittings (spare wheels, tools, lamps, mufflers...) are separate groups so an explosion can fling them, the gun is
 // a group that droops when it is hit (userData.gun on the turret), and each side's track is one InstancedMesh (so it can be thrown).
 import * as THREE from 'three';
+import { numberTexture as markTexture, bandFor } from './marks.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paintedMaterial, disposePaint } from './paint.js';
 import { makeBaker } from './bake.js';
@@ -339,9 +340,9 @@ export function buildPanzerModel(body, tur, tank) {
   tput(steel, C(0.012, 1.7, 6, 0.007), -1.2, 2.95, 0.6);   // the aerial
 
   // the 133 on each side of the turret and on its bin
-  const numTex = numberTexture('133'); own.push(numTex);
+  const numTex = tank.mark ? markTexture(tank.mark, bandFor(tank.mark)) : numberTexture('133'); own.push(numTex);
   const numMat = new THREE.MeshStandardMaterial({ map: numTex, transparent: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); own.push(numMat);
-  const plane = new THREE.PlaneGeometry(0.42, 0.21); geos.push(plane);
+  const plane = tank.mark ? new THREE.PlaneGeometry(0.85, 0.42) : new THREE.PlaneGeometry(0.42, 0.21); geos.push(plane);   // a numbered target's marking is larger
   const decal = (x, y, z, ry) => { const m = new THREE.Mesh(plane, numMat); m.position.set(x - TC[0], y, z); m.rotation.y = ry; tur.add(m); };
   decal(0.3, 2.0, 0.925, 0); decal(0.3, 2.0, -0.925, PI); decal(-1.9, 1.87, 0, -PI / 2);
 
