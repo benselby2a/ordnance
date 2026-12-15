@@ -285,7 +285,8 @@ module.exports = [
   ['moving-target', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=moving', { width: 640, height: 360, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
     const bad = [];
-    const x0 = await page.evaluate(() => window.__mover.position.x); await page.waitForTimeout(2500);
+    const x0 = await page.evaluate(() => window.__mover.position.x);
+    await page.waitForFunction((x) => Math.abs(window.__mover.position.x - x) > 1, x0, { timeout: 20000 }).catch(() => {});   // a slow machine draws fewer frames, so wait for it to move
     const x1 = await page.evaluate(() => window.__mover.position.x);
     if (!(Math.abs(x1 - x0) > 1)) bad.push('the target did not move: ' + x0 + ' to ' + x1);
     await page.evaluate(async () => { const m = await import('/sim/route.js'), rt = window.__route(), z = m.routeZ(rt.wclock + 0.5 - rt.t0, rt.speed, rt.dir); window.__ordFire(8.5, Math.atan(z / 365.76) * 180 / Math.PI * 60); });
