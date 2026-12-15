@@ -14,7 +14,7 @@ const PUFF_N = Math.round(36 * FX), PUFF_S = 3.2;   // particles, seconds of lif
 export function createShotFx(scene, groundAt, { onLand } = {}) {
   const group = new THREE.Group(); scene.add(group);
   const own = [];
-  const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffa040, toneMapped: false }); own.push(tracerMat);
+  const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffa040, toneMapped: false, transparent: true, depthWrite: false }); own.push(tracerMat);
   const tracer = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), tracerMat); own.push(tracer.geometry);
   tracer.visible = false; group.add(tracer);
   const haloMat = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }); own.push(haloMat);
@@ -271,9 +271,10 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
         const p = _p.copy(sampleAt(Math.min(clock, end)));   // a copy: sampleAt returns one shared vector that the next call would overwrite
         tracer.position.copy(p); reveal(clock, false);
         const dist = Math.hypot(p.x - lastCam.x, p.y - lastCam.y, p.z - lastCam.z);
+        const see = narrow ? Math.max(0.12, 1 - dist / 900) : 1;   // in the sight the tracer grows fainter as the shell flies away from the gun
         let tk = (0.04 + 0.0035 * dist) * (0.2 + 0.8 * Math.min(1, dist / 90)), fade = 1;
-        if (narrow) { const L = traj.pos.length - 3, left = Math.hypot(traj.pos[L] - p.x, traj.pos[L + 1] - p.y, traj.pos[L + 2] - p.z); fade = Math.max(0, Math.min(1, (left - 25) / 60)); tk *= 0.7 * fade; }   // in the sight the tracer is a small hot dot (it was a disc that hid the shell), then fades out over the last 85 m so it never covers the target
-        tracer.scale.setScalar(tk); halo.position.copy(tracer.position); halo.scale.setScalar(tk * 2.6); halo.visible = narrow && fade > 0.02; haloMat.opacity = 0.35 * fade;   // near, only a small hot glow at the base
+        if (narrow) { const L = traj.pos.length - 3, left = Math.hypot(traj.pos[L] - p.x, traj.pos[L + 1] - p.y, traj.pos[L + 2] - p.z); fade = Math.max(0, Math.min(1, (left - 25) / 60)); tk *= 0.5 * fade; }   // in the sight the tracer is a small hot dot (it was a disc that hid the shell), then fades out over the last 85 m so it never covers the target
+        tracer.scale.setScalar(tk); halo.position.copy(tracer.position); halo.scale.setScalar(tk * 2.6); halo.visible = narrow && fade > 0.02; haloMat.opacity = 0.35 * fade * see; tracerMat.opacity = narrow ? 0.85 * see : 1;   // near, only a small hot glow at the base
         if (shellObj) {
           const q = sampleAt(Math.min(clock + 0.02, end)); _d.set(q.x - p.x, q.y - p.y, q.z - p.z); if (_d.lengthSq() < 1e-12) _d.set(0, 0, -1); const simSpeed = _d.length() / 0.02;
           shellObj.group.position.copy(p); shellObj.group.quaternion.setFromUnitVectors(_up, _d.normalize()); shellObj.group.scale.setScalar(Math.max(1, dist * 0.012));
