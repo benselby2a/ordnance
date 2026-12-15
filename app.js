@@ -378,7 +378,7 @@ let chUsed = 0, chMet = false, chBusy = false, tutorDone = false, coachNote = ''
 const missionSpecs = scn.targets?.length > 1 ? scn.targets.map(targetSpecOf) : null; let breached = false;
 const namedIx = scn.objective === 'named' && missionSpecs ? Math.min(missionSpecs.length - 1, scn.named ?? missionSpecs.length - 1) : -1;
 const missionMet = () => (namedIx >= 0 ? !!slots[namedIx]?.met : slots.every((S) => S.met));
-const goalFor = (spec) => (scn.mission && ['truck', 'halftrack'].includes(spec?.kind) ? 'knockout' : ch.goal);
+const goalFor = (spec) => (scn.mission && spec?.kind !== 'wall' ? 'knockout' : ch.goal);   // in a mission a vehicle counts only when it is out of action, not merely pierced
 const HOLD_LINE_M = 100 * 0.9144;
 const tutorCtx = { chosen: false, laid: false, fired: false, view: 'crew' };
 const tutorTrav = () => (targetSpec?.zM ? Math.atan2(targetSpec.zM, targetSpec.rangeYd * 0.9144) * 10800 / Math.PI : 0);   // the target's bearing in minutes of arc: the tutorial wants the gun laid onto it
@@ -435,7 +435,7 @@ $('endscn').addEventListener('click', leaveToMenu);
 let best = (() => { try { return parseBest(localStorage.getItem('ord-best') || '{}'); } catch { return {}; } })();
 const freeGoal = ['truck', 'halftrack'].includes(scn.target.kind) ? 'knockout' : 'perforate';
 function markDone(stars = 1) { if (finished || (best[scn.id] || 0) >= stars) return; best = { ...best, [scn.id]: stars }; try { localStorage.setItem('ord-best', JSON.stringify(best)); } catch { /* ignore */ } }
-const GOALS = { perforate: 'Get a round through the armour.', knockout: 'Set it on fire or kill two of its crew.' };
+const GOALS = { perforate: 'Get a round through the armour.', knockout: 'Knock it out: set it on fire, or kill enough of its crew or wreck enough of its gun and drive that it cannot fight on.' };
 let hiNow = '';
 function highlight(sel) {   // ring the controls the tutorial wants pressed
   if (sel === hiNow) return; hiNow = sel;

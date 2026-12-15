@@ -1,10 +1,17 @@
 // Challenge scoring: a scenario may carry `challenge: {goal, shots, par}`. Pure, so it is tested in Node.
-// goal 'perforate': one shot gets through the armour. goal 'knockout': the target is burning, its ammunition has blown or two or more of its crew are dead.
+// goal 'perforate': one shot gets through the armour. goal 'knockout': the target is out of action (see outOfAction).
+
+/** A vehicle is out of action when it is burning or destroyed, two or more of its crew are dead, it can neither fire nor move, or a crew member is dead and its gun or drive is out.
+ *  Damage short of that (a hole through the armour that touches nothing vital) does not count. In the simulation about half of the perforations of a Panzer qualify. */
+export function outOfAction(t) {
+  const dead = t.dead ?? [], noGun = t.gunOut || dead.includes('gunner') || dead.includes('loader'), noMove = t.engineOut || (t.tracks?.length ?? 0) > 0 || dead.includes('driver');
+  return !!(t.fire || t.ammoBlown || t.wrecked || dead.length >= 2 || (noGun && noMove) || (dead.length >= 1 && (t.gunOut || t.engineOut || (t.tracks?.length ?? 0) > 0)));
+}
 
 /** Has the goal been met? `outcome` is the last shot's outcome ('perforated', 'ricochet', 'ground'...), `tank` the target's damage so far (or null). */
 export function achieved(goal, outcome, tank) {
   if (goal === 'perforate') return outcome === 'perforated';
-  if (goal === 'knockout') return !!tank && (tank.fire || tank.ammoBlown || (tank.dead?.length ?? 0) >= 2);
+  if (goal === 'knockout') return !!tank && outOfAction(tank);
   return false;
 }
 

@@ -9,6 +9,15 @@ test('goals', () => {
   assert.ok(achieved('knockout', 'x', { fire: true, dead: [] })); assert.ok(achieved('knockout', 'x', { dead: ['a', 'b'] }));
   assert.ok(!achieved('knockout', 'x', { dead: ['a'] })); assert.ok(!achieved('knockout', 'x', null));
 });
+test('a mission target counts only when out of action', () => {
+  assert.ok(!achieved('knockout', 'perforated', { dead: [], hits: 1, perforations: 1 }));   // pierced, nothing vital hit
+  assert.ok(!achieved('knockout', 'perforated', { dead: ['driver'], gunOut: false, tracks: [] }));   // one crew dead, everything else works
+  assert.ok(!achieved('knockout', 'perforated', { dead: [], gunOut: true, tracks: [] }));   // gun out but it can still move
+  assert.ok(achieved('knockout', 'perforated', { dead: [], gunOut: true, tracks: ['left'] }));   // no gun and no drive
+  assert.ok(achieved('knockout', 'perforated', { dead: ['gunner'], engineOut: true }));
+  assert.ok(achieved('knockout', 'perforated', { dead: ['loader'], gunOut: true }));   // a crew death and the gun out
+  assert.ok(achieved('knockout', 'burst', { wrecked: true, dead: [] }));
+});
 test('status and stars', () => {
   const ch = { goal: 'perforate', shots: 3, par: 1 };
   assert.deepEqual(status(ch, 1, true), { state: 'won', stars: 3, left: 2 });
