@@ -71,6 +71,7 @@ import { tutorialStep } from './ui/tutorial.js';
 import { createPointers } from './ui/pointers.js';
 import { createIntro } from './ui/intro.js';
 import { createLifecycle } from './ui/lifecycle.js';
+import { createBattle } from './range/battle.js';
 
 const $ = (id) => document.getElementById(id);
 // the gun's date is chosen on the start menu (or remembered from last time); ?menu=0 skips the menu
@@ -156,6 +157,17 @@ let held = [], heldAgain = [], replayRec = null;   // heldAgain: what the first 
 const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { shellUp = false; knockDown(p); if (cams.view === 'shell' && !inReplay && !(goPending && killRec)) applyView(viewBeforeShell);   /* a killing shot goes straight to its replay: no flick back to the old view between */ blast.bang({ power: lastHe ? 1.6 : 0.3, ears: false, delay: Math.min(8, dist / 343) }); if (inReplay && impactStage === 0) heldAgain = held.slice(); for (const [n, e] of held) display.emit(n, e); held = []; if (inReplay) replayImpact();   // after the shell lands a replay shows the impact again, from other angles and speeds
  if (goReplay) { clearTimeout(goTimer); goTimer = setTimeout(() => { if (goReplay) endReplay(); }, 20000); }   /* a safety net: the replay's own last stage ends it sooner */
  clearTimeout(reportTimer); reportDue = reportWanted && reportShown && !deadBefore; reportTimer = setTimeout(() => { reportDue = false; if (inReplay) return; if (reportWanted && reportShown && !deadBefore) { if (goPending && killRec && !replayRec) { goReplay = reportAfter = true; numSnap = $('numbers').innerHTML; replayShot(killRec); return; } showReport(); } else if (!reportWanted) say(missText); if (!(reportWanted && reportShown && !deadBefore)) setTimeout(tryGameOver, 700); }, 2000); engine.invalidate(); } });
+const battle = createBattle(scene, terrain.groundAt);   // distant bursts out on the range, for atmosphere
+let battleOn = (prefs.battle !== false) && qualityName() !== 'saver' && !reduceMotion;   // off in the saver quality and for reduced motion
+{ const q = new URLSearchParams(location.search).get('battle'); if (q === '0') battleOn = false; else if (q === '1') battleOn = true; else if (navigator.webdriver) battleOn = false; }   // test browsers stay quiet unless asked
+const fireBurst = () => {
+  if (!battleOn || document.visibilityState === 'hidden' || inReplay || shellUp || !$('menu').hidden) return;
+  const d = 350 + Math.random() * 1000, x = (Math.random() < 0.5 ? -1 : 1) * (70 + Math.random() * d * 0.4), z = -d;   // well to the side of the targets, never on them
+  if (!battle.burst(x, z, Math.hypot(x, d))) return;
+  blast.bang({ power: 0.3 + Math.random() * 0.2, ears: false, delay: Math.hypot(x, d) / 343 });   // the report arrives after the flash
+  engine.kick();
+};
+(function nextBurst() { setTimeout(() => { fireBurst(); nextBurst(); }, 9000 + Math.random() * 14000); })();
 // ---- armour plates
 const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
@@ -771,6 +783,7 @@ const panel = buildPanel($('controls'), {
   onTrace: (on) => { fx.setTrace(on); savePref('trace', on); say('Trace: ' + (on ? 'on' : 'off')); engine.invalidate(); }, trace: prefs.trace === true, follow: followShell,
   levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
   onLevel: (id) => { setLevel(id); refresh(); },
+  battle: battleOn, onBattle: (on) => { battleOn = on; savePref('battle', on); say('Distant fire: ' + (on ? 'on' : 'off')); },
   sound: soundOn, onSound: (on) => { blast.setEnabled(on); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), sound: on })); } catch { /* ignore */ } },
   rounds: Object.entries(ROUNDS).filter(([id]) => !(scn.mission && scn.years[0] === 1943 && id === 'apds')).map(([id, r]) => ({ id, label: r.label, from: r.from })),   // Sicily (1943) has HE but not yet the APDS round
   fresh: Object.entries(ROUNDS).filter(([id, r]) => (r.from ?? 0) > 1942 && !firedRounds.includes(id)).map(([id]) => id),
@@ -840,7 +853,7 @@ const hooks = {
       if (R.speed > 0) { const o = offAtR(R, wclock), px = S._lx ?? 0, pz = S._lz ?? 0; { const sp = S.targetSpec, dl = Number.isFinite(o.yaw) && sp ? -(o.yaw - (sp.yawDeg || 0)) * Math.PI / 180 : 0, cs = Math.cos(dl), sn = Math.sin(dl), Px = sp?.zM || 0, Pz = sp ? -sp.rangeYd * 0.9144 : 0;   /* it steers: the model turns about its own middle, and the armour is rebuilt at that heading for each shot */
           S.mover.rotation.y = dl; S.mover.position.set(o.dz + Px - (Px * cs + Pz * sn), 0, -o.dx + Pz - (-Px * sn + Pz * cs)); } const ddx = o.dz - px, ddz = -o.dx - pz; S._lx = o.dz; S._lz = -o.dx;   /* the cameras follow the vehicle itself, not the pivot of its turn */ if (i === cur && (ddx || ddz) && Math.hypot(ddx, ddz) < 2.5) cams.followTarget(new THREE.Vector3(ddx, 0, ddz)); }   /* the cameras that show the target move with it */   // render x is across (ballistic z), render -z is downrange (ballistic x)
     });
-    const blast = muzzleFx.update(sdt) | camFxUpdate(sdt);
+    const blast = muzzleFx.update(sdt) | camFxUpdate(sdt) | battle.update(dtMs);
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
     fx.setFov(camera.fov); const shellDt = inReplay && (replayPhase === 'fire' || replayPhase === 'flight') && fx.flying ? dtMs * flightK : sdt, flying = fx.update(shellDt, camera.position) | slots.reduce((f, S) => f | S.panzer3d.update(sdt) | (S.lurch.active ? (S.lurch.update(sdt), lurchApplyTo(S), 1) : 0), 0);   // all always update: no short-circuit
     if (inReplay && cams.view === 'shell') cams.update();   // the close shell camera must be placed after the shell has moved this frame, or it trails behind
@@ -909,6 +922,7 @@ window.__ordScreenOf = (name) => screenOf(gun.parts[name]);   // pixel position 
 window.__ordAim = () => ({ ...aimNow });
 window.__lay = (e, t = 0) => layGun({ elev: e, trav: t }, false);
 // Serve one round through the whole drill with no waiting, then fire it. Returns true if it fired.
+window.__battle = (x = -120, z = -600) => { const ok = battle.burst(x, z, Math.hypot(x, z)); engine.kick(); return ok; };   // test hook: a distant burst now
 window.__ordFire = (elevMin = 0, travMin = 0, roundId = 'ap') => {
   layGun({ elev: elevMin, trav: travMin }, false);
   const go = (id, a) => { busyUntil = 0; return runStep(id, a); };

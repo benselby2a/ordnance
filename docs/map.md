@@ -19,6 +19,7 @@ Find the code with `grep -n "<function name>" app.js`, then `Read` with `offset`
 | intro, briefing | `ui/intro.js` (`createIntro`) |
 | photo, shader warm-up, lost graphics context | `ui/lifecycle.js` (`createLifecycle`) |
 | update restart | `applyUpdate` |
+| distant bursts (atmosphere) | `range/battle.js`, scheduled by `fireBurst` in `app.js`; off in test browsers unless `?battle=1` |
 
 ## Folders
 - `core/` pure physics (no DOM, three.js, Date or Math.random). `sim/` glue from physics to game: shots, plates, tanks, routes, shot log. `data/` numbers with sources, campaigns (`campaigns.js`), looks, environments.

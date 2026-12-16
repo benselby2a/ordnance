@@ -1,5 +1,5 @@
 {
- "build": 279,
+ "build": 280,
  "files": [
   "./",
   "app.js",
@@ -54,6 +54,7 @@
   "manifest.webmanifest",
   "range/backdrop.js",
   "range/bake.js",
+  "range/battle.js",
   "range/casephys.js",
   "range/dust.js",
   "range/firetex.js",
