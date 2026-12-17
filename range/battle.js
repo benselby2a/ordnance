@@ -26,7 +26,7 @@ export function createBattle(scene, groundAt) {
     /** Start a burst at render-frame (x, z); `dist` is how far it is from the camera, in metres (it sets the size). Returns false when every slot is busy. */
     burst(x, z, dist, heavy = Math.random() < 0.25) {
       const b = bursts.find((q) => q.age < 0); if (!b) return false;
-      b.age = 0; b.heavy = heavy; b.base.set(x, groundAt(x, z), z); b.size = (14 + dist * 0.05) * (heavy ? 1.6 : 1.1); b.haze = Math.max(0.85, 1 - dist / 6000);   // far ones a little fainter, as the haze would make them
+      b.age = 0; b.heavy = heavy; b.base.set(x, groundAt(x, z), z); b.size = (10 + dist * 0.035) * (heavy ? 1.6 : 1.1); b.haze = Math.max(0.85, 1 - dist / 6000);   // far ones a little fainter, as the haze would make them
       for (const p of b.column) { p.a = Math.random() * 6.283; p.r = Math.random(); p.up = 0.55 + Math.random() * 0.75; p.grow = 1 + Math.random() * 1.3; p.drift = (Math.random() - 0.3) * 0.6; }
       for (const p of b.skirt) { p.a = Math.random() * 6.283; p.grow = 0.7 + Math.random() * 0.8; }
       n++; return true;
@@ -36,7 +36,7 @@ export function createBattle(scene, groundAt) {
       let live = false;
       for (const b of bursts) {
         if (b.age < 0) continue;
-        b.age += dtMs / 1000; const t = b.age, S = b.size, M = S * 0.6, { x, y, z } = b.base, H = b.haze;
+        b.age += dtMs / 1000; const t = b.age, S = b.size, M = S * 0.45, { x, y, z } = b.base, H = b.haze;
         if (t >= LIFE) { b.age = -1; for (const o of [b.flash, b.flash2, b.ball, b.glow, b.ring]) o.visible = false; for (const p of b.column) p.s.visible = false; for (const p of b.skirt) p.s.visible = false; continue; }
         live = true;
         // the flash, and for a heavy one a second blast a moment later
