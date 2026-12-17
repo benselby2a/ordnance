@@ -1005,11 +1005,9 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   if (!reduceMotion && new URLSearchParams(location.search).get('showcase') !== '0') {
     const T = trunnion, V = (x, y, z) => new THREE.Vector3(T.x + x, T.y + y, T.z + z);
     const shots = [   // [from, to, looking at, field of view]: all from above the horizon line and aimed at the middle of the gun, so it stays central and the sun stays out of the lens
-      [V(-4.2, 1.7, -4.6), V(-2.6, 1.8, -5.2), V(0, 0.0, -0.9), 36],      // high three-quarter front
       [V(5.6, 1.5, -0.4), V(5.6, 1.5, -1.8), V(0, 0.0, -0.9), 32],        // side profile
       [V(1.6, 1.9, 4.2), V(-0.6, 1.8, 3.4), V(0, 0.1, -0.7), 38],         // from behind and above
       [V(-3.0, 1.5, -5.4), V(-1.8, 1.6, -5.9), V(0, 0.1, -1.1), 34],      // the muzzle end
-      [V(3.6, 1.6, 2.4), V(3.2, 1.6, 0.6), V(0, 0.0, -0.8), 36],          // rear quarter, over the wheel
     ];
     let i = -1, live = true, timer = 0;
     const tmp = new THREE.Vector3(), aim = new THREE.Vector3();
@@ -1017,7 +1015,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
     const frame = () => {
       timer = 0; if (!live) return;
       i = (i + 1) % shots.length;
-      const [a, b, at, fov] = shots[i]; tmp.lerpVectors(a, b, 0.5); aim.copy(at);
+      const [a, b, at, fov] = shots[i]; tmp.lerpVectors(a, b, 0.1); aim.copy(at);
       { const asp = innerWidth / innerHeight; if (asp < 1.1) tmp.sub(at).multiplyScalar(Math.min(2.4, 0.95 / asp)).add(at); }   // a narrow screen: stand back so the whole gun fits
       if (innerHeight > innerWidth * 0.8) aim.y -= tmp.distanceTo(at) * Math.tan(fov * Math.PI / 360) * 0.55;   // the menu fills the middle: frame the gun in the strip above it
       cams.lookFrom(tmp, aim, fov, 'menu');
