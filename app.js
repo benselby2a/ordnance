@@ -1012,16 +1012,22 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
     let i = -1, live = true, timer = 0;
     const tmp = new THREE.Vector3(), aim = new THREE.Vector3();
     // still shots that cut every few seconds, not a drift: a moving camera makes the smoothing and shadows crawl, which read as a shake, and a still one lets the picture settle to its best and the phone rest
-    const frame = () => {
-      timer = 0; if (!live) return;
-      i = (i + 1) % shots.length;
+    const place = () => {   // put the camera on the current shot for the screen as it is now
       const [a, b, at, fov] = shots[i]; tmp.lerpVectors(a, b, 0.1); aim.copy(at);
       { const asp = innerWidth / innerHeight; if (asp < 1.1) tmp.sub(at).multiplyScalar(Math.min(2.4, 0.95 / asp)).add(at); }   // a narrow screen: stand back so the whole gun fits
-      if (innerHeight > innerWidth * 0.8) aim.y -= tmp.distanceTo(at) * Math.tan(fov * Math.PI / 360) * 0.55;   // the menu fills the middle: frame the gun in the strip above it
+      if (innerHeight > innerWidth * 0.8) {   // the menu card fills the lower part of the screen: frame the gun in the strip above it, centred, and far enough back to fit in it
+        const top = Math.max(120, Math.min(innerHeight * 0.7, $('mn-box').firstElementChild?.getBoundingClientRect().top ?? innerHeight * 0.45)), t = Math.tan(fov * Math.PI / 360);
+        const need = 3.4 / (top / innerHeight) / (2 * t); if (tmp.distanceTo(at) < need) tmp.sub(at).setLength(need).add(at);   // a gun about 3.4 m of picture high in the strip
+        aim.y -= tmp.distanceTo(at) * t * (1 - 0.88 * top / innerHeight);   // the strip's centre is a fraction (1 - top/H) of the half-screen above the middle
+      }
       cams.lookFrom(tmp, aim, fov, 'menu');
-      timer = setTimeout(frame, 7000);
     };
+    const frame = () => { timer = 0; if (!live) return; i = (i + 1) % shots.length; place(); timer = setTimeout(frame, 7000); };
     frame();
+    // the screen can change size after the first draw (the phone's bars, a rotation, coming back to the app): frame the shot again for it
+    const again = () => { if (live && i >= 0) place(); };
+    for (const ms of [300, 1000, 2500]) setTimeout(again, ms);
+    addEventListener('resize', again); addEventListener('orientationchange', () => setTimeout(again, 300)); document.addEventListener('visibilitychange', again); addEventListener('pageshow', again);
     new MutationObserver(() => { if (menu.hidden && live) { live = false; clearTimeout(timer); applyView('crew', true); } }).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
   }
   try { if (sessionStorage.getItem('ord-openlog')) { sessionStorage.removeItem('ord-openlog'); setTimeout(() => openShotLog(), 0); } } catch { /* ignore */ }
