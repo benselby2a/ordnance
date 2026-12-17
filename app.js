@@ -162,9 +162,9 @@ let battleOn = (prefs.battle !== false) && qualityName() !== 'saver' && !reduceM
 { const q = new URLSearchParams(location.search).get('battle'); if (q === '0') battleOn = false; else if (q === '1') battleOn = true; else if (navigator.webdriver) battleOn = false; }   // test browsers stay quiet unless asked
 const fireBurst = () => {
   if (!battleOn || document.visibilityState === 'hidden' || inReplay || shellUp || !$('menu').hidden) return;
-  const d = 350 + Math.random() * 1000, x = (Math.random() < 0.5 ? -1 : 1) * (70 + Math.random() * d * 0.4), z = -d;   // well to the side of the targets, never on them
-  if (!battle.burst(x, z, Math.hypot(x, d))) return;
-  blast.bang({ power: 0.3 + Math.random() * 0.2, ears: false, delay: Math.hypot(x, d) / 343 });   // the report arrives after the flash
+  const d = 350 + Math.random() * 1000, x = (Math.random() < 0.5 ? -1 : 1) * (70 + Math.random() * d * 0.4), z = -d, heavy = Math.random() < 0.25;   // well to the side of the targets, never on them
+  if (!battle.burst(x, z, Math.hypot(x, d), heavy)) return;
+  blast.bang({ power: (heavy ? 0.7 : 0.4) + Math.random() * 0.2, ears: false, delay: Math.hypot(x, d) / 343 });   // the report arrives after the flash
   engine.kick();
 };
 (function nextBurst() { setTimeout(() => { fireBurst(); nextBurst(); }, 9000 + Math.random() * 14000); })();
@@ -922,7 +922,7 @@ window.__ordScreenOf = (name) => screenOf(gun.parts[name]);   // pixel position 
 window.__ordAim = () => ({ ...aimNow });
 window.__lay = (e, t = 0) => layGun({ elev: e, trav: t }, false);
 // Serve one round through the whole drill with no waiting, then fire it. Returns true if it fired.
-window.__battle = (x = -120, z = -600) => { const ok = battle.burst(x, z, Math.hypot(x, z)); engine.kick(); return ok; };   // test hook: a distant burst now
+window.__battle = (x = -120, z = -600, heavy = false) => { const ok = battle.burst(x, z, Math.hypot(x, z), heavy); engine.kick(); return ok; };   // test hook: a distant burst now
 window.__ordFire = (elevMin = 0, travMin = 0, roundId = 'ap') => {
   layGun({ elev: elevMin, trav: travMin }, false);
   const go = (id, a) => { busyUntil = 0; return runStep(id, a); };
