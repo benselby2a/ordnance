@@ -19,7 +19,7 @@ export const CAMPAIGNS = [
         look: 'groundhaze', objective: 'destroy', ammo: null, shots: 7, par: 4, tod: 'morning', target: { kind: 'halftrack', rangeYd: 700, yawDeg: 70 }, weather: { windMph: 10, windDeg: 90 },
         targets: [{ kind: 'halftrack', rangeYd: 700, yawDeg: 70 }, pz('L', 900, 90), { kind: 'halftrack', rangeYd: 1000, yawDeg: 80 }] },
       { id: 'na5', title: 'Mareth', place: 'Mareth Line, March–April 1943', brief: 'A sandstorm. An Italian tank first, then the Panzer III that leads them, at long range. The APCBC round keeps its speed best.',
-        look: 'sandstorm', objective: 'named', ammo: 'apcbc', shots: 6, par: 3, tod: 'evening', target: pz('M', 900, 40), weather: { windMph: 14, windDeg: 170, tempC: 30 }, targets: [pz('M', 900, 40), pz('L', 1000, 20)] },
+        look: 'sandstorm', objective: 'named', ammo: 'apcbc', shots: 6, par: 3, tod: 'evening', target: pz('M', 900, 40), weather: { windMph: 14, windDeg: 170 }, targets: [pz('M', 900, 40), pz('L', 1000, 20)] },
     ] },
   { id: 'sicily', title: 'Sicily 1943', year: 1943, blurb: 'Terraced fields, olive groves and stone walls. High explosive joins the gun\'s rounds, and the Panzer IV is the enemy.', new: 'High explosive (HE).', news: 'The gun now has a high-explosive round. It bursts on impact and sets trucks and halftracks alight, but it will not get through tank armour. Pick it from the ammunition menu, where it is marked NEW until you fire it.',
     missions: [

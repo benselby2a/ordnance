@@ -36,7 +36,7 @@ export function numberTexture(text, band = null) {
 /** Number decals on the sides of a soft vehicle. `spots` are [x, y, z] in its local frame; z > 0 is the right side. Returns a dispose function. */
 export const bandFor = (text) => ['#e3c93a', '#d9d4c4', '#c4402f', '#3f7fbf'][(Number(String(text).slice(-1)) + 3) % 4];   // by the last digit
 export function addNumberDecals(body, text, spots, size = [0.9, 0.45]) {
-  const tex = numberTexture(text, bandFor(text)), mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const tex = numberTexture(text, bandFor(text)), mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
   const geo = new THREE.PlaneGeometry(size[0], size[1]);
   for (const [x, y, z] of spots) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = z > 0 ? 0 : Math.PI; body.add(m); }
   return () => { tex.dispose(); mat.dispose(); geo.dispose(); };

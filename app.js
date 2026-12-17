@@ -388,7 +388,7 @@ function hintFor(st) {
 }
 // ---- the coach banner: the tutorial's next instruction, or a challenge's goal, shots used and result
 const ch = scn.challenge ?? null;
-let chUsed = 0, chMet = false, chBusy = false, tutorDone = false, coachNote = '';
+let chUsed = 0, chMet = false, chBusy = false, tutorDone = false, tutorSawReport = false, coachNote = '';
 // a mission can have several targets on the range at once (scn.targets): the shot budget is shared and the mission is won when every one is down (or just the named one);
 // a 'hold' mission also fails if one reaches the gun
 const missionSpecs = scn.targets?.length > 1 ? scn.targets.map(targetSpecOf) : null; let breached = false;
@@ -469,11 +469,12 @@ let coachTimer = 0, lastCoachKey = '';
 function coach() {
   const box = $('coach'), txt = $('coach-text'), btn = $('coach-btn'), btn2 = $('coach-btn2');
   let text = '', action = null, action2 = null;
+  if (!$('card').hidden && scn.tutorial && tutorCtx.fired) tutorSawReport = true;
   if (inReplay || !$('card').hidden) { box.hidden = true; return; }   // not over a replay or the shot report
   if (scn.tutorial && !tutorDone) {
     tutorCtx.view = cams.view; const step = tutorialStep(drill.state, tutorCtx); text = step.text; highlight(step.hi);
     if (step.i !== lastTutorStep) { lastTutorStep = step.i; if (step.tab === 'ammo' && panel) panel.openAmmo(); }   // the ammunition step opens the ammo menu
-    if (step.done) { markDone(); action = ['Got it', () => { tutorDone = true; coach(); }]; }
+    if (step.done) { markDone(); if (tutorSawReport) { tutorDone = true; highlight(''); box.hidden = true; return; } action = ['Got it', () => { tutorDone = true; coach(); }]; }   // the report has been read and closed: the last tip goes with it
   } else if (ch) {
     const st = chStatus(ch, chUsed, chMet && !breached);
     if (breached) { text = 'It reached the gun. Hold the position, then try again.'; action = ['Try again', challengeReset]; action2 = ['Back to campaign', leaveToMenu]; }
@@ -853,6 +854,7 @@ const hooks = {
       if (R.speed > 0) { const o = offAtR(R, wclock), px = S._lx ?? 0, pz = S._lz ?? 0; { const sp = S.targetSpec, dl = Number.isFinite(o.yaw) && sp ? -(o.yaw - (sp.yawDeg || 0)) * Math.PI / 180 : 0, cs = Math.cos(dl), sn = Math.sin(dl), Px = sp?.zM || 0, Pz = sp ? -sp.rangeYd * 0.9144 : 0;   /* it steers: the model turns about its own middle, and the armour is rebuilt at that heading for each shot */
           S.mover.rotation.y = dl; S.mover.position.set(o.dz + Px - (Px * cs + Pz * sn), 0, -o.dx + Pz - (-Px * sn + Pz * cs)); } const ddx = o.dz - px, ddz = -o.dx - pz; S._lx = o.dz; S._lz = -o.dx;   /* the cameras follow the vehicle itself, not the pivot of its turn */ if (i === cur && (ddx || ddz) && Math.hypot(ddx, ddz) < 2.5) cams.followTarget(new THREE.Vector3(ddx, 0, ddz)); }   /* the cameras that show the target move with it */   // render x is across (ballistic z), render -z is downrange (ballistic x)
     });
+    shimmerUpdate();
     const blast = muzzleFx.update(sdt) | camFxUpdate(sdt) | battle.update(dtMs);
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
     fx.setFov(camera.fov); const shellDt = inReplay && (replayPhase === 'fire' || replayPhase === 'flight') && fx.flying ? dtMs * flightK : sdt, flying = fx.update(shellDt, camera.position) | slots.reduce((f, S) => f | S.panzer3d.update(sdt) | (S.lurch.active ? (S.lurch.update(sdt), lurchApplyTo(S), 1) : 0), 0);   // all always update: no short-circuit
@@ -876,6 +878,14 @@ function camFxUpdate(dtMs) {
   u.uHeat0.value.set(camFx.a.x * 0.5 + 0.5, camFx.a.y * 0.5 + 0.5, camFx.b.x * 0.5 + 0.5, camFx.b.y * 0.5 + 0.5); u.uHeat1.value.copy(u.uHeat0.value);
   u.uHeatR.value = camFx.a.z < 1 ? 0.05 * camFx.k * Math.exp(-t * 0.9 / camFx.k) * Math.min(1, t * 6) * (1 + 0.9 * Math.exp(-t * 4)) : 0;   // strongest as the shell leaves the barrel   // a replay lingers on the hot barrel: a wider, longer shimmer
   return true;
+}
+// ambient heat shimmer: above about 24 C the ground bends the light near the horizon. It follows the camera's horizon and the air temperature; it moves only while the scene is already drawing, so it costs no battery of its own
+const horizonV = new THREE.Vector3();
+function shimmerUpdate() {
+  const u = engine.lens.uniforms, s = qualityName() === 'saver' || reduceMotion ? 0 : Math.max(0, Math.min(1, (weather.tempC - 24) / 14)) * (cams.view === 'sight' ? 1.4 : 1);
+  u.uShim.value = s; if (!s) return;
+  camera.getWorldDirection(horizonV); horizonV.y = 0; if (horizonV.lengthSq() < 1e-6) horizonV.set(0, 0, -1); horizonV.normalize().multiplyScalar(4000).add(camera.position).setY(0);
+  u.uHorizon.value = horizonV.project(camera).y * 0.5 + 0.5; u.uTime.value = performance.now() / 1000;
 }
 let engine;
 engine = createEngine({ renderer, scene, camera, lights, hooks });

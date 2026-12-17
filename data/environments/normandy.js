@@ -8,6 +8,7 @@ const H = (from, to, gaps) => ({ kind: 'hedge', from, to, gaps });
 export const normandy = {
   ...desert,
   id: 'normandy',
+  climate: { tempC: 15, humidityPct: 75, pressureMb: 1010 },   // Normandy in June: mild, damp
   light: { sunColour: 0xe4e2dc, sun: 2.5, sky: '#b4bdc6', ground: 0x4a5a3a, hemi: 1.6 },   // a pale, cool, overcast light with a green bounce from the fields
   title: 'Normandy bocage',
   seed: 6,
@@ -45,6 +46,7 @@ export const normandy = {
 export const beach = {
   ...normandy,
   id: 'beach',
+  climate: { tempC: 16, humidityPct: 80, pressureMb: 1010 },
   light: { sunColour: 0xece6da, sun: 3.0, sky: '#bcc6d0', ground: 0x8a8068, hemi: 1.5 },
   terrain: 'shore',
   title: 'Normandy beach',

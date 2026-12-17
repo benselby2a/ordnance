@@ -2,6 +2,7 @@
 // app.js builds the scene from these; a campaign names an environment id (data/environments/index.js). Pure data, no three.js.
 export const desert = {
   id: 'desert',
+  climate: { tempC: 32, humidityPct: 15, pressureMb: 1012 },   // a North African summer day at noon; morning and evening are cooler (ui/setup.js)
   title: 'Desert',
   seed: 1,                                    // height field and ground texture (range/heightfield.js, range/terrain.js)
   ground: { base: [0.70, 0.54, 0.31], speck: 0.04 },   // vertex sand colour (range/terrain.js) and the share of dark gravel specks

@@ -341,10 +341,10 @@ export function buildPanzerModel(body, tur, tank) {
 
   // the 133 on each side of the turret and on its bin
   const numTex = tank.mark ? markTexture(tank.mark, bandFor(tank.mark)) : numberTexture('133'); own.push(numTex);
-  const numMat = new THREE.MeshStandardMaterial({ map: numTex, transparent: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); own.push(numMat);
+  const numMat = new THREE.MeshStandardMaterial({ map: numTex, transparent: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); own.push(numMat);   // pulled well forward in depth, or the number flickers out against the turret side at some angles and distances
   const plane = tank.mark ? new THREE.PlaneGeometry(0.85, 0.42) : new THREE.PlaneGeometry(0.42, 0.21); geos.push(plane);   // a numbered target's marking is larger
   const decal = (x, y, z, ry) => { const m = new THREE.Mesh(plane, numMat); m.position.set(x - TC[0], y, z); m.rotation.y = ry; tur.add(m); };
-  decal(0.3, 2.0, 0.925, 0); decal(0.3, 2.0, -0.925, PI); decal(-1.9, 1.87, 0, -PI / 2);
+  decal(0.3, 2.0, 0.94, 0); decal(0.3, 2.0, -0.94, PI); decal(-1.9, 1.87, 0, -PI / 2);
 
   for (const b of bakers) { const r = b.flush(); for (const g of r.geometries) geos.push(g); }
   return () => { for (const m of mats) disposePaint(m); for (const o of own) o.dispose(); for (const g of geos) g.dispose(); };

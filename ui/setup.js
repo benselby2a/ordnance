@@ -1,6 +1,7 @@
 // The target and weather settings, chosen on the start menu (they used to be tabs in the gunner's panel). Builds the DOM and reports
 // the whole target and weather through onChange; the scenario supplies the defaults.
 import { DEFAULT_FORM, FORM_LIMITS } from './conditions.js';
+import { environmentById } from '../data/environments/index.js';
 
 const el = (tag, cls, text, attrs) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; for (const k in attrs || {}) e.setAttribute(k, attrs[k]); return e; };
 const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { type: 'button', ...attrs });
@@ -13,7 +14,12 @@ export const layoutOf = (t) => (t.kind === 'plate' ? t.set : [...VEHICLES, ...ST
 
 /** Scenario defaults over the standard target and day. */
 export const targetFor = (scn, over = {}) => ({ ...DEFAULT_TARGET, ...scn.target, ...over });
-export const weatherFor = (scn, over = {}) => ({ ...DEFAULT_FORM, ...scn.weather, ...over });
+const TOD_TEMP = { morning: -6, midday: 3, afternoon: 0, evening: -4 };   // degrees C against the environment's afternoon figure
+/** The day's weather: the environment's climate (cooler at either end of the day), over which the scenario's own figures and the player's choices sit. */
+export const weatherFor = (scn, over = {}) => {
+  const c = environmentById(scn.env).climate ?? {};
+  return { ...DEFAULT_FORM, ...c, ...(c.tempC != null ? { tempC: c.tempC + (TOD_TEMP[scn.tod] ?? 0) } : {}), ...scn.weather, ...over };
+};
 
 const KIND_NAME = { none: 'No target', plate: 'Test plate', panzer: 'Panzer III', truck: '3-ton truck', halftrack: 'Halftrack', brick: 'Brick wall', sandbags: 'Sandbag wall' };
 const compass = (d) => ['tail wind', 'wind from the left', 'head wind', 'wind from the right'][Math.round((((d % 360) + 360) % 360) / 90) % 4];

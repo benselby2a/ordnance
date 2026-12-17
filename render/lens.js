@@ -8,10 +8,10 @@ export const TONE = Q.get('tone') || 'agx';
 
 export function makeLensPass() {
   return new ShaderPass({
-    uniforms: { uHeat0: { value: new THREE.Vector4() }, uHeat1: { value: new THREE.Vector4() }, uHeatR: { value: 0 },
+    uniforms: { uHeat0: { value: new THREE.Vector4() }, uHeat1: { value: new THREE.Vector4() }, uHeatR: { value: 0 }, uShim: { value: 0 }, uHorizon: { value: 0.5 }, uTime: { value: 0 },
       tDiffuse: { value: null }, uVig: { value: num('vignette', 0.32) }, uGrain: { value: num('grain', 0.014) }, uGrade: { value: num('grade', 1) }, uAspect: { value: 1 }, uExpo: { value: 1 }, uZoom: { value: 0 }, uFx: { value: num('lensfx', 1) } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig, uGrain, uGrade, uAspect, uHeatR, uFx, uExpo, uZoom; uniform vec4 uHeat0, uHeat1; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uShim, uHorizon, uTime; uniform float uVig, uGrain, uGrade, uAspect, uHeatR, uFx, uExpo, uZoom; uniform vec4 uHeat0, uHeat1; varying vec2 vUv;
       // heat shimmer: hot exhaust bends light, so the picture ripples in a band behind each engine
       vec2 heat(vec4 seg){
         vec2 a = seg.xy, b = seg.zw, ab = b - a, asp = vec2(uAspect, 1.0);
@@ -25,6 +25,11 @@ export function makeLensPass() {
       void main(){
         vec2 uv = vUv;
         if (uHeatR > 0.0) uv += heat(uHeat0) + heat(uHeat1);
+        if (uShim > 0.0) {   // hot ground: the air just above it wobbles, thickest at the horizon and fading up the sky and down the foreground
+          float band = smoothstep(0.30, 0.0, vUv.y - uHorizon) * smoothstep(-0.34, 0.0, vUv.y - uHorizon);
+          vec2 q = vUv * vec2(uAspect, 1.0);
+          uv += uShim * band * vec2(sin(q.y * 190.0 + uTime * 2.3 + sin(q.x * 11.0 + uTime) * 2.0), 0.35 * sin(q.x * 150.0 - uTime * 1.7 + q.y * 30.0)) * 0.0022;
+        }
         // lens: a touch of colour fringing toward the edges
         vec2 ca = (uv - 0.5) * (0.0014 * uFx);
         vec3 c = vec3(0.0);

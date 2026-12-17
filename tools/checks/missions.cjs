@@ -35,6 +35,10 @@ module.exports = [
       for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel).catch(() => {});
       await page.waitForTimeout(250);
     }
+    for (let i = 0; i < 60 && !(await page.isVisible('#endscn')); i++) {   // it is hidden while a replay plays: close what is open and give it a moment
+      for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel).catch(() => {});
+      await page.waitForTimeout(250);
+    }
     if (!(await page.isVisible('#endscn'))) bad.push('no End Scenario button once the scenario is decided');
     if (await won()) { await page.waitForTimeout(1500); if (await page.isVisible('#coach-btn')) bad.push('a won mission offers to start over'); }   // only a failed mission is offered Try again
     else {
