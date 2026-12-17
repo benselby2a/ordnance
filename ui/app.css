@@ -377,3 +377,6 @@ body:has(#gameover:not([hidden])) #controls, body[data-spent="1"] #controls { di
 .ammo-menu .chip .shell-ico { transform: rotate(-90deg); margin: 14px -14px; }   /* standing upright beside the name, so the buttons stay a single line tall */
 .ammo-menu .chip[data-new]::after { margin-left: 2px; }
 .ammo-menu .chip[hidden], .ammo-btn[hidden] { display: none !important; }   /* the rounds a mission does not allow: the flex rule above would otherwise show them */
+/* the shot report or the end-of-scenario question is up: the gun controls and the buttons floating over the view go until it is closed */
+body:has(#card:not([hidden])) #controls, body:has(#card:not([hidden])) .ammo-top, body:has(#card:not([hidden])) .follow-btn, body:has(#card:not([hidden])) .trace-btn, body:has(#card:not([hidden])) #snap,
+body:has(#gameover:not([hidden])) .ammo-top, body:has(#gameover:not([hidden])) .follow-btn, body:has(#gameover:not([hidden])) .trace-btn, body:has(#gameover:not([hidden])) #snap { display: none !important; }
