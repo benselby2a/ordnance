@@ -19,7 +19,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   tracer.visible = false; group.add(tracer);
   const haloMat = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }); own.push(haloMat);
   const halo = new THREE.Mesh(tracer.geometry, haloMat); halo.visible = false; group.add(halo);   // a soft glow round the tracer, so it reads through the sight
-  let narrow = false;   // the sight's narrow view
+  let narrow = false, chase = false;   // chase: the follow camera behind the shell outside a replay: the shell is drawn larger and glowing so it can be found   // the sight's narrow view
   // the shell itself: a lathe-turned model per round, turned to face its flight and spun about its axis
   let hideNear = 0; const shells = {}; let shellKind = 'ap', shellObj = null, spinRate = 180; const _d = new THREE.Vector3(), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
   const showShell = (kind) => { shellObj = shells[kind] ??= buildShell(kind); if (!shellObj.group.parent) { group.add(shellObj.group); own.push(shellObj); } for (const o of Object.values(shells)) o.group.visible = false; shellObj.group.visible = true; };
@@ -248,6 +248,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     setBurst(b) { burst = b; },
     /** The chase-camera pose behind the shell: where to stand and where to look. False when no shell is flying. */
     pose(outPos, outTarget, close = false) {
+      chase = !close && !narrow;
       if (!flying) return false;
       const end = traj.t[traj.t.length - 1], a = sampleAt(Math.min(clock, end)); outTarget.copy(a);
       const b = sampleAt(Math.min(clock + 0.03, end)); const dx = b.x - outTarget.x, dy = b.y - outTarget.y, dz = b.z - outTarget.z, l = Math.hypot(dx, dy, dz) || 1;
@@ -274,15 +275,16 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
         const see = narrow ? Math.max(0.12, 1 - dist / 900) : 1;   // in the sight the tracer grows fainter as the shell flies away from the gun
         let tk = (0.04 + 0.0035 * dist) * (0.2 + 0.8 * Math.min(1, dist / 90)), fade = 1;
         if (narrow) { const L = traj.pos.length - 3, left = Math.hypot(traj.pos[L] - p.x, traj.pos[L + 1] - p.y, traj.pos[L + 2] - p.z); fade = Math.max(0, Math.min(1, (left - 25) / 60)); tk *= 0.5 * fade; }   // in the sight the tracer is a small hot dot (it was a disc that hid the shell), then fades out over the last 85 m so it never covers the target
-        tracer.scale.setScalar(tk); halo.position.copy(tracer.position); halo.scale.setScalar(tk * 2.6); halo.visible = narrow && fade > 0.02; haloMat.opacity = 0.35 * fade * see; tracerMat.opacity = narrow ? 0.85 * see : 1;   // near, only a small hot glow at the base
+        tracer.scale.setScalar(tk); halo.position.copy(tracer.position); halo.scale.setScalar(tk * (chase ? 5 : 2.6)); halo.visible = (narrow && fade > 0.02) || chase; haloMat.opacity = chase ? 0.5 : 0.35 * fade * see; tracerMat.opacity = narrow ? 0.85 * see : 1;   // near, only a small hot glow at the base
         if (shellObj) {
           const q = sampleAt(Math.min(clock + 0.02, end)); _d.set(q.x - p.x, q.y - p.y, q.z - p.z); if (_d.lengthSq() < 1e-12) _d.set(0, 0, -1); const simSpeed = _d.length() / 0.02;
-          shellObj.group.position.copy(p); shellObj.group.quaternion.setFromUnitVectors(_up, _d.normalize()); shellObj.group.scale.setScalar(Math.max(1, dist * 0.012));
+          shellObj.group.position.copy(p); shellObj.group.quaternion.setFromUnitVectors(_up, _d.normalize()); shellObj.group.scale.setScalar(Math.max(1, dist * 0.012) * (chase ? 2.4 : 1));
           shellObj.spinNode.rotation.y = clock * spinRate;   // the rifling spins it
           if (peel) { shellObj.group.updateMatrixWorld(true); stepPeel(p, simSpeed, _d); }
           tracer.position.copy(p).addScaledVector(_d, -0.12 * shellObj.group.scale.x); halo.position.copy(tracer.position); tracer.visible = dist > 8 && !(narrow && fade <= 0.02); shellObj.group.visible = dist >= hideNear;   // up close the shell's own glowing base is the tracer; seen from behind in the sight it is only a grey blob, so the flame and smoke show instead
         }
-        if (clock >= end) { flying = false; tracer.visible = false; halo.visible = false; if (shellObj) shellObj.group.visible = false; reveal(0, true); impactAt(p); onLand?.(p, dist); } else moving = true;
+        if (clock >= end) { flying = false; chase = false; tracer.visible = false; halo.visible = false; if (shellObj) shellObj.group.visible = false; reveal(0, true); impactAt(p); onLand?.(p, dist); } else moving = true;
+        chase = false;   // the camera sets it again each frame it is the one following
       }
       if (flashAge >= 0) {
         flashAge += dtMs / 1000; const k = flashAge / 0.22;

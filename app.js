@@ -162,12 +162,12 @@ let battleOn = (prefs.battle !== false) && qualityName() !== 'saver' && !reduceM
 { const q = new URLSearchParams(location.search).get('battle'); if (q === '0') battleOn = false; else if (q === '1') battleOn = true; else if (navigator.webdriver) battleOn = false; }   // test browsers stay quiet unless asked
 const fireBurst = () => {
   if (!battleOn || document.visibilityState === 'hidden' || inReplay || shellUp || !$('menu').hidden) return;
-  const d = 350 + Math.random() * 1000, x = (Math.random() < 0.5 ? -1 : 1) * (70 + Math.random() * d * 0.4), z = -d, heavy = Math.random() < 0.25;   // well to the side of the targets, never on them
+  const d = 300 + Math.random() * 800, x = (Math.random() < 0.5 ? -1 : 1) * (70 + Math.random() * d * 0.4), z = -d, heavy = Math.random() < 0.25;   // well to the side of the targets, never on them
   if (!battle.burst(x, z, Math.hypot(x, d), heavy)) return;
   blast.bang({ power: (heavy ? 0.7 : 0.4) + Math.random() * 0.2, ears: false, delay: Math.hypot(x, d) / 343 });   // the report arrives after the flash
   engine.kick();
 };
-(function nextBurst() { setTimeout(() => { fireBurst(); nextBurst(); }, 9000 + Math.random() * 14000); })();
+(function nextBurst() { setTimeout(() => { fireBurst(); if (Math.random() < 0.35) setTimeout(fireBurst, 400 + Math.random() * 1200); nextBurst(); }, 3500 + Math.random() * 5500); })();   // every few seconds, sometimes two close together
 // ---- armour plates
 const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
@@ -784,9 +784,8 @@ const panel = buildPanel($('controls'), {
   onTrace: (on) => { fx.setTrace(on); savePref('trace', on); say('Trace: ' + (on ? 'on' : 'off')); engine.invalidate(); }, trace: prefs.trace === true, follow: followShell,
   levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
   onLevel: (id) => { setLevel(id); refresh(); },
-  battle: battleOn, onBattle: (on) => { battleOn = on; savePref('battle', on); say('Distant fire: ' + (on ? 'on' : 'off')); },
-  sound: soundOn, onSound: (on) => { blast.setEnabled(on); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), sound: on })); } catch { /* ignore */ } },
-  rounds: Object.entries(ROUNDS).filter(([id]) => !(scn.mission && scn.years[0] === 1943 && id === 'apds')).map(([id, r]) => ({ id, label: r.label, from: r.from })),   // Sicily (1943) has HE but not yet the APDS round
+    sound: soundOn, onSound: (on) => { blast.setEnabled(on); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), sound: on })); } catch { /* ignore */ } },
+  rounds: Object.entries(ROUNDS).filter(([id]) => !(scn.mission && scn.years[0] === 1943 && id === 'apds') && !(scn.tutorial && id !== 'ap')).map(([id, r]) => ({ id, label: r.label, from: r.from })),   // Sicily (1943) has HE but not yet the APDS round
   fresh: Object.entries(ROUNDS).filter(([id, r]) => (r.from ?? 0) > 1942 && !firedRounds.includes(id)).map(([id]) => id),
   onStep: runStep,
   onAim: (a) => layGun(a),
@@ -910,7 +909,24 @@ const toastStart = () => { clearTimeout(toastTimer); if (!card.hidden && !toastH
 card.addEventListener('pointerenter', () => { toastHeld = true; clearTimeout(toastTimer); }); card.addEventListener('pointerleave', () => { toastHeld = false; toastStart(); });
 card.addEventListener('pointerdown', () => { toastHeld = true; clearTimeout(toastTimer); });
 const TIP = 'This is your shot report. REPLAY watches the shot again in slow motion (you can skip it). MORE adds every figure and a section through the armour. CLOSE puts you back on the range.';
-const showReport = () => { { const tip = $('card-tip'); tip.hidden = !scn.tutorial; if (scn.tutorial) tip.textContent = TIP; document.querySelectorAll('#card .tut-hi').forEach((e) => e.classList.remove('tut-hi')); if (scn.tutorial) for (const id of ['card-replay', 'card-more', 'card-close']) $(id).classList.add('tut-hi'); } clearTimeout(toastHide); setMore(false); $('card-replay').hidden = inReplay || !lastRec; toastHeld = false; card.classList.remove('in'); card.hidden = false; coach(); void card.offsetWidth; card.classList.add('in'); toastStart(); engine.invalidate(); };
+// a picture of the target as it stands now (damage, fire and its number), taken from a three-quarter view with the camera moved for one draw and put back
+const thumbSize = new THREE.Vector3(), thumbC = new THREE.Vector3(), thumbSave = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+function targetThumb() {
+  const cv = $('tgt-thumb'); cv.hidden = true;
+  try {
+    const S = slots[cur]; if (!S || !S.mover || !S.mover.visible || !S.targetSpec || !['panzer', 'truck', 'halftrack'].includes(S.targetSpec.kind)) return;
+    thumbC.copy(S.panzer3d.center); thumbC.y += 1.1; const size = thumbSize.set(S.targetSpec.kind === 'panzer' ? 7.2 : 6.4, 3, 7.2);   // the vehicle's own length and height: the mover's box takes in the ruts and scorch marks too
+    const fov0 = camera.fov, near0 = camera.near, far0 = camera.far; thumbSave.p.copy(camera.position); thumbSave.q.copy(camera.quaternion);
+    camera.fov = 28; camera.updateProjectionMatrix();
+    const hfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(28) / 2) * camera.aspect), d = Math.max(size.x, size.z) * 0.95 / Math.tan(hfov / 2) + size.y;
+    camera.position.set(thumbC.x + d * 0.5, thumbC.y + d * 0.18 + 0.3, thumbC.z + d * 0.82); camera.lookAt(thumbC.x, thumbC.y - size.y * 0.1, thumbC.z); camera.updateMatrixWorld();
+    engine.renderWorld();
+    const src = renderer.domElement, sw = src.width, sh = Math.min(src.height, Math.round(sw * 9 / 16)), sy = Math.round((src.height - sh) / 2);
+    cv.getContext('2d').drawImage(src, 0, sy, sw, sh, 0, 0, cv.width, cv.height); cv.hidden = false;
+    camera.fov = fov0; camera.near = near0; camera.far = far0; camera.updateProjectionMatrix(); camera.position.copy(thumbSave.p); camera.quaternion.copy(thumbSave.q); camera.updateMatrixWorld(); cams.redraw(); engine.invalidate();
+  } catch (err) { cv.hidden = true; void err; }
+}
+const showReport = () => { targetThumb();  { const tip = $('card-tip'); tip.hidden = !scn.tutorial; if (scn.tutorial) tip.textContent = TIP; document.querySelectorAll('#card .tut-hi').forEach((e) => e.classList.remove('tut-hi')); if (scn.tutorial) for (const id of ['card-replay', 'card-more', 'card-close']) $(id).classList.add('tut-hi'); } clearTimeout(toastHide); setMore(false); $('card-replay').hidden = inReplay || !lastRec; toastHeld = false; card.classList.remove('in'); card.hidden = false; coach(); void card.offsetWidth; card.classList.add('in'); toastStart(); engine.invalidate(); };
 function hideReport() { clearTimeout(toastTimer); if (card.hidden) return; card.classList.remove('in'); clearTimeout(toastHide); toastHide = setTimeout(() => { card.hidden = true; coach(); engine.invalidate(); setTimeout(tryGameOver, 400); }, reduceMotion ? 0 : 350); engine.invalidate(); }
 $('card-replay').addEventListener('click', () => { if (lastRec) { hideReport(); replayShot(lastRec); } });
 $('card-close').addEventListener('click', hideReport);
@@ -962,9 +978,10 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
     onLog: () => openShotLog(), onHelp: () => { $('help').hidden = false; engine.invalidate(); },
     onExport: () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportData(localStorage)], { type: 'application/json' })); a.download = 'ordnance-save.json'; a.style.display = 'none'; document.body.append(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 2000); return 'Saved data exported.'; } catch { return 'Could not export the saved data.'; } },
     onImport: async (text) => { const r = parseBackup(text); if (!r.ok) return r.error; try { applyBackup(localStorage, r.data); } catch { return 'Could not store the imported data.'; } setTimeout(() => location.reload(), 900); return `Imported${r.shots ? ' (' + r.shots + ' shots)' : ''}. Reloading…`; },
-    choice: (() => { const c = { ...menuChoices(prefs, LEVELS), metric, quality: qualityName() }; return prefs.scenario ? c : { ...c, scenario: 'tutorial' }; })(),   // a first visit starts on the tutorial
+    choice: (() => { const c = { ...menuChoices(prefs, LEVELS), metric, quality: qualityName(), battle: battleOn }; return prefs.scenario ? c : { ...c, scenario: 'tutorial' }; })(),   // a first visit starts on the tutorial
     setupFor: (id) => { const sc = scenarioById(id), fixed = !!(sc.challenge || sc.tutorial), r = !fixed && prefs.setup && prefs.setup.scenario === sc.id ? prefs.setup : {}; return { fixed, target: targetFor(sc, r.target), weather: weatherFor(sc, r.weather) }; },
     onStart(c) {
+      if (c.battle !== undefined) { battleOn = !!c.battle; savePref('battle', battleOn); }
       savePref('scenario', c.scenario); savePref('level', c.level); savePref('year', c.year); setMetric(!!c.metric); const qChanged = c.quality !== qualityName(); if (qChanged) savePref('quality', c.quality);
       const fixed = !!(scenarioById(c.scenario).challenge || scenarioById(c.scenario).tutorial); savePref('setup', fixed ? null : { scenario: c.scenario, target: c.target, weather: c.weather });
       savePref('view', 'crew');   /* every new scenario opens on the crew view */

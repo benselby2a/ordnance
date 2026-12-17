@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { smokeTexture, fireTexture } from './firetex.js';
 
-const POOL = 3, COLUMN = 14, SKIRT = 7, LIFE = 7;   // bursts that can overlap, billows in the column, billows in the dust skirt, seconds a burst lasts
+const POOL = 4, COLUMN = 14, SKIRT = 7, LIFE = 7;   // bursts that can overlap, billows in the column, billows in the dust skirt, seconds a burst lasts
 
 export function createBattle(scene, groundAt) {
   const group = new THREE.Group(); scene.add(group);
@@ -26,7 +26,7 @@ export function createBattle(scene, groundAt) {
     /** Start a burst at render-frame (x, z); `dist` is how far it is from the camera, in metres (it sets the size). Returns false when every slot is busy. */
     burst(x, z, dist, heavy = Math.random() < 0.25) {
       const b = bursts.find((q) => q.age < 0); if (!b) return false;
-      b.age = 0; b.heavy = heavy; b.base.set(x, groundAt(x, z), z); b.size = (9 + dist * 0.035) * (heavy ? 1.5 : 1); b.haze = Math.max(0.6, 1 - dist / 3200);   // far ones a little fainter, as the haze would make them
+      b.age = 0; b.heavy = heavy; b.base.set(x, groundAt(x, z), z); b.size = (14 + dist * 0.05) * (heavy ? 1.6 : 1.1); b.haze = Math.max(0.85, 1 - dist / 6000);   // far ones a little fainter, as the haze would make them
       for (const p of b.column) { p.a = Math.random() * 6.283; p.r = Math.random(); p.up = 0.55 + Math.random() * 0.75; p.grow = 1 + Math.random() * 1.3; p.drift = (Math.random() - 0.3) * 0.6; }
       for (const p of b.skirt) { p.a = Math.random() * 6.283; p.grow = 0.7 + Math.random() * 0.8; }
       n++; return true;
