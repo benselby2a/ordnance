@@ -125,7 +125,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
   const api = {
     get view() { return view; },
     get fov() { return camera.fov; },
-    locked: false,
+    locked: false, menuLock: false,
     /** Circle slowly round the crew or target view, or stop. */
     autoOrbit(on) { auto = !!on; autoT = performance.now(); if (on) engine.invalidate(); },
     /** Called after the person moves the camera (drag, wheel, pinch, keys): to remember where it is. */
@@ -141,6 +141,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     },
     /** Move to a view. */
     setView(name, instant = false, force = false, dur = 0) {
+      if (api.menuLock) return;   // the start menu's fixed background shot: nothing else may move the camera while it is up
       if (name === view && !tween && !force) return;
       if (name !== 'impact' && name !== 'crew') auto = false;
       if (name === 'impact' && !impactPose) return;   // nothing to look at yet: stay where we are

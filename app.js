@@ -1009,7 +1009,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
       [V(1.6, 1.9, 4.2), V(-0.6, 1.8, 3.4), V(0, 0.1, -0.7), 38],         // from behind and above
       [V(-3.0, 1.5, -5.4), V(-1.8, 1.6, -5.9), V(0, 0.1, -1.1), 34],      // the muzzle end
     ];
-    let i = -1, live = true, timer = 0;
+    let i = -1, live = true, timer = 0; cams.menuLock = true;
     const tmp = new THREE.Vector3(), aim = new THREE.Vector3();
     // still shots that cut every few seconds, not a drift: a moving camera makes the smoothing and shadows crawl, which read as a shake, and a still one lets the picture settle to its best and the phone rest
     const place = () => {   // put the camera on the current shot for the screen as it is now
@@ -1029,7 +1029,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
     const again = () => { clearTimeout(settle); settle = setTimeout(() => { if (live && i >= 0 && (Math.abs(innerWidth - seen[0]) > 40 || Math.abs(innerHeight - seen[1]) > 80)) { seen = [innerWidth, innerHeight]; place(); } }, 250); };   // only a real change of screen size, once it has settled: the phone's bars sliding in and out while the menu scrolls must not move the camera
     for (const ms of [300, 1000, 2500]) setTimeout(() => { if (live && i >= 0) { seen = [innerWidth, innerHeight]; place(); } }, ms);
     addEventListener('resize', again); addEventListener('orientationchange', () => setTimeout(again, 300)); addEventListener('pageshow', again);
-    new MutationObserver(() => { if (menu.hidden && live) { live = false; clearTimeout(timer); applyView('crew', true); } }).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(() => { if (menu.hidden && live) { live = false; cams.menuLock = false; clearTimeout(timer); applyView('crew', true); } }).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
   }
   try { if (sessionStorage.getItem('ord-openlog')) { sessionStorage.removeItem('ord-openlog'); setTimeout(() => openShotLog(), 0); } } catch { /* ignore */ }
 }
