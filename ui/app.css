@@ -380,3 +380,5 @@ body:has(#gameover:not([hidden])) #controls, body[data-spent="1"] #controls { di
 /* the shot report or the end-of-scenario question is up: the gun controls and the buttons floating over the view go until it is closed */
 body:has(#card:not([hidden])) #controls, body:has(#card:not([hidden])) .ammo-top, body:has(#card:not([hidden])) .follow-btn, body:has(#card:not([hidden])) .trace-btn, body:has(#card:not([hidden])) #snap,
 body:has(#gameover:not([hidden])) .ammo-top, body:has(#gameover:not([hidden])) .follow-btn, body:has(#gameover:not([hidden])) .trace-btn, body:has(#gameover:not([hidden])) #snap { display: none !important; }
+/* the mission summary is up: the target icons in the banner stay away until it is closed */
+body:has(#gameover:not([hidden])) #coach-tgts { display: none !important; }
