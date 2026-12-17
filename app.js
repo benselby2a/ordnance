@@ -803,7 +803,16 @@ panel.setView('crew');
 
 let lastShake = 0;
 const focus = new THREE.Vector3(0, 1, -40), fwd = new THREE.Vector3(), toGun = new THREE.Vector3();
+// the start menu's still shot, held exactly: whatever else touches the camera while the menu is up is undone just before each draw
+let menuPose = null; window.__menuFixes = 0;
+const holdMenuPose = () => {
+  if (!menuPose || !cams.menuLock) return;
+  if (camera.position.distanceToSquared(menuPose.p) > 1e-3 || camera.quaternion.angleTo(menuPose.q) > 1e-3 || camera.fov !== menuPose.fov) {
+    window.__menuFixes++; camera.position.copy(menuPose.p); camera.quaternion.copy(menuPose.q); if (camera.fov !== menuPose.fov) { camera.fov = menuPose.fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
+  }
+};
 const hooks = {
+  beforeRender() { holdMenuPose(); },
   update(dtMs) {
     const now = performance.now();
     for (let i = anims.length - 1; i >= 0; i--) {
@@ -1020,7 +1029,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
         const need = 3.4 / (top / innerHeight) / (2 * t); if (tmp.distanceTo(at) < need) tmp.sub(at).setLength(need).add(at);   // a gun about 3.4 m of picture high in the strip
         aim.y -= tmp.distanceTo(at) * t * (1 - 0.88 * top / innerHeight);   // the strip's centre is a fraction (1 - top/H) of the half-screen above the middle
       }
-      cams.lookFrom(tmp, aim, fov, 'menu');
+      cams.lookFrom(tmp, aim, fov, 'menu'); camera.updateMatrixWorld(); menuPose = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov };
     };
     const frame = () => { timer = 0; if (!live) return; i = (i + 1) % shots.length; place(); timer = setTimeout(frame, 7000); };
     frame();
