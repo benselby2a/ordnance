@@ -981,6 +981,12 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
     scenarios: SCENARIOS.map((s) => ({ ...s, star: s.challenge ? starText(best[s.id] || 0) : (best[s.id] ? '★' : '☆') })), guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
     onLog: () => openShotLog(), onHelp: () => { $('help').hidden = false; engine.invalidate(); },
     onExport: () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportData(localStorage)], { type: 'application/json' })); a.download = 'ordnance-save.json'; a.style.display = 'none'; document.body.append(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 2000); return 'Saved data exported.'; } catch { return 'Could not export the saved data.'; } },
+    onReset: async () => {   // everything the game keeps here: saved data, the stored copy of the game and its service worker
+      try { localStorage.clear(); sessionStorage.clear(); } catch { /* ignore */ }
+      try { if (self.caches) for (const k of await caches.keys()) await caches.delete(k); } catch { /* ignore */ }
+      try { if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch { /* ignore */ }
+      location.replace(location.pathname);
+    },
     onImport: async (text) => { const r = parseBackup(text); if (!r.ok) return r.error; try { applyBackup(localStorage, r.data); } catch { return 'Could not store the imported data.'; } setTimeout(() => location.reload(), 900); return `Imported${r.shots ? ' (' + r.shots + ' shots)' : ''}. Reloading…`; },
     choice: (() => { const c = { ...menuChoices(prefs, LEVELS), metric, quality: qualityName(), battle: battleOn }; return prefs.scenario ? c : { ...c, scenario: 'tutorial' }; })(),   // a first visit starts on the tutorial
     setupFor: (id) => { const sc = scenarioById(id), fixed = !!(sc.challenge || sc.tutorial), r = !fixed && prefs.setup && prefs.setup.scenario === sc.id ? prefs.setup : {}; return { fixed, target: targetFor(sc, r.target), weather: weatherFor(sc, r.weather) }; },

@@ -376,3 +376,4 @@ body:has(#gameover:not([hidden])) #controls, body[data-spent="1"] #controls { di
 .ammo-menu .chip { flex-direction: row; gap: 6px; }
 .ammo-menu .chip .shell-ico { transform: rotate(-90deg); margin: 14px -14px; }   /* standing upright beside the name, so the buttons stay a single line tall */
 .ammo-menu .chip[data-new]::after { margin-left: 2px; }
+.ammo-menu .chip[hidden], .ammo-btn[hidden] { display: none !important; }   /* the rounds a mission does not allow: the flex rule above would otherwise show them */

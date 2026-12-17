@@ -11,7 +11,7 @@ const el = (tag, cls, text, attrs = {}) => { const e = document.createElement(ta
  *          setupFor:(id:string)=>{fixed:boolean, target:object, weather:object},
  *          onStart:(choice:object)=>void, onLog:()=>void}} cfg
  */
-export function buildMenu(box, { editable = false, campaigns = [], openCampaign = '', scenarios, levels, guns, choice, onStart, setupFor, onLog = () => {}, onHelp = () => {}, onExport = () => {}, onImport = async () => '' }) {
+export function buildMenu(box, { editable = false, campaigns = [], openCampaign = '', scenarios, levels, guns, choice, onStart, setupFor, onLog = () => {}, onHelp = () => {}, onExport = () => {}, onImport = async () => '', onReset = async () => {} }) {
   const c = { ...choice };
   const btn = (text, id, cls = '') => el('button', 'pw-btn ' + cls, text, { type: 'button', id });
   const views = {};
@@ -109,12 +109,18 @@ export function buildMenu(box, { editable = false, campaigns = [], openCampaign 
   exp.addEventListener('click', () => { dataMsg.textContent = onExport() || ''; });
   imp.addEventListener('click', () => file.click());
   file.addEventListener('change', async () => { const f = file.files?.[0]; if (!f) return; try { dataMsg.textContent = await onImport(await f.text()); } catch { dataMsg.textContent = 'That file could not be read.'; } file.value = ''; });
+  // reset: wipes everything the game keeps on this device and fetches a fresh copy of the game; it asks twice
+  const reset = btn('Reset cache and saved data', 'mn-reset', 'mn-nav'); let armed = 0;
+  reset.addEventListener('click', async () => {
+    if (!armed) { reset.textContent = 'Tap again to wipe everything'; armed = setTimeout(() => { armed = 0; reset.textContent = 'Reset cache and saved data'; }, 4000); return; }
+    clearTimeout(armed); reset.textContent = 'Resetting…'; await onReset();
+  });
   const done = btn('Done', 'mn-done-g', 'mn-nav'); done.addEventListener('click', () => go('main'));
   views.settings.append(back('mn-back-g', 'main', '‹ Back to the menu'), radio('Difficulty', levels.map((l) => ({ id: l.id, label: l.label, note: l.note })), 'level', (b, l) => two(b, l.label)),
     radio('Units', [{ id: false, label: 'Yards, ft/s' }, { id: true, label: 'Metres, m/s' }], 'metric', (b, u) => two(b, u.label)),
     radio('Graphics quality', [{ id: 'saver', label: 'Battery saver' }, { id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }], 'quality', (b, q) => two(b, q.label)),
     radio('Distant fire', [{ id: true, label: 'On' }, { id: false, label: 'Off' }], 'battle', (b, o) => two(b, o.label)),
-    el('p', 'note', 'Distant fire adds shell bursts and smoke on the horizon; it draws a little more. Battery saver draws the least: no dust, slower ambient motion and a plainer picture. Low and Medium are also lighter on a phone. A change reloads the game when you start.'), el('div', 'mn-h', 'Saved data'), el('p', 'note', 'Settings, best stars and the shot log. Export them to a file to keep or move to another browser; importing replaces what is saved here.'), exp, imp, file, dataMsg, helpBtn, done);
+    el('p', 'note', 'Distant fire adds shell bursts and smoke on the horizon; it draws a little more. Battery saver draws the least: no dust, slower ambient motion and a plainer picture. Low and Medium are also lighter on a phone. A change reloads the game when you start.'), el('div', 'mn-h', 'Saved data'), el('p', 'note', 'Settings, best stars and the shot log. Export them to a file to keep or move to another browser; importing replaces what is saved here.'), exp, imp, file, dataMsg, reset, el('p', 'note', 'Wipes the settings, stars, shot log and the stored copy of the game on this device, then reloads a fresh one.'), helpBtn, done);
 
   box.replaceChildren(views.main, views.camps, views.camp, views.weapon, views.list, views.brief, views.settings);
   brief(scenarios.find((s) => s.id === c.scenario) ?? scenarios[0]);
