@@ -912,7 +912,8 @@ const TIP = 'This is your shot report. REPLAY watches the shot again in slow mot
 // a picture of the target as it stands now (damage, fire and its number), taken from a three-quarter view with the camera moved for one draw and put back
 const thumbSize = new THREE.Vector3(), thumbC = new THREE.Vector3(), thumbSave = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
 function targetThumb() {
-  const cv = $('tgt-thumb'); cv.hidden = true;
+  const cv = $('tgt-thumb'), nm = $('tgt-name'); cv.hidden = true; nm.hidden = true;
+  { const sp = slots[cur]?.targetSpec; if (sp && sp.kind !== 'none') { nm.textContent = 'Target: ' + describe(sp, weather, metric).target.split(', ')[0] + (sp.mark ? ` (no. ${sp.mark})` : ''); nm.hidden = false; } }   // the model, as a line of its own
   try {
     const S = slots[cur]; if (!S || !S.mover || !S.mover.visible || !S.targetSpec || !['panzer', 'truck', 'halftrack'].includes(S.targetSpec.kind)) return;
     thumbC.copy(S.panzer3d.center); thumbC.y += 1.1; const size = thumbSize.set(S.targetSpec.kind === 'panzer' ? 7.2 : 6.4, 3, 7.2);   // the vehicle's own length and height: the mover's box takes in the ruts and scorch marks too
