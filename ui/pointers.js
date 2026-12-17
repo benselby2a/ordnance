@@ -22,6 +22,7 @@ export function createPointers(d) {
     const r = canvas.getBoundingClientRect(); return [r.left + (v.x * 0.5 + 0.5) * r.width, r.top + (-v.y * 0.5 + 0.5) * r.height];
   }
   canvas.addEventListener('pointerdown', (e) => {
+    if (cams.view === 'menu') return;   // behind the start menu the picture is a fixed shot: a swipe near the menu must not turn it
     ptrs.set(e.pointerId, [e.clientX, e.clientY]);
     engine.moving = true; canvas.setPointerCapture(e.pointerId); engine.kick();
     if (ptrs.size === 2) { if (gesture?.type === 'lever') moveBreech(gesture.open ? 1 : 0, 0.2); pinch = spread(); gesture = null; return; }

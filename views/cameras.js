@@ -181,6 +181,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     get hasImpact() { return !!impactPose; },
     /** Free look (not in the sight). */
     look(dyaw, dpitch) {
+      if (view === 'menu') return;
       if (view === 'sight' || api.locked) return;
       if (view === 'shell') { shellOff.yaw -= dyaw * 1.2; shellOff.pitch = Math.max(-1.3, Math.min(1.3, shellOff.pitch - dpitch * 1.2)); apply(); engine.invalidate(); return; }
       if (view === 'crew' || (view === 'impact' && impactPose)) return orbit(dyaw, dpitch);
@@ -191,7 +192,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     onSightZoom: null,
     setSightZoom(k) { sightK = Math.max(1, Math.min(4, k)); api.onSightZoom?.(sightK); if (view === 'sight') { s.fov = sightFovDeg / sightK; apply(); drawReticle(); engine.invalidate(); } },
     zoom(factor) {
-      if (api.locked) return;
+      if (api.locked || view === 'menu') return;
       if (view === 'sight') return api.setSightZoom(sightK / factor);
       if (view === 'crew' || (view === 'impact' && impactPose)) {   // orbit views: zooming moves the camera in and out
         const C = orbitCentre(), off = s.pos.clone().sub(C), r = view === 'crew' ? Math.max(1.5, Math.min(25, off.length() * factor)) : Math.max(impactPose.fit * 0.55, Math.min(impactPose.fit * 1.6, off.length() * factor));
