@@ -3,6 +3,29 @@
 import * as THREE from 'three';
 import { makeLitMaterial } from '../render/materials.js';
 import { mulberry32 } from '../render/params.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+/** A weathered rock: an icosphere cut by a few flat faces, then roughened at three scales, with strata bands and darker crevices in its vertex colours, and smooth normals so it reads as stone and not a cut gem. */
+export function rockGeometry(seed, detail = 3) {
+  const rnd = mulberry32(seed), g = new THREE.IcosahedronGeometry(1, detail); g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  const cuts = Array.from({ length: 11 }, () => { const n = new THREE.Vector3(rnd() - 0.5, (rnd() - 0.5) * 0.8, rnd() - 0.5).normalize(); return [n, 0.5 + rnd() * 0.3]; });   // flat faces: plane normal and its distance from the centre
+  const waves = Array.from({ length: 9 }, (_, i) => ({ f: new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize().multiplyScalar(i < 3 ? 2.2 : i < 6 ? 5.5 : 13), ph: rnd() * 6.28, a: i < 3 ? 0.10 : i < 6 ? 0.075 : 0.035 }));
+  const cracks = Array.from({ length: 3 }, () => ({ f: new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize().multiplyScalar(3 + rnd() * 4), ph: rnd() * 6.28 }));   // fissures: thin lines where the surface is cut in
+  const P = g.attributes.position, col = new Float32Array(P.count * 3), v = new THREE.Vector3(), bands = rnd() * 6.28;
+  for (let i = 0; i < P.count; i++) {
+    v.fromBufferAttribute(P, i);
+    for (const [n, d] of cuts) { const t = v.dot(n); if (t > d) v.multiplyScalar(d / t); }   // pull what sticks out past a plane back onto it
+    let h = 0; for (const w of waves) h += w.a * Math.sin(v.dot(w.f) + w.ph);
+    let crack = 0; for (const c of cracks) crack = Math.max(crack, 1 - Math.min(1, Math.abs(Math.sin(v.dot(c.f) + c.ph)) / 0.09));
+    v.multiplyScalar(1 + h - crack * 0.05); if (v.y < -0.45) v.y = -0.45 + (v.y + 0.45) * 0.15;   // a flat underside that sits in the ground
+    P.setXYZ(i, v.x, v.y, v.z);
+    const strata = 0.05 * Math.sin(v.y * 11 + bands + h * 6), crev = Math.max(0, -h) * 1.6 + crack * 0.4, top = Math.max(0, v.y) * 0.1;   // sun-bleached tops, shadowed hollows
+    const l = Math.min(1.15, 0.9 + strata + top - crev), warm = 1 + 0.05 * Math.sin(v.x * 3 + v.z * 4);
+    col[i * 3] = l * warm; col[i * 3 + 1] = l; col[i * 3 + 2] = l * (2 - warm) * 0.96;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const m = mergeVertices(g, 1e-4); m.computeVertexNormals(); g.dispose(); return m;
+}
 
 function tuftTexture() {
   if (typeof document === 'undefined') return null;
@@ -49,11 +72,11 @@ export function buildScatter(scene, { groundAt, centre, seed = 3, pebbles = 700,
   }
 
   // rocks: a few boulders and many small stones, in several colours
-  const rockG = new THREE.DodecahedronGeometry(1, 0); own.push(rockG);
-  const rockMats = [[0.50, 0.42, 0.34], [0.58, 0.40, 0.30], [0.42, 0.38, 0.35], [0.66, 0.52, 0.38]].map((c) => { const m = makeLitMaterial({ color: new THREE.Color(...c), roughness: 1 }); own.push(m); return m; });
-  const per = Math.ceil(rocks / rockMats.length), rockI = rockMats.map((m) => { const im = new THREE.InstancedMesh(rockG, m, per); im.castShadow = im.receiveShadow = true; im.count = 0; group.add(im); return im; });
+  const rockBig = [rockGeometry(11, 4), rockGeometry(29, 4)], rockSmall = [rockGeometry(5, 2), rockGeometry(17, 2)]; own.push(...rockBig, ...rockSmall);   // the big ones are finely detailed; the small stones need less
+  const rockMats = [[0.52, 0.44, 0.36], [0.60, 0.42, 0.32], [0.44, 0.40, 0.37], [0.68, 0.54, 0.40]].map((c) => { const m = makeLitMaterial({ color: new THREE.Color(...c), vertexColors: true, roughness: 1 }); own.push(m); return m; });
+  const per = Math.ceil(rocks / rockMats.length), rockI = rockMats.map((m, mi) => [...rockBig, ...rockSmall].map((geo) => { const im = new THREE.InstancedMesh(geo, m, per); im.castShadow = im.receiveShadow = true; im.count = 0; group.add(im); return im; }));
   for (let i = 0; i < rocks; i++) {
-    const [x, z] = pos(), big = rnd() < 0.25, r = big ? 0.5 + rnd() * 0.9 : 0.12 + rnd() * 0.3, im = rockI[i % rockMats.length];
+    const [x, z] = pos(), big = rnd() < 0.25, r = big ? 0.5 + rnd() * 0.9 : 0.12 + rnd() * 0.3, set = rockI[i % rockMats.length], im = set[(big ? 0 : 2) + (rnd() < 0.5 ? 0 : 1)];
     s.set(r * (0.9 + rnd() * 0.5), r * (0.55 + rnd() * 0.3), r * (0.9 + rnd() * 0.5)); e.set(rnd() * 0.5, rnd() * 6, rnd() * 0.5); q.setFromEuler(e); v.set(x, groundAt(x, z) + r * 0.25, z);
     m4.compose(v, q, s); const k = im.count++; im.setMatrixAt(k, m4);
     items.push({ inst: im, i: k, x, z, r: r * 1.1, h: r, colour: 0x7a6a58, rock: true });
@@ -71,5 +94,5 @@ export function buildScatter(scene, { groundAt, centre, seed = 3, pebbles = 700,
     }
     return broke;
   }
-  return { destroyNear, dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } };
+  return { destroyNear, bigRocks: () => items.filter((it) => it.rock && it.h > 0.7).map((it) => [it.x, it.z, it.h]), dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } };
 }
