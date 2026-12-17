@@ -28,7 +28,7 @@ export function buildMenu(box, { editable = false, campaigns = [], openCampaign 
   // ---- main
   views.main = el('div', 'mn-view', null, { 'data-view': 'main' });
   const tut = btn('Tutorial', 'mn-tutorial', 'mn-main'), pick = btn('Free Range', 'mn-pick', 'mn-main'), settings = btn('Settings', 'mn-settings', 'mn-main'), log = btn('Shot Log', 'mn-log', 'mn-main');
-  tut.addEventListener('click', () => { const t = scenarios.find((x) => x.tutorial); if (t) { c.scenario = t.id; brief(t); go('brief'); } });
+  tut.addEventListener('click', () => { const t = scenarios.find((x) => x.tutorial); if (t) { c.scenario = t.id; brief(t); backTo = 'main'; go('brief'); } });
   if (new URLSearchParams(location.search).get('free') !== '1') { pick.hidden = true; pick.style.display = 'none'; }   // Free Range is kept but not offered (open it with ?free=1)
   pick.addEventListener('click', () => go('weapon')); settings.addEventListener('click', () => go('settings')); log.addEventListener('click', () => onLog());
   const campMain = btn('Campaign', 'mn-campaign', 'mn-main'); campMain.addEventListener('click', () => go('camps'));
