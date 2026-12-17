@@ -1013,32 +1013,28 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   // behind the menu the camera drifts slowly round the gun, cutting between close and wide shots
   if (!reduceMotion && new URLSearchParams(location.search).get('showcase') !== '0') {
     const T = trunnion, V = (x, y, z) => new THREE.Vector3(T.x + x, T.y + y, T.z + z);
-    const shots = [   // [from, to, looking at, field of view]: all from above the horizon line and aimed at the middle of the gun, so it stays central and the sun stays out of the lens
-      [V(5.6, 1.5, -0.4), V(5.6, 1.5, -1.8), V(0, 0.0, -0.9), 32],        // side profile
-      [V(1.6, 1.9, 4.2), V(-0.6, 1.8, 3.4), V(0, 0.1, -0.7), 38],         // from behind and above
-      [V(-3.0, 1.5, -5.4), V(-1.8, 1.6, -5.9), V(0, 0.1, -1.1), 34],      // the muzzle end
-    ];
-    let i = -1, live = true, timer = 0; cams.menuLock = true;
+    // a slow orbit round the gun: one turn in about two minutes, high enough to look down on it and aimed at its middle
+    const at = V(0, 0.1, -0.9), R = 7, H = 1.8, FOV = 34, TURN = 120000;
+    let live = true, timer = 0, ang0 = 0.35, t0 = performance.now(), last = 0; cams.menuLock = true;
     const tmp = new THREE.Vector3(), aim = new THREE.Vector3();
-    // still shots that cut every few seconds, not a drift: a moving camera makes the smoothing and shadows crawl, which read as a shake, and a still one lets the picture settle to its best and the phone rest
-    const place = () => {   // put the camera on the current shot for the screen as it is now
-      const [a, b, at, fov] = shots[i]; tmp.lerpVectors(a, b, 0.1); aim.copy(at);
+    const place = () => {   // put the camera on the orbit for the screen as it is now
+      const ang = ang0 + (performance.now() - t0) / TURN * Math.PI * 2, fov = FOV;
+      tmp.set(at.x + R * Math.cos(ang), at.y + H, at.z + R * Math.sin(ang)); aim.copy(at);
       { const asp = innerWidth / innerHeight; if (asp < 1.1) tmp.sub(at).multiplyScalar(Math.min(2.4, 0.95 / asp)).add(at); }   // a narrow screen: stand back so the whole gun fits
       if (innerHeight > innerWidth * 0.8) {   // the menu card fills the lower part of the screen: frame the gun in the strip above it, centred, and far enough back to fit in it
         const top = Math.max(120, Math.min(innerHeight * 0.7, $('mn-box').firstElementChild?.offsetTop ?? innerHeight * 0.45)), t = Math.tan(fov * Math.PI / 360);
-        const need = 3.4 / (top / innerHeight) / (2 * t); if (tmp.distanceTo(at) < need) tmp.sub(at).setLength(need).add(at);   // a gun about 3.4 m of picture high in the strip
+        const need = 5.2 / (top / innerHeight) / (2 * t); if (tmp.distanceTo(at) < need) tmp.sub(at).setLength(need).add(at);   // about 5 m of picture high in the strip, so the gun and its trail fit from any side
         aim.y -= tmp.distanceTo(at) * t * (1 - 0.88 * top / innerHeight);   // the strip's centre is a fraction (1 - top/H) of the half-screen above the middle
       }
       cams.lookFrom(tmp, aim, fov, 'menu'); camera.updateMatrixWorld(); menuPose = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov };
     };
-    const frame = () => { timer = 0; if (!live) return; i = (i + 1) % shots.length; place(); timer = setTimeout(frame, 7000); };
-    frame();
-    // the screen can change size after the first draw (the phone's bars, a rotation, coming back to the app): frame the shot again for it
-    let seen = [innerWidth, innerHeight], settle = 0;
-    const again = () => { clearTimeout(settle); settle = setTimeout(() => { if (live && i >= 0 && (Math.abs(innerWidth - seen[0]) > 40 || Math.abs(innerHeight - seen[1]) > 80)) { seen = [innerWidth, innerHeight]; place(); } }, 250); };   // only a real change of screen size, once it has settled: the phone's bars sliding in and out while the menu scrolls must not move the camera
-    for (const ms of [300, 1000, 2500]) setTimeout(() => { if (live && i >= 0) { seen = [innerWidth, innerHeight]; place(); } }, ms);
-    addEventListener('resize', again); addEventListener('orientationchange', () => setTimeout(again, 300)); addEventListener('pageshow', again);
-    new MutationObserver(() => { if (menu.hidden && live) { live = false; cams.menuLock = false; clearTimeout(timer); applyView('crew', true); } }).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
+    const frame = (now) => {   // about 30 moves a second is smooth at this speed and half the drawing of 60
+      timer = 0; if (!live) return;
+      if (!document.hidden && now - last > 32) { last = now; place(); engine.invalidate(); }
+      timer = requestAnimationFrame(frame);
+    };
+    place(); timer = requestAnimationFrame(frame);
+    new MutationObserver(() => { if (menu.hidden && live) { live = false; cams.menuLock = false; cancelAnimationFrame(timer); applyView('crew', true); } }).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
   }
   try { if (sessionStorage.getItem('ord-openlog')) { sessionStorage.removeItem('ord-openlog'); setTimeout(() => openShotLog(), 0); } } catch { /* ignore */ }
 }
