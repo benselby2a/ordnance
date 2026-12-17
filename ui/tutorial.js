@@ -6,7 +6,7 @@ export const TUTORIAL_STEPS = 6;
 /** @returns {{i:number, of:number, text:string, done:boolean}} */
 export function tutorialStep(st, ctx) {
   const mk = (i, text, done = false, tab = null, hi = '') => ({ i, of: TUTORIAL_STEPS, text, done, tab, hi });   // hi: a selector for the controls to press, which the app highlights
-  if (ctx.fired && !st.pending) return mk(6, 'That was your first shot. The report shows where it hit and whether it got through. Settings, then Shot log, lets you replay or share any shot.', true);
+  if (ctx.fired && !st.pending) return mk(6, 'That was your first shot. Settings, then Shot log, lets you replay or share any shot.', true);
   if (st.pending) return mk(5, 'The round is on its way. Watch it fly.');
   if (st.breech === 'closed') {
     if (!st.chamber || st.chamber.kind === 'case') return mk(1, 'Step 1 of 5: press OPEN BREECH. A gun is loaded from the rear. Tip: click and drag (or swipe) the view to look around the gun.', false, null, '[data-step="openBreech"]');

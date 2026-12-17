@@ -917,7 +917,6 @@ let toastTimer = 0, toastHeld = false, toastHide = 0;
 const toastStart = () => { clearTimeout(toastTimer); if (!card.hidden && !toastHeld && !card.classList.contains('more')) toastTimer = setTimeout(hideReport, 3000); };
 card.addEventListener('pointerenter', () => { toastHeld = true; clearTimeout(toastTimer); }); card.addEventListener('pointerleave', () => { toastHeld = false; toastStart(); });
 card.addEventListener('pointerdown', () => { toastHeld = true; clearTimeout(toastTimer); });
-const TIP = 'This is your shot report. REPLAY watches the shot again in slow motion (you can skip it). MORE adds every figure and a section through the armour. CLOSE puts you back on the range.';
 // a picture of the target as it stands now (damage, fire and its number), taken from a three-quarter view with the camera moved for one draw and put back
 const thumbSize = new THREE.Vector3(), thumbC = new THREE.Vector3(), thumbSave = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
 function targetThumb() {
@@ -939,7 +938,7 @@ function targetThumb() {
   } catch (err) { cv.hidden = true; window.__thumbErr = String(err); }
 }
 window.__thumb = () => { targetThumb(); const cv = $('tgt-thumb'); return cv.hidden ? '' : cv.toDataURL('image/png'); };
-const showReport = () => { targetThumb();  { const tip = $('card-tip'); tip.hidden = !scn.tutorial; if (scn.tutorial) tip.textContent = TIP; document.querySelectorAll('#card .tut-hi').forEach((e) => e.classList.remove('tut-hi')); if (scn.tutorial) for (const id of ['card-replay', 'card-more', 'card-close']) $(id).classList.add('tut-hi'); } clearTimeout(toastHide); setMore(false); $('card-replay').hidden = inReplay || !lastRec; toastHeld = false; card.classList.remove('in'); card.hidden = false; coach(); void card.offsetWidth; card.classList.add('in'); toastStart(); engine.invalidate(); };
+const showReport = () => { targetThumb(); $('card-tip').hidden = true; document.querySelectorAll('#card .tut-hi').forEach((e) => e.classList.remove('tut-hi')); clearTimeout(toastHide); setMore(false); $('card-replay').hidden = inReplay || !lastRec; toastHeld = false; card.classList.remove('in'); card.hidden = false; coach(); void card.offsetWidth; card.classList.add('in'); toastStart(); engine.invalidate(); };
 function hideReport() { clearTimeout(toastTimer); if (card.hidden) return; card.classList.remove('in'); clearTimeout(toastHide); toastHide = setTimeout(() => { card.hidden = true; coach(); engine.invalidate(); setTimeout(tryGameOver, 400); }, reduceMotion ? 0 : 350); engine.invalidate(); }
 $('card-replay').addEventListener('click', () => { if (lastRec) { hideReport(); replayShot(lastRec); } });
 $('card-close').addEventListener('click', hideReport);
