@@ -1011,20 +1011,20 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
       [V(-3.0, 1.5, -5.4), V(-1.8, 1.6, -5.9), V(0, 0.1, -1.1), 34],      // the muzzle end
       [V(3.6, 1.6, 2.4), V(3.2, 1.6, 0.6), V(0, 0.0, -0.8), 36],          // rear quarter, over the wheel
     ];
-    let i = 0, t0 = performance.now(), live = true, raf = 0;
-    const L = 8000, tmp = new THREE.Vector3(), aim = new THREE.Vector3();
+    let i = -1, live = true, timer = 0;
+    const tmp = new THREE.Vector3(), aim = new THREE.Vector3();
+    // still shots that cut every few seconds, not a drift: a moving camera makes the smoothing and shadows crawl, which read as a shake, and a still one lets the picture settle to its best and the phone rest
     const frame = () => {
-      raf = 0; if (!live) return;
-      const now = performance.now(); if (now - t0 > L) { i = (i + 1) % shots.length; t0 = now; }
-      const [a, b, at, fov] = shots[i], k = Math.min(1, (now - t0) / L);
-      tmp.lerpVectors(a, b, k); aim.copy(at);
+      timer = 0; if (!live) return;
+      i = (i + 1) % shots.length;
+      const [a, b, at, fov] = shots[i]; tmp.lerpVectors(a, b, 0.5); aim.copy(at);
       { const asp = innerWidth / innerHeight; if (asp < 1.1) tmp.sub(at).multiplyScalar(Math.min(2.4, 0.95 / asp)).add(at); }   // a narrow screen: stand back so the whole gun fits
       if (innerHeight > innerWidth * 0.8) aim.y -= tmp.distanceTo(at) * Math.tan(fov * Math.PI / 360) * 0.55;   // the menu fills the middle: frame the gun in the strip above it
       cams.lookFrom(tmp, aim, fov, 'menu');
-      raf = requestAnimationFrame(frame);
+      timer = setTimeout(frame, 7000);
     };
     frame();
-    new MutationObserver(() => { if (menu.hidden && live) { live = false; cancelAnimationFrame(raf); applyView('crew', true); } }).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(() => { if (menu.hidden && live) { live = false; clearTimeout(timer); applyView('crew', true); } }).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
   }
   try { if (sessionStorage.getItem('ord-openlog')) { sessionStorage.removeItem('ord-openlog'); setTimeout(() => openShotLog(), 0); } } catch { /* ignore */ }
 }
@@ -1053,7 +1053,7 @@ if (missionSpecs) placeTargets(missionSpecs); else { const t = targetFor(scn, re
 window.__setTarget = (o) => { const t = { ...targetFor(scn), ...(targetSpec || {}), ...o }; placePlates({ ...t, layout: layoutOf(t) }); };
 window.__setWeather = (o) => { Object.assign(weather, o); };
 window.__gameOver = (stars = 1) => flagOver(stars); window.__markDone = markDone;   // test hooks for the game over card and the star lock
-window.__camView = () => cams.view; window.__mover = mover; window.__route = () => ({ ...route, wclock });
+window.__camView = () => cams.view; window.__cam = camera; window.__mover = mover; window.__route = () => ({ ...route, wclock });
 if (prefs.trace === true) fx.setTrace(true);
 { let t = 0; cams.onChange = () => { clearTimeout(t); t = setTimeout(() => { const p = cams.getPose(); if (p) savePref('pose', p); }, 250); }; }   // where you left the camera is remembered too
 
