@@ -179,6 +179,8 @@ body.intro .app-end { display: none; }
 #settings .set-h, #help .set-h { margin: 12px 0 4px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
 #settings .row { display: flex; gap: 6px; flex-wrap: wrap; }
 #settings .row .pw-btn { flex: 1 0 auto; width: auto; margin-top: 0; padding-left: 8px; padding-right: 8px; }
+#settings .row:has(#set-photo) { justify-content: center; }
+#settings #set-photo { flex: 0 1 calc(50% - 3px); }
 #settings .sound { width: auto; margin-top: 0; }
 #settings .sound[aria-pressed="false"] { opacity: .65; }
 #settings #set-date { width: 100%; }
