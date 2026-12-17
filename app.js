@@ -881,7 +881,7 @@ function camFxUpdate(dtMs) {
 // ambient heat shimmer: above about 24 C the ground bends the light near the horizon. It follows the camera's horizon and the air temperature; it moves only while the scene is already drawing, so it costs no battery of its own
 const horizonV = new THREE.Vector3();
 function shimmerUpdate() {
-  const u = engine.lens.uniforms, s = qualityName() === 'saver' || reduceMotion ? 0 : Math.max(0, Math.min(1, (weather.tempC - 24) / 14)) * (cams.view === 'sight' ? 1.4 : 1);
+  const u = engine.lens.uniforms, s = qualityName() === 'saver' || reduceMotion || menuUp() || cams.view === 'menu' ? 0 : Math.max(0, Math.min(1, (weather.tempC - 24) / 14)) * (cams.view === 'sight' ? 1.4 : 1);
   u.uShim.value = s; if (!s) return;
   camera.getWorldDirection(horizonV); horizonV.y = 0; if (horizonV.lengthSq() < 1e-6) horizonV.set(0, 0, -1); horizonV.normalize().multiplyScalar(4000).add(camera.position).setY(0);
   u.uHorizon.value = horizonV.project(camera).y * 0.5 + 0.5; u.uTime.value = performance.now() / 1000;
