@@ -10,7 +10,7 @@ export function createBattle(scene, groundAt) {
   const group = new THREE.Group(); scene.add(group);
   const smokeMap = smokeTexture(21), fireMap = fireTexture(23), own = [smokeMap, fireMap];
   const sprite = (map, colour, additive) => { const m = new THREE.SpriteMaterial({ map, color: colour, transparent: true, depthWrite: true, alphaTest: 0.03, opacity: 0, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !additive }); own.push(m); const s = new THREE.Sprite(m); s.visible = false; group.add(s); return s; };
-  const ringGeo = new THREE.RingGeometry(0.82, 1, 40); ringGeo.rotateX(-Math.PI / 2); own.push(ringGeo);
+  const ringGeo = new THREE.RingGeometry(0.5, 1, 40); ringGeo.rotateX(-Math.PI / 2); own.push(ringGeo);
   const bursts = Array.from({ length: POOL }, () => {
     const ringMat = new THREE.MeshBasicMaterial({ color: 0xe8dcc0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }); own.push(ringMat);
     const ring = new THREE.Mesh(ringGeo, ringMat); ring.visible = false; group.add(ring);
@@ -46,7 +46,7 @@ export function createBattle(scene, groundAt) {
         const k = Math.min(1, t / 1.8); b.ball.visible = k < 1; b.ball.position.set(x, y + S * (0.7 + 1.6 * k), z); b.ball.scale.setScalar(S * (1.8 + 2.2 * k)); b.ball.material.opacity = (1 - k) * (1 - k) * H;
         const gk = Math.min(1, t / 4.5); b.glow.visible = gk < 1; b.glow.position.set(x, y + S * 0.35, z); b.glow.scale.setScalar(S * (1.3 + 0.5 * Math.sin(t * 13) * 0.3)); b.glow.material.opacity = 0.55 * (1 - gk) * Math.min(1, t / 0.3) * H;
         // the shock ring racing out along the ground
-        const rk = Math.min(1, t / 1.1); b.ring.visible = rk < 1; b.ring.position.set(x, y + 0.3, z); b.ring.scale.setScalar(S * (0.5 + 5.5 * rk)); b.ring.material.opacity = 0.5 * (1 - rk) * H;
+        const rk = Math.min(1, t / 1.1); b.ring.visible = rk < 1; b.ring.position.set(x, y + 0.3, z); b.ring.scale.setScalar(S * (0.5 + 5.5 * rk)); b.ring.material.opacity = 0.1 * (1 - rk) * (1 - rk) * H;
         // the dust skirt thrown out low
         for (const p of b.skirt) {
           const g = Math.min(1, t / 3); p.s.visible = t > 0.05; p.s.position.set(x + Math.cos(p.a) * S * (0.5 + 3.2 * g), y + S * (0.25 + 0.5 * g), z + Math.sin(p.a) * S * (0.5 + 3.2 * g));
