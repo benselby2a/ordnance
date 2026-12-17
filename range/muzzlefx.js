@@ -51,7 +51,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   const puffs = [puffTexture(3), puffTexture(8), puffTexture(21)].filter(Boolean); own.push(...puffs);
   let pi = 0;
   const sprite = (color, additive, puff) => {
-    const m = new THREE.SpriteMaterial({ map: puff && puffs.length ? puffs[pi++ % puffs.length] : tex, rotation: puff ? pi * 1.7 : 0, color, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !additive, opacity: 0 });
+    const m = new THREE.SpriteMaterial({ map: puff && puffs.length ? puffs[pi++ % puffs.length] : tex, rotation: puff ? pi * 1.7 : 0, color, transparent: true, depthWrite: true, alphaTest: 0.03, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !additive, opacity: 0 });
     own.push(m); const s = new THREE.Sprite(m); s.visible = false; group.add(s); return s;
   };
   const flash = sprite(0xffd890, true), flash2 = sprite(0xff9a40, true);

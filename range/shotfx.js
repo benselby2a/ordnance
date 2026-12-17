@@ -73,7 +73,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   }
   const sprite = new THREE.DataTexture(px, N, N); sprite.minFilter = sprite.magFilter = THREE.LinearFilter; sprite.needsUpdate = true; own.push(sprite);
   const smokeSprite = smokeTexture(13), fireSprite = fireTexture(17); own.push(smokeSprite, fireSprite);
-  const puffMat = new THREE.PointsMaterial({ map: smokeSprite, color: 0xb89a70, size: 1, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false }); own.push(puffMat);
+  const puffMat = new THREE.PointsMaterial({ map: smokeSprite, color: 0xb89a70, size: 1, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: true, alphaTest: 0.03 }); own.push(puffMat);
   const puff = new THREE.Points(puffGeo, puffMat); puff.frustumCulled = false; puff.visible = false; group.add(puff);
 
   // trace: every earlier shot stays as a ribbon, the latest vivid and thick, older ones thinner and fainter
@@ -133,7 +133,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   }
 
   // a flash and a fireball (additive sprites), and sparks, for a strike on metal or a high-explosive burst
-  const glowMat = (c, map = sprite) => new THREE.SpriteMaterial({ map, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false });
+  const glowMat = (c, map = sprite) => new THREE.SpriteMaterial({ map, color: c, transparent: true, depthWrite: true, alphaTest: 0.03, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false });
   const flash = new THREE.Sprite(glowMat(0xfff0c0)), ball = new THREE.Sprite(glowMat(0xff8a30, fireSprite)); own.push(flash.material, ball.material);
   flash.visible = ball.visible = false; group.add(flash, ball);
   let flashAge = -1, ballAge = -1, ballSize = 3, flashSize = 1, ballY0 = 0, ballDur = 0.9;
@@ -166,7 +166,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     debGeo.attributes.position.needsUpdate = true; debAge = 0; deb.visible = true;
   }
   // the dust and smoke of a strike: a pool of soft billows of different sizes, a skirt thrown out low along the ground and a column that climbs, billows and thins
-  const PL_N = Math.round(26 * Math.max(0.5, FX)), plume = Array.from({ length: PL_N }, () => { const m = new THREE.SpriteMaterial({ map: smokeSprite, color: 0xb89a70, transparent: true, depthWrite: false, opacity: 0 }); own.push(m); const sp = new THREE.Sprite(m); sp.visible = false; group.add(sp); return { sp, m, v: new THREE.Vector3(), s0: 1, life: 1, delay: 0, drag: 1, grow: 1, peak: 0.5, base: 0 }; });
+  const PL_N = Math.round(26 * Math.max(0.5, FX)), plume = Array.from({ length: PL_N }, () => { const m = new THREE.SpriteMaterial({ map: smokeSprite, color: 0xb89a70, transparent: true, depthWrite: true, alphaTest: 0.03, opacity: 0 }); own.push(m); const sp = new THREE.Sprite(m); sp.visible = false; group.add(sp); return { sp, m, v: new THREE.Vector3(), s0: 1, life: 1, delay: 0, drag: 1, grow: 1, peak: 0.5, base: 0 }; });
   let plumeAge = -1;
   function startPlume(p, g, base, big, col, col2) {
     plumeAge = 0;

@@ -9,7 +9,7 @@ const POOL = 4, COLUMN = 14, SKIRT = 7, LIFE = 7;   // bursts that can overlap, 
 export function createBattle(scene, groundAt) {
   const group = new THREE.Group(); scene.add(group);
   const smokeMap = smokeTexture(21), fireMap = fireTexture(23), own = [smokeMap, fireMap];
-  const sprite = (map, colour, additive) => { const m = new THREE.SpriteMaterial({ map, color: colour, transparent: true, depthWrite: false, opacity: 0, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !additive }); own.push(m); const s = new THREE.Sprite(m); s.visible = false; group.add(s); return s; };
+  const sprite = (map, colour, additive) => { const m = new THREE.SpriteMaterial({ map, color: colour, transparent: true, depthWrite: true, alphaTest: 0.03, opacity: 0, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !additive }); own.push(m); const s = new THREE.Sprite(m); s.visible = false; group.add(s); return s; };
   const ringGeo = new THREE.RingGeometry(0.82, 1, 40); ringGeo.rotateX(-Math.PI / 2); own.push(ringGeo);
   const bursts = Array.from({ length: POOL }, () => {
     const ringMat = new THREE.MeshBasicMaterial({ color: 0xe8dcc0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }); own.push(ringMat);
