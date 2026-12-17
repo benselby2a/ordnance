@@ -916,17 +916,20 @@ function targetThumb() {
   { const sp = slots[cur]?.targetSpec; if (sp && sp.kind !== 'none') { nm.textContent = 'Target: ' + describe(sp, weather, metric).target.split(', ')[0] + (sp.mark ? ` (no. ${sp.mark})` : ''); nm.hidden = false; } }   // the model, as a line of its own
   try {
     const S = slots[cur]; if (!S || !S.mover || !S.mover.visible || !S.targetSpec || !['panzer', 'truck', 'halftrack'].includes(S.targetSpec.kind)) return;
-    thumbC.copy(S.panzer3d.center); thumbC.y += 1.1; const size = thumbSize.set(S.targetSpec.kind === 'panzer' ? 7.2 : 6.4, 3, 7.2);   // the vehicle's own length and height: the mover's box takes in the ruts and scorch marks too
+    S.panzer3d.group.updateWorldMatrix(true, false); thumbC.copy(S.panzer3d.center); S.panzer3d.group.localToWorld(thumbC); thumbC.y += 1.1;
+    // the model's place on the range: its own centre, carried by the shove and the slide of its group
+    const size = thumbSize.set(S.targetSpec.kind === 'panzer' ? 7.2 : 6.4, 3, 7.2);   // the vehicle's own length and height: the mover's box takes in the ruts and scorch marks too
     const fov0 = camera.fov, near0 = camera.near, far0 = camera.far; thumbSave.p.copy(camera.position); thumbSave.q.copy(camera.quaternion);
     camera.fov = 28; camera.updateProjectionMatrix();
-    const hfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(28) / 2) * camera.aspect), d = Math.max(size.x, size.z) * 0.95 / Math.tan(hfov / 2) + size.y;
-    camera.position.set(thumbC.x + d * 0.5, thumbC.y + d * 0.18 + 0.3, thumbC.z + d * 0.82); camera.lookAt(thumbC.x, thumbC.y - size.y * 0.1, thumbC.z); camera.updateMatrixWorld();
+    const hfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(28) / 2) * camera.aspect), d = Math.max(size.x, size.z) * 0.58 / Math.tan(hfov / 2) + size.y * 0.5;
+    camera.position.set(thumbC.x + d * 0.5, thumbC.y + d * 0.18 + 0.3, thumbC.z + d * 0.82); camera.lookAt(thumbC.x, thumbC.y - size.y * 0.3, thumbC.z); camera.updateMatrixWorld();
     engine.renderWorld();
     const src = renderer.domElement, sw = src.width, sh = Math.min(src.height, Math.round(sw * 9 / 16)), sy = Math.round((src.height - sh) / 2);
     cv.getContext('2d').drawImage(src, 0, sy, sw, sh, 0, 0, cv.width, cv.height); cv.hidden = false;
     camera.fov = fov0; camera.near = near0; camera.far = far0; camera.updateProjectionMatrix(); camera.position.copy(thumbSave.p); camera.quaternion.copy(thumbSave.q); camera.updateMatrixWorld(); cams.redraw(); engine.invalidate();
-  } catch (err) { cv.hidden = true; void err; }
+  } catch (err) { cv.hidden = true; window.__thumbErr = String(err); }
 }
+window.__thumb = () => { targetThumb(); const cv = $('tgt-thumb'); return cv.hidden ? '' : cv.toDataURL('image/png'); };
 const showReport = () => { targetThumb();  { const tip = $('card-tip'); tip.hidden = !scn.tutorial; if (scn.tutorial) tip.textContent = TIP; document.querySelectorAll('#card .tut-hi').forEach((e) => e.classList.remove('tut-hi')); if (scn.tutorial) for (const id of ['card-replay', 'card-more', 'card-close']) $(id).classList.add('tut-hi'); } clearTimeout(toastHide); setMore(false); $('card-replay').hidden = inReplay || !lastRec; toastHeld = false; card.classList.remove('in'); card.hidden = false; coach(); void card.offsetWidth; card.classList.add('in'); toastStart(); engine.invalidate(); };
 function hideReport() { clearTimeout(toastTimer); if (card.hidden) return; card.classList.remove('in'); clearTimeout(toastHide); toastHide = setTimeout(() => { card.hidden = true; coach(); engine.invalidate(); setTimeout(tryGameOver, 400); }, reduceMotion ? 0 : 350); engine.invalidate(); }
 $('card-replay').addEventListener('click', () => { if (lastRec) { hideReport(); replayShot(lastRec); } });
