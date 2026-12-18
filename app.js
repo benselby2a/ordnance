@@ -1012,7 +1012,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   if (!reduceMotion && new URLSearchParams(location.search).get('showcase') !== '0') {
     const T = trunnion, V = (x, y, z) => new THREE.Vector3(T.x + x, T.y + y, T.z + z);
     // a slow orbit round the gun: one turn in about two minutes, high enough to look down on it and aimed at its middle
-    const at = V(0, 0.1, -0.9), R = 7, H = 1.8, FOV = 34, TURN = 120000;
+    const at = V(0, 0.1, -0.9), R = 7, H = 0.9, FOV = 34, TURN = 120000;
     let live = true, timer = 0, ang0 = 0.35, t0 = performance.now(), last = 0; cams.menuLock = true;
     const tmp = new THREE.Vector3(), aim = new THREE.Vector3();
     const place = () => {   // put the camera on the orbit for the screen as it is now
@@ -1021,8 +1021,8 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
       { const asp = innerWidth / innerHeight; if (asp < 1.1) tmp.sub(at).multiplyScalar(Math.min(2.4, 0.95 / asp)).add(at); }   // a narrow screen: stand back so the whole gun fits
       if (innerHeight > innerWidth * 0.8) {   // the menu card fills the lower part of the screen: frame the gun in the strip above it, centred, and far enough back to fit in it
         const top = Math.max(120, Math.min(innerHeight * 0.7, $('mn-box').firstElementChild?.offsetTop ?? innerHeight * 0.45)), t = Math.tan(fov * Math.PI / 360);
-        const need = 5.2 / (top / innerHeight) / (2 * t); if (tmp.distanceTo(at) < need) tmp.sub(at).setLength(need).add(at);   // about 5 m of picture high in the strip, so the gun and its trail fit from any side
-        aim.y -= tmp.distanceTo(at) * t * (1 - 0.88 * top / innerHeight);   // the strip's centre is a fraction (1 - top/H) of the half-screen above the middle
+        const need = 3.8 / (top / innerHeight) / (2 * t); if (tmp.distanceTo(at) < need) tmp.sub(at).setLength(need).add(at);   // about 5 m of picture high in the strip, so the gun and its trail fit from any side
+        aim.y -= tmp.distanceTo(at) * t * (1 - 0.88 * top / innerHeight - 0.22 * top / innerHeight);   // the gun sits in the lower part of the strip with the horizon and some sky above it
       }
       cams.lookFrom(tmp, aim, fov, 'menu'); camera.updateMatrixWorld(); menuPose = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov };
     };
