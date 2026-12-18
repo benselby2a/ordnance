@@ -384,3 +384,4 @@ body:has(#gameover:not([hidden])) #coach-tgts { display: none !important; }
 body:has(#card:not([hidden])) #cog, body:has(#gameover:not([hidden])) #cog { display: none !important; }
 /* the mission summary is up: its own End Scenario button is enough */
 body:has(#gameover:not([hidden])) #endscn { display: none !important; }
+#briefing #brief-x { margin: 14px 0 0; width: 100%; }

@@ -19,7 +19,7 @@ export function createIntro(d) {
     const b = briefing({ ...scn, target: d.targetSpec ?? scn.target, targets: slots.length > 1 ? slots.map((S) => S.targetSpec).filter(Boolean) : null }, d.metric);
     $('br-title').textContent = b.title; const body = $('br-body'); body.textContent = '';
     for (const l of b.lines) { const p = document.createElement('p'); p.textContent = l; body.appendChild(p); }
-    $('briefing').hidden = false; $('brief-x').focus?.(); engine.invalidate();
+    $('brief-x').textContent = scn.tutorial ? 'Start tutorial' : scn.mission ? 'Start mission' : 'Start'; $('briefing').hidden = false; $('brief-x').focus?.(); engine.invalidate();
   }
   $('brief-x').addEventListener('click', () => { $('briefing').hidden = true; engine.invalidate(); });
   function skipIntro(e) { e.stopPropagation(); e.preventDefault(); endIntro(); }
