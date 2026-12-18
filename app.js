@@ -469,7 +469,7 @@ function coach() {
   const box = $('coach'), txt = $('coach-text'), btn = $('coach-btn'), btn2 = $('coach-btn2');
   let text = '', action = null, action2 = null;
   if (!$('card').hidden && scn.tutorial && tutorCtx.fired) tutorSawReport = true;
-  if (inReplay || !$('card').hidden || scn.tutorial && !$('briefing').hidden) { box.hidden = true; return; }   // not over a replay, the shot report, or the tutorial's welcome message (the steps wait until it is closed)
+  if (inReplay || !$('card').hidden || !$('briefing').hidden) { box.hidden = true; return; }   // not over a replay, the shot report, or the scenario's introduction message (the banner waits until it is closed)
   if (scn.tutorial && !tutorDone) {
     tutorCtx.view = cams.view; const step = tutorialStep(drill.state, tutorCtx); text = step.text; highlight(step.hi);
     if (step.i !== lastTutorStep) { lastTutorStep = step.i; if (step.tab === 'ammo' && panel) panel.openAmmo(); }   // the ammunition step opens the ammo menu
