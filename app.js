@@ -164,7 +164,6 @@ const fireBurst = () => {
   if (!battleOn || document.visibilityState === 'hidden' || inReplay || shellUp || !$('menu').hidden) return;
   const d = 300 + Math.random() * 800, x = (Math.random() < 0.5 ? -1 : 1) * (70 + Math.random() * d * 0.4), z = -d, heavy = Math.random() < 0.25;   // well to the side of the targets, never on them
   if (!battle.burst(x, z, Math.hypot(x, d), heavy)) return;
-  blast.bang({ power: (heavy ? 0.7 : 0.4) + Math.random() * 0.2, ears: false, delay: Math.hypot(x, d) / 343 });   // the report arrives after the flash
   engine.kick();
 };
 (function nextBurst() { setTimeout(() => { fireBurst(); if (Math.random() < 0.35) setTimeout(fireBurst, 400 + Math.random() * 1200); nextBurst(); }, 3500 + Math.random() * 5500); })();   // every few seconds, sometimes two close together
@@ -470,7 +469,7 @@ function coach() {
   const box = $('coach'), txt = $('coach-text'), btn = $('coach-btn'), btn2 = $('coach-btn2');
   let text = '', action = null, action2 = null;
   if (!$('card').hidden && scn.tutorial && tutorCtx.fired) tutorSawReport = true;
-  if (inReplay || !$('card').hidden) { box.hidden = true; return; }   // not over a replay or the shot report
+  if (inReplay || !$('card').hidden || scn.tutorial && !$('briefing').hidden) { box.hidden = true; return; }   // not over a replay, the shot report, or the tutorial's welcome message (the steps wait until it is closed)
   if (scn.tutorial && !tutorDone) {
     tutorCtx.view = cams.view; const step = tutorialStep(drill.state, tutorCtx); text = step.text; highlight(step.hi);
     if (step.i !== lastTutorStep) { lastTutorStep = step.i; if (step.tab === 'ammo' && panel) panel.openAmmo(); }   // the ammunition step opens the ammo menu
@@ -1038,6 +1037,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   try { if (sessionStorage.getItem('ord-openlog')) { sessionStorage.removeItem('ord-openlog'); setTimeout(() => openShotLog(), 0); } } catch { /* ignore */ }
 }
 // ---- the scenario intro: the camera turns round the gun for 1 s, then flies low past each target in turn, then pans back to the crew view. No controls show; a tap skips it.
+new MutationObserver(() => coach()).observe($('briefing'), { attributes: true, attributeFilter: ['hidden'] });   // the tutorial's steps wait for the welcome message to close
 const { runIntro } = createIntro({ $, scn, slots, cams, panel, engine, terrain, trunnion, applyView, reduceMotion, sharedShot, get metric() { return metric; }, get targetSpec() { return targetSpec; }, afterIntro: () => { lastCoachKey = ''; coach(); } });   // ui/intro.js
 try { if (sessionStorage.getItem('ord-intro') && !sharedShot && $('menu').hidden) { sessionStorage.removeItem('ord-intro'); setTimeout(runIntro, 600); } } catch { /* ignore */ }
 {
