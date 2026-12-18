@@ -102,7 +102,7 @@ const todName = TOD[new URLSearchParams(location.search).get('tod')] ? new URLSe
 if (rainEl) rainEl.hidden = !(scn.look === 'rain' && qualityName() !== 'saver' && !reduceMotion);   // falling streaks over the picture in the rain missions
 for (const [k, v] of Object.entries(LOOKS[scn.look] || {})) if (!Q.has(k)) Q.set(k, String(v));   // a mission's atmosphere: haze, fog and sky, unless the address overrides it
 { const air = { morning: [5, 2.8], midday: [2.6, 2.2], afternoon: [3.2, 2.4], evening: [9, 3.4] }[todName]; if (!Q.has('turb')) Q.set('turb', air[0]); if (!Q.has('ray')) Q.set('ray', air[1]); }   // a low sun looks through more haze, so the sky goes warm
-const sunDir = sunDirection(num('elev', TOD[todName][0]), num('az', TOD[todName][1]));
+const sunDir = sunDirection(num('elev', TOD[todName][0]), num('az', scn.sunAz ?? TOD[todName][1]));
 setEnv(addSky(scene, renderer, sunDir).envTex);
 const env = environmentById(new URLSearchParams(location.search).get('env') || scn.env);   // the scene's numbers (data/environments)
 const dome = addClouds(scene, sunDir, env.clouds);

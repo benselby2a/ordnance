@@ -13,7 +13,7 @@ export const CAMPAIGNS = [
       { id: 'na2', title: 'Knightsbridge', place: 'Gazala, June 1942', brief: 'A mixed column is passing at long range with a crosswind. Allow for the drift on each.',
         env: 'hammada', objective: 'destroy', ammo: null, shots: 8, par: 5, tod: 'midday', target: pz('M', 800, 60), weather: { windMph: 12, windDeg: 90 }, targets: [pz('M', 800, 60), pz('H', 900, 70), pz('M', 1000, 55)] },
       { id: 'na3', title: 'Snipe', place: 'Kidney Ridge, October 1942', brief: 'They are coming straight at you out of the low sun. Stop each before it reaches 100 yd from the gun.',
-        look: 'glare', objective: 'hold', ammo: null, shots: 9, par: 5, tod: 'evening', target: pz('L', 700, 0, { speedMph: 16, dir: -1, course: 'along', route: 'once' }), weather: {},
+        look: 'glare', objective: 'hold', ammo: null, shots: 9, par: 5, tod: 'evening', sunAz: 6, target: pz('L', 700, 0, { speedMph: 16, dir: -1, course: 'along', route: 'once' }), weather: {},
         targets: [pz('L', 700, 0, { speedMph: 16, dir: -1, course: 'along', route: 'once' }), pz('M', 800, 0, { speedMph: 16, dir: -1, course: 'along', route: 'once' }), pz('L', 800, 0, { speedMph: 16, dir: -1, course: 'along', route: 'once' })] },
       { id: 'na4', title: 'Medenine', place: 'Medenine, March 1943', brief: 'Halftracks and a Panzer side-on in ground haze, with a limited number of rounds. Pick AP or APCBC for each.',
         look: 'groundhaze', objective: 'destroy', ammo: null, shots: 7, par: 4, tod: 'morning', target: { kind: 'halftrack', rangeYd: 700, yawDeg: 70 }, weather: { windMph: 10, windDeg: 90 },
@@ -63,7 +63,7 @@ export const campaignById = (id) => CAMPAIGNS.find((c) => c.id === id) || null;
 /** The scenarios the app registers for the missions: challenge-scored, fixed target and weather, locked to the campaign's gun year. */
 export function missionScenarios() {
   return CAMPAIGNS.flatMap((c) => c.missions.map((m) => ({
-    id: m.id, title: m.title, note: m.targets && m.targets.length > 1 ? `${m.brief} ${m.targets.length} targets are on the range at once.` : m.brief, tod: m.tod, years: [c.year], campaign: c.id, mission: true, ammo: m.ammo, hard: !!m.hard,
+    id: m.id, title: m.title, note: m.targets && m.targets.length > 1 ? `${m.brief} ${m.targets.length} targets are on the range at once.` : m.brief, tod: m.tod, sunAz: m.sunAz, years: [c.year], campaign: c.id, mission: true, ammo: m.ammo, hard: !!m.hard,
     challenge: { goal: 'perforate', shots: m.shots, par: m.par }, target: m.targets ? m.targets[0] : m.target, targets: m.targets ?? null, named: m.named ?? null, hold: m.objective === 'hold', look: m.look ?? null, env: m.env ?? null, objective: m.objective, weather: m.weather,
   })));
 }
