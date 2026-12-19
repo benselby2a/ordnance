@@ -90,12 +90,12 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
   const bar = el('div', 'ctl-bar');   // the ammo button (built below) sits right next to Load: the round is chosen as part of loading
   // replay mode (a shot played back from the log): only the View tab, and a bar with Play again and Exit
   const replayBar = el('div', 'replay-bar'); replayBar.hidden = true;
-  const again = btn('Play again', 'ctl-again', { id: 'replay-again' }), exit = btn('Exit replay', '', { id: 'replay-exit' });
+  const again = btn('Play again', 'ctl-again', { id: 'replay-again' }), exit = btn('Exit replay', '', { id: 'replay-exit' }), share = btn('Share replay', '', { id: 'replay-share' });
   // in a replay: the speed (normal, slow, slower), the trace, and Play / Exit; no camera or gun controls
   const speedRow = el('div', 'row replay-speed', null, { role: 'radiogroup', 'aria-label': 'Replay speed' });
   const speedBtns = [['normal', 'Normal'], ['slow', 'Slow'], ['slower', 'Slower']].map(([v, text]) => { const b = btn(text, 'chip', { role: 'radio', 'aria-checked': String(v === speed0), 'data-speed': v }); b.addEventListener('click', () => { speedBtns.forEach((x) => x.setAttribute('aria-checked', String(x === b))); onSpeed(v); }); speedRow.append(b); return b; });
   const replayTrace = traceToggle(); replayTrace.id = 'replay-trace'; replayTrace.className = 'pw-btn';
-  const goRow = el('div', 'row'); goRow.append(again, exit);
+  const goRow = el('div', 'row'); goRow.append(again, share, exit);   // three in a row: Play again, Share replay, Exit replay
   const optRow = el('div', 'row'); optRow.append(replayTrace);
   replayBar.append(goRow);   // a replay shows only Play again and Exit (the speed and trace rows are not shown; replays run their own slow-motion sequence)
   // the ammunition menu: a button at the top next to the camera button opens the list of rounds
@@ -153,9 +153,9 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
       desc.textContent = ROUND_INFO[st.selected] || ''; desc.hidden = !ROUND_INFO[st.selected];
     },
     /** Replay mode: hide the gun's controls except View and show Play again / Exit replay. */
-    setReplay(on, { onAgain = () => {}, onExit = () => {}, again: againText = 'Play again', exit: exitText = 'Exit replay' } = {}) {
+    setReplay(on, { onAgain = () => {}, onExit = () => {}, onShare = null, again: againText = 'Play again', exit: exitText = 'Exit replay' } = {}) {
       root.dataset.replay = on ? '1' : ''; if (!on) delete root.dataset.replay; replayBar.hidden = !on;
-      again.onclick = onAgain; exit.onclick = onExit; again.textContent = againText; exit.textContent = exitText;
+      again.onclick = onAgain; exit.onclick = onExit; share.hidden = !onShare; share.textContent = 'Share replay'; share.onclick = onShare ? () => { const r = onShare(); Promise.resolve(r).then((ok) => { if (ok) { share.textContent = 'Link copied'; setTimeout(() => { share.textContent = 'Share replay'; }, 2500); } }); } : null; again.textContent = againText; exit.textContent = exitText;
     },
     /** Open the ammunition menu (the tutorial does, for the ammunition step). */
     openAmmo() { roundMenu.hidden = false; ammoBtn.setAttribute('aria-expanded', 'true'); },
