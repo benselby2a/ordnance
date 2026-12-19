@@ -2,7 +2,7 @@
 // several fixed, inharmonic frequencies, each dying away at its own rate. Each part of the gun is a short table of modes
 // [ratio to the fundamental, decay time in s, relative level]. Ratios for a free bar are 1 : 2.76 : 5.40 : 8.93 (a standard
 // result for transverse vibration); a plate is closer to 1 : 1.59 : 2.14 : 2.30 : 2.65. The fundamentals and decays are
-// estimates chosen by ear and are tunable in the sound lab (audio/lab.html).
+// estimates chosen by ear.
 
 export const BAR = [1, 2.76, 5.4, 8.93], PLATE = [1, 1.59, 2.14, 2.3, 2.65];
 const modes = (ratios, decays, levels) => ratios.map((r, i) => [r, decays[i], levels[i]]);

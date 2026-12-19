@@ -5,7 +5,7 @@
 // How hard a strike is follows how fast the part moves: a quick action (short duration) is a harder hit.
 import { strikeModes, transientFreq, bounces } from './modal.js';
 
-/** Tunable by ear in the sound lab. */
+/** Tuning values for the drill sounds. */
 export const TUNING = { pitch: 1, decay: 1, bright: 1, wet: 0.18, vary: 1, level: 1 };
 
 /** A small seeded random number generator (mulberry32), so a given action number always sounds the same. */

@@ -1,12 +1,10 @@
 {
- "build": 324,
+ "build": 325,
  "files": [
   "./",
   "app.js",
   "audio/blast.js",
   "audio/foley.js",
-  "audio/lab.html",
-  "audio/lab.js",
   "audio/modal.js",
   "core/atmosphere.js",
   "core/dmath.js",

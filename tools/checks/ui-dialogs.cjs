@@ -1,4 +1,4 @@
-// Browser checks: report, settings, sight pad, save data, menus, sound lab, shot log. Each is ['name', async (ctx) => true | 'failure detail'].
+// Browser checks: report, settings, sight pad, save data, menus, shot log. Each is ['name', async (ctx) => true | 'failure detail'].
 const B = require('../browser.cjs');
 const { pastReplay, toView, pickRound, SIZES } = require('./helpers.cjs');
 module.exports = [
@@ -114,18 +114,6 @@ module.exports = [
     for (const sel of ['#menu .mn-box']) { const r = await probe(sel); if (r === 'missing' || r.prevented) bad.push(sel + ' touchmove is cancelled, so it cannot scroll on a phone'); }
     await page.click('#mn-settings').catch(() => {});
     const r2 = await probe('#menu .mn-box'); if (r2 !== 'missing' && r2.prevented) bad.push('settings view cancels touchmove');
-    if (page.errors.length) bad.push(page.errors.join('; '));
-    await page.context().close();
-    return bad.length === 0 || bad.join('; ');
-  }],
-  // The sound lab loads, and playing every action and part makes no errors.
-  ['sound-lab', async (c) => {
-    const page = await B.openPage(c.browser, c.base, '/audio/lab.html', { width: 480, height: 800, query: '', timeout: 30000 });
-    const bad = [];
-    const n = await page.evaluate(() => document.querySelectorAll('#actions button, #parts button').length);
-    if (n !== 11) bad.push('expected 11 buttons, got ' + n);
-    for (const b of await page.locator('#actions button, #parts button').all()) await b.click();
-    await page.waitForTimeout(300);
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');

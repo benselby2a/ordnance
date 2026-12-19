@@ -35,9 +35,57 @@ export function createBlast() {
     unlock() { ensure(); },
     /** The sound of a drill step (breech, loading), lasting about `dur` seconds. */
     foley(kind, dur, o = {}) { const c = ensure(); if (!c) return; const plan = foleyPlan(kind, dur, o); if (plan.length) { wet.gain.value = TUNING.wet; playFoley(c, bus, noise, plan, c.currentTime + 0.01, ++actions); } },
-    /** Play any foley plan (events as in audio/foley.js): used by the sound lab. */
-    playPlan(plan) { const c = ensure(); if (!c) return; wet.gain.value = TUNING.wet; playFoley(c, bus, noise, plan, c.currentTime + 0.01, ++actions); },
     setEnabled(v) { on = !!v; if (!on && ctx) ctx.suspend().catch(() => {}); },
+    /**
+     * What a shell does when it arrives (heard from the gun, so `delay` is the sound's travel time).
+     * kind: ground (dull earth thump), wall (brick or sandbags: crunch), armour (a clang that rings), ricochet (a clang then a
+     * whine that falls away), perforated (clang, then a deep crack and the crunch of tearing metal), he (a high-explosive burst),
+     * explode (a vehicle blowing apart), pop (a small crack: ammunition cooking off).
+     */
+    impact(kind = 'ground', { power = 1, delay = 0 } = {}) {
+      const c = ensure(); if (!c) return;
+      const t0 = c.currentTime + delay + 0.005; shots++;
+      const rnd = (k) => { const x = Math.sin(shots * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+      const far = Math.max(0.35, 1 - delay * 0.07);   // distance dulls and softens the sound
+      const burst = (when, len, lo, hi, q, peak, atk, dec, k) => {
+        const s = c.createBufferSource(); s.buffer = noise; s.playbackRate.value = 0.85 + 0.3 * rnd(k);
+        const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(hi * far, when); f.frequency.exponentialRampToValueAtTime(Math.max(lo, 40), when + len);
+        const g = c.createGain(); env(g, when, peak * far, atk, dec); s.connect(f); f.connect(g); g.connect(master); s.start(when, rnd(k + 50) * (SR_NOISE - len - 0.1), len + 0.05); };
+      const thump = (when, f0, f1, pk, dc) => {   // a falling sine: weight
+        const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f0, when); o.frequency.exponentialRampToValueAtTime(f1, when + dc);
+        const g = c.createGain(); env(g, when, pk * far, 0.004, dc + 0.05); o.connect(g); g.connect(master); o.start(when); o.stop(when + dc + 0.2); };
+      const ring = (when, v) => playFoley(c, bus, noise, [{ type: 'strike', t: 0, part: 'plate', v }], when, ++actions);   // the armour rings (modes from audio/modal.js)
+      const patter = (when, n, spread, pk) => { for (let i = 0; i < n; i++) burst(when + spread * Math.pow(rnd(70 + i), 1.6), 0.04, 300, 2500 + 2000 * rnd(90 + i), 1.1, pk * (1 - i / n) * (0.5 + rnd(110 + i)), 0.001, 0.035, 120 + i); };   // debris falling
+      switch (kind) {
+        case 'ground':
+          thump(t0, 70, 30, 0.7 * power, 0.22); burst(t0, 0.25, 90, 900, 0.7, 0.55 * power, 0.003, 0.22, 1); patter(t0 + 0.12, 9, 0.9, 0.12 * power); break;
+        case 'wall':
+          thump(t0, 90, 35, 0.5 * power, 0.18); burst(t0, 0.12, 400, 4500, 0.9, 0.7 * power, 0.001, 0.1, 2); burst(t0 + 0.02, 0.5, 150, 1500, 0.8, 0.35 * power, 0.01, 0.4, 3); patter(t0 + 0.08, 14, 1.1, 0.2 * power); break;
+        case 'armour': case 'ricochet': case 'perforated': {
+          const hard = kind === 'ricochet' ? 0.55 : 1;
+          burst(t0, 0.05, 2500, 8000, 0.8, 0.8 * power * hard, 0.0005, 0.05, 4); thump(t0, 120, 45, 0.5 * power * hard, 0.12);
+          ring(t0, Math.min(1, 0.95 * hard)); ring(t0 + 0.012, 0.6 * hard);
+          if (kind === 'ricochet') {   // the shell tumbles away: a whine falling in pitch
+            const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2600, t0 + 0.02); o.frequency.exponentialRampToValueAtTime(380, t0 + 0.9);
+            const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 6; bp.frequency.setValueAtTime(2800, t0); bp.frequency.exponentialRampToValueAtTime(500, t0 + 0.9);
+            const g = c.createGain(); env(g, t0 + 0.02, 0.1 * power * far, 0.02, 0.85); o.connect(bp); bp.connect(g); g.connect(master); o.start(t0 + 0.02); o.stop(t0 + 1.1); }
+          if (kind === 'perforated') {   // it goes through: a deep report inside the hull, then metal tearing and rattling
+            thump(t0 + 0.015, 85, 26, 0.8 * power, 0.35); burst(t0 + 0.02, 0.35, 150, 2200, 0.8, 0.6 * power, 0.004, 0.3, 5);
+            patter(t0 + 0.08, 12, 0.7, 0.2 * power); ring(t0 + 0.05, 0.5); }
+          burst(t0 + 0.5, 0.8, 120, 900, 0.5, 0.1 * power, 0.1, 0.8, 6); break; }
+        case 'he':
+          burst(t0, 0.07, 2000, 7000, 0.8, 0.7 * power, 0.0007, 0.06, 7); burst(t0, 0.7, 70, 3500, 0.7, 0.95 * power, 0.002, 0.6, 8);
+          thump(t0, 80, 22, 0.95 * power, 0.5); burst(t0 + 0.05, 1.4, 50, 300, 0.8, 0.4 * power, 0.1, 1.2, 9); patter(t0 + 0.2, 16, 1.6, 0.2 * power);
+          burst(t0 + 0.7, 1.0, 100, 900, 0.5, 0.15 * power, 0.1, 1.1, 10); break;
+        case 'explode':
+          burst(t0, 0.08, 1500, 6000, 0.8, 0.8 * power, 0.0007, 0.07, 11); burst(t0, 1.2, 50, 3000, 0.7, 1.0 * power, 0.003, 1.0, 12);
+          thump(t0, 70, 18, 1.0 * power, 0.8); burst(t0 + 0.1, 2.2, 40, 220, 0.8, 0.5 * power, 0.2, 1.9, 13);
+          for (let i = 0; i < 5; i++) burst(t0 + 0.25 + i * 0.22 + rnd(140 + i) * 0.15, 0.1, 200, 2500, 1.1, 0.35 * power * (1 - i * 0.15), 0.002, 0.09, 150 + i);   // cooking-off rounds
+          patter(t0 + 0.3, 22, 2.2, 0.2 * power); ring(t0 + 0.04, 0.9); break;
+        case 'pop': default:
+          burst(t0, 0.04, 1500, 6000, 0.9, 0.7 * power, 0.0005, 0.04, 14); thump(t0, 130, 50, 0.4 * power, 0.1); burst(t0 + 0.03, 0.3, 200, 1500, 0.8, 0.2 * power, 0.01, 0.25, 15);
+      }
+    },
     /**
      * @param {{power?:number, ears?:boolean, delay?:number}} o  power: 1 for the AP round; ears: muffle and ring (not for a Recruit);
      *        delay: seconds before the sound arrives (distance), for the impact later.
