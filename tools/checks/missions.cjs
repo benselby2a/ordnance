@@ -276,11 +276,6 @@ module.exports = [
     if (seen.join('>') !== 'crew>sight>impact>crew>sight') bad.push('the camera button did not cycle crew, sight, target: ' + seen.join('>'));
     { const lab = () => page.getAttribute('#snap', 'aria-label'), ico = () => page.$eval('#snap', (b) => b.innerHTML); const l0 = await lab(), i0 = await ico(); await page.click('#snap'); await page.waitForTimeout(400); const l1 = await lab(), i1 = await ico();
       if (!/Switch to/.test(l0) || l0 === l1 || i0 === i1) bad.push('the camera button does not show the next view: ' + l0 + ' / ' + l1); }
-    await toView(page, 'crew'); await page.click('#cog');
-    const dl = page.waitForEvent('download', { timeout: 20000 }).catch(() => null);
-    await page.click('#set-photo');
-    const d = await dl;
-    if (!d) bad.push('no picture was saved from Settings'); else { const fs = require('fs'), f = await d.path(); const buf = fs.readFileSync(f); if (buf.length < 2000 || buf.readUInt32BE(0) !== 0x89504e47) bad.push('the saved file is not a PNG: ' + buf.length); }
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');

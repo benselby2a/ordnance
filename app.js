@@ -736,7 +736,7 @@ function runStep(id, args = {}) {
 }
 
 fx.setSpin((gunSI.rifling?.twistCalibresPerTurn ?? 0) > 0 ? 180 : 0);   // a rifled barrel spins the shell
-const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() }, shellPose: (a, b) => fx.pose(a, b, inReplay), shellClose: () => inReplay });
+const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() }, shellPose: (a, b) => fx.pose(a, b, inReplay), shellClose: () => inReplay, groundAt: (x, z) => terrain.groundAt(x, z) });
 let followShell = prefs.follow === true, viewBeforeShell = 'crew';
 // the view button shows what it will switch to: crosshairs for the sight, a small gun for the crew view, a small tank for the target view
 const SNAP_ICONS = {
@@ -784,7 +784,6 @@ const panel = buildPanel($('controls'), {
   onStep: runStep,
   onAim: (a) => layGun(a),
   onView: (n) => { applyView(n); },
-  onPhoto: () => { $('settings').hidden = true; setTimeout(takePhoto, 60); },
   
   onFollow: (on) => { followShell = on; savePref('follow', on); say('Follow shell: ' + (on ? 'on' : 'off')); },
   report: reportOn, onReport: (on) => { reportShown = on; if (!on) hideReport(); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), report: on })); } catch { /* ignore */ } },
@@ -1069,7 +1068,7 @@ if (!sharedShot) applyView('crew');   /* the game always opens on the crew view 
 if (!sharedShot && prefs.pose) cams.setPose(prefs.pose);   // the camera view and the switches (slow-mo, follow, trace) are remembered
 window.__ready = true;
 /* compile every shader the game will use while the loading screen is still up or the page is idle, so the first shot, flash or view change never stalls on a compile: everything hidden is shown for one compile pass and put back */
-const { takePhoto } = createLifecycle({ scene, renderer, camera, engine, cams, say });   // ui/lifecycle.js
+createLifecycle({ scene, renderer, camera, engine, cams, say });   // ui/lifecycle.js
 if (sharedShot) {   // a shared shot: a pop-up with the shot report and a Start replay button first, then the replay (Exit goes to the main menu)
   history.replaceState(null, '', location.pathname + location.search);
   const r = sharedShot, OUT = { perforation: 'Through the armour', ricochet: 'Ricochet', shatter: 'The shell shattered', failure: 'The shell failed', embedded: 'Stuck in the armour', ground: 'Hit the ground', burst: 'Burst' };

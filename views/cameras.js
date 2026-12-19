@@ -18,7 +18,7 @@ export function lookAngles(from, to) {
  * @param {{camera:THREE.PerspectiveCamera, gun:object, gunData:object, round:object, trunnion:{x:number,y:number,z:number},
  *          engine:{invalidate:()=>void}}} cfg
  */
-export function createCameras({ camera, gun, gunData, round: round0, trunnion, engine, shellPose = () => false, shellClose = () => false }) {
+export function createCameras({ camera, gun, gunData, round: round0, trunnion, engine, shellPose = () => false, shellClose = () => false, groundAt = () => 0 }) {
   let round = round0;
   const T = new THREE.Vector3(trunnion.x, trunnion.y, trunnion.z);
   const baseFov = (W, H) => (W / H < 1 ? 70 : 50);
@@ -93,7 +93,10 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
   }
 
   const shake = { x: 0, y: 0, rot: 0 };   // set each frame by the muzzle effects
+  const CLEAR = 0.45;   // the camera never goes nearer the ground than this (m)
+  function keepAbove() { if (view === 'sight' || view === 'shell') return; const g = groundAt(s.pos.x, s.pos.z); if (s.pos.y < g + CLEAR) s.pos.y = g + CLEAR; }
   function apply() {
+    keepAbove();
     camera.position.set(s.pos.x + shake.x, s.pos.y + shake.y, s.pos.z); camera.rotation.order = 'YXZ'; camera.rotation.set(s.pitch + shake.y * 0.3, s.yaw + shake.x * 0.3, shake.rot);
     const f = s.fov ?? userFov ?? baseFov(size[0], size[1]);
     if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); }
@@ -119,7 +122,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     const minY = 0.35, elMin = Math.asin(Math.max(-1, Math.min(1, (minY - C.y) / r)));
     el = Math.max(Math.min(elMin, 0), Math.min(1.45, el)); if (C.y + r * Math.sin(el) < minY) el = elMin;   // never under the ground
     s.pos.set(C.x + r * Math.sin(az) * Math.cos(el), C.y + r * Math.sin(el), C.z + r * Math.cos(az) * Math.cos(el));
-    const a = lookAngles(s.pos, C); s.yaw = a.yaw; s.pitch = a.pitch; tween = null; apply(); engine.invalidate(); if (!quiet) changed();
+    keepAbove(); const a = lookAngles(s.pos, C); s.yaw = a.yaw; s.pitch = a.pitch; tween = null; apply(); engine.invalidate(); if (!quiet) changed();
   }
 
   const api = {

@@ -21,20 +21,6 @@ export function createLifecycle({ scene, renderer, camera, engine, cams, say }) 
   }
   setTimeout(warmShaders, 0);   // once, as the page finishes loading and before the intro flight starts, so no frame is lost to it later
   warmNow = warmShaders;
-  // a photo of what the camera sees (no controls), shared where the phone allows it, else saved as a file
-  function takePhoto() {
-    try {
-      engine.renderWorld();
-      renderer.domElement.toBlob(async (blob) => {   // taken in the same task as the draw, while the picture is still in the buffer
-        if (!blob) { say('Could not take the photo.'); return; }
-        const file = new File([blob], 'ordnance-' + Date.now() + '.png', { type: 'image/png' });
-        try {
-          if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Ordnance' }); return; }
-        } catch (err) { if (err && err.name === 'AbortError') return; }
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.style.display = 'none'; document.body.append(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 2000); say('Photo saved.');
-      }, 'image/png');
-    } catch { say('Could not take the photo.'); }
-  }
   // the phone can take the graphics memory back while the app is in the background: reload at once (the dark loading page shows, not a white one)
   renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
   // coming back to the app: iOS can leave the canvas black without telling us. Redraw everything, and if the frame
@@ -58,5 +44,5 @@ export function createLifecycle({ scene, renderer, camera, engine, cams, say }) 
     };
     document.addEventListener('visibilitychange', wake); addEventListener('pageshow', wake);
   }
-  return { takePhoto, warmShaders };
+  return { warmShaders };
 }
