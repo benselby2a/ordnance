@@ -112,10 +112,11 @@ export class AtmospherePass extends Pass {
           vec3 wp = (uCamWorld * v).xyz, rd = wp - uCamPos;
           float d = length(rd); rd /= d;
           // transmittance: overall haze (as the old fog), times dust that thins with height
-          float T = exp(-uDens * d);
+          float de = min(d, 1200.0) + max(0.0, d - 1200.0) * 0.45;   // beyond 1200 m the haze counts for less than half, so the far hills and targets stay clearer
+          float T = exp(-uDens * de);
           float yc = max(uCamPos.y, -2.0), yp = max(wp.y, -2.0), dy = yp - yc;
           float ec = exp(-yc / uHazeH), ep = exp(-yp / uHazeH);
-          T *= exp(-uHaze * d * (abs(dy) > 0.01 ? uHazeH * (ec - ep) / dy : ec));
+          T *= exp(-uHaze * de * (abs(dy) > 0.01 ? uHazeH * (ec - ep) / dy : ec));
           // light shafts: share of the ray (first part) that is in sunlight
           float lit = 1.0;
           if (uHasShadow > 0.5) {
