@@ -98,7 +98,7 @@ await ldStage(0.42, 'Setting the scene');
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 30000);
 const TOD = { morning: [17, 118], midday: [64, 200], afternoon: [38, 200], evening: [9, 252] };   // sun elevation and azimuth by time of day
-window.__scene = scene;   // test hook
+window.__scene = scene; window.__ricochet = (dx, dy, dz) => { const c = panzer3d.center; panzer3d.ricochet(new THREE.Vector3(c.x, c.y + 0.5, c.z + 2), { x: dx, y: dy, z: dz }); engine.kick(); };   // test hooks
 const todName = TOD[new URLSearchParams(location.search).get('tod')] ? new URLSearchParams(location.search).get('tod') : (TOD[scn.tod] ? scn.tod : 'afternoon');   // the scenario sets the time of day
 if (rainEl) rainEl.hidden = !(scn.look === 'rain' && qualityName() !== 'saver' && !reduceMotion);   // falling streaks over the picture in the rain missions
 for (const [k, v] of Object.entries(LOOKS[scn.look] || {})) if (!Q.has(k)) Q.set(k, String(v));   // a mission's atmosphere: haze, fog and sky, unless the address overrides it
@@ -292,6 +292,7 @@ display.on(EVENTS.shotResult, (r) => {
     { const dr = r.he ? Math.min(3, Math.max(0.8, r.he.blastRadius * 0.3)) : 0.35; if (!inReplay) { damageLog.push([r.armour.plateId, r.armour.u, dr]); lastHit = r.armour; } const at = plates3d.damage(r.armour.plateId, r.armour.u, dr); if (at) fx.debris(at, r.armour.material === 'brick' ? 0x9a4a35 : 0xa89868); }   // a wall comes down where it is hit
     if (r.armour.tank) { tankState = r.armour.tank.state; { const ip = skin ? { x: skin.point.x, y: skin.point.y, z: skin.point.z } : toRender(r.armour.pos, trunnion), nrm = skin ? { x: skin.normal.x, y: skin.normal.y, z: skin.normal.z } : hitNormal(r), power = (r.armour.outcome === 'ricochet' ? 0.45 : r.armour.outcome === 'perforated' ? 1.5 : r.armour.outcome === 'burst' ? 1.2 : 0.9) * Math.min(1.4, Math.max(0.7, r.armour.energyFraction ?? 1));
       panzer3d.react(r.armour.tank.effects ?? [], tankState, ip, nrm, power);
+      if (r.armour.outcome === 'ricochet' && nrm && lastTraj && lastTraj.pos.length >= 6) { const P = lastTraj.pos, m = P.length - 3, v = new THREE.Vector3(P[m] - P[m - 3], P[m + 1] - P[m - 2], P[m + 2] - P[m - 1]).normalize(), n = new THREE.Vector3(nrm.x, nrm.y, nrm.z).normalize(); panzer3d.ricochet(new THREE.Vector3(ip.x, ip.y, ip.z), v.addScaledVector(n, -2 * v.dot(n))); }   // the shell flies on along the mirror of its path
       const c = panzer3d.center; lurch.kick({ x: ip.x, z: ip.z }, { x: c.x, y: panzer3d.groundY, z: c.z }, power); lurchApply(); engine.invalidate(); } panzer3d.setFire(tankState.fire || tankState.ammoBlown || tankState.wrecked); if ((tankState.ammoBlown || tankState.wrecked) && !panzer3d.exploded) { panzer3d.explode(); blast.bang({ power: 2.4, ears: false }); } }   // fire: a burning wreck; ammunition: it blows apart
     const pl = platesNow.find((q) => q.id === r.armour.plateId);
     if (pl && r.armour.outcome !== 'burst') aimAtTarget(pl);   // the Target view turns to the last target hit

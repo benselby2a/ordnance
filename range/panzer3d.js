@@ -242,6 +242,13 @@ export function createPanzer3d(scene, origin) {
     const done = () => { for (const d of dummies) { group.remove(d); if (d.geometry !== A.roundGeo && d.geometry !== A.chipGeo) d.geometry.dispose(); } };
     try { renderer.compile(scene, camera); } catch { /* a failed warm-up only costs the old hitch */ } done();
   }
+  /** A ricochet: the shell glances off at P and flies on along `dir` (unit, render frame): a white strike flash, a streak of glowing orange along the new line and a fan of sparks that way. */
+  function ricochet(P, dir) {
+    if (!body) return; const d = new THREE.Vector3(dir.x, dir.y, dir.z); if (d.lengthSq() < 1e-6) return; d.normalize();
+    wfx.pop(P, 2.6, 0.22, { hot: 0xffffff, cool: 0xffc060 });
+    for (let k = 1; k <= 12; k++) wfx.pop(new THREE.Vector3(P.x + d.x * k * 2.2, P.y + d.y * k * 2.2 + 0.04 * k * k * 0.1, P.z + d.z * k * 2.2), Math.max(0.6, 2.2 - k * 0.12), 0.9 + 0.05 * k, { hot: 0xfff0b0, cool: 0xff5a10, delay: k * 0.018 });   // the streak runs out along the new direction
+    wfx.spray(P, 120, 38, d, 0);
+  }
   /** A shot has hit the tank: a flash and sparks, then whatever it did: a track thrown off, the gun bent, engine or crew smoke, a fuel fire. */
   function react(effects, state, at, normal = null, power = 1) {
     if (!body) return; body.updateMatrixWorld(true);
@@ -390,5 +397,5 @@ export function createPanzer3d(scene, origin) {
     return live || moving;
   }
 
-  return { group, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, surfaceAt, restore, warm, set onPop(f) { onPop = f; }, get exploded() { return exploded; }, set debrisRate(v) { debrisRate = v; }, get settled() { return pieces.every((p) => p.rest); }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest, big: !!p.big, low: p.big ? lowestY(p.obj) : p.obj.position.y - p.rad })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
+  return { group, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, surfaceAt, restore, warm, ricochet, set onPop(f) { onPop = f; }, get exploded() { return exploded; }, set debrisRate(v) { debrisRate = v; }, get settled() { return pieces.every((p) => p.rest); }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest, big: !!p.big, low: p.big ? lowestY(p.obj) : p.obj.position.y - p.rad })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
 }
