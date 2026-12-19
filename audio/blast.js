@@ -12,14 +12,15 @@ export function createBlast() {
       const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
       if (!AC) return null;
       ctx = new AC();
-      master = ctx.createGain(); master.gain.value = 0.9;
+      master = ctx.createGain(); master.gain.value = 1.5;
       ears = ctx.createBiquadFilter(); ears.type = 'lowpass'; ears.frequency.value = 20000; ears.Q.value = 0.5;   // the gunner's hearing
-      master.connect(ears); ears.connect(ctx.destination);
+      const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -8; lim.knee.value = 6; lim.ratio.value = 8; lim.attack.value = 0.002; lim.release.value = 0.2;   // a limiter, so layered blasts never clip
+      master.connect(lim); lim.connect(ears); ears.connect(ctx.destination);
       const n = Math.floor(ctx.sampleRate * SR_NOISE), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
       let s = 12345; for (let i = 0; i < n; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; d[i] = (s / 2147483648) - 1; }   // a fixed noise, the same every run
       noise = buf;
       // the sounds of working the gun go through a bus: dry, plus a send to a short synthetic room
-      bus = ctx.createGain(); bus.connect(master);
+      bus = ctx.createGain(); bus.gain.value = 0.6; bus.connect(master);   // 0.6: keeps the drill sounds at their old level now that the master is louder
       const room = ctx.createConvolver(), ir = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.45), ctx.sampleRate); ir.copyToChannel(roomImpulse(ctx.sampleRate), 0); room.buffer = ir;
       wet = ctx.createGain(); wet.gain.value = TUNING.wet; bus.connect(wet); wet.connect(room); room.connect(master);
     }
@@ -44,19 +45,41 @@ export function createBlast() {
     bang({ power = 1, ears: hurt = true, delay = 0 } = {}) {
       const c = ensure(); if (!c) return;
       const t0 = c.currentTime + delay + 0.005; shots++;
-      // crack: noise through a falling low-pass
-      const src = c.createBufferSource(); src.buffer = noise; src.playbackRate.value = 1;
-      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.7; lp.frequency.setValueAtTime(9000, t0); lp.frequency.exponentialRampToValueAtTime(350, t0 + 0.28);
-      const g = c.createGain(); env(g, t0, 1.0 * power, 0.002, 0.34);
-      src.connect(lp); lp.connect(g); g.connect(master); src.start(t0, (shots * 0.31) % 1.2, 0.5);
-      // thump: a falling sine
-      const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(95, t0); o.frequency.exponentialRampToValueAtTime(28, t0 + 0.3);
-      const og = c.createGain(); env(og, t0, 0.9 * power, 0.004, 0.32); o.connect(og); og.connect(master); o.start(t0); o.stop(t0 + 0.5);
-      // echo off the far range: a quieter, darker, longer noise
+      const rnd = (k) => { const x = Math.sin(shots * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };   // a little different every shot, the same every run
+      const off = (k, len) => (rnd(k) * (SR_NOISE - len - 0.1));
+      const vary = 0.94 + 0.12 * rnd(1);
+      // a soft-clip curve: real blasts overload the air, so the low end carries harmonics instead of a pure sine
+      if (!this.curve) { const n = 1024, cv = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; cv[i] = Math.tanh(2.6 * x) / Math.tanh(2.6); } this.curve = cv; }
+      const burst = (when, len, lo, hi, q, peak, atk, dec, k, route = master) => {   // band-limited noise burst
+        const s = c.createBufferSource(); s.buffer = noise; s.playbackRate.value = 0.9 + 0.2 * rnd(k);
+        const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(hi, when); f.frequency.exponentialRampToValueAtTime(Math.max(lo, 40), when + len);
+        const g = c.createGain(); env(g, when, peak, atk, dec); s.connect(f); f.connect(g); g.connect(route); s.start(when, off(k, len), len + 0.05); };
+      // 1. the crack: a hard, near-instant click of high noise
+      burst(t0, 0.06, 2500, 7500, 0.8, 0.8 * power, 0.0005, 0.05, 2);
+      // 2. the report: broadband noise through a falling low-pass, with a sharp front
+      const src = c.createBufferSource(); src.buffer = noise; src.playbackRate.value = vary;
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.8; lp.frequency.setValueAtTime(8000, t0); lp.frequency.exponentialRampToValueAtTime(260, t0 + 0.42);
+      const g = c.createGain(); env(g, t0, 1.0 * power, 0.0015, 0.5);
+      src.connect(lp); lp.connect(g); g.connect(master); src.start(t0, off(3, 0.6), 0.65);
+      // 3. the boom: two falling sines pushed through the soft clip for weight and harmonics
+      const sh = c.createWaveShaper(); sh.curve = this.curve; sh.oversample = '2x';
+      const bg = c.createGain(); bg.gain.value = 0.55; sh.connect(bg); bg.connect(master);
+      [[88, 24, 0.85, 0.45], [150, 55, 0.35, 0.22]].forEach(([f0, f1, pk, dc]) => {
+        const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f0 * vary, t0); o.frequency.exponentialRampToValueAtTime(f1, t0 + dc);
+        const og = c.createGain(); env(og, t0, pk * power, 0.004, dc + 0.1); o.connect(og); og.connect(sh); o.start(t0); o.stop(t0 + dc + 0.3); });
+      // 4. the mechanical shove: a mid-low knock as the gun pushes back
+      burst(t0 + 0.012, 0.18, 120, 700, 1.4, 0.45 * power, 0.004, 0.16, 4);
+      // 5. the roll: low rumble that outlasts the bang
+      burst(t0 + 0.08, 1.1, 60, 260, 0.9, 0.3 * power, 0.12, 0.9, 5);
+      // 6. the crackling tail: sparse small pops as the sound breaks up off the ground and hills
+      for (let i = 0; i < 7; i++) burst(t0 + 0.2 + i * 0.09 + rnd(10 + i) * 0.08, 0.05, 300, 1800 + 1500 * rnd(20 + i), 1.2, (0.16 - i * 0.017) * power, 0.001, 0.04, 30 + i);
+      // 7. echoes off the far range: two dark delayed slaps, then the long wash
+      burst(t0 + 0.42, 0.5, 120, 1400, 0.6, 0.22 * power, 0.04, 0.55, 6);
+      burst(t0 + 0.9, 0.9, 100, 900, 0.5, 0.14 * power, 0.12, 1.1, 7);
       const e = c.createBufferSource(); e.buffer = noise;
-      const elp = c.createBiquadFilter(); elp.type = 'lowpass'; elp.frequency.value = 900;
-      const eg = c.createGain(); env(eg, t0 + 0.55, 0.22 * power, 0.12, 1.5);
-      e.connect(elp); elp.connect(eg); eg.connect(master); e.start(t0 + 0.55, 0.4, 1.9);
+      const elp = c.createBiquadFilter(); elp.type = 'lowpass'; elp.frequency.value = 700;
+      const eg = c.createGain(); env(eg, t0 + 0.6, 0.16 * power, 0.25, 1.7);
+      e.connect(elp); elp.connect(eg); eg.connect(master); e.start(t0 + 0.6, 0.4, 1.9);
       if (hurt && delay === 0) {   // the blast stuns the ears: everything dull for a moment, then a faint whistle
         const f = ears.frequency; f.cancelScheduledValues(t0); f.setValueAtTime(20000, t0); f.linearRampToValueAtTime(450, t0 + 0.02); f.setValueAtTime(450, t0 + 0.2); f.exponentialRampToValueAtTime(20000, t0 + 3.2);
         const r = c.createOscillator(); r.type = 'sine'; r.frequency.value = 4200;
