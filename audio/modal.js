@@ -13,6 +13,7 @@ export const PARTS = {
   latch: { f0: 1250, modes: modes(BAR, [0.10, 0.06, 0.035, 0.02], [1, 0.8, 0.5, 0.3]), noise: 4200, mass: 0.15 },    // catch and extractor: small steel
   brass: { f0: 2900, modes: modes([1, 2.32, 4.25, 6.63], [0.32, 0.2, 0.12, 0.08], [1, 0.65, 0.45, 0.3]), noise: 6500, mass: 0.2 },   // a cartridge case: bright, rings on
   round: { f0: 600, modes: modes(BAR, [0.09, 0.05, 0.03, 0.02], [1, 0.6, 0.35, 0.2]), noise: 2600, mass: 0.5 },       // a loaded round: dull, short
+  hit: { f0: 1050, modes: modes([1, 1.59, 2.14, 2.65, 3.4], [0.07, 0.05, 0.035, 0.028, 0.02], [1, 0.9, 0.7, 0.6, 0.45]), noise: 4800, mass: 0.9 },   // the sharp clank of a shell striking armour: high, dry and short, not a ringing tube
   plate: { f0: 420, modes: modes(PLATE, [0.5, 0.35, 0.28, 0.22, 0.15], [1, 0.8, 0.6, 0.5, 0.4]), noise: 2200, mass: 3 },   // an armour plate or tank hull: long ring
 };
 

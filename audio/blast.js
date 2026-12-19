@@ -84,7 +84,7 @@ export function createBlast() {
      * whine that falls away), perforated (clang, then a deep crack and the crunch of tearing metal), he (a high-explosive burst),
      * explode (a vehicle blowing apart), pop (a small crack: ammunition cooking off).
      */
-    impact(kind = 'ground', { power = 1, delay = 0 } = {}) {
+    impact(kind = 'ground', { power = 1, delay = 0, near = false } = {}) {
       const c = ensure(); if (!c) return;
       const t0 = c.currentTime + delay + 0.005; shots++;
       const rnd = (k) => { const x = Math.sin(shots * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
@@ -96,25 +96,30 @@ export function createBlast() {
       const thump = (when, f0, f1, pk, dc) => {   // a falling sine: weight
         const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f0, when); o.frequency.exponentialRampToValueAtTime(f1, when + dc);
         const g = c.createGain(); env(g, when, pk * far, 0.004, dc + 0.05); o.connect(g); g.connect(master); o.start(when); o.stop(when + dc + 0.2); };
-      const ring = (when, v) => playFoley(c, bus, noise, [{ type: 'strike', t: 0, part: 'plate', v }], when, ++actions);   // the armour rings (modes from audio/modal.js)
-      const patter = (when, n, spread, pk) => { for (let i = 0; i < n; i++) burst(when + spread * Math.pow(rnd(70 + i), 1.6), 0.04, 300, 2500 + 2000 * rnd(90 + i), 1.1, pk * (1 - i / n) * (0.5 + rnd(110 + i)), 0.001, 0.035, 120 + i); };   // debris falling
+      const ring = (when, v) => { if (near) playFoley(c, bus, noise, [{ type: 'strike', t: 0, part: 'hit', v }], when, ++actions); };   // the clank of armour (audio/modal.js): only heard close to; from the gun it is a dull thud
+      const patter = (when, n, spread, pk) => { if (!near) return; for (let i = 0; i < n; i++) burst(when + spread * Math.pow(rnd(70 + i), 1.6), 0.04, 300, 2500 + 2000 * rnd(90 + i), 1.1, pk * (1 - i / n) * (0.5 + rnd(110 + i)), 0.001, 0.035, 120 + i); };   // debris falling
       switch (kind) {
         case 'ground':
           thump(t0, 70, 30, 0.7 * power, 0.22); burst(t0, 0.25, 90, 900, 0.7, 0.55 * power, 0.003, 0.22, 1); patter(t0 + 0.12, 9, 0.9, 0.12 * power); break;
         case 'wall':
           thump(t0, 90, 35, 0.5 * power, 0.18); burst(t0, 0.12, 400, 4500, 0.9, 0.7 * power, 0.001, 0.1, 2); burst(t0 + 0.02, 0.5, 150, 1500, 0.8, 0.35 * power, 0.01, 0.4, 3); patter(t0 + 0.08, 14, 1.1, 0.2 * power); break;
         case 'armour': case 'ricochet': case 'perforated': {
-          const hard = kind === 'ricochet' ? 0.55 : 1;
-          burst(t0, 0.05, 2500, 8000, 0.8, 0.8 * power * hard, 0.0005, 0.05, 4); thump(t0, 120, 45, 0.5 * power * hard, 0.12);
-          ring(t0, Math.min(1, 0.95 * hard)); ring(t0 + 0.012, 0.6 * hard);
-          if (kind === 'ricochet') {   // the shell tumbles away: a whine falling in pitch
+          const hard = kind === 'ricochet' ? 0.6 : 1;
+          if (!near) {   // heard from the gun, half a mile off: a flat, dull thud and a short crack, no clanking, no rattle
+            burst(t0, 0.05, 400, 2600, 0.8, 0.5 * power * hard, 0.001, 0.05, 4); thump(t0, 100, 40, 0.55 * power * hard, 0.14);
+            if (kind === 'perforated') thump(t0 + 0.02, 70, 28, 0.55 * power, 0.25);
+            break; }
+          burst(t0, 0.025, 3500, 9000, 1.0, 0.9 * power * hard, 0.0003, 0.03, 4);   // a sharp crack of contact
+          burst(t0, 0.09, 1200, 6000, 1.6, 0.5 * power * hard, 0.0005, 0.07, 16); thump(t0, 150, 70, 0.3 * power * hard, 0.06);
+          ring(t0, Math.min(1, 0.95 * hard)); ring(t0 + 0.006, 0.7 * hard);
+          if (kind === 'ricochet') {   // the shell skips off and whines away, falling in pitch
             const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(2600, t0 + 0.02); o.frequency.exponentialRampToValueAtTime(380, t0 + 0.9);
             const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 6; bp.frequency.setValueAtTime(2800, t0); bp.frequency.exponentialRampToValueAtTime(500, t0 + 0.9);
             const g = c.createGain(); env(g, t0 + 0.02, 0.1 * power * far, 0.02, 0.85); o.connect(bp); bp.connect(g); g.connect(master); o.start(t0 + 0.02); o.stop(t0 + 1.1); }
-          if (kind === 'perforated') {   // it goes through: a deep report inside the hull, then metal tearing and rattling
-            thump(t0 + 0.015, 85, 26, 0.8 * power, 0.35); burst(t0 + 0.02, 0.35, 150, 2200, 0.8, 0.6 * power, 0.004, 0.3, 5);
-            patter(t0 + 0.08, 12, 0.7, 0.2 * power); ring(t0 + 0.05, 0.5); }
-          burst(t0 + 0.5, 0.8, 120, 900, 0.5, 0.1 * power, 0.1, 0.8, 6); break; }
+          if (kind === 'perforated') {   // it goes through: a flat report inside the hull, tearing metal, loose pieces rattling
+            thump(t0 + 0.012, 90, 34, 0.55 * power, 0.14); burst(t0 + 0.015, 0.2, 300, 3500, 0.9, 0.5 * power, 0.003, 0.16, 5);
+            patter(t0 + 0.06, 12, 0.5, 0.22 * power); ring(t0 + 0.04, 0.55); ring(t0 + 0.11, 0.35); }
+          break; }
         case 'he':
           burst(t0, 0.07, 2000, 7000, 0.8, 0.7 * power, 0.0007, 0.06, 7); burst(t0, 0.7, 70, 3500, 0.7, 0.95 * power, 0.002, 0.6, 8);
           thump(t0, 80, 22, 0.95 * power, 0.5); burst(t0 + 0.05, 1.4, 50, 300, 0.8, 0.4 * power, 0.1, 1.2, 9); patter(t0 + 0.2, 16, 1.6, 0.2 * power);
