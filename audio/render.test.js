@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderStrike, renderScrape, renderFlight, renderCrack } from './render.js';
+import { renderStrike, renderScrape, renderFlight, renderCrack, renderTick } from './render.js';
 import { PARTS } from './modal.js';
 
 const sane = (a) => { let pk = 0; for (const x of a) { assert.ok(Number.isFinite(x)); pk = Math.max(pk, Math.abs(x)); } return pk; };
@@ -22,4 +22,8 @@ test('a scrape lasts its duration, is finite and fades out', () => {
 test('the flight rush loops without a seam and the crack is short', () => {
   const f = renderFlight(22050, 1, { seed: 2 }); sane(f); assert.ok(Math.abs(f[0] - f[f.length - 1]) < 0.35);
   const c = renderCrack(44100); assert.ok(sane(c) > 0.99 && c.length === 22050);
+});
+test('the menu tick is short, loud at the start and always the same', () => {
+  const a = renderTick(44100), b = renderTick(44100); assert.deepEqual(a, b); assert.ok(a.length < 4000 && sane(a) > 0.99);
+  let late = 0; for (let i = Math.floor(a.length * 0.8); i < a.length; i++) late = Math.max(late, Math.abs(a[i])); assert.ok(late < 0.1);
 });

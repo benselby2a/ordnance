@@ -2,11 +2,11 @@
 // of everything and a faint ringing afterwards. No sound files: noise from a seeded generator, shaped by filters and
 // envelopes. The audio context starts on the first shot (a button press, which browsers require).
 import { foleyPlan, playFoley, roomImpulse, TUNING } from './foley.js';
-import { renderFlight, renderCrack } from './render.js';
+import { renderFlight, renderCrack, renderTick } from './render.js';
 const SR_NOISE = 2.4;   // seconds of noise in the buffer
 
 export function createBlast() {
-  let flight = null, flightBuf = null, crackBuf = null, ctx = null, master = null, bus = null, wet = null, actions = 0, ears = null, noise = null, on = true, shots = 0;
+  let tickBuf = null, flight = null, flightBuf = null, crackBuf = null, ctx = null, master = null, bus = null, wet = null, actions = 0, ears = null, noise = null, on = true, shots = 0;
   function ensure() {
     if (!on) return null;
     if (!ctx) {
@@ -68,15 +68,12 @@ export function createBlast() {
       if (crack) { if (!crackBuf) { const d = renderCrack(ctx.sampleRate); crackBuf = ctx.createBuffer(1, d.length, ctx.sampleRate); crackBuf.copyToChannel(d, 0); }
         const s = ctx.createBufferSource(); s.buffer = crackBuf; s.playbackRate.value = 0.95 + 0.1 * Math.random(); const g = ctx.createGain(); g.gain.value = 0.55; s.connect(g); g.connect(master); s.start(t); }
     },
-    /** A small mechanical click for a menu or dialog button: a dry tick and a short body, a little different each time. */
+    /** A menu button: one quick typewriter tick, the same every time. Waits for the audio context to be running so the first press is heard too. */
     click() {
       const c = ensure(); if (!c) return;
-      const t0 = c.currentTime + 0.002, r = Math.random();
-      const src = c.createBufferSource(); src.buffer = noise; src.playbackRate.value = 0.9 + 0.3 * r;
-      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.1; bp.frequency.value = 2400 + 1400 * r;
-      const g = c.createGain(); env(g, t0, 0.16, 0.0006, 0.014); src.connect(bp); bp.connect(g); g.connect(master); src.start(t0, r * 1.5, 0.05);
-      const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(240 + 60 * r, t0); o.frequency.exponentialRampToValueAtTime(120, t0 + 0.04);
-      const og = c.createGain(); env(og, t0, 0.14, 0.001, 0.035); o.connect(og); og.connect(master); o.start(t0); o.stop(t0 + 0.1);
+      const play = () => { if (!tickBuf) { const d = renderTick(c.sampleRate); tickBuf = c.createBuffer(1, d.length, c.sampleRate); tickBuf.copyToChannel(d, 0); }
+        const s = c.createBufferSource(); s.buffer = tickBuf; const g = c.createGain(); g.gain.value = 0.7; s.connect(g); g.connect(master); s.start(); };
+      if (c.state === 'running') play(); else c.resume().then(play).catch(() => {});
     },
     /**
      * What a shell does when it arrives (heard from the gun, so `delay` is the sound's travel time).

@@ -111,3 +111,13 @@ export function renderCrack(sr, { seed = 1 } = {}) {
   for (let i = 0; i < n; i++) { const t = i / sr, w = R() * 2 - 1; l1 += (w - l1) * 0.55; l2 += (l1 - l2) * 0.2; out[i] += (l1 - l2) * 0.9 * Math.exp(-t / 0.012) + 0.5 * Math.sin(2 * Math.PI * 135 * t * (1 - 0.3 * t)) * Math.exp(-t / 0.035); }
   return finish(out);
 }
+
+/** A typewriter key: a dry, quick "tick": the type bar striking (a burst of high noise), a short metallic ring, a small knock from the frame, and the rebound a few ms later. Always the same. Peak 1. */
+export function renderTick(sr) {
+  const R = rng(4242), n = Math.floor(sr * 0.07), out = new Float32Array(n);
+  const hit = (at, lvl) => { let lo = 0, lo2 = 0; for (let i = 0, s = Math.floor(at * sr); i < sr * 0.006 && s + i < n; i++) { const w = R() * 2 - 1; lo += (w - lo) * 0.7; lo2 += (lo - lo2) * 0.12; out[s + i] += lvl * (lo - lo2) * 2.5 * Math.exp(-i / (sr * 0.0018)); } };
+  hit(0, 1); hit(0.0075, 0.4);
+  for (const [f, tau, a] of [[2150, 0.006, 0.35], [3480, 0.0045, 0.3], [5300, 0.003, 0.2]]) { const o = new Float32Array(n); addMode(o, sr, f, tau, a); for (let i = 0; i < n; i++) out[i] += o[i]; }
+  for (let i = 0; i < n; i++) { const t = i / sr; out[i] += 0.55 * Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t / 0.011); }
+  return finish(out);
+}
