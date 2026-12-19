@@ -165,13 +165,12 @@ export function addDetail2(c) {
 
   // ---------------------------------------------------------------- recoiling parts: breech ring ribs and ears, firing gear, block guides, extractor
   const rw = gun.breech.ringWidth, rl = gun.breech.ringLength, zc = BREECH_BACK - rl / 2 + 0.06;
-  put(rec, sandMetal, cyl(rw * 0.5, rl * 0.9, 20), 0, rw * 0.575 - 0.01, zc, PI / 2, 0, 0, 1, 1, 0.45);   // a rounded cap over the top of the ring
   for (const sx of [-1, 1]) {
     put(rec, sandMetal, cyl(0.038, 0.09, 14), sx * (rw / 2 + 0.03), -0.065, BREECH_BACK - 0.19, PI / 2);   // ear that takes the recoil piston rod
     put(rec, steel, cyl(0.022, 0.1, 10), sx * (rw / 2 + 0.03), -0.065, BREECH_BACK - 0.27, PI / 2);   // the piston rod running forward
     put(rec, steel, cyl(0.03, 0.012, 10), sx * (rw / 2 + 0.03), -0.065, BREECH_BACK - 0.22, PI / 2);
-    put(rec, steel, box(0.01, rw * 1.0, rl * 0.7, 0.003), sx * (rw / 2 + 0.005), 0, zc - 0.03);   // side guide strip for the block
-    for (let i = 0; i < 4; i++) bolt(rec, steel, sx * (rw / 2 + 0.012), 0.04 - (i % 2) * 0.08, zc - 0.12 + Math.floor(i / 2) * 0.12, 'x', sx, 0.007, 0.005);
+    put(rec, steel, box(0.014, rw * 1.0, rl * 0.7, 0.003), sx * (rw / 2 + 0.009), 0, zc - 0.03);   // side guide strip for the block
+    for (let i = 0; i < 4; i++) bolt(rec, steel, sx * (rw / 2 + 0.017), 0.04 - (i % 2) * 0.08, zc - 0.12 + Math.floor(i / 2) * 0.12, 'x', sx, 0.007, 0.005);
   }
   put(rec, sandMetal, box(0.09, 0.07, 0.11), rw * 0.5 + 0.045, 0.0, BREECH_BACK - 0.12);   // the firing-gear housing on the right
   put(rec, steel, cyl(0.016, 0.05, 10), rw * 0.5 + 0.09, 0.0, BREECH_BACK - 0.12, 0, 0, PI / 2);

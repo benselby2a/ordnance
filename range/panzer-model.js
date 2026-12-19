@@ -28,6 +28,25 @@ function extrudePlan(pts, h, y0, bevel = 0) {
   g.rotateX(-PI / 2); g.translate(0, y0, 0); return g;   // shape y becomes -z
 }
 
+/** The skin between two plan outlines (x, z) with the same number of points, `lo` at height y0 and `hi` at y1, and the top closed over: a turret whose sides lean in. Flat-shaded. */
+function loftPlan(lo, hi, y0, y1) {
+  const n = lo.length, pos = [], uv = [];
+  let area = 0; for (let i = 0; i < n; i++) { const [x1, z1] = lo[i], [x2, z2] = lo[(i + 1) % n]; area += x1 * z2 - x2 * z1; }
+  const ccw = area > 0; let run = 0;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, A = [lo[i][0], y0, lo[i][1]], Bp = [lo[j][0], y0, lo[j][1]], C = [hi[j][0], y1, hi[j][1]], D = [hi[i][0], y1, hi[i][1]];
+    const len = Math.hypot(lo[j][0] - lo[i][0], lo[j][1] - lo[i][1]), u0 = run, u1 = run + len; run = u1;
+    const UA = [u0, y0], UB = [u1, y0], UC = [u1, y1], UD = [u0, y1];
+    for (const t of ccw ? [[A, C, Bp, UA, UC, UB], [A, D, C, UA, UD, UC]] : [[A, Bp, C, UA, UB, UC], [A, C, D, UA, UC, UD]]) { pos.push(...t[0], ...t[1], ...t[2]); uv.push(...t[3], ...t[4], ...t[5]); }
+  }
+  const tri = THREE.ShapeUtils.triangulateShape(hi.map(([x, z]) => new THREE.Vector2(x, z)), []);
+  for (const [a, b, c] of tri) {
+    const P = [hi[a], hi[b], hi[c]], cy = (P[1][1] - P[0][1]) * (P[2][0] - P[0][0]) - (P[1][0] - P[0][0]) * (P[2][1] - P[0][1]);   // y component of the normal
+    for (const q of cy > 0 ? P : [P[0], P[2], P[1]]) { pos.push(q[0], y1, q[1]); uv.push(q[0], q[1]); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
+}
+
 /** Convex hull (counter-clockwise) of 2D points, Andrew's monotone chain. */
 function hull2(pts) {
   const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -146,7 +165,7 @@ export function buildPanzerModel(body, tur, tank) {
   hput(dark, TOR(0.62, 0.025, 6, 40), TC[0], 1.595, TC[1], PI / 2);   // the ring seat: a collar round the turret ring on the roof
   hput(hull, C(0.64, 0.03, 40), TC[0], 1.585, TC[1]);
   // engine deck: three pairs of hatches (the plan view), louvres on the middle pair, handles
-  for (const [x, w, d, nb] of [[-1.12, 0.3, 0.52, 4], [-1.58, 0.36, 0.62, 6], [-2.3, 0.3, 0.55, 4]]) {
+  for (const [x, w, d, nb] of PA ? [[-0.95, 0.34, 0.5, 4], [-1.3, 0.3, 0.5, 4]] : [[-1.12, 0.3, 0.52, 4], [-1.58, 0.36, 0.62, 6], [-2.3, 0.3, 0.55, 4]]) {
     const flat = x > -1.7, yy = flat ? 1.57 : 1.37, tilt = flat ? 0 : 0.35;
     for (const sz of [-1, 1]) {
       HB.put(hull, B(w, 0.03, d), x, yy, sz * 0.5, 0, 0, tilt); HB.put(dark, B(w * 0.8, 0.012, d * 0.82), x, yy + 0.018, sz * 0.5, 0, 0, tilt);
@@ -155,6 +174,15 @@ export function buildPanzerModel(body, tur, tank) {
       HB.put(dark, B(0.07, 0.04, 0.025), x + w / 2 + 0.02, yy + 0.02, sz * 0.5);
     }
   }
+  if (PA) for (const sz of [-1, 1]) {   // the Panther's engine deck: two big louvred grilles on the sloping tail, each with a round armoured fan cover, a long main hatch between them
+    const gx = -2.05, gy = 1.55 + (gx + 1.62) * 0.284 + 0.012, tilt = 0.277, gz = sz * 0.52;
+    HB.put(dark, B(0.78, 0.02, 0.62), gx, gy, gz, 0, 0, tilt);
+    for (let i = 0; i < 9; i++) HB.put(steel, B(0.74, 0.012, 0.02), gx, gy + 0.014, gz - 0.27 + i * 0.0675, 0, 0, tilt);
+    HB.put(hull, C(0.21, 0.05, 28), gx, gy + 0.04, gz, 0, 0, tilt); HB.put(dark, C(0.17, 0.02, 24), gx, gy + 0.072, gz, 0, 0, tilt);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * PI; HB.put(steel, B(0.34, 0.012, 0.02), gx, gy + 0.085, gz, 0, a, tilt); }
+    HB.put(hull, B(0.9, 0.03, 0.1), -1.62, 1.58, sz * 0.52);   // the bar across the deck in front of the grille
+  }
+  if (PA) { HB.put(hull, B(0.8, 0.028, 0.34), -1.1, 1.585, 0); HB.put(dark, B(0.09, 0.02, 0.03), -0.7, 1.605, 0); }   // the main hatch on the centre line
   // rear plate: the pintle plate with its three bolts, the muffler brackets and lamp pads
   hput(dark, C(0.12, 0.03, 18), -2.74, 0.78, 0, 0, 0, PI / 2); for (let i = 0; i < 3; i++) bolt(HB, steel, -2.76, 0.78 + Math.sin(i * 2.09) * 0.07, Math.cos(i * 2.09) * 0.07, 'x', -1, 0.012, 0.012);
   for (const sz of [-1, 1]) { hput(dark, B(0.12, 0.2, 0.2), -2.76, 1.05, sz * 0.75); hput(dark, B(0.03, 0.07, 0.07), -2.79, 1.2, sz * 0.5); }
@@ -177,7 +205,7 @@ export function buildPanzerModel(body, tur, tank) {
   // ================================================================ running gear: each side
   const M13 = tank.version === 'M', IV = /^4/.test(tank.version) || PA || M13;   // the M13/40 shares the eight small wheels and four rollers   // the Panzer IV: eight small road wheels, four return rollers, a longer gun, and skirts on the later marks
   const ZT = 1.30, wheelX = PA ? [1.9, 1.32, 0.74, 0.16, -0.42, -1.0, -1.58, -2.16] : IV ? [1.30, 0.84, 0.38, -0.08, -0.54, -1.0, -1.46, -1.92] : [1.255, 0.702, 0.143, -0.432, -0.991, -1.55], wheelY = PA ? 0.37 : IV ? 0.30 : 0.333, wheelR = PA ? 0.37 : IV ? 0.235 : 0.275, dk = wheelR / 0.275;
-  const sprocket = PA ? [2.5, 0.78, 0.33] : [2.007, 0.713, 0.33], idler = PA ? [-2.5, 0.72, 0.35] : [-2.25, 0.808, 0.37], rollers = IV ? [[1.2, 0.99], [0.3, 0.99], [-0.6, 0.99], [-1.5, 0.99]] : [[1.146, 0.99], [-0.12, 0.99], [-1.13, 0.99]];
+  const sprocket = PA ? [2.5, 0.78, 0.33] : [2.007, 0.713, 0.33], idler = PA ? [-2.5, 0.72, 0.35] : [-2.25, 0.808, 0.37], rollers = PA ? [] : IV ? [[1.2, 0.99], [0.3, 0.99], [-0.6, 0.99], [-1.5, 0.99]] : [[1.146, 0.99], [-0.12, 0.99], [-1.13, 0.99]];
   const circles = [[sprocket[0], sprocket[1], sprocket[2] + 0.045], [idler[0], idler[1], idler[2] + 0.045], [wheelX[0], wheelY, wheelR + 0.025], [wheelX[wheelX.length - 1], wheelY, wheelR + 0.025]];
   for (const r of rollers) circles.push([r[0], r[1], 0.12 + 0.015]);
   const path = trackPath(circles, 0.105);
@@ -278,6 +306,20 @@ export function buildPanzerModel(body, tur, tank) {
   const half = [[1.06, 0.64], [0.86, 0.92], [-0.02, 0.92], [-0.66, 0.72], [-0.78, 0.5], [-0.95, 0.5], [-1.2, 0.44], [-1.4, 0.28], [-1.46, 0]];
   const outline = half.concat(half.slice(0, -1).reverse().map(([x, z]) => [x, -z]));   // round the whole plan: front right to rear to front left
   const plan = (k, ox = 0) => outline.map(([x, z]) => [x * k + ox - TC[0], -z * k]);
+  // the Panther's turret: its sides lean in (a loft from the base outline to a smaller roof), a pointed front hidden behind the rounded mantlet, a flat rear plate
+  const PT = [[1.08, 0.46], [0.62, 0.92], [-0.1, 0.95], [-0.95, 0.9], [-1.22, 0.66], [-1.3, 0.4], [-1.3, 0]];
+  const ptLo = PT.concat(PT.slice(0, -1).reverse().map(([x, z]) => [x, -z])).map(([x, z]) => [x - TC[0], z]);
+  const ptHi = ptLo.map(([x, z]) => [(x + TC[0] + 0.1) * 0.93 - 0.1 - TC[0], z * 0.8]);
+  if (PA) {
+    TB.raw(turretMat, loftPlan(ptLo, ptHi, 1.58, 2.12));
+    TB.raw(turretMat, extrudePlan(ptHi.map(([x, z]) => [x * 1.0, -z]), 0.03, 2.12, 0.008));   // the roof plate, a little thicker than the sides
+    // the cast mantlet, the 'saukopf': a wide curved shield across the front, rounded in front and thick at the bottom, with the gun's aperture, the coaxial MG and the sight openings
+    tput(turretMat, C(0.3, 0.98, 32), 1.13, 1.88, 0, PI / 2, 0, 0); tput(turretMat, C(0.23, 0.86, 28), 1.12, 2.07, 0, PI / 2, 0, 0);
+    tput(turretMat, B(0.1, 0.6, 1.0), 1.02, 1.88, 0, 0, 0, 0.2);
+    tput(dark, C(0.115, 0.06, 24), 1.43, 1.88, 0, 0, 0, PI / 2);                    // the gun collar
+    tput(dark, C(0.032, 0.06, 12), 1.43, 1.9, 0.19, 0, 0, PI / 2); tput(dark, B(0.04, 0.05, 0.1), 1.4, 2.08, -0.25);   // the coaxial MG port, the sight opening
+    for (const sz of [-1, 1]) tput(steel, B(0.05, 0.16, 0.025), 1.0, 1.92, sz * 0.5, 0, 0, 0);   // hinge plates where the shield meets the front
+  } else {
   TB.raw(turretMat, extrudePlan(plan(1), 0.55, 1.58, 0.014));
   TB.raw(turretMat, extrudePlan(plan(0.98, -0.01), 0.04, 2.13, 0.01));   // the roof plate overhangs a little
   tput(turretMat, B(0.05, 0.56, 1.3), 1.07, 1.86, 0);   // front plate
@@ -285,10 +327,6 @@ export function buildPanzerModel(body, tur, tank) {
   tput(dark, B(0.34, 0.34, 0.5), 1.2, 1.88, 0); tput(turretMat, B(0.16, 0.38, 0.44), 1.12, 1.87, 0);
   for (const sz of [-1, 1]) { tput(dark, B(0.28, 0.3, 0.05), 1.18, 1.88, sz * 0.26); for (const dy of [-0.1, 0.1]) bolt(TB, steel, 1.15 - TC[0], 1.88 + dy, sz * 0.29, 'z', sz, 0.01, 0.01); }
   tput(steel, C(0.12, 0.05, 20), 1.4, 1.88, 0, 0, 0, PI / 2);
-  if (PA) {   // the Panther's rounded cast mantlet (the 'saukopf'): a fat curved cylinder across the front of the turret, with a thinner crown above it and a sloped front plate
-    tput(turretMat, C(0.3, 1.0, 28), 1.13, 1.88, 0, PI / 2, 0, 0); tput(turretMat, C(0.22, 0.9, 24), 1.13, 2.06, 0, PI / 2, 0, 0);
-    tput(turretMat, B(0.09, 0.66, 1.4), 1.0, 1.86, 0, 0, 0, 0.22);
-    for (const sz of [-1, 1]) tput(dark, C(0.05, 0.18, 10), 1.42, 2.0, sz * 0.38, 0, 0, PI / 2);   // the coaxial sight and MG ports
   }
   if (IV && !M13 && tank.version !== '4F') {   // the spaced side skirts (Schürzen) of the later marks: drawn, not counted as armour
     for (const sz of [-1, 1]) {
@@ -305,6 +343,35 @@ export function buildPanzerModel(body, tur, tank) {
   GB.put(steel, TOR(0.052, 0.008, 6, 24), PA ? 4.0 : M13 ? 1.2 : IV ? 3.0 : 2.17, 0, 0, 0, PI / 2, 0); GB.put(steel, TOR(0.05, 0.006, 6, 24), 1.25, 0, 0, 0, PI / 2, 0);
   GB.put(dark, C(0.0155, 0.45, 8), 0.45, 0.02, 0.17, 0, 0, PI / 2); GB.put(dark, C(0.02, 0.06, 8), 0.2, 0.02, 0.17, 0, 0, PI / 2);   // the co-axial machine gun
   GB.put(dark, B(0.3, 0.1, 0.12), -0.12, -0.14, 0);   // the recoil guard under the gun
+  if (PA) {
+    // the commander's cupola at the left rear: a low drum with seven vision slits, a ring, and a hatch ring with a ring-mounted MG post; a thin armoured rim
+    const CX = -0.62, CZ = -0.4;
+    tput(turretMat, C(0.3, 0.05, 28), CX, 2.15, CZ); tput(turretMat, C(0.275, 0.14, 28), CX, 2.24, CZ); tput(dark, TOR(0.275, 0.012, 6, 28), CX, 2.31, CZ, PI / 2); tput(turretMat, C(0.25, 0.04, 28), CX, 2.33, CZ);
+    for (let i = 0; i < 7; i++) {
+      const a = -1.2 + i * 0.4 + PI;
+      tput(dark, B(0.1, 0.05, 0.03), CX + Math.cos(a) * 0.28, 2.255, CZ + Math.sin(a) * 0.28, 0, -a + PI / 2, 0); tput(glass, B(0.07, 0.02, 0.012), CX + Math.cos(a) * 0.296, 2.258, CZ + Math.sin(a) * 0.296, 0, -a + PI / 2, 0);
+    }
+    tput(steel, C(0.2, 0.025, 24), CX, 2.365, CZ); tput(dark, B(0.4, 0.02, 0.012), CX, 2.38, CZ); tput(dark, B(0.04, 0.02, 0.4), CX, 2.38, CZ);
+    tput(dark, TOR(0.2, 0.01, 5, 24), CX, 2.325, CZ, PI / 2); tput(dark, C(0.014, 0.18, 8), CX - 0.18, 2.43, CZ + 0.05); tput(dark, B(0.1, 0.03, 0.03), CX - 0.18, 2.52, CZ + 0.05);   // the MG post
+    // the loader's round hatch at the right with its periscope and a lifting handle, the gunner's periscope blocks on the roof, the fan cover at the rear
+    const LX = -0.25, LZ = 0.5;
+    tput(turretMat, C(0.19, 0.035, 24), LX, 2.14, LZ); tput(dark, C(0.165, 0.025, 22), LX, 2.16, LZ); tput(steel, B(0.08, 0.02, 0.02), LX, 2.18, LZ); tput(dark, TOR(0.18, 0.009, 5, 24), LX, 2.155, LZ, PI / 2);
+    tput(dark, B(0.1, 0.07, 0.06), LX + 0.3, 2.16, LZ - 0.06); tput(glass, B(0.07, 0.025, 0.01), LX + 0.33, 2.165, LZ - 0.06);
+    tput(dark, B(0.1, 0.06, 0.07), 0.3, 2.15, 0.18); tput(glass, B(0.07, 0.02, 0.012), 0.35, 2.155, 0.18);
+    tput(dark, C(0.12, 0.05, 18), -0.95, 2.14, 0.38); tput(steel, C(0.14, 0.015, 18), -0.95, 2.18, 0.38);
+    for (const [x, z] of [[0.7, 0.5], [0.7, -0.5], [-1.15, 0.52], [-1.15, -0.52]]) { tput(steel, TOR(0.025, 0.007, 5, 10), x, 2.15, z, PI / 2); tput(dark, C(0.016, 0.03, 8), x, 2.14, z); }   // the lifting eyes
+    // the sides lean in at about 20 degrees: ports and bolts follow the slope
+    for (const sz of [-1, 1]) {
+      const zAt = (y) => 0.93 * (1 - 0.2 * (y - 1.58) / 0.54), lean = -sz * 0.34;
+      tput(dark, C(0.05, 0.03, 14), -0.75, 1.85, sz * (zAt(1.85) + 0.005), PI / 2 + lean, 0, 0); tput(steel, C(0.035, 0.02, 12), -0.75, 1.85, sz * (zAt(1.85) + 0.016), PI / 2 + lean, 0, 0);   // the round pistol port with its plug
+      tput(dark, B(0.18, 0.1, 0.02), 0.62, 1.93, sz * (zAt(1.93) + 0.004), lean, 0, 0); tput(glass, B(0.12, 0.04, 0.012), 0.62, 1.94, sz * (zAt(1.94) + 0.012), lean, 0, 0);   // a vision slit near the front corner
+      for (const x of [0.4, 0.0, -0.4, -0.8]) bolt(TB, steel, x - TC[0], 2.04, sz * (zAt(2.04) + 0.005), 'z', sz, 0.009, 0.008);
+      tput(dark, B(0.4, 0.03, 0.03), 0.1, 1.75, sz * (zAt(1.75) + 0.02), lean, 0, 0);   // a grab rail
+    }
+    // the flat rear plate, with the round escape hatch and its hinge
+    tput(dark, C(0.17, 0.03, 24), -1.32, 1.86, 0.0, 0, 0, PI / 2); tput(turretMat, C(0.15, 0.03, 24), -1.335, 1.86, 0.0, 0, 0, PI / 2); tput(steel, B(0.02, 0.06, 0.12), -1.35, 1.86, 0.0);
+    tput(dark, B(0.03, 0.4, 0.04), -1.31, 1.86, 0.22); tput(dark, B(0.03, 0.4, 0.04), -1.31, 1.86, -0.22);
+  } else {
   // the cupola on the centre line at the rear: a stepped base, a drum with five vision blocks, a hatch ring and a two-leaf cover
   const CX = -0.43;
   tput(turretMat, C(0.4, 0.05, 28), CX, 2.19, 0); tput(turretMat, C(0.35, 0.1, 28), CX, 2.26, 0);
@@ -337,6 +404,7 @@ export function buildPanzerModel(body, tur, tank) {
   tput(canvas, B(0.5, 0.36, 1.0), -1.62, 1.87, 0); tput(dark, B(0.04, 0.4, 1.02), -1.88, 1.87, 0); tput(dark, B(0.52, 0.03, 1.02), -1.62, 2.07, 0);
   for (const sz of [-1, 1]) for (const dy of [-0.1, 0.1]) tput(wood, B(0.52, 0.03, 0.03), -1.62, 1.87 + dy, sz * 0.5);
   tput(canvas, C(0.07, 0.9, 10), -1.62, 2.16, 0, PI / 2, 0, 0);
+  }
   tput(steel, C(0.012, 1.7, 6, 0.007), -1.2, 2.95, 0.6);   // the aerial
 
   // the 133 on each side of the turret and on its bin
@@ -344,7 +412,8 @@ export function buildPanzerModel(body, tur, tank) {
   const numMat = new THREE.MeshStandardMaterial({ map: numTex, transparent: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); own.push(numMat);   // pulled well forward in depth, or the number flickers out against the turret side at some angles and distances
   const plane = tank.mark ? new THREE.PlaneGeometry(0.85, 0.42) : new THREE.PlaneGeometry(0.42, 0.21); geos.push(plane);   // a numbered target's marking is larger
   const decal = (x, y, z, ry) => { const m = new THREE.Mesh(plane, numMat); m.position.set(x - TC[0], y, z); m.rotation.y = ry; tur.add(m); };
-  decal(0.3, 2.0, 0.94, 0); decal(0.3, 2.0, -0.94, PI); decal(-1.9, 1.87, 0, -PI / 2);
+  if (PA) { const lean = 0.34; for (const sz of [-1, 1]) { const m = new THREE.Mesh(plane, numMat); m.position.set(0.15 - TC[0], 1.86, sz * 0.865); m.rotation.set(-sz * lean, sz > 0 ? 0 : PI, 0); tur.add(m); } decal(-1.345, 1.86, 0, -PI / 2); }
+  else { decal(0.3, 2.0, 0.94, 0); decal(0.3, 2.0, -0.94, PI); decal(-1.9, 1.87, 0, -PI / 2); }
 
   for (const b of bakers) { const r = b.flush(); for (const g of r.geometries) geos.push(g); }
   return () => { for (const m of mats) disposePaint(m); for (const o of own) o.dispose(); for (const g of geos) g.dispose(); };
