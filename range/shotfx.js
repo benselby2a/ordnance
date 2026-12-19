@@ -173,8 +173,8 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     plume.forEach((q, i) => {
       const skirt = i < PL_N * 0.4, a = Math.random() * 6.283, r = Math.random();
       q.sp.position.set(p.x + (skirt ? Math.cos(a) * 0.2 * base : Math.cos(a) * 0.3 * base * r), g + (skirt ? 0.15 * base : 0.3 * base), p.z + (skirt ? Math.sin(a) * 0.2 * base : Math.sin(a) * 0.3 * base * r));
-      const sp = skirt ? base * (2.5 + 4 * Math.random()) * (big ? 2 : 1) : 0, up = skirt ? base * 0.35 * Math.random() : base * (2.2 + 4.5 * Math.random()) * (big ? 1.7 : 1);
-      q.v.set(Math.cos(a) * sp, up, Math.sin(a) * sp); q.drag = skirt ? 2.2 : 0.7; q.s0 = base * (skirt ? 1.0 + 1.4 * Math.random() : 0.8 + 1.8 * Math.random()) * (big ? 1.8 : 1);
+      const sp = skirt ? base * (2.5 + 4 * Math.random()) * (big ? 2.6 : 1) : 0, up = skirt ? base * 0.35 * Math.random() : base * (2.2 + 4.5 * Math.random()) * (big ? 2.3 : 1);
+      q.v.set(Math.cos(a) * sp, up, Math.sin(a) * sp); q.drag = skirt ? 2.2 : 0.7; q.s0 = base * (skirt ? 1.0 + 1.4 * Math.random() : 0.8 + 1.8 * Math.random()) * (big ? 2.4 : 1);
       q.life = (skirt ? 1.6 : 2.4) + 1.4 * Math.random(); q.delay = skirt ? 0 : 0.05 + 0.5 * Math.random() * (i / PL_N); q.grow = skirt ? 1.5 : 1.9 + Math.random(); q.peak = skirt ? 0.5 : 0.42 + 0.25 * Math.random(); q.base = base;
       q.m.color.setHex(Math.random() < 0.5 ? col : col2); q.m.rotation = Math.random() * 6.283; q.sp.visible = false; q.m.opacity = 0; q.born = false;
     });
@@ -193,11 +193,11 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       strike(p, burst.normal || upN);
     }
     if (burst?.big) {   // a high-explosive burst: a white flash, an orange fireball, and a dark column
-      flash.position.set(p.x, p.y + 0.4, p.z); flashSize = 5 + burst.craterRadius * 2; flashAge = 0; flash.visible = true;
-      ball.position.set(p.x, p.y + 1.0, p.z); ballY0 = p.y + 1.0; ballDur = 1.5; ballSize = 6 + burst.craterRadius * 4; ballAge = 0; ball.visible = true;   // it climbs as it burns out
+      flash.position.set(p.x, p.y + 0.4, p.z); const cr = Math.max(1.5, burst.craterRadius || 0); flashSize = (5 + cr * 2) * 1.7;   /* HE bursts are big whatever they hit */ flashAge = 0; flash.visible = true;
+      ball.position.set(p.x, p.y + 1.0, p.z); ballY0 = p.y + 1.0; ballDur = 1.9; ballSize = (6 + cr * 4) * 1.7; ballAge = 0; ball.visible = true;   // it climbs as it burns out
       strike(p, upN);
     }
-    shock.position.set(p.x, (burst?.hit ? p.y : groundAt(p.x, p.z)) + 0.08, p.z); shockR = burst?.big ? 6 + (burst.craterRadius || 1) * 5 : burst?.hit ? 1.2 : 3; shockAge = 0; shock.visible = true;
+    shock.position.set(p.x, (burst?.hit ? p.y : groundAt(p.x, p.z)) + 0.08, p.z); shockR = burst?.big ? (6 + Math.max(1.5, burst.craterRadius || 1) * 5) * 1.5 : burst?.hit ? 1.2 : 3; shockAge = 0; shock.visible = true;
     puffMat.color.setHex(burst?.big ? 0x40372e : 0xb89a70);
     if (burst?.debris) throwDebris(p, burst.debris);
     if (burst && burst.craterRadius > 0) addCrater(p.x, p.z, burst.craterRadius);
