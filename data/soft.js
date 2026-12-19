@@ -8,9 +8,11 @@ export default {
     label: '3-ton truck',
     bonnetFront: E(1.5), cabFront: E(2), cabSide: E(1.5), bodySide: E(3, 'wooden body, steel equivalent'), tailgate: E(3, 'wooden, steel equivalent'),
     roof: E(0.5, 'canvas and thin steel, equivalent'), floor: E(3),
+    chassis: E(3, 'chassis, axles, wheels and mudguards: rubber, thin steel and open frame, steel equivalent'),
   },
   halftrack: {
     label: 'Halftrack (Sd.Kfz. 251)',
     front: C(14.5), hullSide: C(8), hullRear: E(8), floor: E(6),
+    runningGear: E(6, 'tracks, wheels and mudguards, steel equivalent'),
   },
 };

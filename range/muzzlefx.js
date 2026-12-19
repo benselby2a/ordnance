@@ -209,5 +209,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
       m.position.copy(it.pos); m.quaternion.copy(it.quat); m.scale.setScalar(it.scale); m.visible = true; landed[i] = false; pv[i].copy(it.vel);
     });
   }
-  return { group, jet: JET.map((j) => j.s), fire, release, breechSmoke, update, shake, get active() { return age >= 0; }, dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } };
+  /** Everything gone at once: the flash, the smoke round the barrel, the breech wisps, sparks and flying petals, and the light. For a replay that must start from a clean gun. */
+  function clear() { age = -1; wAge = -1; shake.x = shake.y = shake.rot = 0; group.children.forEach((c) => { if (c !== light) c.visible = false; }); light.intensity = 0; }
+  return { group, jet: JET.map((j) => j.s), fire, release, clear, breechSmoke, update, shake, get active() { return age >= 0; }, dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } };
 }

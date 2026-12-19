@@ -46,3 +46,9 @@ test('a high-explosive burst that leaves a truck or halftrack burning blows it a
   }
   assert.equal(freshState().wrecked, false);
 });
+
+test('the lower part of a truck or halftrack (chassis, wheels, tracks) is hit, not passed through', () => {
+  const t = buildSoft('truck', D, { range: 90 }), h = buildSoft('halftrack', D, { range: 90 });
+  const low = (v) => v.plates.filter((p) => p.c[1] - v.base[1] + p.height / 2 <= 1.1 + 1e-9 && p.c[1] - v.base[1] - p.height / 2 <= 0.01 && Math.abs(p.n[1]) < 0.5);
+  assert.ok(low(t).length >= 4, 'truck: ' + low(t).map((p) => p.id)); assert.ok(low(h).length >= 4, 'halftrack: ' + low(h).map((p) => p.id));
+});

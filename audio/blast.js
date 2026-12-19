@@ -85,7 +85,7 @@ export function createBlast() {
       const c = ensure(); if (!c) return;
       const t0 = c.currentTime + delay + 0.005; shots++;
       const rnd = (k) => { const x = Math.sin(shots * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
-      const far = Math.max(0.35, 1 - delay * 0.07);   // distance dulls and softens the sound
+      const far = Math.max(0.6, 1 - delay * 0.05);   // distance dulls and softens the sound
       const burst = (when, len, lo, hi, q, peak, atk, dec, k) => {
         const s = c.createBufferSource(); s.buffer = noise; s.playbackRate.value = 0.85 + 0.3 * rnd(k);
         const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(hi * far, when); f.frequency.exponentialRampToValueAtTime(Math.max(lo, 40), when + len);
@@ -94,7 +94,7 @@ export function createBlast() {
         const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(f0, when); o.frequency.exponentialRampToValueAtTime(f1, when + dc);
         const g = c.createGain(); env(g, when, pk * far, 0.004, dc + 0.05); o.connect(g); g.connect(master); o.start(when); o.stop(when + dc + 0.2); };
       const ring = (when, v) => { if (near) playFoley(c, bus, noise, [{ type: 'strike', t: 0, part: 'hit', v }], when, ++actions); };   // the clank of armour (audio/modal.js): only heard close to; from the gun it is a dull thud
-      const patter = (when, n, spread, pk) => { if (!near) return; for (let i = 0; i < n; i++) burst(when + spread * Math.pow(rnd(70 + i), 1.6), 0.04, 300, 2500 + 2000 * rnd(90 + i), 1.1, pk * (1 - i / n) * (0.5 + rnd(110 + i)), 0.001, 0.035, 120 + i); };   // debris falling
+      const patter = (when, n, spread, pk) => { if (!near) return; n = Math.ceil(n / 2); for (let i = 0; i < n; i++) burst(when + spread * Math.pow(rnd(70 + i), 1.3), 0.06, 200, 1200 + 900 * rnd(90 + i), 0.8, pk * 0.45 * (1 - i / n) * (0.5 + rnd(110 + i)), 0.004, 0.05, 120 + i); };   // debris landing: a few soft taps, not a patter of pops   // debris falling
       switch (kind) {
         case 'ground':
           thump(t0, 70, 30, 0.7 * power, 0.22); burst(t0, 0.25, 90, 900, 0.7, 0.55 * power, 0.003, 0.22, 1); patter(t0 + 0.12, 9, 0.9, 0.12 * power); break;
@@ -102,9 +102,10 @@ export function createBlast() {
           thump(t0, 90, 35, 0.5 * power, 0.18); burst(t0, 0.12, 400, 4500, 0.9, 0.7 * power, 0.001, 0.1, 2); burst(t0 + 0.02, 0.5, 150, 1500, 0.8, 0.35 * power, 0.01, 0.4, 3); patter(t0 + 0.08, 14, 1.1, 0.2 * power); break;
         case 'armour': case 'ricochet': case 'perforated': {
           const hard = kind === 'ricochet' ? 0.6 : 1;
-          if (!near) {   // heard from the gun, half a mile off: a flat, dull thud and a short crack, no clanking, no rattle
-            burst(t0, 0.05, 400, 2600, 0.8, 0.5 * power * hard, 0.001, 0.05, 4); thump(t0, 100, 40, 0.55 * power * hard, 0.14);
-            if (kind === 'perforated') thump(t0 + 0.02, 70, 28, 0.55 * power, 0.25);
+          if (!near) {   // heard from the gun, a long way off: a solid report and a boom, but no clanking and no rattle
+            burst(t0, 0.07, 300, 3200, 0.8, 0.85 * power * hard, 0.001, 0.07, 4); burst(t0 + 0.01, 0.35, 90, 1000, 0.7, 0.5 * power * hard, 0.004, 0.3, 17);
+            thump(t0, 95, 34, 0.95 * power * hard, 0.22);
+            if (kind === 'perforated') { thump(t0 + 0.03, 70, 24, 0.85 * power, 0.4); burst(t0 + 0.04, 0.6, 60, 500, 0.8, 0.45 * power, 0.02, 0.5, 18); }
             break; }
           burst(t0, 0.025, 3500, 9000, 1.0, 0.9 * power * hard, 0.0003, 0.03, 4);   // a sharp crack of contact
           burst(t0, 0.09, 1200, 6000, 1.6, 0.5 * power * hard, 0.0005, 0.07, 16); thump(t0, 150, 70, 0.3 * power * hard, 0.06);
@@ -119,12 +120,12 @@ export function createBlast() {
           break; }
         case 'he':
           burst(t0, 0.07, 2000, 7000, 0.8, 0.7 * power, 0.0007, 0.06, 7); burst(t0, 0.7, 70, 3500, 0.7, 0.95 * power, 0.002, 0.6, 8);
-          thump(t0, 80, 22, 0.95 * power, 0.5); burst(t0 + 0.05, 1.4, 50, 300, 0.8, 0.4 * power, 0.1, 1.2, 9); patter(t0 + 0.2, 16, 1.6, 0.2 * power);
-          burst(t0 + 0.7, 1.0, 100, 900, 0.5, 0.15 * power, 0.1, 1.1, 10); break;
+          thump(t0, 80, 22, 0.95 * power, 0.5); burst(t0 + 0.05, 1.4, 50, 260, 0.8, 0.3 * power, 0.1, 1.2, 9); patter(t0 + 0.2, 16, 1.6, 0.2 * power);
+          burst(t0 + 0.7, 1.0, 90, 600, 0.5, 0.08 * power, 0.1, 1.0, 10); break;
         case 'explode':
           burst(t0, 0.08, 1500, 6000, 0.8, 0.8 * power, 0.0007, 0.07, 11); burst(t0, 1.2, 50, 3000, 0.7, 1.0 * power, 0.003, 1.0, 12);
           thump(t0, 70, 18, 1.0 * power, 0.8); burst(t0 + 0.1, 2.2, 40, 220, 0.8, 0.5 * power, 0.2, 1.9, 13);
-          for (let i = 0; i < 5; i++) burst(t0 + 0.25 + i * 0.22 + rnd(140 + i) * 0.15, 0.1, 200, 2500, 1.1, 0.35 * power * (1 - i * 0.15), 0.002, 0.09, 150 + i);   // cooking-off rounds
+          for (let i = 0; i < 3; i++) burst(t0 + 0.3 + i * 0.3 + rnd(140 + i) * 0.15, 0.1, 150, 1400, 0.9, 0.2 * power * (1 - i * 0.2), 0.004, 0.1, 150 + i);   // cooking-off rounds
           patter(t0 + 0.3, 22, 2.2, 0.2 * power); ring(t0 + 0.04, 0.9); break;
         case 'pop': default:
           burst(t0, 0.04, 1500, 6000, 0.9, 0.7 * power, 0.0005, 0.04, 14); thump(t0, 130, 50, 0.4 * power, 0.1); burst(t0 + 0.03, 0.3, 200, 1500, 0.8, 0.2 * power, 0.01, 0.25, 15);
@@ -162,15 +163,15 @@ export function createBlast() {
       // 4. the mechanical shove: a mid-low knock as the gun pushes back
       burst(t0 + 0.012, 0.18, 120, 700, 1.4, 0.45 * power, 0.004, 0.16, 4);
       // 5. the roll: low rumble that outlasts the bang
-      burst(t0 + 0.08, 1.1, 60, 260, 0.9, 0.3 * power, 0.12, 0.9, 5);
+      burst(t0 + 0.08, 1.0, 60, 240, 0.9, 0.22 * power, 0.12, 0.8, 5);
       // 6. the crackling tail: sparse small pops as the sound breaks up off the ground and hills
-      for (let i = 0; i < 7; i++) burst(t0 + 0.2 + i * 0.09 + rnd(10 + i) * 0.08, 0.05, 300, 1800 + 1500 * rnd(20 + i), 1.2, (0.16 - i * 0.017) * power, 0.001, 0.04, 30 + i);
+      for (let i = 0; i < 3; i++) burst(t0 + 0.25 + i * 0.13 + rnd(10 + i) * 0.08, 0.06, 250, 1100 + 700 * rnd(20 + i), 0.9, (0.07 - i * 0.02) * power, 0.004, 0.06, 30 + i);   // a few soft breaks in the tail, not a crackle
       // 7. echoes off the far range: two dark delayed slaps, then the long wash
-      burst(t0 + 0.42, 0.5, 120, 1400, 0.6, 0.22 * power, 0.04, 0.55, 6);
-      burst(t0 + 0.9, 0.9, 100, 900, 0.5, 0.14 * power, 0.12, 1.1, 7);
+      burst(t0 + 0.42, 0.5, 110, 900, 0.6, 0.13 * power, 0.04, 0.5, 6);
+      burst(t0 + 0.9, 0.9, 90, 600, 0.5, 0.08 * power, 0.12, 1.0, 7);
       const e = c.createBufferSource(); e.buffer = noise;
-      const elp = c.createBiquadFilter(); elp.type = 'lowpass'; elp.frequency.value = 700;
-      const eg = c.createGain(); env(eg, t0 + 0.6, 0.16 * power, 0.25, 1.7);
+      const elp = c.createBiquadFilter(); elp.type = 'lowpass'; elp.frequency.value = 450;
+      const eg = c.createGain(); env(eg, t0 + 0.6, 0.09 * power, 0.25, 1.5);
       e.connect(elp); elp.connect(eg); eg.connect(master); e.start(t0 + 0.6, 0.4, 1.9);
       if (hurt && delay === 0) {   // the blast stuns the ears: everything dull for a moment, then a faint whistle
         const f = ears.frequency; f.cancelScheduledValues(t0); f.setValueAtTime(20000, t0); f.linearRampToValueAtTime(450, t0 + 0.02); f.setValueAtTime(450, t0 + 0.2); f.exponentialRampToValueAtTime(20000, t0 + 3.2);

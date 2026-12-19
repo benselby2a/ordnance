@@ -37,6 +37,7 @@ export function createTrail(scene, groundAt) {
       }
       return live;
     },
+    clear() { for (const p of puffs) { p.age = -1; p.s.visible = false; } },
     dispose() { scene.remove(group); map.dispose(); for (const p of puffs) p.s.material.dispose(); },
   };
 }
