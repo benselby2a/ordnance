@@ -2,10 +2,11 @@
 // of everything and a faint ringing afterwards. No sound files: noise from a seeded generator, shaped by filters and
 // envelopes. The audio context starts on the first shot (a button press, which browsers require).
 import { foleyPlan, playFoley, roomImpulse, TUNING } from './foley.js';
+import { renderFlight, renderCrack } from './render.js';
 const SR_NOISE = 2.4;   // seconds of noise in the buffer
 
 export function createBlast() {
-  let ctx = null, master = null, bus = null, wet = null, actions = 0, ears = null, noise = null, on = true, shots = 0;
+  let flight = null, flightBuf = null, crackBuf = null, ctx = null, master = null, bus = null, wet = null, actions = 0, ears = null, noise = null, on = true, shots = 0;
   function ensure() {
     if (!on) return null;
     if (!ctx) {
@@ -36,6 +37,37 @@ export function createBlast() {
     /** The sound of a drill step (breech, loading), lasting about `dur` seconds. */
     foley(kind, dur, o = {}) { const c = ensure(); if (!c) return; const plan = foleyPlan(kind, dur, o); if (plan.length) { wet.gain.value = TUNING.wet; playFoley(c, bus, noise, plan, c.currentTime + 0.01, ++actions); } },
     setEnabled(v) { on = !!v; if (!on && ctx) ctx.suspend().catch(() => {}); },
+    /**
+     * The shell leaves: start the sound of its flight, heard from the shell camera. A supersonic shell outruns its own sound, so
+     * from the gun or the target nothing of it is heard until the shock arrives (the crack, in flightStop); riding the shell you hear
+     * the wake: a turbulent rush whose pitch and loudness follow the airspeed, a wandering whistle, and a faint buzz at the spin rate
+     * (a rifled shell turns about 500 times a second at the muzzle). See audio/render.js.
+     */
+    flightStart() {
+      const c = ensure(); if (!c || flight) return;
+      if (!flightBuf) { const d = renderFlight(c.sampleRate); flightBuf = c.createBuffer(1, d.length, c.sampleRate); flightBuf.copyToChannel(d, 0); }
+      const src = c.createBufferSource(); src.buffer = flightBuf; src.loop = true; src.loopStart = 0; src.loopEnd = flightBuf.duration; src.playbackRate.value = 0.9;
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500; lp.Q.value = 0.5;
+      const g = c.createGain(); g.gain.value = 0.0001; src.connect(lp); lp.connect(g); g.connect(master); src.start(0, Math.random() * flightBuf.duration);
+      const spin = c.createOscillator(); spin.type = 'sawtooth'; spin.frequency.value = 560;   // the buzz of the turning shell
+      const sl = c.createBiquadFilter(); sl.type = 'lowpass'; sl.frequency.value = 1800; sl.Q.value = 2;
+      const sg = c.createGain(); sg.gain.value = 0.0001; spin.connect(sl); sl.connect(sg); sg.connect(master); spin.start();
+      flight = { src, lp, g, spin, sg, timer: setTimeout(() => this.flightStop(), 12000) }; this.flightLevel(0);
+    },
+    /** `l` 0..1: how much of the flight can be heard (1 in the shell camera, 0 anywhere it cannot be); `speed` 0..1: airspeed as a fraction of muzzle velocity. */
+    flightLevel(l, speed = 1) {
+      if (!flight || !ctx) return; const t = ctx.currentTime, k = 0.55 + 0.45 * speed;
+      flight.g.gain.setTargetAtTime(l > 0 ? 0.04 + 0.5 * l * l * speed * speed : 0.0001, t, 0.1);   // the rush grows with the square of the airspeed
+      flight.lp.frequency.setTargetAtTime(900 + 7500 * l * speed, t, 0.1); flight.src.playbackRate.setTargetAtTime(0.7 + 0.6 * k * (0.4 + 0.6 * l), t, 0.2);
+      flight.spin.frequency.setTargetAtTime(560 * speed, t, 0.1); flight.sg.gain.setTargetAtTime(l > 0 ? 0.035 * l * speed : 0.0001, t, 0.1);
+    },
+    /** The shell has landed. `crack`: the listener was near it, so it passes with a supersonic crack. */
+    flightStop(crack = false) {
+      if (!flight || !ctx) return; const f = flight, t = ctx.currentTime; flight = null; clearTimeout(f.timer);
+      f.g.gain.cancelScheduledValues(t); f.g.gain.setTargetAtTime(0.0001, t, 0.05); f.sg.gain.setTargetAtTime(0.0001, t, 0.05); try { f.src.stop(t + 0.4); f.spin.stop(t + 0.4); } catch { /* already stopped */ }
+      if (crack) { if (!crackBuf) { const d = renderCrack(ctx.sampleRate); crackBuf = ctx.createBuffer(1, d.length, ctx.sampleRate); crackBuf.copyToChannel(d, 0); }
+        const s = ctx.createBufferSource(); s.buffer = crackBuf; s.playbackRate.value = 0.95 + 0.1 * Math.random(); const g = ctx.createGain(); g.gain.value = 0.55; s.connect(g); g.connect(master); s.start(t); }
+    },
     /** A small mechanical click for a menu or dialog button: a dry tick and a short body, a little different each time. */
     click() {
       const c = ensure(); if (!c) return;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderStrike, renderScrape } from './render.js';
+import { renderStrike, renderScrape, renderFlight, renderCrack } from './render.js';
 import { PARTS } from './modal.js';
 
 const sane = (a) => { let pk = 0; for (const x of a) { assert.ok(Number.isFinite(x)); pk = Math.max(pk, Math.abs(x)); } return pk; };
@@ -18,4 +18,8 @@ test('a harder strike has more high-frequency energy', () => {
 test('a scrape lasts its duration, is finite and fades out', () => {
   const a = renderScrape(0.5, 0.3, 44100, { seed: 2 }); assert.ok(Math.abs(a.length - 0.55 * 44100) < 2); assert.ok(sane(a) > 0.29);
   assert.ok(Math.abs(a[a.length - 1]) < 0.05);
+});
+test('the flight rush loops without a seam and the crack is short', () => {
+  const f = renderFlight(22050, 1, { seed: 2 }); sane(f); assert.ok(Math.abs(f[0] - f[f.length - 1]) < 0.35);
+  const c = renderCrack(44100); assert.ok(sane(c) > 0.99 && c.length === 22050);
 });
