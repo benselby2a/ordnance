@@ -30,7 +30,7 @@ export function numberTexture(text, band = null) {
   if (band) { g.fillStyle = band; g.fillRect(14, 112, 228, 14); g.strokeStyle = 'rgba(25,25,20,0.9)'; g.lineWidth = 3; g.strokeRect(14, 112, 228, 14); }   // a coloured bar under it, so the targets differ even when the digits blur
   g.font = 'bold 104px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.lineWidth = 10; g.strokeStyle = 'rgba(25,25,20,0.9)'; g.lineJoin = 'round'; g.strokeText(text, 128, 70); g.fillStyle = '#ece8dc'; g.fillText(text, 128, 70);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
 }
 
 /** Number decals on the sides of a soft vehicle. `spots` are [x, y, z] in its local frame; z > 0 is the right side. Returns a dispose function. */

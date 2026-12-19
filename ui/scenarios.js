@@ -6,7 +6,7 @@ import { missionScenarios } from '../data/campaigns.js';
 
 export const SCENARIOS = [
   { id: 'tutorial', title: 'Tutorial: your first shot', note: 'A guided first shot at a Panzer III 100 yd away: open, load, lay, fire.', tutorial: true,
-    target: { kind: 'panzer', version: 'J', rangeYd: 100, yawDeg: 30, turretDeg: 0, zM: 9 }, weather: {} },   // zM: 9 m to the right of the line of fire, so the player has to traverse onto it
+    target: { kind: 'panzer', version: 'J', rangeYd: 100, yawDeg: 30, turretDeg: 0, zM: 6 }, weather: {} },   // zM: 6 m to the right of the line of fire: a short traverse onto it, not a long scroll
   { id: 'proving', tod: 'midday', title: 'Proving ground', note: 'Free practice: a Panzer III J at 100 yd on a standard day.',
     target: { kind: 'panzer', version: 'J', rangeYd: 100, yawDeg: 30, turretDeg: 0 }, weather: {} },
   { id: 'armour', tod: 'midday', title: 'Armour test', note: 'Three 50 mm plates at 500 yd, tilted to different angles. See how slope changes what gets through.',

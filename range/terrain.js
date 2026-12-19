@@ -22,7 +22,7 @@ function grassTexture(seed) {
   }
   for (let i = 0; i < 260; i++) { const x = rnd() * N, y = rnd() * N, r = 1 + rnd() * 2.2, t = 200 + rnd() * 55; wrap(() => { g.fillStyle = `rgb(${t},${t},${t})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }); }   // clover and daisy flecks
   for (let i = 0; i < 40; i++) { const x = rnd() * N, y = rnd() * N, r = 1.5 + rnd() * 3.5; wrap(() => { g.fillStyle = 'rgba(70,70,70,0.5)'; g.beginPath(); g.ellipse(x + r * 0.3, y + r * 0.3, r * 1.1, r * 0.9, 0, 0, 7); g.fill(); g.fillStyle = 'rgb(190,190,186)'; g.beginPath(); g.ellipse(x, y, r, r * 0.8, 0, 0, 7); g.fill(); }); }   // stones
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
 }
 
 /** Sand detail that tiles: fine grain, scattered pebbles with a tiny shadow, ripples and a few dry cracks. Mid-grey so the vertex colour still sets the hue. */
@@ -44,7 +44,7 @@ function groundTexture(seed, kind = 'sand') {
     let x = rnd() * N, y = rnd() * N, a = rnd() * 6.28; g.lineWidth = 1.2;
     for (let s = 0; s < 22; s++) { const nx = x + Math.cos(a) * 14, ny = y + Math.sin(a) * 14; wrap(() => { g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); }); x = nx; y = ny; a += (rnd() - 0.5) * 1.1; if (rnd() < 0.12) { const bx = x + Math.cos(a + 1.2) * 20, by = y + Math.sin(a + 1.2) * 20; wrap(() => { g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(bx, by); g.stroke(); g.lineWidth = 1.2; }); } }
   }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
 }
 
 /**

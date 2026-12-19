@@ -20,7 +20,7 @@ module.exports = [
     if (await page.evaluate(() => { const r = document.querySelector('#coach').getBoundingClientRect(), e = document.elementFromPoint(r.left + 10, r.top + 10); return !e.closest('#coach'); })) bad.push('the tutorial tip is under the sight');
     if (!(await page.$('#controls .tut-hi, #snap.tut-hi, .tut-hi'))) bad.push('the tutorial highlights nothing on step 4');
     await toView(page, 'crew');
-    await page.evaluate(() => window.__ordFire(10, 337));   // the tank stands about 5.6 degrees to the right, so aim there
+    await page.evaluate(() => window.__ordFire(10, 226));   // the tank stands about 3.8 degrees to the right, so aim there
     const seen = await page.waitForFunction(() => { const r = document.querySelector('#replay-exit'); return r && !r.hidden && !r.closest('[hidden]'); }, null, { timeout: 40000 }).then(() => true).catch(() => false);
     if (!seen) bad.push('the tutorial shot did not get the kill camera');
     await page.click('#replay-exit').catch(() => {});

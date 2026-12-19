@@ -1,4 +1,4 @@
-// Range props (task 1.C4): distance boards at exact distances from the trunnion, wind flags,
+// Range props (task 1.C4): distance boards at exact distances from the trunnion, and
 // the firing point, sandbags and an ammunition box. Render frame (docs/conventions.md).
 // A board stands on the range centre line at distance d from the trunnion measured along -z,
 // so "1,000 yd" is the same number here as in the sim (the origin comes from data/range.js).
@@ -19,7 +19,7 @@ function labelTexture(text) {
   g.fillStyle = '#b3261e'; g.fillRect(0, 0, 256, 18); g.fillRect(0, 158, 256, 18);
   g.fillStyle = '#1b1b1b'; g.font = 'bold 84px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, 128, 90);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
   return t;
 }
 
@@ -37,7 +37,7 @@ export function buildProps(scene, { range, groundAt, boards: showBoards = true }
   const postGeo = geo(new THREE.BoxGeometry(0.12, POST_H, 0.12));
   const boardGeo = geo(new THREE.BoxGeometry(BOARD_W, BOARD_H, 0.06));
 
-  const breakables = [];   // boards and flags: what a stray shell can knock down
+  const breakables = [];   // boards: what a stray shell can knock down
   const boards = range.boardsYd.map((yd, i) => {
     const d = range.boardsM[i], z = tr.z - d, x = -9, y0 = groundAt(x, z);
     const obj = new THREE.Group(); obj.position.set(x, y0, z);
@@ -51,17 +51,6 @@ export function buildProps(scene, { range, groundAt, boards: showBoards = true }
     b.position.set(0, POST_H - BOARD_H / 2 + 0.3, 0); b.castShadow = b.receiveShadow = true; obj.add(b);
     group.add(obj); obj.visible = showBoards; if (showBoards) breakables.push({ nodes: [obj], x, z, r: 1.6, h: 3, colour: 0xe8e2d0 });   // a mission can take the distance boards away
     return { yd, d, position: obj.position, object: obj };
-  });
-
-  // wind flags beside every second board, a pole with a cloth that hangs off the wind axis
-  const poleGeo = geo(new THREE.CylinderGeometry(0.03, 0.04, 6, 6)), clothGeo = geo(new THREE.PlaneGeometry(1.4, 0.8));
-  const pole = mat({ color: 0x8a8a8a, roughness: 0.6, metalness: 0.4 });
-  const cloth = mat({ color: 0xc8372d, roughness: 0.9, side: THREE.DoubleSide });
-  boards.forEach((b, i) => {
-    if (i % 2) return;
-    const x = i % 4 ? -14 : 14, z = b.position.z, y0 = groundAt(x, z);
-    const p = new THREE.Mesh(poleGeo, pole); p.position.set(x, y0 + 3, z); p.castShadow = true; group.add(p);
-    const c = new THREE.Mesh(clothGeo, cloth); c.position.set(x + 0.7, y0 + 5.5, z); c.castShadow = true; group.add(c); breakables.push({ nodes: [p, c], x, z, r: 0.3, h: 6, colour: 0x8a8a8a });
   });
 
   // firing point: a rough, half-finished ring of sandbags: uneven courses, gaps, slumped and fallen bags, a few left lying about
@@ -94,7 +83,7 @@ export function buildProps(scene, { range, groundAt, boards: showBoards = true }
       g.fillStyle = 'rgba(50,38,24,0.3)'; g.fillRect(ex - 5, 0, 10, S);
       for (let y = 2; y < S; y += 9) { g.strokeStyle = 'rgba(40,30,20,0.9)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(ex - 4 + r() * 2, y); g.lineTo(ex + 4 - r() * 2, y + 6); g.stroke(); g.strokeStyle = 'rgba(235,222,190,0.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(ex + 4, y + 6); g.lineTo(ex - 4, y + 9); g.stroke(); }
     }
-    burlap = new THREE.CanvasTexture(c); burlap.colorSpace = THREE.SRGBColorSpace; burlap.anisotropy = 4; disposables.push(burlap);
+    burlap = new THREE.CanvasTexture(c); burlap.colorSpace = THREE.SRGBColorSpace; burlap.anisotropy = 16; disposables.push(burlap);
   }
   const bagMat = mat({ color: new THREE.Color(1, 1, 1), roughness: 1, map: burlap, bumpMap: burlap, bumpScale: 0.35 });
   const MAXB = 110, bags = new THREE.InstancedMesh(bagGeo, bagMat, MAXB);
@@ -173,7 +162,7 @@ export function buildProps(scene, { range, groundAt, boards: showBoards = true }
   }
 
   scene.add(group);
-  /** Knock down boards and flags within r metres of (x, z) on the ground. Returns [{x, y, z, colour}] for the debris. */
+  /** Knock down boards within r metres of (x, z) on the ground. Returns [{x, y, z, colour}] for the debris. */
   function destroyNear(x, z, r) {
     const out = [];
     for (const b of breakables) { if (b.gone || Math.hypot(b.x - x, b.z - z) > r + b.r) continue; b.gone = true; b.nodes.forEach((n) => { n.visible = false; }); out.push({ x: b.x, y: groundAt(b.x, b.z) + b.h * 0.4, z: b.z, colour: b.colour }); }

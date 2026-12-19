@@ -39,7 +39,7 @@ function makeTerraces(seed) {
     const pad = Math.min(smooth(30, 90, Math.hypot(x, z)), smooth(45, 95, Math.abs(x)), 1);
     const swell = (n1(x / 240 + 3, z / 240 + 8) - 0.45) * 2 * (6 + 5 * n3(x / 650 + 2, z / 650 + 4)) + (n2(x / 70 + 9, z / 70 + 1) - 0.5) * 2 * 0.9;
     const q = Math.max(0, swell + 3) / STEP, f = q - Math.floor(q), terr = (Math.floor(q) + smooth(0.8, 1, f)) * STEP;   // a flat tread, then a steep riser
-    const ridge = smooth(1800, 2700, d) * (14 + 46 * n3(x / 700 + 5, z / 700 + 3));
+    const ridge = smooth(1800, 2500, d) * (1 - smooth(2700, 3350, d)) * (1 - smooth(60, 480, Math.abs(x))) * (14 + 46 * n3(x / 700 + 5, z / 700 + 3));   // the far hills are a rounded swell that dies away on every side, not a block with cut edges
     const edge = (1 - smooth(330, 480, Math.abs(x))) * (1 - smooth(3000, 3300, d)) * (1 - smooth(150, 300, z));
     const bed = (1 - smooth(1.5, STREAM.half + 3, Math.abs(x - STREAM.x))) * smooth(60, 120, d) * (1 - smooth(1500, 1800, d));   // the stream bed
     const bridge = 1 - smooth(STREAM.bridgeHalf - 1, STREAM.bridgeHalf + 3, Math.abs(z - STREAM.bridgeZ));   // the embankment the road runs over

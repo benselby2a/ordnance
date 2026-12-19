@@ -71,7 +71,6 @@ import { tutorialStep } from './ui/tutorial.js';
 import { createPointers } from './ui/pointers.js';
 import { createIntro } from './ui/intro.js';
 import { createLifecycle } from './ui/lifecycle.js';
-import { createBattle } from './range/battle.js';
 import { createTrail } from './range/trail.js';
 
 const $ = (id) => document.getElementById(id);
@@ -99,6 +98,7 @@ await ldStage(0.42, 'Setting the scene');
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 30000);
 const TOD = { morning: [17, 118], midday: [64, 200], afternoon: [38, 200], evening: [9, 252] };   // sun elevation and azimuth by time of day
+window.__scene = scene;   // test hook
 const todName = TOD[new URLSearchParams(location.search).get('tod')] ? new URLSearchParams(location.search).get('tod') : (TOD[scn.tod] ? scn.tod : 'afternoon');   // the scenario sets the time of day
 if (rainEl) rainEl.hidden = !(scn.look === 'rain' && qualityName() !== 'saver' && !reduceMotion);   // falling streaks over the picture in the rain missions
 for (const [k, v] of Object.entries(LOOKS[scn.look] || {})) if (!Q.has(k)) Q.set(k, String(v));   // a mission's atmosphere: haze, fog and sky, unless the address overrides it
@@ -159,16 +159,6 @@ const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { shellUp = f
  if (goReplay) { clearTimeout(goTimer); goTimer = setTimeout(() => { if (goReplay) endReplay(); }, 20000); }   /* a safety net: the replay's own last stage ends it sooner */
  clearTimeout(reportTimer); reportDue = reportWanted && reportShown && !deadBefore; reportTimer = setTimeout(() => { reportDue = false; if (inReplay) return; if (reportWanted && reportShown && !deadBefore) { if (goPending && killRec && !replayRec) { goReplay = reportAfter = true; numSnap = $('numbers').innerHTML; replayShot(killRec); return; } showReport(); } else if (!reportWanted) say(missText); if (!(reportWanted && reportShown && !deadBefore)) setTimeout(tryGameOver, 700); }, 2000); engine.invalidate(); } });
 const trail = createTrail(scene, terrain.groundAt); const _trailV = new THREE.Vector3();   // dust behind moving vehicles
-const battle = createBattle(scene, terrain.groundAt);   // distant bursts out on the range, for atmosphere
-let battleOn = qualityName() !== 'saver' && !reduceMotion;   // off in the saver quality and for reduced motion
-{ const q = new URLSearchParams(location.search).get('battle'); if (q === '0') battleOn = false; else if (q === '1') battleOn = true; else if (navigator.webdriver) battleOn = false; }   // test browsers stay quiet unless asked
-const fireBurst = () => {
-  if (!battleOn || document.visibilityState === 'hidden' || inReplay || shellUp || !$('menu').hidden) return;
-  const d = 300 + Math.random() * 800, x = (Math.random() < 0.5 ? -1 : 1) * (70 + Math.random() * d * 0.4), z = -d, heavy = Math.random() < 0.25;   // well to the side of the targets, never on them
-  if (!battle.burst(x, z, Math.hypot(x, d), heavy)) return;
-  engine.kick();
-};
-(function nextBurst() { setTimeout(() => { fireBurst(); if (Math.random() < 0.35) setTimeout(fireBurst, 400 + Math.random() * 1200); nextBurst(); }, 3500 + Math.random() * 5500); })();   // every few seconds, sometimes two close together
 // ---- armour plates
 const armourSI = load(armourData, 'armour');
 const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.obliquityExponent, plugDensity: armourSI.plugDensity, critAngleAp: armourSI.criticalAngleAp, critAngleCapped: armourSI.criticalAngleCapped, shatterSpeed: armourSI.shatterSpeed, shatterFactor: armourSI.shatterFactor };
@@ -813,7 +803,11 @@ const holdMenuPose = () => {
   }
 };
 const hooks = {
-  beforeRender() { holdMenuPose(); },
+  beforeRender() {
+    holdMenuPose();
+    // a nearer clipping plane only where something is close to the lens: the depth buffer then keeps the far hills and ridges apart (at 0.3 m they flicker and tear at 8 km)
+    const nn = ['impact', 'shell', 'menu'].includes(cams.view) ? 0.3 : 1; if (camera.near !== nn) { camera.near = nn; camera.updateProjectionMatrix(); }
+  },
   update(dtMs) {
     const now = performance.now();
     for (let i = anims.length - 1; i >= 0; i--) {
@@ -864,7 +858,7 @@ const hooks = {
           S.mover.rotation.y = dl; S.mover.position.set(o.dz + Px - (Px * cs + Pz * sn), 0, -o.dx + Pz - (-Px * sn + Pz * cs)); } const ddx = o.dz - px, ddz = -o.dx - pz; S._lx = o.dz; S._lz = -o.dx;   /* the cameras follow the vehicle itself, not the pivot of its turn */ if (i === cur && (ddx || ddz) && Math.hypot(ddx, ddz) < 2.5) cams.followTarget(new THREE.Vector3(ddx, 0, ddz)); { const sp = Math.hypot(ddx, ddz); if (sp > 1e-4 && sp < 2.5 && dtMs > 0 && !(R.coast && wclock > R.coast.t0 + R.coast.T) && !R.frozen) { _trailV.copy(S.panzer3d.center); S.panzer3d.group.localToWorld(_trailV); trail.emit(_trailV.x - ddx / sp * 3.4, _trailV.z - ddz / sp * 3.4, sp / (dtMs / 1000), dtMs / 1000); } } }   /* dust behind a moving vehicle; the cameras that show the target move with it */   // render x is across (ballistic z), render -z is downrange (ballistic x)
     });
     shimmerUpdate();
-    const blast = muzzleFx.update(sdt) | camFxUpdate(sdt) | battle.update(dtMs) | trail.update(dtMs);
+    const blast = muzzleFx.update(sdt) | camFxUpdate(sdt) | trail.update(dtMs);
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
     fx.setFov(camera.fov); const shellDt = inReplay && (replayPhase === 'fire' || replayPhase === 'flight') && fx.flying ? dtMs * flightK : sdt, flying = fx.update(shellDt, camera.position) | slots.reduce((f, S) => f | S.panzer3d.update(sdt) | (S.lurch.active ? (S.lurch.update(sdt), lurchApplyTo(S), 1) : 0), 0);   // all always update: no short-circuit
     if (inReplay && cams.view === 'shell') cams.update();   // the close shell camera must be placed after the shell has moved this frame, or it trails behind
@@ -961,7 +955,6 @@ window.__ordScreenOf = (name) => screenOf(gun.parts[name]);   // pixel position 
 window.__ordAim = () => ({ ...aimNow });
 window.__lay = (e, t = 0) => layGun({ elev: e, trav: t }, false);
 // Serve one round through the whole drill with no waiting, then fire it. Returns true if it fired.
-window.__battle = (x = -120, z = -600, heavy = false) => { const ok = battle.burst(x, z, Math.hypot(x, z), heavy); engine.kick(); return ok; };   // test hook: a distant burst now
 window.__ordFire = (elevMin = 0, travMin = 0, roundId = 'ap') => {
   layGun({ elev: elevMin, trav: travMin }, false);
   const go = (id, a) => { busyUntil = 0; return runStep(id, a); };

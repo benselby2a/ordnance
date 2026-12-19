@@ -26,7 +26,7 @@ function mass(rnd, w, h, peaked) {
 
 /** A distant dune ridge: a long, low, rounded swell with a sharper lee crest, in pale gold with a darker lee face. */
 function duneRidge(rnd, len, h, tintc = [0.78, 0.62, 0.38]) {
-  const SEG = 28, ROWS = 6, pos = [], col = [], idx = [], phase = rnd() * 6, lean = 0.3 + rnd() * 0.4;
+  const SEG = 64, ROWS = 12, pos = [], col = [], idx = [], phase = rnd() * 6, lean = 0.3 + rnd() * 0.4;
   for (let r = 0; r <= ROWS; r++) {
     const t = r / ROWS * 2 - 1;   // across the ridge, -1..1; the crest is shifted to one side (wind side gentle, lee side steep)
     const prof = Math.max(0, 1 - Math.abs(t - lean * 0.4) ** (t > lean * 0.4 ? 1.1 : 1.8)), lee = t > lean * 0.4;
@@ -73,7 +73,7 @@ export function buildBackdrop(scene, { seed = 5, style = 'dunes', volcano = null
       const m = new THREE.Mesh(g, sand); m.position.set(Math.sin(a) * dist, -4, -Math.cos(a) * dist); m.rotation.y = a + Math.PI / 2 + (rnd() - 0.5) * 0.9; group.add(m);
     }
   }
-  for (let i = 0; i < (hills ? 3 : 7); i++) {   // a few dark rock outcrops standing out of the sand, as the Sahara has
+  for (let i = 0; i < (hills ? 0 : 7); i++) {   // a few dark rock outcrops standing out of the sand, as the Sahara has (none among the hills: their flat tops and ragged sides read as a jagged block on the horizon)
     const a = rnd() * Math.PI * 2, dist = 7000 + rnd() * 4500, w = 500 + rnd() * 700, h = 90 + rnd() * 160, g = mass(rnd, w, h, rnd() < 0.5); own.push(g);
     const m = new THREE.Mesh(g, mat); m.position.set(Math.sin(a) * dist, -30, -Math.cos(a) * dist); m.rotation.y = rnd() * 6; m.scale.set(1 + rnd() * 0.8, 1, 1); group.add(m);
   }

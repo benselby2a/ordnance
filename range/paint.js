@@ -48,7 +48,7 @@ export function paintTextures({ base, seed = 1, size = 256, dust = 0.35, dustCol
   for (let i = 0; i < size * size; i++) { const n = (r() - 0.5) * 16; gd.data[4 * i] += n; gd.data[4 * i + 1] += n; gd.data[4 * i + 2] += n; const m = (r() - 0.5) * 18; bd.data[4 * i] += m; bd.data[4 * i + 1] += m; bd.data[4 * i + 2] += m; }
   g.putImageData(gd, 0, 0); b.putImageData(bd, 0, 0);
   const map = new THREE.CanvasTexture(col), bump = new THREE.CanvasTexture(bmp);
-  for (const t of [map, bump]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
+  for (const t of [map, bump]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; }
   map.colorSpace = THREE.SRGBColorSpace;
   return { map, bump };
 }
@@ -95,7 +95,7 @@ export function masonryTextures(kind, seed = 3, size = 512) {
   for (let i = 0; i < size * size; i++) { const n = (r() - 0.5) * 14; gd.data[4 * i] += n; gd.data[4 * i + 1] += n; gd.data[4 * i + 2] += n; }
   g.putImageData(gd, 0, 0);
   const map = new THREE.CanvasTexture(col), bump = new THREE.CanvasTexture(bmp);
-  for (const t of [map, bump]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
+  for (const t of [map, bump]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; }
   map.colorSpace = THREE.SRGBColorSpace;
   return { map, bump, tile };
 }

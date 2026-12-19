@@ -41,7 +41,7 @@ function waveTexture() {
     const x = r() * N, y = r() * N, len = 18 + r() * 40, w = 1 + r() * 2;
     for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(x + dx, y + dy, len, w); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x + dx + 2, y + dy + w, len, w); }
   }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; return t;
 }
 
 /** A Norman cottage or barn (door side toward +z): grey-buff stone, a steep slate roof with gable ends, a chimney. */
