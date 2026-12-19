@@ -70,7 +70,7 @@ import { achieved, status as chStatus, starText, parseBest } from './ui/challeng
 import { tutorialStep } from './ui/tutorial.js';
 import { createPointers } from './ui/pointers.js';
 import { createIntro } from './ui/intro.js';
-import { createLifecycle } from './ui/lifecycle.js';
+import { createLifecycle, warmNow } from './ui/lifecycle.js';
 import { createTrail } from './range/trail.js';
 
 const $ = (id) => document.getElementById(id);
@@ -236,7 +236,7 @@ function placePlates(spec) {
   platesNow = spec.layout === 'one' ? [mk(1, 0, spec.slopeDeg, e)]
     : spec.layout === 'slopes' ? [mk(1, -2.4, 0, e), mk(2, 0, 30, e), mk(3, 2.4, 60, e)]
     : spec.layout === 'ladder' ? [mk(1, -2.4, spec.slopeDeg, e * 0.6), mk(2, 0, spec.slopeDeg, e), mk(3, 2.4, spec.slopeDeg, e * 1.5)] : [];
-  plates3d.set(platesNow); aimAtTarget(null); if (tankNow) setTimeout(() => panzer3d.warm(renderer, camera, scene), 0);   /* build and compile the explosion's parts now, not at impact */ engine.invalidate();
+  plates3d.set(platesNow); aimAtTarget(null); if (tankNow) setTimeout(() => { panzer3d.warm(renderer, camera, scene); setTimeout(warmNow, 100); }, 0);   /* build and compile the explosion's parts, and draw them once to upload them, now, not at impact */ engine.invalidate();
 }
 /** Stand another target on the range beside the first. */
 function addTarget(spec) {

@@ -1,13 +1,26 @@
+import * as THREE from 'three';
 // Page lifecycle and the camera photo: shader warm-up, the photo button, and recovery when the phone takes the graphics memory back
 // or leaves the canvas black. Moved out of app.js; it only needs the engine and the scene objects.
+export let warmNow = () => {};   // draw everything hidden once, so nothing is uploaded or compiled at the moment of impact
 export function createLifecycle({ scene, renderer, camera, engine, cams, say }) {
+  // Everything that is hidden now (the explosion, debris, fire, marks, effect sprites) is drawn once into a 1 x 1 target: that compiles the shaders AND uploads
+  // the textures and geometry, which a compile alone does not. Otherwise the first draw of each, a moment before the shell lands, stalls the frame.
+  let rt = null;
   function warmShaders() {
-    const hid = []; scene.traverse((o) => { if (!o.visible && !o.isLight) hid.push(o); });
+    const hid = [], cull = [];
+    scene.traverse((o) => { if (!o.visible && !o.isLight) hid.push(o); if (o.isMesh || o.isSprite || o.isPoints || o.isLine) { cull.push([o, o.frustumCulled]); o.frustumCulled = false; } });
     for (const o of hid) o.visible = true;
-    try { renderer.compile(scene, camera); } catch { /* the warm-up is only an optimisation */ }
+    try {
+      renderer.compile(scene, camera);
+      rt ??= new THREE.WebGLRenderTarget(1, 1);
+      const prev = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(prev);
+    } catch { /* the warm-up is only an optimisation */ }
     for (const o of hid) o.visible = false;
+    for (const [o, f] of cull) o.frustumCulled = f;
+    engine.invalidate();
   }
-  setTimeout(warmShaders, 600);
+  setTimeout(warmShaders, 600); setTimeout(warmShaders, 3000);   // once the page is up, and again once the first targets' parts are built
+  warmNow = warmShaders;
   // a photo of what the camera sees (no controls), shared where the phone allows it, else saved as a file
   function takePhoto() {
     try {
