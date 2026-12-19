@@ -139,7 +139,7 @@ const reportOn = (() => { try { return JSON.parse(localStorage.getItem('ord-ui')
 let reportDue = false, deadBefore = false, reportWanted = false, missText = '', reportShown = reportOn, reportTimer = 0, busyTimer = 0;
 const soundOn = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}').sound !== false; } catch { return true; } })();
 blast.setEnabled(soundOn);
-addEventListener('pointerdown', (e) => { blast.unlock(); const b = e.target.closest?.('button, [role=button], .chip'); if (b && !b.disabled && !b.closest('#controls')) blast.click(); }, { passive: true, capture: true });   // a click on any menu or dialog button (the gun's own controls make their own sounds)
+addEventListener('pointerdown', (e) => { blast.unlock(); const b = e.target.closest?.('button, [role=button], .chip'); if (b && !b.disabled && b.closest('#menu')) blast.click(); }, { passive: true, capture: true });   // a click sound on the main menus only, not in the game
 const trunnion = trunnionRender(range);
 await ldStage(0.82, 'Building the gun');
 const gun = buildQF6(scene, gunSI, { trunnion, mark: 'II' });
@@ -825,7 +825,7 @@ const hooks = {
     camera.getWorldDirection(fwd);
     toGun.set(trunnion.x, trunnion.y, trunnion.z).sub(camera.position);
     if (cams.focusTarget) focus.copy(cams.focusTarget);
-    else if (cams.view === 'sight') { if (fx.shellPos) focus.copy(fx.shellPos); else focus.copy(camera.position).addScaledVector(fwd, 400); }   /* a telescope is focused on what it follows: the shell is not smeared into a grey disc */
+    else if (cams.view === 'sight') focus.copy(camera.position).addScaledVector(fwd, 1500);   /* a telescope stays focused far off, on the range: it must not follow the shell (the targets it passed went sharp as it went by and soft again afterwards) */
     else if (toGun.length() < 25 && (cams.view === 'menu' || toGun.normalize().dot(fwd) > 0.6)) focus.set(trunnion.x, trunnion.y, trunnion.z);
     else focus.copy(camera.position).addScaledVector(fwd, 60);
     if (replayCam && replayCam.t0) {   // the opening side view eases in on the barrel and the breech
