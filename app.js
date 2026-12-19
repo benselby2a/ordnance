@@ -158,7 +158,7 @@ const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { shellUp = f
  if (goReplay) { clearTimeout(goTimer); goTimer = setTimeout(() => { if (goReplay) endReplay(); }, 20000); }   /* a safety net: the replay's own last stage ends it sooner */
  clearTimeout(reportTimer); reportDue = reportWanted && reportShown && !deadBefore; reportTimer = setTimeout(() => { reportDue = false; if (inReplay) return; if (reportWanted && reportShown && !deadBefore) { if (goPending && killRec && !replayRec) { goReplay = reportAfter = true; numSnap = $('numbers').innerHTML; replayShot(killRec); return; } showReport(); } else if (!reportWanted) say(missText); if (!(reportWanted && reportShown && !deadBefore)) setTimeout(tryGameOver, 700); }, 2000); engine.invalidate(); } });
 const battle = createBattle(scene, terrain.groundAt);   // distant bursts out on the range, for atmosphere
-let battleOn = (prefs.battle !== false) && qualityName() !== 'saver' && !reduceMotion;   // off in the saver quality and for reduced motion
+let battleOn = qualityName() !== 'saver' && !reduceMotion;   // off in the saver quality and for reduced motion
 { const q = new URLSearchParams(location.search).get('battle'); if (q === '0') battleOn = false; else if (q === '1') battleOn = true; else if (navigator.webdriver) battleOn = false; }   // test browsers stay quiet unless asked
 const fireBurst = () => {
   if (!battleOn || document.visibilityState === 'hidden' || inReplay || shellUp || !$('menu').hidden) return;
@@ -995,10 +995,9 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
       location.replace(location.pathname);
     },
     onImport: async (text) => { const r = parseBackup(text); if (!r.ok) return r.error; try { applyBackup(localStorage, r.data); } catch { return 'Could not store the imported data.'; } setTimeout(() => location.reload(), 900); return `Imported${r.shots ? ' (' + r.shots + ' shots)' : ''}. Reloading…`; },
-    choice: (() => { const c = { ...menuChoices(prefs, LEVELS), metric, quality: qualityName(), battle: battleOn }; return prefs.scenario ? c : { ...c, scenario: 'tutorial' }; })(),   // a first visit starts on the tutorial
+    choice: (() => { const c = { ...menuChoices(prefs, LEVELS), metric, quality: qualityName() }; return prefs.scenario ? c : { ...c, scenario: 'tutorial' }; })(),   // a first visit starts on the tutorial
     setupFor: (id) => { const sc = scenarioById(id), fixed = !!(sc.challenge || sc.tutorial), r = !fixed && prefs.setup && prefs.setup.scenario === sc.id ? prefs.setup : {}; return { fixed, target: targetFor(sc, r.target), weather: weatherFor(sc, r.weather) }; },
     onStart(c) {
-      if (c.battle !== undefined) { battleOn = !!c.battle; savePref('battle', battleOn); }
       savePref('scenario', c.scenario); savePref('level', c.level); savePref('year', c.year); setMetric(!!c.metric); const qChanged = c.quality !== qualityName(); if (qChanged) savePref('quality', c.quality);
       const fixed = !!(scenarioById(c.scenario).challenge || scenarioById(c.scenario).tutorial); savePref('setup', fixed ? null : { scenario: c.scenario, target: c.target, weather: c.weather });
       savePref('view', 'crew');   /* every new scenario opens on the crew view */
