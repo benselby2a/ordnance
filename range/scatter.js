@@ -46,9 +46,9 @@ export function buildScatter(scene, { groundAt, centre, seed = 3, pebbles = 700,
   const pos = () => {
     for (let k = 0; k < 20; k++) {
       const a = rnd() * 6.2832, r = 1.5 + Math.sqrt(rnd()) * radius, x = centre.x + Math.cos(a) * r, z = centre.z + Math.sin(a) * r;
-      if (!(Math.abs(x - centre.x) < 4 && z < centre.z)) return [x, z];
+      if (!(Math.abs(x - centre.x) < 4 && z < centre.z) && !(Math.abs(x - centre.x) < 7 && z > centre.z - 4 && z < centre.z + 8)) return [x, z];   // not in the lane ahead of the gun, nor on the gun pad (crates, sandbags, rounds)
     }
-    return [centre.x + 8, centre.z + 8];
+    return [centre.x + 12, centre.z + 12];
   };
   const pg = new THREE.IcosahedronGeometry(1, 0), pm = makeLitMaterial({ color: new THREE.Color(0.55, 0.47, 0.36), roughness: 1 }); own.push(pg, pm);
   const peb = new THREE.InstancedMesh(pg, pm, pebbles); peb.castShadow = peb.receiveShadow = true;
