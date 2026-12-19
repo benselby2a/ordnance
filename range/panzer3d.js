@@ -259,15 +259,15 @@ export function createPanzer3d(scene, origin) {
     for (const t of [0.07, 0.16, 0.3]) later.push({ t, fn: () => wfx.spray(P, 40, 9, N, groundY) });   // the sparks keep coming as the metal shears
     wfx.puff(P, 0.8, 1.4, { rise: 0.6, vx: N ? N.x * 1.2 : 0, vz: N ? N.z * 1.2 : 0, grow: 3.4, color: 0x2a2622, color2: 0x7a756c, opacity: 0.55 });   // a puff of burnt paint and dust off the plate
     if (hitLight) { hitLight.position.copy(P); if (N) hitLight.position.addScaledVector(N, 0.3); hitLight.intensity = 90 * Math.min(2, power + 0.5); hitT = 0.18; }
-    chips(P, N, power);
+    chips(P, N, power); knockOff(P, N, power);
     { const Nn = N ?? new THREE.Vector3(0, 1, 0), up = new THREE.Vector3(0, 1, 0), pw = Math.min(2, power + 0.4);
       crumple(P, Nn, power); bite(P, Nn, power); charAround(P, 0.9 * pw, 0.8);
       wfx.pop(P, 4.5 * pw, 0.9, { rise: 1.4, hot: 0xffe0a0, cool: 0xff6a20 });
       for (let k = 0; k < 7; k++) wfx.puff(P.clone().addScaledVector(Nn, 0.2 + k * 0.1), 1.4, 2 + k * 0.5, { rise: 2.2 + k * 0.6, vx: Nn.x * 2, vz: Nn.z * 2, grow: 3.4, color: 0x151311, color2: 0x4a4540, opacity: 0.8, delay: k * 0.12 });   /* thick black smoke rolls off the burning paint */
       for (let k = 0; k < 6; k++) later.push({ t: 0.1 + k * 0.12, fn: () => wfx.pop(P.clone().addScaledVector(Nn, 0.15), 1.5 * pw, 0.5, { rise: 1.2, hot: 0xffd070, cool: 0xe04a10 }) });
       const hm = assets().tornMats;
-      for (let i = 0; i < 12; i++) {   /* torn plate flung off the point of impact */
-        const w = 0.08 + Math.random() * 0.16, m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.012 + Math.random() * 0.02, w * (0.5 + Math.random())), hm[i % 3]); m.castShadow = true; m.position.copy(P); group.add(m); own.push(m.geometry);
+      for (let i = 0; i < 26; i++) {   /* torn plate flung off the point of impact: twice as many, in a range of sizes and thicknesses */
+        const w = (i % 4 === 0 ? 0.2 : 0.06) + Math.random() * (i % 4 === 0 ? 0.22 : 0.14), m = new THREE.Mesh(new THREE.BoxGeometry(w * (0.6 + Math.random() * 1.6), 0.008 + Math.random() * 0.03, w * (0.3 + Math.random() * 1.1)), hm[i % 3]); m.castShadow = true; m.position.copy(P); group.add(m); own.push(m.geometry);
         const a = Math.random() * 6.283, sp = 3 + Math.random() * 6;
         pieces.push({ obj: m, rad: 0.03, v: new THREE.Vector3(Nn.x * sp + Math.cos(a) * 2.5, Nn.y * sp + 2 + Math.random() * 4, Nn.z * sp + Math.sin(a) * 2.5), w: new THREE.Vector3(Math.random() * 16 - 8, Math.random() * 16 - 8, Math.random() * 16 - 8), rest: false });
       }
@@ -292,10 +292,23 @@ export function createPanzer3d(scene, origin) {
     if (state.ammoBlown || state.wrecked) { explode(); for (let i = 0; i < 160; i++) update(50); }
     mute = false;
   }
+  /** Fittings near the hit are knocked off: stowage, tools, lamps, fenders and hatch covers within about a metre of the point of impact are thrown clear and tumble. Which ones differs with the hit. */
+  function knockOff(P, N, power) {
+    if (!body || exploded) return;
+    const tb = new THREE.Box3(), ts = new THREE.Vector3(), tc = new THREE.Vector3(), R = 0.9 + 0.7 * Math.min(2, power);
+    const near = [...body.children].filter((o) => o !== turretNode && !o.isInstancedMesh && o.visible && tb.setFromObject(o).getSize(ts).length() < 1.1 && tb.getCenter(tc).distanceTo(P) < R);
+    near.sort(() => Math.random() - 0.5);
+    const Nn = N ?? new THREE.Vector3(0, 1, 0);
+    for (const obj of near.slice(0, Math.round(2 + 3 * Math.min(2, power)))) {
+      tb.setFromObject(obj); tb.getSize(ts); tb.getCenter(tc); group.attach(obj);
+      const a = Math.random() * 6.283, sp = 2.5 + Math.random() * 4.5;
+      pieces.push({ obj, rad: Math.max(0.03, Math.min(ts.x, ts.y, ts.z) * 0.5), v: new THREE.Vector3(Nn.x * sp + Math.cos(a) * 1.8, Nn.y * sp + 2 + Math.random() * 3.5, Nn.z * sp + Math.sin(a) * 1.8), w: new THREE.Vector3(Math.random() * 12 - 6, Math.random() * 12 - 6, Math.random() * 12 - 6), lift: tc.y - obj.position.y, big: false, rest: false });
+    }
+  }
   /** Flakes of paint and slivers of steel knocked off by a hit: small dark and bright pieces thrown out, which tumble and settle on the ground. */
   function chips(P, N, power) {
     assets();
-    const n = Math.round((9 + 8 * Math.min(2, power)) * 2.2);
+    const n = Math.round((9 + 8 * Math.min(2, power)) * 4.4);   // twice the flakes and slivers
     for (let i = 0; i < n; i++) {
       const m = new THREE.Mesh(chipGeo, chipMats[i % 3]); m.scale.setScalar(0.4 + Math.random() * 1.1); m.position.copy(P); m.castShadow = true; group.add(m);
       const a = Math.random() * 6.283, sp = 2 + Math.random() * 5, nx = N ? N.x * 0.9 : 0, nz = N ? N.z * 0.9 : 0, ny = N ? N.y * 0.9 : 0;

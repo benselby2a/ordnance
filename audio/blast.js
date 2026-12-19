@@ -57,8 +57,8 @@ export function createBlast() {
     /** `l` 0..1: how much of the flight can be heard (1 in the shell camera, 0 anywhere it cannot be); `speed` 0..1: airspeed as a fraction of muzzle velocity. */
     flightLevel(l, speed = 1) {
       if (!flight || !ctx) return; const t = ctx.currentTime, k = 0.55 + 0.45 * speed;
-      flight.g.gain.setTargetAtTime(l > 0 ? 0.04 + 0.5 * l * l * speed * speed : 0.0001, t, 0.1);   // the rush grows with the square of the airspeed
-      flight.lp.frequency.setTargetAtTime(900 + 7500 * l * speed, t, 0.1); flight.src.playbackRate.setTargetAtTime(0.7 + 0.6 * k * (0.4 + 0.6 * l), t, 0.2);
+      flight.g.gain.setTargetAtTime(l > 0 ? 0.04 + 0.55 * l * l * speed * speed : 0.0001, t, 0.04);   // the rush grows with the square of the airspeed
+      flight.lp.frequency.setTargetAtTime(900 + 7500 * l * speed, t, 0.05); flight.src.playbackRate.setTargetAtTime(0.7 + 0.6 * k * (0.4 + 0.6 * l), t, 0.2);
       flight.spin.frequency.setTargetAtTime(560 * speed, t, 0.1); flight.sg.gain.setTargetAtTime(l > 0 ? 0.035 * l * speed : 0.0001, t, 0.1);
     },
     /** The shell has landed. `crack`: the listener was near it, so it passes with a supersonic crack. */

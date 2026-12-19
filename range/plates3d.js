@@ -84,13 +84,13 @@ export function createPlates(scene, origin) {
       const node = new THREE.Group(); node.position.set(c.x - n.x * p.e / 2, c.y - n.y * p.e / 2, c.z - n.z * p.e / 2); node.quaternion.copy(q);
       const mm = p.material ? masonryMat(p.material) : null, slab = new THREE.Mesh(mm ? tileUV(new THREE.BoxGeometry(p.width, p.height, p.e), p.width, p.height, p.e, mm.userData.tile) : new THREE.BoxGeometry(p.width, p.height, p.e), mm ? mm : p.tankId ? (p.running ? mats.track : p.color ? colour(p.color) : mats.tank) : p.faceHardened ? mats.hard : mats.plain); slab.castShadow = slab.receiveShadow = true; slab.visible = !p.hideSlab; node.add(slab);
       const cols = [];   // a wall is built of columns, so a hit can bring part of it down
-      if (mm) { slab.visible = false; const N = Math.max(3, Math.round(p.width / 0.6)), cw = p.width / N; for (let i = 0; i < N; i++) { const c = new THREE.Mesh(tileUV(new THREE.BoxGeometry(cw, p.height, p.e), cw, p.height, p.e, mm.userData.tile), mm); c.position.x = -p.width / 2 + cw * (i + 0.5); c.castShadow = c.receiveShadow = true; c.userData.cx = c.position.x; node.add(c); cols.push(c); } }
+      if (mm) { slab.visible = false; const N = Math.max(6, Math.round(p.width / 0.3)), cw = p.width / N;   /* columns 0.3 m wide: twice as fine as they were */ for (let i = 0; i < N; i++) { const c = new THREE.Mesh(tileUV(new THREE.BoxGeometry(cw, p.height, p.e), cw, p.height, p.e, mm.userData.tile), mm); c.position.x = -p.width / 2 + cw * (i + 0.5); c.castShadow = c.receiveShadow = true; c.userData.cx = c.position.x; c.userData.cw = cw; c.userData.h = p.height; node.add(c); cols.push(c); } }
       // a bright painted border so the target reads against the dunes at range
       if (!p.tankId) for (const [w, h, x, y] of [[p.width + 0.3, 0.12, 0, p.height / 2 + 0.06], [p.width + 0.3, 0.12, 0, -p.height / 2 - 0.06], [0.12, p.height, -p.width / 2 - 0.06, 0], [0.12, p.height, p.width / 2 + 0.06, 0]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, p.e + 0.02), mats.frame); f.position.set(x, y, 0); node.add(f); }
       // a stand: two posts behind the plate
       if (!p.tankId) for (const sx of [-0.35, 0.35]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, p.height * 0.9 + 1.6, 0.12), mats.stand); post.position.set(sx * p.width, -p.height * 0.05 - 0.8, -p.e / 2 - 0.1); post.castShadow = true; node.add(post); }
       group.add(node);
-      const it = { plate: p, node, cols }; items.push(it); byId.set(p.id, it);
+      const it = { plate: p, node, cols, rubble: [] }; items.push(it); byId.set(p.id, it);
     }
   }
 
@@ -118,11 +118,31 @@ export function createPlates(scene, origin) {
     }
     lay(kind, size, kind === 'skid' ? size * 0.3 : size, 0, 2);
   }
-  /** Bring down the part of a masonry wall within r metres (across) of u: the columns drop to a low heap. Returns where the debris should fly from, or null. */
-  function damage(plateId, u, r) {
-    const it = byId.get(plateId); if (!it || !it.cols.length) return null; let hit = null;
-    for (const c of it.cols) { if (c.userData.down || Math.abs(c.userData.cx - u) > r + 0.3) continue; c.userData.down = true; c.scale.y = 0.12; c.position.y = -it.plate.height / 2 + it.plate.height * 0.06; hit = c; }
-    if (!hit) return null; const p = new THREE.Vector3(u, 0, 0); it.node.localToWorld(p); return p;
+  /**
+   * A shot into masonry. Each column of the wall (0.3 m wide) is cut down by a crater centred on the hit at height v (up the plate): columns near the
+   * centre come down altogether, the ones round it are broken off at a height that follows the crater's curve plus a ragged amount that differs
+   * with every hit, and loose bricks or bags tumble out onto the ground in front. Returns where the debris should fly from, or null.
+   */
+  function damage(plateId, u, r, v = null) {
+    const it = byId.get(plateId); if (!it || !it.cols.length) return null; let hit = false;
+    const H = it.plate.height, e = it.plate.e, seed = u * 37.1 + (v ?? 0) * 91.7 + r * 13.3, vv = v ?? 0;
+    for (const c of it.cols) {
+      const dx = Math.abs(c.userData.cx - u), reach = r + 0.2 * hash(seed + c.userData.cx * 5.1); if (dx > reach) continue;
+      const bite = Math.sqrt(Math.max(0, 1 - (dx / reach) ** 2));   // 1 at the middle of the crater, 0 at its edge
+      const rag = (hash(seed + c.userData.cx * 17.3) - 0.5) * 0.45 * r;   // each column breaks at its own height
+      // the column keeps what is below the crater: lower where the crater is deeper; the middle columns come down whole
+      const h = bite > 0.82 ? 0.06 * H : Math.max(0.06 * H, Math.min(c.userData.h, vv + H / 2 - r * bite * 1.1 + rag));
+      if (h >= c.userData.h - 0.02) continue;
+      c.geometry.dispose(); c.geometry = tileUV(new THREE.BoxGeometry(c.userData.cw, h, e), c.userData.cw, h, e, c.material.userData.tile); c.userData.h = h; c.position.y = -H / 2 + h / 2; c.userData.down = true; hit = true;
+    }
+    if (!hit) return null;
+    const mm = it.cols[0].material, n = 5 + Math.floor(hash(seed + 3) * 6);   // loose pieces on the ground in front of the wall
+    for (let k = 0; k < n && it.rubble.length < 48; k++) {
+      const sz = 0.1 + 0.2 * hash(seed + k * 7.7), m = new THREE.Mesh(tileUV(new THREE.BoxGeometry(sz * (1 + hash(seed + k) * 0.8), sz * (0.6 + hash(seed + k + 9) * 0.5), sz), sz, sz, sz, mm.userData.tile), mm);
+      m.position.set(u + (hash(seed + k * 3.1) - 0.5) * r * 2.2, -H / 2 + sz * 0.3, e / 2 + 0.05 + hash(seed + k * 5.3) * (0.4 + r * 0.5)); m.rotation.set(hash(seed + k * 1.3) * 0.6, hash(seed + k * 2.9) * 6.28, hash(seed + k * 4.1) * 0.6);
+      m.castShadow = m.receiveShadow = true; it.node.add(m); it.rubble.push(m);
+    }
+    const pt = new THREE.Vector3(u, vv, 0); it.node.localToWorld(pt); return pt;
   }
   function clearMarks() { for (const it of items) for (const ch of [...it.node.children]) if (ch.userData.mat) { it.node.remove(ch); ch.geometry.dispose(); ch.userData.mat.dispose(); } }
 

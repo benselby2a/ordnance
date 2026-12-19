@@ -291,7 +291,7 @@ display.on(EVENTS.shotResult, (r) => {
   }
   if (r.armour) {
     const skin = r.armour.tank && r.armour.outcome !== 'burst' ? skinHit(r.armour) : null; if (r.armour.outcome !== 'burst') plates3d.mark(r.armour, skin);
-    { const dr = r.he ? Math.min(3, Math.max(0.8, r.he.blastRadius * 0.3)) : 0.35; if (!inReplay) { damageLog.push([r.armour.plateId, r.armour.u, dr]); lastHit = r.armour; } const at = plates3d.damage(r.armour.plateId, r.armour.u, dr); if (at) fx.debris(at, r.armour.material === 'brick' ? 0x9a4a35 : 0xa89868); }   // a wall comes down where it is hit
+    { const dr = r.he ? Math.min(3, Math.max(0.8, r.he.blastRadius * 0.3)) : 0.35; if (!inReplay) { damageLog.push([r.armour.plateId, r.armour.u, dr, r.armour.w]); lastHit = r.armour; } const at = plates3d.damage(r.armour.plateId, r.armour.u, dr, r.armour.w); if (at) fx.debris(at, r.armour.material === 'brick' ? 0x9a4a35 : 0xa89868); }   // a wall comes down where it is hit
     if (r.armour.tank) { tankState = r.armour.tank.state; { const ip = skin ? { x: skin.point.x, y: skin.point.y, z: skin.point.z } : toRender(r.armour.pos, trunnion), nrm = skin ? { x: skin.normal.x, y: skin.normal.y, z: skin.normal.z } : hitNormal(r), power = (r.armour.outcome === 'ricochet' ? 0.45 : r.armour.outcome === 'perforated' ? 1.5 : r.armour.outcome === 'burst' ? 1.2 : 0.9) * Math.min(1.4, Math.max(0.7, r.armour.energyFraction ?? 1));
       panzer3d.react(r.armour.tank.effects ?? [], tankState, ip, nrm, power);
       if (r.armour.outcome === 'ricochet' && nrm && lastTraj && lastTraj.pos.length >= 6) { const P = lastTraj.pos, m = P.length - 3, v = new THREE.Vector3(P[m] - P[m - 3], P[m + 1] - P[m - 2], P[m + 2] - P[m - 1]).normalize(), n = new THREE.Vector3(nrm.x, nrm.y, nrm.z).normalize(); panzer3d.ricochet(new THREE.Vector3(ip.x, ip.y, ip.z), v.addScaledVector(n, -2 * v.dot(n))); }   // the shell flies on along the mirror of its path
@@ -545,7 +545,7 @@ function endReplay() {
   if (b) {
     Object.assign(weather, b.weather); placePlates(b.target ?? { kind: 'none' }); if (b.route) route = b.route;
     damageLog = b.damageLog; lastHit = b.lastHit; plates3d.clearMarks(); lurchReset();
-    for (const [id, u, r] of damageLog) plates3d.damage(id, u, r);
+    for (const [id, u, r, w] of damageLog) plates3d.damage(id, u, r, w);
     if (lastHit && lastHit.outcome !== 'burst') plates3d.mark(lastHit, skinHit(lastHit));
     if (b.tank && tankNow) { tankState = b.tank; const tr = tankState.tracks.map((id) => platesNow.find((q) => q.id.startsWith(id))).filter(Boolean).map((q) => { const v = toRender({ x: q.c[0], y: q.c[1], z: q.c[2] }, trunnion); return new THREE.Vector3(v.x, v.y, v.z); }); panzer3d.restore(tankState, tr); }
     layGun(b.aim, false); if (finished && ch && cams.hasImpact) applyView('impact', true); else { applyView(b.view, true); if (b.pose) cams.setPose(b.pose); }
@@ -825,7 +825,7 @@ const hooks = {
     camera.getWorldDirection(fwd);
     toGun.set(trunnion.x, trunnion.y, trunnion.z).sub(camera.position);
     if (cams.focusTarget) focus.copy(cams.focusTarget);
-    else if (cams.view === 'sight') focus.copy(camera.position).addScaledVector(fwd, 1500);   /* a telescope stays focused far off, on the range: it must not follow the shell (the targets it passed went sharp as it went by and soft again afterwards) */
+    else if (cams.view === 'sight') { if (tankNow && panzer3d.center) focus.copy(panzer3d.center); else focus.copy(camera.position).addScaledVector(fwd, 1500); }   /* a telescope stays focused on the target (or far off): it must not follow the shell, and the target is never left soft in the haze */
     else if (toGun.length() < 25 && (cams.view === 'menu' || toGun.normalize().dot(fwd) > 0.6)) focus.set(trunnion.x, trunnion.y, trunnion.z);
     else focus.copy(camera.position).addScaledVector(fwd, 60);
     if (replayCam && replayCam.t0) {   // the opening side view eases in on the barrel and the breech
@@ -863,7 +863,7 @@ const hooks = {
     const blast = muzzleFx.update(sdt) | camFxUpdate(sdt) | trail.update(dtMs);
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
     fx.setFov(camera.fov); if (fx.flying) { const left = Math.min(1, Math.max(0, fx.remaining / Math.max(0.1, fx.duration))), prog = 1 - left;   // a replay from beside the target: the shell is heard coming in, a rush that swells to the crack (the shell camera hears it all the way; the gun hears none of it)
-      gunSound.flightLevel(cams.view === 'shell' ? (inReplay ? 0.55 : 1) : inReplay && cams.view === 'impact' ? 0.05 + 0.75 * prog * prog * prog : 0, 1 - 0.22 * prog); }   // a supersonic shell outruns its sound and loses about a fifth of its speed on the way
+      gunSound.flightLevel(cams.view === 'shell' ? (inReplay ? 0.55 : 1) : inReplay && (cams.view === 'impact' || cams.view === 'fire') ? 0.2 + 0.8 * prog * prog : 0, 1 - 0.22 * prog); }   // a supersonic shell outruns its sound and loses about a fifth of its speed on the way
     const shellDt = inReplay && (replayPhase === 'fire' || replayPhase === 'flight') && fx.flying ? dtMs * flightK : sdt, flying = fx.update(shellDt, camera.position) | slots.reduce((f, S) => f | S.panzer3d.update(sdt) | (S.lurch.active ? (S.lurch.update(sdt), lurchApplyTo(S), 1) : 0), 0);   // all always update: no short-circuit
     if (inReplay && cams.view === 'shell') cams.update();   // the close shell camera must be placed after the shell has moved this frame, or it trails behind
     engine.ambient = false;
