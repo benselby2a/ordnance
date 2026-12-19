@@ -153,8 +153,8 @@ module.exports = [
     if (/Replay matches/.test(await page.textContent('#msg'))) bad.push('a matching replay should not show a message');
     if (await page.evaluate(() => document.querySelector('#controls').dataset.replay !== '1')) bad.push('replay did not switch the controls to replay mode');
     if (await page.evaluate(() => !!document.querySelector('.ctl-bar').offsetParent )) bad.push('the gun controls are still visible in replay mode');
-    if (!(await page.isVisible('#replay-again')) || !(await page.isVisible('#replay-exit'))) bad.push('replay mode lacks Play again or Exit');
-    if ((await page.locator('#controls button:visible').count()) !== 2 || (await page.isVisible('#snap'))) bad.push('replay mode should show only Play again and Exit, and no camera button');
+    if (!(await page.isVisible('#replay-again')) || !(await page.isVisible('#replay-exit')) || !(await page.isVisible('#replay-share'))) bad.push('replay mode lacks Play again, Share replay or Exit');
+    if ((await page.locator('#controls button:visible').count()) !== 3 || (await page.isVisible('#snap'))) bad.push('replay mode should show only Play again, Share replay and Exit, and no camera button');
     if (await page.isVisible('#ammo-btn')) bad.push('replay mode should not offer the ammo menu');
     await page.evaluate(() => { document.querySelector('#msg').textContent = ''; }); await page.click('#replay-again');
     await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('Play again did not replay the shot'));
