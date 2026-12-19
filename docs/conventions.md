@@ -134,3 +134,9 @@ Three tiers (`docs/strategy.md` §6):
   - actions go through fixed-step hooks (`window.__ordStep(n)`), never real-time waits.
 - **Screenshots** (`tools/shots.cjs`) render fixed camera views into `shots/` (git ignores it), compare the baseline views with `tools/baselines/`, and attach hero shots to the try-out note.
 - **A test is never weakened to pass.** Don't change golden values, tolerances or assertions, and don't skip or delete a test. A `todo` marker is for tests written before their code, and the task that implements the code removes it.
+
+## Depth
+The atmosphere (haze) pass and the depth of field both work from the depth buffer, so whether an effect writes depth decides how it is hazed.
+- Dense, dark, near-opaque smoke (a burning wreck, the muzzle blast) writes depth (`depthWrite: true`, with a low `alphaTest`): it is hazed as far off as it is, not as the hills behind it.
+- Thin or translucent things (dust, light smoke, wisps, glows and flashes, additive blends, decals) must not (`depthWrite: false`). Written depth makes the pixels the sprite covers look nearer, so the hill behind a puff of dust comes out sharper instead of fainter.
+- Decals sit on a surface with `polygonOffset`, never by writing depth of their own.
