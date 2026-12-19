@@ -139,6 +139,7 @@ const reportOn = (() => { try { return JSON.parse(localStorage.getItem('ord-ui')
 let reportDue = false, deadBefore = false, reportWanted = false, missText = '', reportShown = reportOn, reportTimer = 0, busyTimer = 0;
 const soundOn = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}').sound !== false; } catch { return true; } })();
 blast.setEnabled(soundOn);
+for (const ev of ['pointerup', 'touchend', 'click']) addEventListener(ev, () => blast.unlock(), { passive: true, capture: true });   // iOS only lets audio start from the end of a touch (or a click), not its start: unlock again there, or the first presses after a pause are silent
 addEventListener('pointerdown', (e) => { blast.unlock(); const b = e.target.closest?.('button, [role=button], .chip'); if (b && !b.disabled && b.closest('#menu')) blast.click(); }, { passive: true, capture: true });   // a click sound on the main menus only, not in the game
 const trunnion = trunnionRender(range);
 await ldStage(0.82, 'Building the gun');

@@ -73,7 +73,7 @@ export function createBlast() {
       const c = ensure(); if (!c) return;
       const play = () => { if (!tickBuf) { const d = renderTick(c.sampleRate); tickBuf = c.createBuffer(1, d.length, c.sampleRate); tickBuf.copyToChannel(d, 0); }
         const s = c.createBufferSource(); s.buffer = tickBuf; const g = c.createGain(); g.gain.value = 0.7; s.connect(g); g.connect(master); s.start(); };
-      if (c.state === 'running') play(); else c.resume().then(play).catch(() => {});
+      if (c.state === 'running') play(); else c.resume().then(() => { if (c.state === 'running') play(); }).catch(() => {});   // iOS suspends the context (a call, the app in the background): this press wakes it, and the next ones are heard
     },
     /**
      * What a shell does when it arrives (heard from the gun, so `delay` is the sound's travel time).
