@@ -139,7 +139,7 @@ const reportOn = (() => { try { return JSON.parse(localStorage.getItem('ord-ui')
 let reportDue = false, deadBefore = false, reportWanted = false, missText = '', reportShown = reportOn, reportTimer = 0, busyTimer = 0;
 const soundOn = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}').sound !== false; } catch { return true; } })();
 blast.setEnabled(soundOn);
-addEventListener('pointerdown', () => blast.unlock(), { passive: true });
+addEventListener('pointerdown', (e) => { blast.unlock(); const b = e.target.closest?.('button, [role=button], .chip'); if (b && !b.disabled && !b.closest('#controls')) blast.click(); }, { passive: true, capture: true });   // a click on any menu or dialog button (the gun's own controls make their own sounds)
 const trunnion = trunnionRender(range);
 await ldStage(0.82, 'Building the gun');
 const gun = buildQF6(scene, gunSI, { trunnion, mark: 'II' });

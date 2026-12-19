@@ -9,7 +9,7 @@ export function createTrail(scene, groundAt) {
   const group = new THREE.Group(); scene.add(group);
   const map = smokeTexture(33);
   const puffs = Array.from({ length: POOL }, () => {
-    const m = new THREE.SpriteMaterial({ map, color: 0xb59b74, transparent: true, depthWrite: true, alphaTest: 0.03, opacity: 0 });
+    const m = new THREE.SpriteMaterial({ map, color: 0xc4ad88, transparent: true, depthWrite: false, opacity: 0 });
     const s = new THREE.Sprite(m); s.visible = false; group.add(s);
     return { s, age: -1, x: 0, y: 0, z: 0, size: 1, vx: 0, vz: 0 };
   });
@@ -33,7 +33,7 @@ export function createTrail(scene, groundAt) {
         if (k >= 1) { p.age = -1; p.s.visible = false; continue; }
         live = true; p.x += p.vx * dt; p.z += p.vz * dt;
         p.s.visible = true; p.s.position.set(p.x, p.y + 0.9 * k * 2, p.z); p.s.scale.setScalar(p.size * (1 + 2.6 * Math.sqrt(k)));
-        p.s.material.opacity = 0.42 * Math.min(1, p.age / 0.15) * (1 - k) * (1 - k);
+        p.s.material.opacity = 0.3 * Math.min(1, p.age / 0.3) * (1 - k) * (1 - k);
       }
       return live;
     },

@@ -36,6 +36,16 @@ export function createBlast() {
     /** The sound of a drill step (breech, loading), lasting about `dur` seconds. */
     foley(kind, dur, o = {}) { const c = ensure(); if (!c) return; const plan = foleyPlan(kind, dur, o); if (plan.length) { wet.gain.value = TUNING.wet; playFoley(c, bus, noise, plan, c.currentTime + 0.01, ++actions); } },
     setEnabled(v) { on = !!v; if (!on && ctx) ctx.suspend().catch(() => {}); },
+    /** A small mechanical click for a menu or dialog button: a dry tick and a short body, a little different each time. */
+    click() {
+      const c = ensure(); if (!c) return;
+      const t0 = c.currentTime + 0.002, r = Math.random();
+      const src = c.createBufferSource(); src.buffer = noise; src.playbackRate.value = 0.9 + 0.3 * r;
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.1; bp.frequency.value = 2400 + 1400 * r;
+      const g = c.createGain(); env(g, t0, 0.16, 0.0006, 0.014); src.connect(bp); bp.connect(g); g.connect(master); src.start(t0, r * 1.5, 0.05);
+      const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(240 + 60 * r, t0); o.frequency.exponentialRampToValueAtTime(120, t0 + 0.04);
+      const og = c.createGain(); env(og, t0, 0.14, 0.001, 0.035); o.connect(og); og.connect(master); o.start(t0); o.stop(t0 + 0.1);
+    },
     /**
      * What a shell does when it arrives (heard from the gun, so `delay` is the sound's travel time).
      * kind: ground (dull earth thump), wall (brick or sandbags: crunch), armour (a clang that rings), ricochet (a clang then a
