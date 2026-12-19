@@ -78,8 +78,8 @@ export function buildPanzerModel(body, tur, tank) {
     : { base: 0xb8995a, camo: { colour: 0x646a38 } };
   const hull = paintedMaterial({ ...sand, seed: 11, dust: 0.3, rust: 0.1, chips: 0.3, streaks: 0.6, panels: true }), turretMat = paintedMaterial({ ...sand, seed: 12, dust: 0.25, rust: 0.08, chips: 0.35, streaks: 0.5 });
   const fenderMat = paintedMaterial({ ...sand, seed: 18, dust: 0.45, rust: 0.12, chips: 0.4, streaks: 0.4 });
-  const dark = paintedMaterial({ base: 0x2e2d29, seed: 13, dust: 0.2, rust: 0.2, chips: 0.5, streaks: 0.2 }, { metalness: 0.5, roughness: 0.55 });
-  const steel = paintedMaterial({ base: 0x5a5953, seed: 19, dust: 0.25, rust: 0.2, chips: 0.6, streaks: 0.2 }, { metalness: 0.6, roughness: 0.5 });
+  const dark = paintedMaterial({ base: 0x2e2d29, seed: 13, dust: 0.2, rust: 0.2, chips: 0.5, streaks: 0.2 }, { metalness: 0.75, roughness: 0.38 });
+  const steel = paintedMaterial({ base: 0x5a5953, seed: 19, dust: 0.25, rust: 0.2, chips: 0.6, streaks: 0.2 }, { metalness: 0.85, roughness: 0.32 });
   const track = paintedMaterial({ base: 0x3a342c, seed: 14, dust: 0.45, dustColour: 0x8a7a5a, rust: 0.35, chips: 0.6, streaks: 0.1 }, { metalness: 0.55, roughness: 0.65 });
   const rubber = paintedMaterial({ base: 0x23211e, seed: 15, dust: 0.5, dustColour: 0x8a7a5a, rust: 0, chips: 0.1, streaks: 0.1 }, { metalness: 0.05, roughness: 0.95 });
   const canvas = paintedMaterial({ base: 0x7a6b4a, seed: 16, dust: 0.4, rust: 0, chips: 0, streaks: 0.4 }, { metalness: 0, roughness: 1 });

@@ -1,6 +1,7 @@
 // Procedural paint (graphics step 2): weathered metal drawn on a canvas, no image files. Deterministic: the same seed gives the
 // same dirt. Returns a map and a bump map from the same drawing, so scratches and chips catch the light.
 import * as THREE from 'three';
+import { ENV } from '../render/env.js';
 
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
@@ -60,6 +61,7 @@ export function paintedMaterial(opts, { roughness = 0.7, metalness = 0.25, bumpS
   if (!tex) { tex = paintTextures(opts); tex.map.userData.shared = tex.bump.userData.shared = true; paintCache.set(key, tex); }
   const { map, bump } = tex;
   const m = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale, roughness, metalness });
+  if (ENV.tex && metalness >= 0.15) { m.envMap = ENV.tex; m.envMapIntensity = 0.6 + 1.2 * metalness; }   // bare metal mirrors the sky and the sun glow: this is where the glints off a hull come from
   const tx = [map, bump]; tx.toJSON = () => tx.map(() => 0);   // a clone of the material (scorching on a hit) copies userData through JSON: without this it would encode both canvases to PNG each time, a stall on every hit
   m.userData.textures = tx;
   return m;

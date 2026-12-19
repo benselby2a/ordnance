@@ -894,7 +894,8 @@ function shimmerUpdate() {
 let engine;
 engine = createEngine({ renderer, scene, camera, lights, hooks });
 // the recoiling barrel and breech are the moving part the smoothing pass must not smear (box in the part's own frame)
-engine.setMovers([gun.recoiling], { centre: new THREE.Vector3(0, 0, gun.breechBack - gun.barrelLength / 2), half: new THREE.Vector3(0.45, 0.45, gun.barrelLength / 2 + 0.3) });
+const setGunMover = (on) => engine.setMovers(on ? [gun.recoiling] : [], on ? { centre: new THREE.Vector3(0, 0, gun.breechBack - gun.barrelLength / 2), half: new THREE.Vector3(0.45, 0.45, gun.barrelLength / 2 + 0.3) } : null);
+setGunMover(true);
 cams.setView('crew', true);
 
 // ---- HUD placement
@@ -1008,6 +1009,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
     const T = trunnion, V = (x, y, z) => new THREE.Vector3(T.x + x, T.y + y, T.z + z);
     // a slow orbit round the gun: one turn in about two minutes, high enough to look down on it and aimed at its middle
     const at = V(0, 0.1, -0.9), R = 7, H = 0.9, FOV = 34, TURN = 120000;
+    setGunMover(false);   // the gun never recoils on the menu: with the camera circling, the smoothing pass would treat the breech and barrel as a moving part and shimmer there
     let live = true, timer = 0, ang0 = 0.35, t0 = performance.now(), last = 0; cams.menuLock = true;
     const tmp = new THREE.Vector3(), aim = new THREE.Vector3();
     const place = () => {   // put the camera on the orbit for the screen as it is now
@@ -1027,7 +1029,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
       timer = requestAnimationFrame(frame);
     };
     place(); timer = requestAnimationFrame(frame);
-    new MutationObserver(() => { if (menu.hidden && live) { live = false; cams.menuLock = false; cancelAnimationFrame(timer); applyView('crew', true); } }).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(() => { if (menu.hidden && live) { live = false; cams.menuLock = false; cancelAnimationFrame(timer); setGunMover(true); applyView('crew', true); } }).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
   }
   try { if (sessionStorage.getItem('ord-openlog')) { sessionStorage.removeItem('ord-openlog'); setTimeout(() => openShotLog(), 0); } } catch { /* ignore */ }
 }

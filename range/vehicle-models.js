@@ -17,7 +17,7 @@ function shared() {
   const m = {
     olive: paintedMaterial({ base: 0x5a6340, seed: 21, dust: 0.4, rust: 0.15, chips: 0.3, streaks: 0.6, panels: true }),
     grey: paintedMaterial({ base: 0x70705f, seed: 22, dust: 0.35, rust: 0.12, chips: 0.35, streaks: 0.5, panels: true }),
-    dark: paintedMaterial({ base: 0x2d2c28, seed: 23, dust: 0.25, rust: 0.2, chips: 0.5, streaks: 0.2 }, { metalness: 0.5, roughness: 0.55 }),
+    dark: paintedMaterial({ base: 0x2d2c28, seed: 23, dust: 0.25, rust: 0.2, chips: 0.5, streaks: 0.2 }, { metalness: 0.75, roughness: 0.38 }),
     rubber: paintedMaterial({ base: 0x201f1c, seed: 24, dust: 0.5, dustColour: 0x8a7a5a, rust: 0, chips: 0.1, streaks: 0.1 }, { metalness: 0.05, roughness: 0.95 }),
     canvas: paintedMaterial({ base: 0x7f7352, seed: 25, dust: 0.45, rust: 0, chips: 0, streaks: 0.5 }, { metalness: 0, roughness: 1 }),
     wood: paintedMaterial({ base: 0x6e5033, seed: 26, dust: 0.25, rust: 0, chips: 0.1, streaks: 0.9 }, { metalness: 0, roughness: 0.9 }),

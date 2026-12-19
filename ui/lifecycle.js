@@ -19,7 +19,7 @@ export function createLifecycle({ scene, renderer, camera, engine, cams, say }) 
     for (const [o, f] of cull) o.frustumCulled = f;
     engine.invalidate();
   }
-  setTimeout(warmShaders, 600); setTimeout(warmShaders, 3000);   // once the page is up, and again once the first targets' parts are built
+  setTimeout(warmShaders, 0);   // once, as the page finishes loading and before the intro flight starts, so no frame is lost to it later
   warmNow = warmShaders;
   // a photo of what the camera sees (no controls), shared where the phone allows it, else saved as a file
   function takePhoto() {
