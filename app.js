@@ -72,6 +72,7 @@ import { createPointers } from './ui/pointers.js';
 import { createIntro } from './ui/intro.js';
 import { createLifecycle } from './ui/lifecycle.js';
 import { createBattle } from './range/battle.js';
+import { createTrail } from './range/trail.js';
 
 const $ = (id) => document.getElementById(id);
 // the gun's date is chosen on the start menu (or remembered from last time); ?menu=0 skips the menu
@@ -157,6 +158,7 @@ let held = [], heldAgain = [], replayRec = null;   // heldAgain: what the first 
 const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { shellUp = false; knockDown(p); if (cams.view === 'shell' && !inReplay && !(goPending && killRec)) applyView(viewBeforeShell);   /* a killing shot goes straight to its replay: no flick back to the old view between */ blast.bang({ power: lastHe ? 1.6 : 0.3, ears: false, delay: Math.min(8, dist / 343) }); if (inReplay && impactStage === 0) heldAgain = held.slice(); for (const [n, e] of held) display.emit(n, e); held = []; if (inReplay) replayImpact();   // after the shell lands a replay shows the impact again, from other angles and speeds
  if (goReplay) { clearTimeout(goTimer); goTimer = setTimeout(() => { if (goReplay) endReplay(); }, 20000); }   /* a safety net: the replay's own last stage ends it sooner */
  clearTimeout(reportTimer); reportDue = reportWanted && reportShown && !deadBefore; reportTimer = setTimeout(() => { reportDue = false; if (inReplay) return; if (reportWanted && reportShown && !deadBefore) { if (goPending && killRec && !replayRec) { goReplay = reportAfter = true; numSnap = $('numbers').innerHTML; replayShot(killRec); return; } showReport(); } else if (!reportWanted) say(missText); if (!(reportWanted && reportShown && !deadBefore)) setTimeout(tryGameOver, 700); }, 2000); engine.invalidate(); } });
+const trail = createTrail(scene, terrain.groundAt); const _trailV = new THREE.Vector3();   // dust behind moving vehicles
 const battle = createBattle(scene, terrain.groundAt);   // distant bursts out on the range, for atmosphere
 let battleOn = qualityName() !== 'saver' && !reduceMotion;   // off in the saver quality and for reduced motion
 { const q = new URLSearchParams(location.search).get('battle'); if (q === '0') battleOn = false; else if (q === '1') battleOn = true; else if (navigator.webdriver) battleOn = false; }   // test browsers stay quiet unless asked
@@ -221,7 +223,7 @@ function aimAtTarget(hit) {
   if (!platesNow.length) { cams.clearImpact(); return; }
   const pl = hit ?? platesNow[Math.floor(platesNow.length / 2)], whole = pl.tankId ? platesNow.filter((q) => q.tankId === pl.tankId) : [pl];
   const c = [0, 1, 2].map((k) => whole.reduce((a, q) => a + q.c[k], 0) / whole.length), at = toRender({ x: c[0], y: c[1], z: c[2] }, trunnion);
-  const A = new THREE.Vector3(at.x, at.y, at.z);
+  const A = new THREE.Vector3(at.x, at.y, at.z).add(mover.position);   // where it is now, not where it started
   let along;
   if (pl.tankId) along = new THREE.Vector3(trunnion.x - A.x, 0, trunnion.z - A.z).normalize();   // a vehicle or wall: seen from the gun's side
   else { const n = toRender({ x: pl.n[0], y: pl.n[1], z: pl.n[2] }, trunnion, true); along = new THREE.Vector3(n.x, n.y, n.z); }
@@ -859,10 +861,10 @@ const hooks = {
       if (ch && scn.hold && R.speed > 0 && !S.met && !breached && !finished && !R.coast && !R.frozen && S.targetSpec && (S.targetSpec.rangeYd * 0.9144 + offAtR(R, wclock).dx) < HOLD_LINE_M) { breached = true; coach(); }
       if (R.speed > 0 && R.frozen == null && !(R.coast && wclock > R.coast.t0 + R.coast.T)) moving = true;
       if (R.speed > 0) { const o = offAtR(R, wclock), px = S._lx ?? 0, pz = S._lz ?? 0; { const sp = S.targetSpec, dl = Number.isFinite(o.yaw) && sp ? -(o.yaw - (sp.yawDeg || 0)) * Math.PI / 180 : 0, cs = Math.cos(dl), sn = Math.sin(dl), Px = sp?.zM || 0, Pz = sp ? -sp.rangeYd * 0.9144 : 0;   /* it steers: the model turns about its own middle, and the armour is rebuilt at that heading for each shot */
-          S.mover.rotation.y = dl; S.mover.position.set(o.dz + Px - (Px * cs + Pz * sn), 0, -o.dx + Pz - (-Px * sn + Pz * cs)); } const ddx = o.dz - px, ddz = -o.dx - pz; S._lx = o.dz; S._lz = -o.dx;   /* the cameras follow the vehicle itself, not the pivot of its turn */ if (i === cur && (ddx || ddz) && Math.hypot(ddx, ddz) < 2.5) cams.followTarget(new THREE.Vector3(ddx, 0, ddz)); }   /* the cameras that show the target move with it */   // render x is across (ballistic z), render -z is downrange (ballistic x)
+          S.mover.rotation.y = dl; S.mover.position.set(o.dz + Px - (Px * cs + Pz * sn), 0, -o.dx + Pz - (-Px * sn + Pz * cs)); } const ddx = o.dz - px, ddz = -o.dx - pz; S._lx = o.dz; S._lz = -o.dx;   /* the cameras follow the vehicle itself, not the pivot of its turn */ if (i === cur && (ddx || ddz) && Math.hypot(ddx, ddz) < 2.5) cams.followTarget(new THREE.Vector3(ddx, 0, ddz)); { const sp = Math.hypot(ddx, ddz); if (sp > 1e-4 && sp < 2.5 && dtMs > 0 && !(R.coast && wclock > R.coast.t0 + R.coast.T) && !R.frozen) { _trailV.copy(S.panzer3d.center); S.panzer3d.group.localToWorld(_trailV); trail.emit(_trailV.x - ddx / sp * 3.4, _trailV.z - ddz / sp * 3.4, sp / (dtMs / 1000), dtMs / 1000); } } }   /* dust behind a moving vehicle; the cameras that show the target move with it */   // render x is across (ballistic z), render -z is downrange (ballistic x)
     });
     shimmerUpdate();
-    const blast = muzzleFx.update(sdt) | camFxUpdate(sdt) | battle.update(dtMs);
+    const blast = muzzleFx.update(sdt) | camFxUpdate(sdt) | battle.update(dtMs) | trail.update(dtMs);
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
     fx.setFov(camera.fov); const shellDt = inReplay && (replayPhase === 'fire' || replayPhase === 'flight') && fx.flying ? dtMs * flightK : sdt, flying = fx.update(shellDt, camera.position) | slots.reduce((f, S) => f | S.panzer3d.update(sdt) | (S.lurch.active ? (S.lurch.update(sdt), lurchApplyTo(S), 1) : 0), 0);   // all always update: no short-circuit
     if (inReplay && cams.view === 'shell') cams.update();   // the close shell camera must be placed after the shell has moved this frame, or it trails behind

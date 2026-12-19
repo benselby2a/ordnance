@@ -29,7 +29,9 @@ function trackAt(u0, half, r) {
  * 'fro' drives a racetrack: along the leg, round a turn of radius TURN_R, back on the next lane. A weave sways toward and away from the
  * gun while it crosses (up to 8 m each way), so the range keeps changing.
  */
+export const ONCE_HALF = 700;   // m: a one-way run (an advance on the gun) keeps going this far from where it started, well past the hold line
 export function routeOffset(t, r, half = ROUTE_HALF) {
+  if (r.kind === 'once') half = Math.max(half, ONCE_HALF);
   const sg = r.dir >= 0 ? 1 : -1, along = r.course === 'along';
   const at = (tt) => {
     let lat, off, tl, to;

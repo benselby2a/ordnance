@@ -42,24 +42,17 @@ export function createBattle(scene, groundAt) {
         // the flash, and for a heavy one a second blast a moment later
         const f = Math.max(0, 1 - t / 0.18); b.flash.visible = f > 0.01; b.flash.position.set(x, y + S * 0.5, z); b.flash.scale.setScalar(S * (3 + 5 * t)); b.flash.material.opacity = f * H;
         const t2 = t - 0.45, f2 = b.heavy && t2 > 0 ? Math.max(0, 1 - t2 / 0.25) : 0; b.flash2.visible = f2 > 0.01; b.flash2.position.set(x, y + S * 0.9, z); b.flash2.scale.setScalar(S * (3.5 + 4 * t2)); b.flash2.material.opacity = f2 * H;
-        // the fireball rolls up and cools; embers glow at the foot for a few seconds
-        const k = Math.min(1, t / 1.8); b.ball.visible = k < 1; b.ball.position.set(x, y + S * (0.7 + 1.6 * k), z); b.ball.scale.setScalar(S * (1.8 + 2.2 * k)); b.ball.material.opacity = (1 - k) * (1 - k) * H;
-        const gk = Math.min(1, t / 4.5); b.glow.visible = gk < 1; b.glow.position.set(x, y + S * 0.35, z); b.glow.scale.setScalar(S * (1.3 + 0.5 * Math.sin(t * 13) * 0.3)); b.glow.material.opacity = 0.55 * (1 - gk) * Math.min(1, t / 0.3) * H;
-        // the shock ring racing out along the ground
-        const rk = Math.min(1, t / 1.1); b.ring.visible = rk < 1; b.ring.position.set(x, y + 0.3, z); b.ring.scale.setScalar(S * (0.5 + 5.5 * rk)); b.ring.material.opacity = 0.1 * (1 - rk) * (1 - rk) * H;
+        // just the flash and one small puff: no fireball, embers, ring or dust skirt
+        b.ball.visible = b.glow.visible = b.ring.visible = false;
         // the smoke (skirt and column) is drawn at M, a little over half the flash's scale S: big columns read as close and crowd the view
-        // the dust skirt thrown out low
-        for (const p of b.skirt) {
-          const g = Math.min(1, t / 3); p.s.visible = t > 0.05; p.s.position.set(x + Math.cos(p.a) * M * (0.5 + 3.2 * g), y + M * (0.25 + 0.5 * g), z + Math.sin(p.a) * M * (0.5 + 3.2 * g));
-          p.s.scale.setScalar(M * (1.1 + 1.6 * p.grow * g)); p.s.material.opacity = 0.55 * H * Math.min(1, t / 0.2) * (1 - g * g);
-        }
+        for (const p of b.skirt) p.s.visible = false;
         // the column climbs, mushrooms at the top and drifts with the wind
-        for (const p of b.column) {
-          const u = t - p.delay; if (u <= 0) { p.s.visible = false; continue; }
-          const g = Math.min(1, u / 5.2), spread = 0.5 + 1.9 * g * (0.4 + p.up * 0.8);
-          p.s.visible = true; p.s.position.set(x + Math.cos(p.a) * p.r * M * spread + p.drift * M * g * 1.5, y + M * (0.1 + 6 * p.up * Math.sqrt(g)), z + Math.sin(p.a) * p.r * M * spread);
-          p.s.scale.setScalar(M * (1.2 + 2.8 * p.grow * Math.sqrt(g))); p.s.material.opacity = 0.85 * H * Math.min(1, u / 0.3) * (1 - g * g * g);
-        }
+        b.column.forEach((p, n) => {   // a few small puffs that rise a little and thin out in about three seconds
+          const u = t - p.delay; if (n >= 4 || u <= 0) { p.s.visible = false; return; }
+          const g = Math.min(1, u / 3), spread = 0.3 + 0.8 * g;
+          p.s.visible = true; p.s.position.set(x + Math.cos(p.a) * p.r * M * spread + p.drift * M * g, y + M * (0.2 + 1.6 * p.up * Math.sqrt(g)), z + Math.sin(p.a) * p.r * M * spread);
+          p.s.scale.setScalar(M * (0.6 + 1.0 * p.grow * Math.sqrt(g))); p.s.material.opacity = 0.5 * H * Math.min(1, u / 0.3) * (1 - g * g);
+        });
       }
       return live;
     },

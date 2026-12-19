@@ -28,7 +28,7 @@ export function makeLensPass() {
         if (uShim > 0.0) {   // hot ground: the air just above it wobbles, thickest at the horizon and fading up the sky and down the foreground
           float band = smoothstep(0.30, 0.0, vUv.y - uHorizon) * smoothstep(-0.34, 0.0, vUv.y - uHorizon);
           vec2 q = vUv * vec2(uAspect, 1.0);
-          uv += uShim * band * vec2(sin(q.y * 190.0 + uTime * 2.3 + sin(q.x * 11.0 + uTime) * 2.0), 0.35 * sin(q.x * 150.0 - uTime * 1.7 + q.y * 30.0)) * 0.0022;
+          uv += uShim * band * vec2(sin(q.y * 190.0 + uTime * 2.3 + sin(q.x * 11.0 + uTime) * 2.0), 0.35 * sin(q.x * 150.0 - uTime * 1.7 + q.y * 30.0)) * 0.0011;
         }
         // lens: a touch of colour fringing toward the edges
         vec2 ca = (uv - 0.5) * (0.0014 * uFx);
