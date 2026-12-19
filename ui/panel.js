@@ -154,9 +154,9 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
       desc.textContent = ROUND_INFO[st.selected] || ''; desc.hidden = !ROUND_INFO[st.selected];
     },
     /** Replay mode: hide the gun's controls except View and show Play again / Exit replay. */
-    setReplay(on, { onAgain = () => {}, onExit = () => {}, again: againText = 'Play again' } = {}) {
+    setReplay(on, { onAgain = () => {}, onExit = () => {}, again: againText = 'Play again', exit: exitText = 'Exit replay' } = {}) {
       root.dataset.replay = on ? '1' : ''; if (!on) delete root.dataset.replay; replayBar.hidden = !on;
-      again.onclick = onAgain; exit.onclick = onExit; again.textContent = againText;
+      again.onclick = onAgain; exit.onclick = onExit; again.textContent = againText; exit.textContent = exitText;
     },
     /** Open the ammunition menu (the tutorial does, for the ammunition step). */
     openAmmo() { roundMenu.hidden = false; ammoBtn.setAttribute('aria-expanded', 'true'); },

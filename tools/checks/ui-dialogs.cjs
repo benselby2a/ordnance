@@ -197,6 +197,7 @@ module.exports = [
     await page.context().close();
     const p2 = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: q, timeout: 60000 });
     await p2.goto(`${c.base}/index.html?${q}&fresh=1&menu=0&sw=0#s=${link.code}`);   // a fresh visit by the link
+    await p2.waitForSelector('#brief-x', { state: 'visible', timeout: 20000 }).then(() => p2.click('#brief-x')).catch(() => bad.push('a shared link shows no Start replay pop-up'));
     await p2.waitForFunction(() => window.__replayMatch === true, null, { timeout: 30000 }).catch(() => bad.push('shared link did not replay to the same result'));
     if (p2.errors.length) bad.push(p2.errors.join('; '));
     await p2.context().close();

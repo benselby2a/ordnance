@@ -599,7 +599,7 @@ function replayShot(rec, { wait = false, fromMenu = false } = {}, tries = 0) {
   if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
   if (!inReplay) beforeReplay = { weather: { ...weather }, target: targetSpec ? { ...targetSpec } : null, route: { ...route }, tank: tankState ? JSON.parse(JSON.stringify(tankState)) : null, aim: { ...aimNow }, view: cams.view === 'shell' ? viewBeforeShell : cams.view, pose: cams.getPose(), damageLog: [...damageLog], lastHit };
   if (!inReplay) { traceWas = fx.trace; if (traceWas) fx.setTrace(false); }   // the replay shows the shell, not the earlier shots' trace
-  replayRec = rec; stopCuts(); window.__replayMatch = undefined; inReplay = true; replayPhase = 'fire'; impactStage = 0; pacer = null; coach(); cams.locked = true; cams.autoOrbit(false);   /* no panning or zooming in a replay: the replay's own camera is the show */  applyView('crew', true); /* a replay opens on the crew camera */ panel.setReplay(true, { again: wait ? 'Play' : 'Play again', onAgain: () => replayShot(rec, { fromMenu }), onExit: () => { if (fromMenu || !beforeReplay) { try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-openlog', '1'); } catch { /* ignore */ } location.reload(); } else endReplay(); } });
+  replayRec = rec; stopCuts(); window.__replayMatch = undefined; inReplay = true; replayPhase = 'fire'; impactStage = 0; pacer = null; coach(); cams.locked = true; cams.autoOrbit(false);   /* no panning or zooming in a replay: the replay's own camera is the show */  applyView('crew', true); /* a replay opens on the crew camera */ panel.setReplay(true, { again: wait ? 'Play' : 'Play again', exit: sharedShot ? 'Click here to play Ordnance' : 'Exit replay', onAgain: () => replayShot(rec, { fromMenu }), onExit: () => { if (sharedShot) { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.replace(location.pathname); return; } if (fromMenu || !beforeReplay) { try { sessionStorage.removeItem('ord-started'); sessionStorage.setItem('ord-openlog', '1'); } catch { /* ignore */ } location.reload(); } else endReplay(); } });
   Object.assign(weather, rec.weather);
   slots.forEach((S, i) => { if (i !== cur) S.mover.visible = false; });   // a replay shows the one target that was hit
   if (rec.target) placePlates(rec.target);
@@ -1072,7 +1072,15 @@ if (!sharedShot && prefs.pose) cams.setPose(prefs.pose);   // the camera view an
 window.__ready = true;
 /* compile every shader the game will use while the loading screen is still up or the page is idle, so the first shot, flash or view change never stalls on a compile: everything hidden is shown for one compile pass and put back */
 const { takePhoto } = createLifecycle({ scene, renderer, camera, engine, cams, say });   // ui/lifecycle.js
-if (sharedShot) { history.replaceState(null, '', location.pathname + location.search); setTimeout(() => replayShot(sharedShot), 600); }
+if (sharedShot) {   // a shared shot: a pop-up with the shot report and a Start replay button first, then the replay (Exit goes to the main menu)
+  history.replaceState(null, '', location.pathname + location.search);
+  const r = sharedShot, OUT = { perforation: 'Through the armour', ricochet: 'Ricochet', shatter: 'The shell shattered', failure: 'The shell failed', embedded: 'Stuck in the armour', ground: 'Hit the ground', burst: 'Burst' };
+  const rng = metric ? `${Math.round(r.out.range)} m` : `${Math.round(r.out.range / 0.9144)} yd`, vel = metric ? `${Math.round(r.mv)} m/s` : `${Math.round(r.mv / 0.3048)} ft/s`;
+  $('br-title').textContent = 'Shot report'; const body = $('br-body'); body.textContent = '';
+  for (const l of [`${r.round.toUpperCase()} from the ${r.year} gun: ${(r.elev / 60).toFixed(2)}° up, ${vel} at the muzzle.`, `Range ${rng}, flight ${r.out.tof.toFixed(2)} s.`, `Result: ${OUT[r.out.outcome] ?? r.out.outcome}.`]) { const p = document.createElement('p'); p.textContent = l; body.appendChild(p); }
+  $('brief-x').textContent = 'Start replay'; $('briefing').hidden = false; engine.invalidate();
+  $('brief-x').addEventListener('click', () => setTimeout(() => replayShot(sharedShot), 200), { once: true });
+}
 window.__replay = replayShot; window.__shotLog = () => shotLog;
 
 // the camera button cycles the camera: crew, then sight, then target, then crew again. (The photo is in Settings.)
