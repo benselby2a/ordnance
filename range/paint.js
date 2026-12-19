@@ -54,13 +54,18 @@ export function paintTextures({ base, seed = 1, size = 256, dust = 0.35, dustCol
 }
 
 /** A lit steel-like material with that paint. `metal` 0..1: bare steel reflects the sky, paint barely does. */
+const paintCache = new Map();   // the painted textures by their options: a replay or a second target of the same kind reuses them instead of painting and uploading them again (a stall)
 export function paintedMaterial(opts, { roughness = 0.7, metalness = 0.25, bumpScale = 1.2 } = {}) {
-  const { map, bump } = paintTextures(opts);
+  const key = JSON.stringify(opts ?? {}); let tex = paintCache.get(key);
+  if (!tex) { tex = paintTextures(opts); tex.map.userData.shared = tex.bump.userData.shared = true; paintCache.set(key, tex); }
+  const { map, bump } = tex;
   const m = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale, roughness, metalness });
-  m.userData.textures = [map, bump];
+  const tx = [map, bump]; tx.toJSON = () => tx.map(() => 0);   // a clone of the material (scorching on a hit) copies userData through JSON: without this it would encode both canvases to PNG each time, a stall on every hit
+  m.userData.textures = tx;
   return m;
 }
-export function disposePaint(m) { for (const t of m.userData.textures || []) t.dispose(); m.dispose(); }
+
+export function disposePaint(m) { for (const t of m.userData.textures || []) if (!t?.userData?.shared) t?.dispose?.(); m.dispose(); }
 
 /**
  * Brick courses (running bond) or sandbag rows, drawn on a canvas. Returns {map, bump, tile:[w, h]}: the size in metres one
