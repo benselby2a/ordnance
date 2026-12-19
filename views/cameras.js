@@ -106,7 +106,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
   function refit() {
     const P = impactPose; if (!P) return;
     const v = 40 * Math.PI / 180, aspect = size[0] / Math.max(1, size[1]), h = 2 * Math.atan(Math.tan(v / 2) * aspect);
-    P.fit = Math.max(2.5, P.radius * 0.95 / Math.sin(Math.min(v, h) / 2));
+    P.fit = Math.max(2.5, P.radius * 0.82 / Math.sin(Math.min(v, h) / 2));
     P.pos.copy(P.at).addScaledVector(P.along, P.fit); P.pos.y += 0.9;
     Object.assign(P, lookAngles(P.pos, P.at));
   }
@@ -114,7 +114,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
   const crewCentre = new THREE.Vector3(T.x, 0.85, T.z + 0.3);
   const orbitCentre = () => (view === 'impact' && impactPose ? impactPose.at : crewCentre);
   const shellOff = { yaw: 0, pitch: 0 };   // looking round from the shell in flight
-  let auto = false, autoT = 0;   // auto: the camera circles what it is looking at (a replay, after the shell lands)
+  let auto = false, autoT = 0, autoT0 = 0;   // auto: the camera circles what it is looking at (a replay, after the shell lands)
   let onChange = null; const changed = () => { if (onChange) onChange(); };
   function orbit(dyaw, dpitch, quiet = false) {
     const C = orbitCentre(), off = s.pos.clone().sub(C), r = off.length() || 1;
@@ -130,7 +130,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     get fov() { return camera.fov; },
     locked: false, menuLock: false,
     /** Circle slowly round the crew or target view, or stop. */
-    autoOrbit(on) { auto = !!on; autoT = performance.now(); if (on) engine.invalidate(); },
+    autoOrbit(on) { auto = !!on; autoT = autoT0 = performance.now(); if (on) engine.invalidate(); },
     /** Called after the person moves the camera (drag, wheel, pinch, keys): to remember where it is. */
     set onChange(fn) { onChange = fn; },
     /** Where the camera stands in the crew view (null in the others), to be remembered. */
@@ -217,7 +217,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
         camera.fov = lerp(from.fov, to.fov, e); camera.updateProjectionMatrix(); apply();
         if (k >= 1) tween = null; else moving = true;
       }
-      if (auto && !tween && (view === 'impact' || view === 'crew')) { const now = performance.now(), dt = Math.min(0.1, (now - autoT) / 1000); autoT = now; orbit(-0.22 * dt, 0, true); moving = true; }
+      if (auto && !tween && (view === 'impact' || view === 'crew')) { const now = performance.now(), dt = Math.min(0.1, (now - autoT) / 1000); autoT = now; if (now - autoT0 > 45000) auto = false;   /* it circles for 45 s, then holds still */ else { orbit(-0.22 * dt, 0, true); moving = true; } }
       if (view === 'sight') { api.followSight(); moving = moving || false; }
       else if (view === 'shell' && shellPose(shellP, shellT)) {   // ride behind the shell while it flies
         tween = null; s.pos.copy(shellP); const a = lookAngles(shellP, shellT); s.yaw = a.yaw + shellOff.yaw; s.pitch = a.pitch + shellOff.pitch;
