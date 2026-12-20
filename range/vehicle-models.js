@@ -97,8 +97,9 @@ export function buildTruckModel(body, parts, mark) {
   add(B(0.05, 0.5, 0.95), m.glass, 1.835, 1.95, -0.5, [0, 0, -0.16]); add(B(0.05, 0.5, 0.95), m.glass, 1.835, 1.95, 0.5, [0, 0, -0.16]); add(B(0.06, 0.55, 0.06), m.dark, 1.84, 1.95, 0, [0, 0, -0.16]);   // two panes and the centre post
   add(B(0.08, 0.05, 2.0), m.dark, 1.78, 2.24, 0, [0, 0, -0.16]);   // the screen's top rail
   for (const sz of [-1, 1]) {
-    add(B(0.8, 0.5, 0.04), m.glass, 1.15, 1.9, sz * 1.06); add(B(0.04, 1.2, 0.03), m.dark, 0.7, 1.55, sz * 1.07); add(B(0.04, 1.2, 0.03), m.dark, 1.62, 1.55, sz * 1.07);   // the door window and the door's edges
-    add(B(0.12, 0.03, 0.05), m.chrome, 0.8, 1.55, sz * 1.09); add(B(0.04, 0.3, 0.3), m.dark, 1.88, 2.05, sz * 1.16); add(B(0.04, 0.3, 0.04), m.dark, 1.88, 1.9, sz * 1.1);   // handle and mirror
+    add(B(0.8, 0.5, 0.03), m.glass, 1.15, 1.9, sz * 1.1); add(B(0.04, 1.2, 0.03), m.dark, 0.7, 1.55, sz * 1.1); add(B(0.04, 1.2, 0.03), m.dark, 1.62, 1.55, sz * 1.1);   // set proud of the cab side (its face is at 1.08), or the glass z-fights with it
+    add(B(0.86, 0.04, 0.04), m.dark, 1.15, 2.17, sz * 1.1); add(B(0.86, 0.04, 0.04), m.dark, 1.15, 1.63, sz * 1.1);   // the door window and the door's edges
+    add(B(0.12, 0.03, 0.05), m.chrome, 0.8, 1.5, sz * 1.13); add(B(0.04, 0.3, 0.3), m.dark, 1.88, 2.05, sz * 1.16); add(B(0.04, 0.3, 0.04), m.dark, 1.88, 1.9, sz * 1.1);   // handle and mirror
   }
   // the wooden body: floor, drop sides in planks with iron straps and stakes, a front board, a tailboard, rear wings
   add(B(3.3, 0.1, 2.2), m.dark, -1.4, 1.0, 0);
