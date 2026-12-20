@@ -13,6 +13,7 @@ import { numberTexture as markTexture, bandFor } from './marks.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paintedMaterial, disposePaint } from './paint.js';
 import { makeBaker } from './bake.js';
+import { seg } from '../render/params.js';
 
 const PI = Math.PI, TAU = PI * 2;
 const V2 = (a) => a.map(([x, y]) => new THREE.Vector2(x, y));
@@ -114,9 +115,9 @@ export function buildPanzerModel(body, tur, tank) {
   const cache = new Map();
   const memo = (k, f) => { let g = cache.get(k); if (!g) { g = f(); cache.set(k, g); geos.push(g); } return g; };
   const B = (w, h, d) => memo(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d));
-  const C = (r, h, n = 14, r2 = r) => memo(`c${r},${h},${n},${r2}`, () => new THREE.CylinderGeometry(r2, r, h, n));
-  const TOR = (R, r, rs = 6, ts = 20, arc = TAU) => memo(`t${R},${r},${rs},${ts},${arc}`, () => new THREE.TorusGeometry(R, r, rs, ts, arc));
-  const DOME = (r) => memo(`d${r}`, () => new THREE.SphereGeometry(r, 10, 5, 0, TAU, 0, PI / 2));
+  const C = (r, h, n = 14, r2 = r) => memo(`c${r},${h},${n},${r2}`, () => new THREE.CylinderGeometry(r2, r, h, seg(n)));
+  const TOR = (R, r, rs = 6, ts = 20, arc = TAU) => memo(`t${R},${r},${rs},${ts},${arc}`, () => new THREE.TorusGeometry(R, r, seg(rs), seg(ts), arc));
+  const DOME = (r) => memo(`d${r}`, () => new THREE.SphereGeometry(r, seg(10), seg(5), 0, TAU, 0, PI / 2));
 
   const HB = makeBaker(body, 'hullDetail'), TB = makeBaker(tur, 'turretDetail'), bakers = [HB, TB];
   const hput = (mat, g, x, y, z, ...r) => HB.put(mat, g, x, y, z, ...r);                 // hull: tank-frame coordinates

@@ -21,6 +21,10 @@ export const qualityName = () => {
 };
 const PRESET = QUALITY[qualityName()];
 
+/** Model detail: how many times finer curved surfaces are drawn (round parts of the vehicles, tanks and the gun). Battery saver and low quality keep the original. */
+export const DETAIL = ['saver', 'low'].includes(qualityName()) ? 1 : 2;
+export const seg = (n) => (n <= 6 ? n : Math.max(3, Math.round(n * DETAIL)));   // hexagonal bolt heads and the like (6 sides or fewer) stay as they are
+
 /** A tunable number: ?name=value overrides the default (docs/engine.md, Tuning parameters). */
 export const num = (k, d) => (Q.has(k) ? parseFloat(Q.get(k)) : (k in PRESET ? PRESET[k] : d));
 

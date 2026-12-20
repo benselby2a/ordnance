@@ -7,6 +7,7 @@
 // per parent and material, so this adds triangles but only a handful of draw calls. Nothing here changes a dimension the tests or the sim
 // read. Shield items sit in their own group at the shield's z, because the sight view hides everything fixed to the shield.
 import * as THREE from 'three';
+import { seg } from '../render/params.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rbox } from './rbox.js';
 
@@ -28,9 +29,9 @@ export function addDetail2(c) {
   const lists = new Map(), cache = new Map();
   const e = new T.Euler(), q = new T.Quaternion(), p = new T.Vector3(), s = new T.Vector3(), m4 = new T.Matrix4();
   const cached = (key, make) => { let g = cache.get(key); if (!g) { g = make(); cache.set(key, g); } return g; };
-  const cyl = (r, h, n = 10, r2 = r) => cached(`c${r},${h},${n},${r2}`, () => new T.CylinderGeometry(r2, r, h, n));
+  const cyl = (r, h, n = 10, r2 = r) => cached(`c${r},${h},${n},${r2}`, () => new T.CylinderGeometry(r2, r, h, seg(n)));
   const box = (w, h, d, r = 0.004) => cached(`b${w},${h},${d},${r}`, () => rbox(w, h, d, r));
-  const tor = (R, r, rs = 6, ts = 16, arc = TAU) => cached(`t${R},${r},${rs},${ts},${arc}`, () => new T.TorusGeometry(R, r, rs, ts, arc));
+  const tor = (R, r, rs = 6, ts = 16, arc = TAU) => cached(`t${R},${r},${rs},${ts},${arc}`, () => new T.TorusGeometry(R, r, seg(rs), seg(ts), arc));
   const dome = (r) => cached(`d${r}`, () => new T.SphereGeometry(r, 8, 4, 0, TAU, 0, PI / 2));
   /** Bake one primitive into parent's merged mesh for this material. Rotation is Euler XYZ in radians. */
   const put = (parent, mat, g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {

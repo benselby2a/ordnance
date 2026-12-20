@@ -4,13 +4,16 @@
 import * as THREE from 'three';
 import { paintedMaterial, disposePaint } from './paint.js';
 import { addNumberDecals } from './marks.js';
+import { makeBaker } from './bake.js';
+import { seg, DETAIL } from '../render/params.js';
 
 const V2 = (a) => a.map(([x, y]) => new THREE.Vector2(x, y));
 function extrudeXY(pts, depth, bevel = 0) {
   const g = new THREE.ExtrudeGeometry(new THREE.Shape(V2(pts)), { depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1 });
   g.translate(0, 0, -depth / 2); return g;
 }
-const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), Cy = (r1, r2, h, n = 16) => new THREE.CylinderGeometry(r1, r2, h, n);
+const TorusGeo = (R, r) => new THREE.TorusGeometry(R, r, 6, seg(16));
+const B = (w, h, d) => new THREE.BoxGeometry(w, h, d), Cy = (r1, r2, h, n = 16) => new THREE.CylinderGeometry(r1, r2, h, seg(n));
 const put = (parent, geo, mat, x, y, z, rot) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); if (rot) o.rotation.set(...rot); o.castShadow = o.receiveShadow = true; parent.add(o); return o; };
 
 function shared() {
@@ -39,20 +42,33 @@ export function addMan(parent, m, x, y, z, { sit = false, face = 0, rifle = true
   put(g, Cy(0.09, 0.075, leg, 8), m.cloth, 0.1, leg / 2, 0.09); put(g, Cy(0.09, 0.075, leg, 8), m.cloth, 0.1, leg / 2, -0.09);
   if (sit) { put(g, B(0.35, 0.1, 0.18), m.cloth, 0.2, 0.38, 0.09); put(g, B(0.35, 0.1, 0.18), m.cloth, 0.2, 0.38, -0.09); }
   put(g, Cy(0.17, 0.2, torso, 10), m.cloth, 0, leg + torso / 2, 0);
-  put(g, new THREE.SphereGeometry(0.115, 12, 10), m.skin, 0, leg + torso + 0.12, 0);
-  const helmet = put(g, new THREE.SphereGeometry(0.135, 12, 8, 0, 6.2832, 0, 1.45), m.dark, 0, leg + torso + 0.14, 0);
+  put(g, new THREE.SphereGeometry(0.115, seg(12), seg(10)), m.skin, 0, leg + torso + 0.12, 0);
+  const helmet = put(g, new THREE.SphereGeometry(0.135, seg(12), seg(8), 0, 6.2832, 0, 1.45), m.dark, 0, leg + torso + 0.14, 0);
   put(g, Cy(0.14, 0.14, 0.012, 14), m.dark, 0, leg + torso + 0.14, 0);   // the brim
   put(g, Cy(0.04, 0.04, 0.4, 6), m.cloth, 0.12, leg + torso - 0.05, 0.2, [0.4, 0, 0.15]); put(g, Cy(0.04, 0.04, 0.4, 6), m.cloth, 0.12, leg + torso - 0.05, -0.2, [-0.4, 0, 0.15]);   // arms
-  if (rifle) put(g, B(0.9, 0.05, 0.04), m.wood, 0.25, leg + torso - 0.1, 0.12, [0, 0, 0.5]);
+  put(g, B(0.2, 0.09, 0.1), m.dark, 0.14, 0.045, 0.09); put(g, B(0.2, 0.09, 0.1), m.dark, 0.14, 0.045, -0.09);   // boots
+  put(g, Cy(0.205, 0.205, 0.05, 12), m.dark, 0, leg + 0.04, 0); put(g, B(0.05, 0.05, 0.035), m.chrome ?? m.dark, 0.2, leg + 0.04, 0);   // belt and buckle
+  put(g, B(0.12, 0.2, 0.06), m.cloth, 0.1, leg + torso * 0.45, -0.17);   // a pack on the back-left strap
+  put(g, new THREE.SphereGeometry(0.035, seg(6), seg(5)), m.skin, 0.2, leg + torso - 0.24, 0.24); put(g, new THREE.SphereGeometry(0.035, seg(6), seg(5)), m.skin, 0.2, leg + torso - 0.24, -0.24);   // hands
+  put(g, Cy(0.15, 0.15, 0.03, 12), m.dark, 0, leg + torso + 0.1, 0);   // the helmet's chin strap seen as a band
+  if (rifle) { put(g, B(0.9, 0.05, 0.04), m.wood, 0.25, leg + torso - 0.1, 0.12, [0, 0, 0.5]); put(g, Cy(0.012, 0.012, 0.45, 6), m.dark, 0.5, leg + torso + 0.1, 0.12, [0, 0, 0.5 + Math.PI / 2]); }   // rifle with its barrel
   return g;
 }
 
 /** Wheels with tyres, a rim and a hub, axis along z. */
-function wheel(parent, m, x, y, z, r, w) {
+function wheel(parent, m, x, y, z, r, w, bk) {
   put(parent, Cy(r, r, w, 20), m.rubber, x, y, z, [Math.PI / 2, 0, 0]);
   put(parent, Cy(r * 0.62, r * 0.62, w + 0.02, 16), m.dark, x, y, z, [Math.PI / 2, 0, 0]);
   put(parent, Cy(r * 0.2, r * 0.2, w + 0.06, 8), m.grey, x, y, z, [Math.PI / 2, 0, 0]);
-  for (let i = 0; i < 20; i++) { const a = i * 0.31416; put(parent, B(r * 0.07, r * 0.07, w + 0.01), m.rubber, x + Math.cos(a) * r, y + Math.sin(a) * r, z, [0, 0, a]); }   // tread blocks
+  const P = (g, mat, px, py, pz, rx = 0, ry = 0, rz = 0) => bk ? bk.put(mat, g, px, py, pz, rx, ry, rz) : put(parent, g, mat, px, py, pz, [rx, ry, rz]);
+  const n = 20 * DETAIL, blk = B(r * 0.07, r * 0.07, w + 0.01), nut = Cy(r * 0.035, r * 0.035, 0.03, 6), face = w / 2 + 0.03;
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; P(blk, m.rubber, x + Math.cos(a) * r, y + Math.sin(a) * r, z, 0, 0, a); }   // tread blocks
+  for (const f of [-1, 1]) {
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; P(nut, m.grey, x + Math.cos(a) * r * 0.36, y + Math.sin(a) * r * 0.36, z + f * face, Math.PI / 2); }   // wheel nuts
+    P(new THREE.TorusGeometry(r * 0.62, r * 0.025, 6, seg(20)), m.grey, x, y, z + f * (w / 2 + 0.012));   // the rim lip
+    P(new THREE.TorusGeometry(r * 0.8, r * 0.03, 5, seg(20)), m.rubber, x, y, z + f * (w / 2 - 0.004));   // the sidewall ridge
+  }
+  P(Cy(r * 0.012, r * 0.012, r * 0.1, 5), m.grey, x + r * 0.5, y - r * 0.2, z + w / 2 + 0.03, Math.PI / 2);   // the valve
 }
 
 /**
@@ -68,6 +84,7 @@ export function buildTruckModel(body, parts, mark) {
   m.tilt = paintedMaterial({ base: 0x6f6c47, seed: 29, dust: 0.5, rust: 0, chips: 0, streaks: 0.6 }, { metalness: 0, roughness: 1 });
   m.chrome = new THREE.MeshStandardMaterial({ color: 0x8c8c86, roughness: 0.35, metalness: 0.85 });
   m.plate = new THREE.MeshStandardMaterial({ color: 0xd8d4c0, roughness: 0.6 });
+  const bk = makeBaker(body, 'detail'), sm = (g, mat, x, y, z, rx = 0, ry = 0, rz = 0) => bk.put(mat, g, x, y, z, rx, ry, rz);   // small fittings, merged into a few meshes
   const FA = 2.25, RA = -1.55, WR = 0.5;   // front axle, rear axle, wheel radius
   // chassis: two rails, cross members, axles, the front bumper, the radiator mounting
   for (const sz of [-1, 1]) add(B(6.2, 0.2, 0.12), m.dark, 0, 0.68, sz * 0.5);
@@ -116,14 +133,36 @@ export function buildTruckModel(body, parts, mark) {
     for (const x of [0.15, -0.9, -1.95, -3.0]) for (const sz of [-1, 1]) add(B(0.02, 0.9, 0.04), m.dark, x, 2.45, sz * 1.08);   // the straps down the canvas sides
   }
   // the wheels: single in front, dual at the back, big tyres with a pressed-steel disc and a hub
-  for (const sz of [-1, 1]) { wheel(body, m, FA, WR, sz * 1.0, WR, 0.3); wheel(body, m, RA, WR, sz * 1.0, WR, 0.3); wheel(body, m, RA, WR, sz * 1.36, WR, 0.3); }
+  for (const sz of [-1, 1]) { wheel(body, m, FA, WR, sz * 1.0, WR, 0.3, bk); wheel(body, m, RA, WR, sz * 1.0, WR, 0.3, bk); wheel(body, m, RA, WR, sz * 1.36, WR, 0.3, bk); }
   // under the body: the fuel tank on the right, the spare wheel slung on the left, a tool box
   add(B(0.9, 0.34, 0.34), m.dark, -0.3, 0.76, -0.82); add(Cy(0.42, 0.42, 0.18, 16), m.rubber, -0.3, 0.76, 0.86, [Math.PI / 2, 0, 0]); add(Cy(0.26, 0.26, 0.2, 10), m.dark, -0.3, 0.76, 0.86, [Math.PI / 2, 0, 0]);
   add(B(0.4, 0.2, 0.3), m.dark, -2.4, 0.78, 0.8);
   // the driver and mate in the cab, heads and shoulders
   for (const p of parts) if (p.id === 'driver' || p.id === 'co-driver') addMan(body, m, (p.box[0] + p.box[1]) / 2 - 0.1, 1.05, (p.box[4] + p.box[5]) / 2, { sit: true, rifle: false });
+  // fine detail: rivets along the cab's belt line and door, hinges, wipers, a gutter, mud flaps, leaf springs, an exhaust, tail lamps, a number plate, cab and bonnet catches
+  { const rv = Cy(0.014, 0.014, 0.012, 6), hing = B(0.05, 0.12, 0.012);
+    for (const sz of [-1, 1]) {
+      for (let i = 0; i < 16; i++) sm(rv, m.dark, 0.5 + i * 0.09, 1.28, sz * 1.092, Math.PI / 2);
+      for (let i = 0; i < 12; i++) sm(rv, m.dark, 0.5 + i * 0.12, 2.28, sz * 1.092, Math.PI / 2);
+      for (const y of [1.2, 1.6, 2.05]) sm(hing, m.dark, 1.62, y, sz * 1.098); for (const y of [1.3, 1.9]) sm(hing, m.dark, 0.7, y, sz * 1.098);
+      sm(B(1.6, 0.025, 0.03), m.dark, 1.15, 2.33, sz * 1.04);                                 // the roof gutter
+      sm(B(0.03, 0.4, 0.62), m.rubber, -2.2, 0.5, sz * 1.18); sm(B(0.03, 0.05, 0.66), m.dark, -2.2, 0.72, sz * 1.18);   // mud flaps behind the rear wheels
+      sm(B(0.03, 0.34, 0.5), m.rubber, 1.62, 0.52, sz * 1.14);                                 // and in front of the rear arch
+      for (let i = 0; i < 6; i++) { sm(B(1.3 - i * 0.12, 0.014, 0.09), m.dark, RA, 0.6 - i * 0.0, sz * 0.6, 0, 0, 0); sm(B(1.0 - i * 0.1, 0.014, 0.09), m.dark, FA, 0.6, sz * 0.6); if (i > 1) break; }   // leaf springs
+      sm(B(0.05, 0.06, 0.12), m.lamp, -3.07, 1.18, sz * 0.98); sm(B(0.02, 0.05, 0.1), m.dark, -3.09, 1.18, sz * 0.98);   // tail lamps
+      sm(B(0.02, 0.4, 0.02), m.dark, 1.92 - 0.0, 2.1, sz * 0.55, 0, 0, -0.16 + (sz > 0 ? 0.55 : -0.55) * 0.0);   // a windscreen wiper arm
+      sm(B(0.015, 0.015, 0.3), m.dark, 1.9, 1.98, sz * 0.62, 0, 0, 0);
+      for (const x of [0.9, 1.5]) sm(B(0.12, 0.05, 0.04), m.chrome, x, 1.0, sz * 1.1);   // a step
+    }
+    sm(Cy(0.045, 0.045, 2.6, 10), m.dark, -0.2, 0.52, 0.72, 0, 0, Math.PI / 2); sm(Cy(0.11, 0.11, 0.7, 14), m.dark, -1.9, 0.5, 0.72, 0, 0, Math.PI / 2); sm(Cy(0.05, 0.05, 0.3, 10), m.dark, -2.5, 0.5, 0.72, 0, 0, Math.PI / 2);   // the exhaust: pipe, silencer, tailpipe
+    sm(B(0.02, 0.14, 0.4), m.plate, -3.08, 0.95, 0); sm(B(0.02, 0.2, 0.2), m.plate, 3.19, 0.8, 0.0);   // the number plates
+    for (let i = 0; i < 5; i++) sm(B(0.012, 0.012, 0.7 - 0.0), m.dark, -3.03, 1.3 + i * 0.28, 0);       // the lacing across the tilt's rear opening
+    for (let i = 0; i < 9; i++) sm(Cy(0.02, 0.02, 0.01, 6), m.chrome, -3.02, 1.3 + (i % 5) * 0.28, -0.38 + (i < 5 ? 0 : 0.76), Math.PI / 2);   // eyelets
+    for (const z of [-0.45, 0.45]) sm(Cy(0.014, 0.014, 0.3, 6), m.dark, 2.65, 1.52, z, 0, 0, Math.PI / 2);   // bonnet catches
+  }
+  const baked = bk.flush();
   const dispose = disposeAll(m);
-  return withMark(() => { dispose(); for (const k of ['sand', 'tilt']) { /* painted: disposed with the rest */ } m.chrome.dispose(); m.plate.dispose(); }, body, mark, [[1.1, 1.3, 1.075], [1.1, 1.3, -1.075]]);
+  return withMark(() => { dispose(); for (const g of baked.geometries) g.dispose(); for (const k of ['sand', 'tilt']) { /* painted: disposed with the rest */ } m.chrome.dispose(); m.plate.dispose(); }, body, mark, [[1.1, 1.3, 1.075], [1.1, 1.3, -1.075]]);
 }
 
 /**
@@ -139,6 +178,7 @@ export function buildHalftrackModel(body, parts, mark) {
   m.can = paintedMaterial({ base: 0x4f5238, seed: 32, dust: 0.4, rust: 0.3, chips: 0.5, streaks: 0.4 }, { metalness: 0.5, roughness: 0.6 });
   m.tarp = paintedMaterial({ base: 0x6c6a49, seed: 33, dust: 0.5, rust: 0, chips: 0, streaks: 0.5 }, { metalness: 0, roughness: 1 });
   m.chrome = new THREE.MeshStandardMaterial({ color: 0x8c8c86, roughness: 0.35, metalness: 0.8 });
+  const bk = makeBaker(body, 'detail'), sm = (g, mat, x, y, z, rx = 0, ry = 0, rz = 0) => bk.put(mat, g, x, y, z, rx, ry, rz);   // small fittings, merged into a few meshes
   const sill = 0.62;
   // the bonnet and nose: one sloped nose plate, a deck rising to the driver's compartment
   put(body, extrudeXY([[0.5, sill], [2.55, sill], [2.95, 0.95], [2.6, 1.38], [0.55, 1.5]], 1.9, 0.015), m.sand, 0, 0, 0);
@@ -167,19 +207,36 @@ export function buildHalftrackModel(body, parts, mark) {
   add(Cy(0.3, 0.3, 0.9, 10), m.tarp, -1.3, 1.78, 0.35, [0, 0, Math.PI / 2]);        // a rolled tarpaulin
   // the front wheels (rubber-tyred, steered) and the tracked running gear
   for (const sz of [-1, 1]) {
-    wheel(body, m, 2.05, 0.46, sz * 1.1, 0.46, 0.26);
+    wheel(body, m, 2.05, 0.46, sz * 1.1, 0.46, 0.26, bk);
     // the drive sprocket (toothed) at the front of the track, four large overlapping road wheels, the idler at the back
-    wheel(body, m, 0.45, 0.4, sz * 1.0, 0.36, 0.12);
-    for (let i = 0; i < 4; i++) { const x = -0.3 - i * 0.62, dz = (i % 2 ? 1 : -1) * 0.05; wheel(body, m, x, 0.4, sz * 1.0 + dz, 0.4, 0.07); wheel(body, m, x - 0.31, 0.4, sz * 1.0 - dz, 0.4, 0.07); }
-    wheel(body, m, -2.8, 0.42, sz * 1.0, 0.3, 0.12);
+    wheel(body, m, 0.45, 0.4, sz * 1.0, 0.36, 0.12, bk);
+    for (let i = 0; i < 4; i++) { const x = -0.3 - i * 0.62, dz = (i % 2 ? 1 : -1) * 0.05; wheel(body, m, x, 0.4, sz * 1.0 + dz, 0.4, 0.07, bk); wheel(body, m, x - 0.31, 0.4, sz * 1.0 - dz, 0.4, 0.07, bk); }
+    wheel(body, m, -2.8, 0.42, sz * 1.0, 0.3, 0.12, bk);
     const links = new THREE.InstancedMesh(B(0.07, 0.025, 0.28), m.dark, 160), m4 = new THREE.Matrix4(), sc = new THREE.Vector3(1, 1, 1), q = new THREE.Quaternion(), p = new THREE.Vector3();
     let k = 0; for (let i = 0; i < 40; i++) { const x = -2.8 + (i / 39) * 3.25; for (const y of [0.8, 0.015]) { p.set(x, y + (y > 0.5 ? 0 : 0.015), sz * 1.0); q.identity(); m4.compose(p, q, sc); links.setMatrixAt(k++, m4); } }
     for (let i = 0; i < 20; i++) { const a = (i / 19) * Math.PI; for (const [cx, dir] of [[0.45, -1], [-2.8, 1]]) { if (k >= 160) break; const aa = a * dir - Math.PI / 2 * dir + (dir > 0 ? Math.PI : 0); p.set(cx + Math.cos(aa) * (dir < 0 ? 0.4 : 0.34), 0.42 + Math.sin(aa) * (dir < 0 ? 0.4 : 0.34), sz * 1.0); q.setFromEuler(new THREE.Euler(0, 0, aa + Math.PI / 2)); m4.compose(p, q, sc); links.setMatrixAt(k++, m4); } }
     links.instanceMatrix.needsUpdate = true; links.castShadow = true; body.add(links);
   }
   // no crew figures: the open compartment is left empty
+  // fine detail: rivet rows along the sides and the raked rear plate, hinges on the visor flaps, a spade and pick on the wings, an ammunition box on the MG shield,
+  // jerrican handles, tow shackles, a headlamp guard and bonnet catches
+  { const rv = Cy(0.013, 0.013, 0.012, 6);
+    for (const y of [0.98, 1.2, 1.42, 1.6]) for (let i = 0; i < 8; i++) sm(rv, m.dark, -2.985 - (y - 1.2) * 0.12 - 0.01, y, -0.75 + i * 0.215, 0, 0, Math.PI / 2 + 0.12);   // the rear plate
+    for (const sz of [-1, 1]) {
+      for (const y of [0.97, 1.55]) for (let i = 0; i < 12; i++) sm(rv, m.dark, -2.85 + i * 0.19, y, sz * (1.0 + 0.006 - (y - 1.26) * 0.14), Math.PI / 2 - sz * 0.14);   // the side plates
+      for (const x of [-0.2, 0.3]) sm(B(0.04, 0.03, 0.03), m.dark, x - 0.13, 1.7, sz * 0.985);                                                   // flap hinges
+      sm(B(0.3, 0.012, 0.22), m.dark, 1.55, 1.04, sz * 1.22); sm(Cy(0.015, 0.015, 0.55, 6), m.wood, 1.95, 1.04, sz * 1.22, 0, 0, Math.PI / 2);   // spade
+      sm(Cy(0.014, 0.014, 0.5, 6), m.wood, 2.35, 1.05, sz * 1.0, 0, 0, Math.PI / 2); sm(B(0.03, 0.03, 0.2), m.dark, 2.6, 1.05, sz * 1.0);        // pick
+      sm(B(0.2, 0.03, 0.03), m.dark, -2.55, 2.06, sz * 0.78); sm(TorusGeo(0.05, 0.012), m.dark, 3.0, 0.78, sz * 0.6, 0, Math.PI / 2);          // can handle, tow shackle
+      sm(TorusGeo(0.13, 0.008), m.dark, 2.88, 1.12, sz * 0.88, 0, Math.PI / 2);                                                                  // headlamp guard
+      sm(B(0.05, 0.03, 0.05), m.chrome, 1.0, 1.52, sz * 0.4);                                                                                    // bonnet catch
+      sm(TorusGeo(0.07, 0.015), m.dark, -3.03, 0.95, sz * 0.5, 0, Math.PI / 2);                                                                  // rear tow hooks
+    }
+    sm(B(0.22, 0.14, 0.1), m.can, 0.25, 2.05, 0.38); sm(B(0.12, 0.02, 0.02), m.dark, 0.25, 2.14, 0.38);   // the ammunition box and its handle
+  }
+  const baked = bk.flush();
   const dispose = disposeAll(m);
-  return withMark(() => { dispose(); m.chrome.dispose(); }, body, mark, [[-1.0, 1.1, 1.08], [-1.0, 1.1, -1.08]]);
+  return withMark(() => { dispose(); for (const g of baked.geometries) g.dispose(); m.chrome.dispose(); }, body, mark, [[-1.0, 1.1, 1.08], [-1.0, 1.1, -1.08]]);
 }
 
 export function buildWallMen(body, parts) {
