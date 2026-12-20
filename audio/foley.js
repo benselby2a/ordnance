@@ -19,8 +19,8 @@ export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79
  * @param {{eject?:boolean}} o  eject: a fired case drops out as the breech opens
  */
 export function foleyPlan(kind, dur, { eject = false } = {}) {
-  const d = Math.max(0.15, dur), speed = Math.max(0.35, Math.min(1, 0.55 / d));   // a quicker action hits harder
-  const S = (t, part, v) => ({ type: 'strike', t, part, v });
+  const d = Math.max(0.15, kind === 'load' ? Math.min(dur, 0.4) : dur), speed = Math.max(0.35, Math.min(1, 0.55 / d));   // a quicker action hits harder
+  const S = (t, part, v, dk = 1) => ({ type: 'strike', t, part, v, dk });
   switch (kind) {
     case 'openBreech': return [
       S(0, 'latch', 0.6),                                                           // the catch lets go
@@ -35,8 +35,8 @@ export function foleyPlan(kind, dur, { eject = false } = {}) {
     ];
     case 'load': return [
       { type: 'scrape', t: 0, dur: d * 0.7, g: 0.25 },                              // the round slides in over the block
-      S(d * 0.7, 'latch', 0.4),                                                     // the rim meets the extractor
-      S(d * 0.85, 'round', 0.5),                                                    // seated
+      S(d * 0.7, 'latch', 0.4, 0.55),                                                // the rim meets the extractor
+      S(d * 0.85, 'round', 0.5, 0.55),                                                    // seated
     ];
     case 'ram': return [S(d * 0.4, 'round', 0.85), S(d * 0.4 + 0.03, 'block', 0.35), S(d * 0.4 + 0.05, 'latch', 0.5)];
     case 'unload': return [S(0, 'latch', 0.5), { type: 'scrape', t: 0.05, dur: d * 0.7, g: 0.25 }, S(d * 0.8, 'round', 0.3)];
@@ -57,9 +57,9 @@ export function playFoley(c, dest, noise, plan, t0, seed = 1, T = TUNING) {
     if (e.type === 'strike') {
       // rendered at sample level (audio/render.js), a few variants of each kept so no two strikes are quite alike
       const v = Math.max(0.05, Math.min(1, e.v * (1 + jit * 0.12))), variant = Math.floor(rand() * 4), q = Math.round(v * 5);
-      const key = [e.part, q, variant, c.sampleRate, T.decay, T.bright].join('|');
+      const dk = e.dk ?? 1, key = [e.part, q, variant, c.sampleRate, T.decay * dk, T.bright].join('|');
       let buf = CACHE.get(key);
-      if (!buf) { const d = renderStrike(e.part, q / 5 || 0.1, c.sampleRate, { seed: variant + 1, decay: T.decay, bright: T.bright }); buf = c.createBuffer(1, d.length, c.sampleRate); buf.copyToChannel(d, 0); CACHE.set(key, buf); }
+      if (!buf) { const d = renderStrike(e.part, q / 5 || 0.1, c.sampleRate, { seed: variant + 1, decay: T.decay * dk, bright: T.bright }); buf = c.createBuffer(1, d.length, c.sampleRate); buf.copyToChannel(d, 0); CACHE.set(key, buf); }
       const src = c.createBufferSource(); src.buffer = buf; src.playbackRate.value = T.pitch * (1 + jit * 0.03);
       const g = c.createGain(); g.gain.value = (0.3 + 0.6 * v) * T.level; src.connect(g); g.connect(dest); src.start(t);
     } else if (e.type === 'scrape') {   // sliding metal: irregular slips ringing two resonances
