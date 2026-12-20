@@ -790,7 +790,7 @@ const panel = buildPanel($('controls'), {
   report: reportOn, onReport: (on) => { reportShown = on; if (!on) hideReport(); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), report: on })); } catch { /* ignore */ } },
   onFire: () => runStep('fire'),
 });
-panzer3d.onPop = () => blast.impact('pop');
+panzer3d.onPop = () => { if (!lastHe) blast.impact('pop'); };   // no cook-off pops after a high-explosive hit
 cams.onSightZoom = (k) => panel.setSightZoom(k); panel.setSightZoom(cams.sightZoom);
 
 panel.setView('crew');

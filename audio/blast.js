@@ -120,13 +120,12 @@ export function createBlast() {
           break; }
         case 'he':
           burst(t0, 0.07, 2000, 7000, 0.8, 0.7 * power, 0.0007, 0.06, 7); burst(t0, 0.7, 70, 3500, 0.7, 0.95 * power, 0.002, 0.6, 8);
-          thump(t0, 80, 22, 0.95 * power, 0.5); burst(t0 + 0.05, 1.4, 50, 260, 0.8, 0.3 * power, 0.1, 1.2, 9); patter(t0 + 0.2, 16, 1.6, 0.2 * power);
+          thump(t0, 80, 22, 0.95 * power, 0.5); burst(t0 + 0.05, 1.4, 50, 260, 0.8, 0.3 * power, 0.1, 1.2, 9);   // no debris taps after a high-explosive burst: they read as popping
           burst(t0 + 0.7, 1.0, 90, 600, 0.5, 0.08 * power, 0.1, 1.0, 10); break;
         case 'explode':
           burst(t0, 0.08, 1500, 6000, 0.8, 0.8 * power, 0.0007, 0.07, 11); burst(t0, 1.2, 50, 3000, 0.7, 1.0 * power, 0.003, 1.0, 12);
           thump(t0, 70, 18, 1.0 * power, 0.8); burst(t0 + 0.1, 2.2, 40, 220, 0.8, 0.5 * power, 0.2, 1.9, 13);
-          for (let i = 0; i < 3; i++) burst(t0 + 0.3 + i * 0.3 + rnd(140 + i) * 0.15, 0.1, 150, 1400, 0.9, 0.2 * power * (1 - i * 0.2), 0.004, 0.1, 150 + i);   // cooking-off rounds
-          patter(t0 + 0.3, 22, 2.2, 0.2 * power); ring(t0 + 0.04, 0.9); break;
+          ring(t0 + 0.04, 0.9); break;
         case 'pop': default:
           burst(t0, 0.04, 1500, 6000, 0.9, 0.7 * power, 0.0005, 0.04, 14); thump(t0, 130, 50, 0.4 * power, 0.1); burst(t0 + 0.03, 0.3, 200, 1500, 0.8, 0.2 * power, 0.01, 0.25, 15);
       }
