@@ -73,8 +73,47 @@ Today the app is built around one gun: `app.js` builds the 6-pounder directly, a
 | Crew, dial sight | Laying the gun on its bearing |
 | Shell | Rides the high arc; time acceleration if the flight is long |
 | Target / impact | The fall of shot |
-| **Observer's binoculars (new)** | The target area seen from the observation post |
+| **Observer's binoculars (new)** | The target area seen from the observation post (section 3.1) |
 | **Map / plotting board (new)** | A 2D map with the target grid and the corrections |
+
+### 3.1 The observer's camera
+
+The gun can't see its target, so a new camera shows the target from the observer's position. The observer has a concealed observation post (OP) some way off. This is where you watch every shot land.
+
+**Where the OP is**
+- A concealed position with a view of the target area. Examples:
+  - **North Africa:** a ridge crest or a stone sangar.
+  - **Normandy:** a hedge line, a church tower or an upper window.
+  - **Sicily:** a farmhouse roof.
+- It stands to one side of the line from gun to target, not on it, as most real OPs did. That makes the observer's corrections differ from the gun's directions, which the difficulty levels deal with (below).
+- It sits far enough from the target to be safe from your own shells (**to verify** period minimum distances).
+- Each mission places the OP. Some missions offer two or three to choose from, each with ground it can't see behind ridges and trees.
+
+**What you see**
+- The landscape through **binoculars**: a round double field of view, a little vignetting, and a scale for estimating how far a burst lands off target. The exact markings of the period binoculars are to research (**to verify**).
+- At high magnification the view shows a slight hand tremor. The OP edge (stone, sandbags, hedge leaves) frames it.
+- **The fall of shot:** the shell's whistle on the way in, the flash, then the dust and smoke column. Sound reaches the OP at the speed of sound, so far bursts are heard after they are seen, as they are now.
+- **Smoke drifts with the wind,** which is also how an Expert reads the wind.
+- **A short replay** of the last burst. It slows the burst down and marks where it landed against the target.
+
+**What you do there**
+- Judge each burst as over or short, and left or right, of the target. Then send the correction ("add 200", "left 50"), or confirm a hit and order fire for effect.
+- How much you do depends on the difficulty:
+  - **Recruit:** each burst is marked automatically, with the correction already worked out and sent in the gun's own terms.
+  - **Gunner:** you read the burst against the binocular scale, and the correction is converted for the gun for you.
+  - **Expert:** you estimate the error yourself and give it along the observer's own line of sight. The command post converts it, as in period practice.
+- A small inset map shows the OP, the gun line and the target. Each shot adds a pin, so you can watch the bracket close.
+
+**How it fits the other cameras**
+- **During the flight:** after you fire, the camera can cut to the OP and wait for the shell, with time acceleration if the flight is long. You can also stay at the gun, or ride the shell.
+- **Camera button:** cycles crew, dial sight, OP, map, then back to crew.
+- **Replays:** a replay starts at the gun and cuts to the OP for the landing.
+- **Rendering:** the OP view is a fixed camera with a narrow field of view, so it can use the still-picture refinement, which suits phones.
+
+**What it needs built**
+- **Far terrain:** the region round the target must be detailed enough to read at binocular magnification several kilometres away. It needs ridge lines, hedges and buildings for both cover and dead ground.
+- **A line-of-sight check from the OP:** a burst in dead ground is only heard, never seen. The report then says "unobserved", as it would have.
+- **OP models for each theatre:** sangar, hedge, tower window.
 
 **Mission types.**
 - **Registration:** zero the gun on a datum point.
