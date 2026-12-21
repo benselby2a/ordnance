@@ -22,7 +22,7 @@ One weapon per family to start, each chosen because good period documentation su
 | Family | Weapon | Era | Why this one | Plays like |
 |---|---|---|---|---|
 | Indirect fire | **Ordnance QF 25-pounder** gun-howitzer | 1940–45 | The British field gun of the war. Range tables, gunnery manuals and the forward-observer procedure are well documented. It shares the desert and Normandy settings, and the tanks, with the game we have | Slow and thoughtful: choose a charge, lay on a bearing with the dial sight, fire at an unseen target, correct from an observer's reports |
-| Naval, age of sail | **32-pounder long gun** on a ship of the line's gun deck | c. 1800–1815 | Famous actions with good records (Trafalgar 1805; *Shannon* v *Chesapeake* 1813). Treatises with range tables survive (Douglas, *Treatise on Naval Gunnery*). The muzzle-loading drill is very physical | A crew drill: sponge, load, ram, run out, prime, then fire on the roll of the ship |
+| Naval, age of sail | **18-pounder long gun** on a frigate's main deck | c. 1800–1815 | The famous single-ship actions were frigate fights with good records (*Shannon* v *Chesapeake* 1813; *Shannon*'s main guns were 18-pounders, **to verify**). Treatises with range tables survive (Douglas, *Treatise on Naval Gunnery*). The muzzle-loading drill is very physical | A crew drill: sponge, load, ram, run out, prime, then fire on the roll of the ship |
 | Later options | A 15-inch turret (Jutland 1916); 3-inch mortar | — | Added after the first two, if wanted | Fire control from a rangefinder and plotting table; short, high indirect fire |
 
 The 25-pounder could also fire armour-piercing shot directly at tanks, as it did in the desert (Sidi Rezegh, 1941; **to verify**). That gives a bridge mission between the existing game and the new one.
@@ -133,7 +133,7 @@ Both reuse the desert and Normandy scenery we have, extended into a far region.
 
 ---
 
-## 4. Naval, age of sail: the 32-pounder
+## 4. Naval, age of sail: the frigate's 18-pounder
 
 **Gun and drill.**
 - **Gun:** the cast-iron gun on its wooden truck carriage, with breeching rope and tackles, a quoin for elevation, handspikes for training, a flintlock gunlock, and a gunport with its lid.
@@ -145,7 +145,7 @@ Both reuse the desert and Normandy scenery we have, extended into a far region.
 - **Expert:** you feel it only through the view.
 
 **Targets.**
-- **Ships:** French and Spanish ships of the line and frigates. Damage counts:
+- **Ships:** enemy frigates (French and American), and sloops. Damage counts:
   - oak penetration by striking speed;
   - splinters, as a damage effect only;
   - masts and rigging, which can fall;
@@ -157,7 +157,7 @@ Both reuse the desert and Normandy scenery we have, extended into a far region.
 - **Scatter:** comes from the windage, the gap between the ball and the bore.
 - **Muzzle velocity:** from black powder.
 - **Ricochet off the water:** skipping shot was a deliberate technique at long range.
-- **Accuracy check:** our results must match period range tables, for example Douglas's tables for the 32-pounder at each elevation (**to verify**).
+- **Accuracy check:** our results must match period range tables, for example Douglas's tables for the 18-pounder at each elevation (**to verify**).
 
 **Cameras.**
 
@@ -178,7 +178,7 @@ Both reuse the desert and Normandy scenery we have, extended into a far region.
 - **Bombard a shore fort.**
 - **Single-ship action:** for example *Shannon* v *Chesapeake*, which lasted minutes (**to verify** the duration).
 
-**Campaign.** Napoleonic Wars, about 1805–1813: a few single-ship actions, then Trafalgar.
+**Campaign.** Five single-ship frigate actions, about 1805–1813. A ship-of-the-line campaign with the 32-pounder (Trafalgar) can follow later, with the same drill and different data.
 
 **New world.** Open sea to the horizon with waves, as on the Normandy beach but far larger. The ships' motion comes from the sea state. There is no land except for fort missions. A rolling deck means the picture moves all the time, so battery needs care: draw at a lower rate while you are only waiting for the roll.
 
@@ -204,7 +204,7 @@ Each phase ends with a live build you try on the iPhone, iPad and desktop, as no
 |---|---|---|
 | A | Weapon module, on-demand loading, choose-your-gun menu. The 6-pounder is moved onto the new structure with no change in behaviour | Everything else depends on it |
 | B | **25-pounder:** gun, drill, dial sight, range-table validation, observer, map, far terrain, tutorial, first campaign | Closest to what exists (same era, scenery and tanks); adds the biggest physics features (curvature, Coriolis, charges, fuzes) |
-| C | **32-pounder:** ship, sea, rolling platform, black powder, round shot, wooden-ship damage, tutorial, campaign | The largest new world (open sea, ships), so it comes last |
+| C | **18-pounder:** ship, sea, rolling platform, black powder, round shot, wooden-ship damage, tutorial, campaign | The largest new world (open sea, ships), so it comes last |
 | D | Options: dreadnought fire control, mortar | Built on A–C |
 
 Scale: each of B and C is a project of about the same size as the 6-pounder work so far.
@@ -217,18 +217,18 @@ Scale: each of B and C is a project of about the same size as the 6-pounder work
 |---|---|---|
 | The payoff of indirect fire | **The bracket closing in** | The observer's view and the map pins are the heart of it. Each correction must visibly move the next burst, and the report shows the bracket shot by shot |
 | Crew work or puzzle | **An even mix** | You lay the gun by hand for every shot (dial sight, range drum, bubble), but each step is short, so the bracket stays the focus |
-| Which family matters most | **All equally** | The order of work follows technical sense: groundwork, then the 25-pounder, then the 32-pounder |
-| Naval role | **Your gun, then the broadside** | You serve one 32-pounder by hand. The rest of the gun deck fires with you, so your timing on the roll sets off the broadside |
+| Which family matters most | **All equally** | The order of work follows technical sense: groundwork, then the 25-pounder, then the 18-pounder |
+| Naval role | **Your gun, then the broadside** | You serve one 18-pounder by hand. The rest of the gun deck fires with you, so your timing on the roll sets off the broadside |
 | 25-pounder role | **Your gun leads the troop** | The same idea: you lay one gun, the ranging gun, through the bracket. On "fire for effect" the troop's other guns (3–4 in all; **to verify** the period troop size) fire on your data. Each gun has its own small scatter |
 | Slow or awkward history | **True, with speed-up** | Real timings and real odds. The player can speed up or skip the waits: flight time, the rest of the crew reloading, ships closing |
 | People | **Keep the current rule** | Crew are not modelled. Ships are beaten by hull, rigging and steering damage |
 | How the weapons connect | **Separate, then mixed** | Each weapon has its own tutorial and campaign first. Mixed theatre campaigns unlock once you have learnt several weapons, for example North Africa 1942 with the 6-pounder and the 25-pounder |
-| Naval era | **Sail first** | The 32-pounder comes first; the dreadnought (Jutland 1916) stays a later option |
-| Roster | **British only** | The 25-pounder and a Royal Navy 32-pounder; one viewpoint and the period paperwork style throughout |
+| Naval era | **Sail first** | The 18-pounder comes first; the dreadnought (Jutland 1916) stays a later option |
+| Roster | **British only** | The 25-pounder and a Royal Navy 18-pounder; one viewpoint and the period paperwork style throughout |
 | The observer | **Played, by difficulty** | You judge each burst from the observation post and send the correction. Recruit: worked out and sent for you. Gunner: you judge the burst and pick the correction. Expert: you give it along the observer's own line |
 | Anti-aircraft | **Dropped** | No Bofors and no heavy AA; no aircraft targets |
 | How the ships move | **Scripted manoeuvres** | Each mission scripts how the two ships close, pass and turn. You fight the gun; nobody sails the ship |
-| Aiming the 32-pounder | **Along the barrel** | No sight, as in the period: you look along the gun over the dispart sight on the muzzle, train it with handspikes and set the elevation with the quoin |
+| Aiming the 18-pounder | **Along the barrel** | No sight, as in the period: you look along the gun over the dispart sight on the muzzle, train it with handspikes and set the elevation with the quoin |
 | Sea and weather | **Varied by mission** | Calm to rough seas and changing wind. A heavier sea means more roll, so the timing is harder; spray and rain in some missions |
 | The 25-pounder's map | **A period map sheet** | The look of a 1940s military map: contours, grid squares and references, pins and chinagraph marks, in the paperwork style |
 | 25-pounder targets | **A wide variety** | Static and moving vehicles; smoke screens for advancing troops; bunkers and installations. Counter-battery against enemy guns stays a candidate mission type |
@@ -238,3 +238,7 @@ Scale: each of B and C is a project of about the same size as the 6-pounder work
 | Night | **Dusk only** | Low light and evening haze; no full night missions, so no star shell |
 | Free range | **Same as now** | For each weapon: choose ammunition, conditions and targets, fire, and study the results |
 | Delivering the groundwork | **Menu first** | The choose-your-gun menu ships early, with the new weapons shown as "coming soon"; the restructuring follows behind it |
+| Mission length | **3–5 minutes** | Short, phone-sized missions. With true timings this relies on the speed-up: a bracket of several shells with 20–40 s flights, or ships closing, must not mean waiting |
+| Missions per first campaign | **5, as now** | Five missions each, unlocking in turn |
+| The 25-pounder's first campaign | **North Africa 1942** | Desert ranges and ridges, reusing the desert scenery and tanks, ending with the Alamein opening at dusk |
+| The naval gun and campaign | **A frigate's 18-pounder, single-ship actions** | The weapon changes from a ship of the line's 32-pounder to a frigate's 18-pounder, because the famous single-ship actions were frigate fights. The 32-pounder and Trafalgar can follow as a later campaign with the same drill |
