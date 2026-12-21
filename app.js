@@ -1067,7 +1067,8 @@ window.__setWeather = (o) => { Object.assign(weather, o); };
 window.__gameOver = (stars = 1) => flagOver(stars); window.__markDone = markDone;   // test hooks for the game over card and the star lock
 window.__camView = () => cams.view; window.__cam = camera; window.__mover = mover; window.__route = () => ({ ...route, wclock });
 if (prefs.trace === true) fx.setTrace(true);
-{ let t = 0; cams.onChange = () => { clearTimeout(t); t = setTimeout(() => { const p = cams.getPose(); if (p) savePref('pose', p); }, 250); }; }   // where you left the camera is remembered too
+{ let t = 0; const keep = () => { clearTimeout(t); t = 0; const p = cams.getPose(); if (p) savePref('pose', p); };   // where you left the camera is remembered too
+  cams.onChange = () => { clearTimeout(t); t = setTimeout(keep, 250); }; addEventListener('pagehide', () => { if (t) keep(); }); }   // a quick reload or close must not lose it
 
 if (!sharedShot) applyView('crew');   /* the game always opens on the crew view */
 if (!sharedShot && prefs.pose) cams.setPose(prefs.pose);   // the camera view and the switches (slow-mo, follow, trace) are remembered
