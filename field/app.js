@@ -2,7 +2,7 @@
 // round is close enough bring in the troop. The rules live in sim/field.js; this file is the drill and the screen.
 import * as THREE from 'three';
 import * as F from '../sim/field.js';
-import { MISSIONS, heightAt, targetBoxes } from './ground.js';
+import { MISSIONS, heightAt, targetBoxes, missionPoint } from './ground.js';
 import { toScene, buildGround, buildScrub, buildGun, buildPit, buildLorry, buildCairn, createEffects } from './scene.js';
 import { createBlast } from '../audio/blast.js';
 import { DPR } from '../render/params.js';
@@ -21,31 +21,36 @@ scene.background = SKY; scene.fog = new THREE.Fog(SKY, 2500, 11000);
 scene.add(new THREE.HemisphereLight('#dfe8ef', '#7a6440', 1.5));
 const sun = new THREE.DirectionalLight('#fff0d0', 2.2); sun.position.set(-4, 5, 3); scene.add(sun);
 scene.add(buildGround());
-scene.add(buildScrub([GUN, ...MISSIONS.flatMap((m) => [m.op, m.datum || m.targets[0]])]));
+scene.add(buildScrub([GUN, ...MISSIONS.flatMap((m) => [m.op, missionPoint(m)])]));
 const camera = new THREE.PerspectiveCamera(55, 1, 0.3, 14000);
 const effects = createEffects(scene);
 
 // the troop: your gun at the origin, three more in line, the tractors behind
 const troop = [0, -24, 24, 48].map((dx) => { const g = buildGun(); g.position.set(dx, heightAt(dx, 0), 0); const pit = buildPit(); pit.position.copy(g.position); scene.add(g, pit); return g; });
+// the battery's other troop, out for the barrage
+const second = [-72, -48, 72, 96].map((dx) => { const g = buildGun(); g.position.set(dx, heightAt(dx, 0), 0); g.visible = false; scene.add(g); return g; });
 for (const [x, z] of [[-30, 34], [-4, 38], [22, 36]]) { const q = buildLorry(true); q.position.set(x, heightAt(x, -z), z); q.rotation.y = 0.4 + x * 0.01; scene.add(q); }
 
 // ---- the game
 let mission = null, level = store.get('level', 'recruit'), view = 'gun', met = null;
 let dials = { charge: '2', bearingMin: 0, rangeYd: 4000 }, aim = null, orders = null;
 let loaded = false, loading = 0, layX = 0, seed = 1, shots = 0, ffeUsed = false, over = false;
-let flights = [], rounds = [], knocked = {}, hits = {}, targetsObj = [], pendingSeen = null, speedUp = store.get('speed', true);
+let flights = [], rounds = [], knocked = {}, hits = {}, targetsObj = [], speedUp = store.get('speed', true);
+let clock = 0, incomingN = 0, shellsIn = [], stage = 0, timedHits = 0, queued = false;   // the mission clock, enemy shells on their way, and the fire plan
+const lost = new Set();
 
 const slip = (title, lines, actions = []) => {
   const box = $('slip'); box.replaceChildren(el('b', null, title), ...lines.map((l) => el('p', null, l)));
   if (actions.length) { const row = el('div', 'row'); for (const [label, fn, id] of actions) { const b = el('button', 'btn', label, { type: 'button' }); if (id) b.id = id; b.addEventListener('click', fn); row.append(b); } box.append(row); }
 };
-const targetPoint = () => mission.datum || { e: mission.targets.reduce((s, t) => s + t.e, 0) / mission.targets.length, n: mission.targets.reduce((s, t) => s + t.n, 0) / mission.targets.length };
+const targetPoint = () => mission.timed ? mission.timed[Math.min(stage, mission.timed.length - 1)] : missionPoint(mission);
 const gridRef = (p) => `${String(Math.round((p.e + 20000) / 10) % 10000).padStart(4, '0')} ${String(Math.round(p.n / 10)).padStart(4, '0')}`;
 const bearingText = (min) => `${Math.floor(min / 60)}° ${String(min % 60).padStart(2, '0')}'`;
 const metText = () => `Met: wind ${Math.round(mission.met.speed * 2.237)} mph from ${mission.met.from}°.`;
 
 /** The command post's order for the point now being aimed at, as much of it as this level is given. */
 function order(title, extra = []) {
+  if (mission.id === 'f1' && level === 'recruit' && !shots) extra = ['Set the bearing and range drums to match, load, then fire. You will be taken to the O.P. to watch.', ...extra];
   orders = F.firingData(GUN, aim, { heightAt, met: mission.met });
   if (!orders) { slip('Command post', ['That point is out of range. Check your plot.']); return; }
   if (level === 'recruit') slip(title, [...extra, `${F.chargeName(orders.charge)}. Bearing ${bearingText(orders.bearingMin)}. Range ${orders.rangeYd} yd.`]);
@@ -90,11 +95,12 @@ function refresh() {
   for (const b of charges.querySelectorAll('[data-charge]')) { b.setAttribute('aria-checked', String(b.dataset.charge === dials.charge)); b.disabled = loaded && b.dataset.charge !== dials.charge; }
   bubble.style.left = `${50 + Math.max(-3, Math.min(3, layX)) * 13}%`; tube.classList.toggle('level', layX === 0);
   loadB.textContent = loading ? 'Loading…' : loaded ? 'Loaded' : 'Load'; loadB.disabled = !!loading || loaded || over;
-  fireB.disabled = !loaded || over || flights.length > 0; ffeB.disabled = over || flights.length > 0 || rounds.length === 0; ffeB.hidden = mission?.goal.kind !== 'destroy';
+  fireB.disabled = !loaded || over || flights.length > 0; ffeB.disabled = over || flights.length > 0 || queued || (!mission?.timed && rounds.length === 0); ffeB.hidden = mission?.goal.kind === 'register';
   troop[0].rotation.y = -(dials.bearingMin + layX * 4) * Math.PI / 10800;
   for (const g of troop.slice(1)) g.rotation.y = -dials.bearingMin * Math.PI / 10800;
   const elev = F.elevationFor(dials.charge, dials.rangeYd * F.YD);
-  for (const g of troop) g.userData.barrel.rotation.x = Number.isFinite(elev) ? elev : 0.3;
+  for (const g of [...troop, ...second]) g.userData.barrel.rotation.x = Number.isFinite(elev) ? elev : 0.3;
+  for (const g of second) g.rotation.y = -dials.bearingMin * Math.PI / 10800;
   draw();
 }
 
@@ -122,16 +128,19 @@ ffeB.addEventListener('click', () => {
   blast.unlock(); ffeUsed = true; loaded = false;
   let i = 0;
   for (let k = 0; k < 3; k++) troop.forEach((g, j) => {
-    const dx = g.position.x, r = F.fireRound(dials, { heightAt, met: mission.met, disperse: { seed, n: 1000 + shots * 20 + i++ } });
+    if (lost.has(j)) return;
+    const dx = g.position.x, r = F.fireRound(dials, { heightAt, met: mission.met, disperse: { seed, n: 1000 + shots * 20 + i++ + stage * 40 } });
     if (!r) return;
     // the other guns are laid parallel, so their rounds fall as far to one side as they stand
     r.impact.e += dx * 0.8; r.impact.h = heightAt(r.impact.e, r.impact.n); r.path = r.path.map(([e, h, n, t]) => [e + dx * 0.8, h, n, t]);
     const wait = k * 4 + j * 0.35;
-    flights.push({ r, t: -wait, ffe: true, gun: g, fired: false });
+    flights.push({ r, t: -wait, ffe: true, gun: g, fired: false, first: k === 0 && j === 0, stage });
   });
   if (!flights.length) { slip('Gun position', ['Out of reach with that charge and range.']); return; }
+  queued = !!mission.timed;
+  if (mission.dusk) second.forEach((g, j) => { for (let k = 0; k < 3; k++) setTimeout(() => { if (mission?.dusk) { gunFires(g); wake(); } }, k * 4000 + 500 + j * 420); });
   slip('Fire for effect', ['Troop, three rounds gunfire.']);
-  refresh(); wake(); setTimeout(() => setView('op'), 2500);
+  refresh(); wake(); setTimeout(() => { if (flights.length) setView('op'); }, 2500);
 });
 
 // ---- what happens when a shell lands
@@ -149,15 +158,21 @@ function land(f) {
   effects.burst(pos);
   const d = camera.position.distanceTo(pos);
   blast.impact('he', { power: d < 400 ? 1 : 0.6, delay: d / SOUND_SPEED, near: d < 100 });
-  const boxes = targetBoxes(mission), got = F.fragmentHits({ ...p }, f.r.dir, boxes, seed * 97 + Math.round(p.e * 7 + p.n * 13));
+  const boxes = targetBoxes(mission, clock), got = F.fragmentHits({ ...p }, f.r.dir, boxes, seed * 97 + Math.round(p.e * 7 + p.n * 13));
   for (const t of mission.targets) {
     hits[t.id] = (hits[t.id] || 0) + got[t.id];
     if (!knocked[t.id] && hits[t.id] >= t.need) knocked[t.id] = true;
   }
+  if (f.first && mission.timed) {   // was the fire plan's target hit, and on its second?
+    const t = mission.timed[f.stage], off = Math.round(clock - t.at), miss = Math.hypot(p.e - t.e, p.n - t.n);
+    const good = Math.abs(off) <= mission.goal.window && miss <= mission.goal.within;
+    if (good) timedHits++;
+    rounds.push({ e: p.e, n: p.n, seen: true, miss, note: `${t.name}: ${off === 0 ? 'on the second' : `${Math.abs(off)} s ${off > 0 ? 'late' : 'early'}`}, ${Math.round(miss / F.YD)} yd off${good ? '' : ' (not counted)'}.` });
+    stage = f.stage + 1; queued = false;
+  }
   if (f.ffe) return;
   const target = targetPoint(), seen = F.lineOfSight(mission.op, p, heightAt);
   rounds.push({ e: p.e, n: p.n, seen, miss: Math.hypot(p.e - target.e, p.n - target.n) });
-  pendingSeen = seen ? p : null;
 }
 
 function report(p, seen) {
@@ -166,7 +181,6 @@ function report(p, seen) {
   if (mission.goal.kind === 'register' && Math.hypot(p.e - target.e, p.n - target.n) <= mission.goal.within) { finish(true); return; }
   const send = (c) => {
     aim = F.applyCorrection(aim, mission.op, target, c);
-    pendingSeen = null;
     order('Command post', [`O.P. says: ${F.correctionText(c)}.`]);
     setView('gun'); refresh();
   };
@@ -180,17 +194,64 @@ function checkEnd() {
   if (mission.goal.kind === 'destroy' && Object.keys(knocked).length >= mission.goal.need) { finish(true); return true; }
   return false;
 }
-function finish(won) {
-  over = true; pendingSeen = null; refresh();
-  const stars = won ? (shots <= mission.par ? 3 : shots <= mission.par + 2 ? 2 : 1) : 0;
+function finish(won, why = '') {
+  if (over) return;
+  over = true; shellsIn = []; $('clock').hidden = true; refresh();
+  const stars = !won ? 0 : mission.timed ? (timedHits === mission.timed.length ? 3 : 2) : shots <= mission.par ? 3 : shots <= mission.par + 2 ? 2 : 1;
   const best = store.get('best', {}); if (stars > (best[mission.id] || 0)) store.set('best', { ...best, [mission.id]: stars });
-  setTimeout(() => card(won ? 'Shoot successful' : 'Shoot ended', [
+  setTimeout(() => card(won ? 'Shoot successful' : 'Shoot failed', [
+    ...(why ? [why] : []),
     '★'.repeat(stars) + '☆'.repeat(3 - stars),
-    `Ranging rounds: ${shots} (par ${mission.par}).${ffeUsed ? ' Fire for effect used.' : ''}`,
-    ...rounds.map((r, i) => `Round ${i + 1}: ${Math.round(r.miss / F.YD)} yd off${r.seen ? '' : ', unobserved'}.`),
+    mission.timed ? `On time: ${timedHits} of ${mission.timed.length}.` : `Ranging rounds: ${shots} (par ${mission.par}).${ffeUsed ? ' Fire for effect used.' : ''}`,
+    ...rounds.map((r, i) => r.note || `Round ${i + 1}: ${Math.round(r.miss / F.YD)} yd off${r.seen ? '' : ', unobserved'}.`),
     ...(mission.targets.length ? [`Knocked out: ${Object.keys(knocked).length} of ${mission.targets.length}.`] : []),
+    ...(lost.size ? [`Guns lost: ${lost.size}.`] : []),
   ], [['Missions', menu], ['Again', () => start(mission)]]), 2500);
 }
+
+// ---- the clock: moving targets, the fire plan and the enemy's shells
+const needsClock = () => !!mission && !over && !!(mission.incoming || mission.timed || mission.deadline) && $('card').hidden;
+function enemyFire() {
+  const inc = mission.incoming, frac = Math.min(1, (clock - inc.start) / (inc.reach - inc.start));
+  if (clock >= inc.start + inc.every * incomingN) {
+    const a = incomingN * 2.4 + seed, dist = 12 + 150 * (1 - frac);
+    shellsIn.push({ e: Math.cos(a) * dist, n: Math.sin(a) * dist, at: clock + 1.2 });
+    incomingN++; whistle(0);
+    if (incomingN === 1) slip('Gun position', ['Enemy shells. They are searching for you.']);
+  }
+  for (const s of [...shellsIn]) if (clock >= s.at) {
+    shellsIn.splice(shellsIn.indexOf(s), 1);
+    const pos = toScene(s.e, heightAt(s.e, s.n), s.n); effects.burst(pos);
+    blast.impact('he', { power: 1.2, delay: camera.position.distanceTo(pos) / SOUND_SPEED, near: true });
+    if (view === 'gun') shake = 0.25;
+  }
+  for (const [j, at] of [[3, 0.6], [2, 0.82]]) if (frac >= at && !lost.has(j)) { lost.add(j); troop[j].rotation.z = 0.2; effects.smoke(troop[j].position.clone().add(new THREE.Vector3(0, 1, 0))); slip('Gun position', [`No. ${j + 1} gun is knocked out.`]); }
+  if (frac >= 1) finish(false, 'Your gun is knocked out.');
+}
+function clockText() {
+  const left = (t) => Math.max(0, Math.ceil(t - clock));
+  if (mission.timed) { const t = mission.timed[stage]; if (!t) return 'Fire plan complete'; const elev = F.fireRound(dials, { heightAt, met: mission.met }); return `${t.name} due in ${left(t.at)} s${elev && !queued ? ` · flight ${Math.round(elev.time)} s` : ''}`; }
+  if (mission.deadline) return clock < mission.arrive ? `Column at the crossroads in ${left(mission.arrive)} s` : 'The column is at the crossroads';
+  return `Enemy action · ${Math.floor(clock / 60)}:${String(Math.floor(clock % 60)).padStart(2, '0')}`;
+}
+let shownClock = '';
+function runClock(dt) {
+  if (!needsClock()) return;
+  clock += dt;
+  if (mission.incoming && clock >= mission.incoming.start) enemyFire();
+  if (mission.deadline) {
+    for (const t of targetBoxes(mission, clock)) { const o = targetsObj.find((x) => x.userData.id === t.id); if (o && !knocked[t.id]) o.position.copy(toScene(t.e, t.h, t.n)); }
+    if (clock > mission.deadline && !flights.length) finish(false, 'The column got away.');
+  }
+  if (mission.timed && !flights.length) {
+    const t = mission.timed[stage];
+    if (t && clock > t.at + mission.goal.window) { rounds.push({ e: t.e, n: t.n, seen: false, miss: 0, note: `${t.name}: missed, nothing fired in time.` }); stage++; queued = false; }
+    if (!mission.timed[stage]) finish(timedHits >= mission.goal.need);
+    else if (mission.timed[stage] !== orderedFor) { orderedFor = mission.timed[stage]; aim = { e: orderedFor.e, n: orderedFor.n }; order('Fire plan', [`${orderedFor.name}, due at ${orderedFor.at} seconds.`]); refresh(); }
+  }
+  if (!over) { const text = clockText(); if (text !== shownClock) { shownClock = text; $('clock').textContent = text; } }
+}
+let orderedFor = null;
 
 // ---- cards and missions
 function card(title, lines, buttons) {
@@ -200,9 +261,10 @@ function card(title, lines, buttons) {
 }
 function hideCard() { $('card').hidden = true; }
 function menu() {
-  const best = store.get('best', {});
-  const c = $('card'); controls.hidden = true; $('slip').replaceChildren();
-  card('QF 25-pounder', ['An early build: a registration shoot and a lorry park, on estimated gun figures.'], MISSIONS.map((m) => [`${m.n}. ${m.title} ${'★'.repeat(best[m.id] || 0)}`, () => brief(m), 'm-' + m.id]));
+  const best = store.get('best', {}), open = (i) => Q.get('all') === '1' || i === 0 || (best[MISSIONS[i - 1].id] || 0) > 0;
+  const c = $('card'); controls.hidden = true; $('clock').hidden = true; $('slip').replaceChildren(); mission = null;
+  card('QF 25-pounder', ['North Africa 1942. An early build, on estimated gun figures.'], MISSIONS.map((m, i) => [`${m.n}. ${m.title} ${'★'.repeat(best[m.id] || 0)}${open(i) ? '' : ' (locked)'}`, () => brief(m), 'm-' + m.id]));
+  MISSIONS.forEach((m, i) => { $('m-' + m.id).disabled = !open(i); });
   const row = el('div', 'row', null, { role: 'radiogroup', 'aria-label': 'Difficulty' });
   for (const [id, label] of [['recruit', 'Recruit'], ['gunner', 'Gunner'], ['expert', 'Expert']]) {
     const b = el('button', 'btn', label, { type: 'button', role: 'radio', 'data-level': id, 'aria-checked': String(id === level) });
@@ -214,14 +276,17 @@ function brief(m) { card(`${m.n}. ${m.title}`, [m.place, m.brief], [['Take post'
 
 function start(m) {
   hideCard(); mission = m; effects.clear(); for (const o of targetsObj) scene.remove(o); targetsObj = [];
-  seed = Number(Q.get('seed')) || (Date.now() % 100000); shots = 0; rounds = []; flights = []; knocked = {}; hits = {}; loaded = false; loading = 0; layX = 0; over = false; ffeUsed = false; pendingSeen = null; tapMode = null;
+  seed = Number(Q.get('seed')) || (Date.now() % 100000); shots = 0; rounds = []; flights = []; knocked = {}; hits = {}; loaded = false; loading = 0; layX = 0; over = false; ffeUsed = false; tapMode = null;
+  clock = 0; incomingN = 0; shellsIn = []; stage = 0; timedHits = 0; queued = false; lost.clear(); shownClock = ''; orderedFor = m.timed?.[0] || null; for (const g of troop) g.rotation.z = 0;
+  for (const g of second) g.visible = !!m.dusk;
+  const night = m.dusk ? new THREE.Color('#6d6a78') : SKY; scene.background = night; scene.fog.color.copy(night); sun.intensity = m.dusk ? 0.8 : 2.2;
   if (m.datum) { const c = buildCairn(); c.position.copy(toScene(m.datum.e, heightAt(m.datum.e, m.datum.n), m.datum.n)); scene.add(c); targetsObj.push(c); }
-  for (const t of m.targets) { const o = buildLorry(); o.position.copy(toScene(t.e, heightAt(t.e, t.n), t.n)); o.rotation.y = 1.9; o.userData.id = t.id; scene.add(o); targetsObj.push(o); }
+  for (const t of targetBoxes(m, 0)) { const o = t.kind === 'gun' ? buildGun() : buildLorry(); o.position.copy(toScene(t.e, t.h, t.n)); o.rotation.y = t.kind === 'gun' ? Math.PI : t.ve ? -Math.PI / 2 : 1.9; o.userData.id = t.id; scene.add(o); targetsObj.push(o); }
   // the first order is for a point a little off the real one: the map is never quite right
-  const t = targetPoint(); aim = { e: t.e + (seed % 2 ? 140 : -130), n: t.n - (150 + (seed % 7) * 15) };
+  const t = targetPoint(); aim = m.timed ? { e: t.e, n: t.n } : { e: t.e + (seed % 2 ? 140 : -130), n: t.n - (150 + (seed % 7) * 15) };   // the fire plan is surveyed; other points are only as good as the map
   const first = F.firingData(GUN, aim, { heightAt, met: m.met });
   dials = { charge: level === 'recruit' ? first.charge : '2', bearingMin: 0, rangeYd: 4000 };
-  order('Command post'); setView('gun'); refresh();
+  order(m.timed ? 'Fire plan' : 'Command post', m.timed ? [`${t.name}, due at ${t.at} seconds.`] : []); setView('gun'); refresh(); $('clock').hidden = !needsClock(); wake();
 }
 
 // ---- the views
@@ -311,26 +376,29 @@ function draw() { placeCamera(); renderer.render(scene, camera); if (view === 'm
 function wake() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
 function tick(now) {
   raf = 0; const real = Math.min(0.1, (now - last) / 1000); last = now; advance(real);
-  draw();
   const busy = flights.length || loading > 0 || moving || shake > 0;
-  if (busy) raf = requestAnimationFrame(tick);
+  if (busy || mission?.deadline || now - drawn > 250) { drawn = now; draw(); }
+  if (busy || needsClock()) raf = requestAnimationFrame(tick);
 }
+let drawn = 0;
 let moving = false;
 function advance(real) {
   if (loading > 0) { loading -= real; if (loading <= 0) { loading = 0; loaded = true; refresh(); } }
   // the speed-up: fast while there is nothing to see, real time as the shells come in
   const soonest = flights.length ? Math.min(...flights.map((f) => f.r.time - f.t)) : 0;
   const dt = real * (speedUp && soonest > 4 && !flights.some((f) => f.ffe && !f.fired) ? 5 : 1);
+  runClock(dt);
   for (const f of [...flights]) {
     const before = f.r.time - f.t; f.t += dt;
     if (f.ffe && !f.fired && f.t >= 0) { f.fired = true; gunFires(f.gun); }
     if (before > 1.1 && f.r.time - f.t <= 1.1 && view === 'op') whistle(0);
     if (f.t >= f.r.time) {
       flights.splice(flights.indexOf(f), 1); land(f);
-      if (!flights.length) { refresh(); if (!checkEnd()) setTimeout(() => { if (f.ffe) slip('O.P.', [`${Object.keys(knocked).length} of ${mission.targets.length} knocked out.`], [['Back to the gun', () => setView('gun')]]); else if (rounds.length) report(f.r.impact, rounds[rounds.length - 1].seen); }, 1200); }
+      if (!flights.length) { refresh(); if (!checkEnd() && !mission.timed) setTimeout(() => { if (f.ffe) slip('O.P.', [`${Object.keys(knocked).length} of ${mission.targets.length} knocked out.`], [['Back to the gun', () => setView('gun')]]); else if (rounds.length) report(f.r.impact, rounds[rounds.length - 1].seen); }, 1200); }
     }
   }
-  for (const g of troop) { const k = g.userData.kick || 0; g.userData.recoil.position.z = k > 0 ? Math.sin(Math.min(1, (1 - k) * 4) * Math.PI / 2) * 0.55 * Math.min(1, k * 1.4) : 0; if (k > 0) g.userData.kick = Math.max(0, k - real * 1.2); }
+  if (mission?.dusk && needsClock() && Math.random() < real * 6) effects.far(toScene(-5000 + Math.random() * 10000, 25, 6500 + Math.random() * 2500));
+  for (const g of [...troop, ...second]) { const k = g.userData.kick || 0; g.userData.recoil.position.z = k > 0 ? Math.sin(Math.min(1, (1 - k) * 4) * Math.PI / 2) * 0.55 * Math.min(1, k * 1.4) : 0; if (k > 0) g.userData.kick = Math.max(0, k - real * 1.2); }
   shake = Math.max(0, (view === 'gun' && troop[0].userData.kick > 0.85 ? 0.12 : shake - real * 0.5));
   for (const o of targetsObj) if (knocked[o.userData.id]) { if (!o.userData.dead) { o.userData.dead = true; o.rotation.z = 0.16; o.traverse((m) => { if (m.isMesh) m.material = dead; }); } o.userData.next = (o.userData.next || 0) - real; if (o.userData.next <= 0 && o.userData.puffs !== 40) { o.userData.next = 0.35; o.userData.puffs = (o.userData.puffs || 0) + 1; effects.smoke(o.position.clone().add(new THREE.Vector3(0, 1.8, 0))); } }
   const wind = mission ? new THREE.Vector3(-Math.sin(mission.met.from * Math.PI / 180), 0, Math.cos(mission.met.from * Math.PI / 180)).multiplyScalar(mission.met.speed * 0.6) : new THREE.Vector3();
@@ -349,5 +417,5 @@ addEventListener('resize', resize);
 document.addEventListener('touchmove', (e) => { if (!e.target.closest('#card')) e.preventDefault(); }, { passive: false });
 
 speedLabel(); setView('gun'); menu();
-window.__field = { get state() { return { view, shots, loaded, over, knocked: Object.keys(knocked), flights: flights.length, dials, aim, rounds }; }, solve: () => { const d = F.firingData(GUN, targetPoint(), { heightAt, met: mission.met }); dials = d; refresh(); return d; }, skip: (s = 40) => { for (let i = 0; i < s * 10; i++) advance(0.1); draw(); }, view: setView };
+window.__field = { get state() { return { view, shots, loaded, over, knocked: Object.keys(knocked), flights: flights.length, dials, aim, rounds, clock, stage, timedHits, lost: lost.size }; }, solve: () => { const d = F.firingData(GUN, targetPoint(), { heightAt, met: mission.met }); dials = { ...d }; refresh(); return d; }, flight: () => F.fireRound(dials, { heightAt, met: mission.met }).time, skip: (s = 40) => { for (let i = 0; i < s * 10; i++) advance(0.1); draw(); }, view: setView };
 window.__ready = true;

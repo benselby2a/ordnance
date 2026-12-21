@@ -35,3 +35,4 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #2c2c24; fon
 /* the scale in the glasses: a tick every 50 m at the target's distance */
 #grat { --tick: 20px; position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 #grat i { position: absolute; top: calc(50% + 22px); left: calc(50% - var(--tick) * 4); width: calc(var(--tick) * 8 + 1px); height: 9px; border-bottom: 1px solid rgba(20,18,10,.75); background: repeating-linear-gradient(90deg, rgba(20,18,10,.75) 0 1px, transparent 1px var(--tick)); }
+#clock { position: fixed; right: 8px; bottom: 46%; background: #1e1b12; color: #f2e8c4; font-weight: 700; font-size: 13px; padding: 4px 8px; z-index: 2; max-width: 70%; text-align: right; pointer-events: none; }

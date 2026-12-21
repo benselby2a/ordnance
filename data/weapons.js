@@ -12,7 +12,7 @@ export const anyCampaignFinished = (campaigns, best) => campaigns.some((c) => c.
 /** Whether a gun can be chosen, and what its card says under the name. */
 export function weaponState(weapon, campaigns, best) {
   const unlocked = !weapon.needsFinished || anyCampaignFinished(campaigns, best);
-  if (!weapon.built && weapon.preview) return { open: true, href: weapon.preview, note: 'Early build, for testing: two missions.' + (weapon.needsFinished ? ' Later it opens after a 6-pounder campaign.' : '') };
+  if (!weapon.built && weapon.preview) return { open: true, href: weapon.preview, note: 'Early build, for testing: five missions.' + (weapon.needsFinished ? ' Later it opens after a 6-pounder campaign.' : '') };
   if (!weapon.built) return { open: false, note: unlocked ? 'Coming soon.' : 'Coming soon. Finish a 6-pounder campaign to unlock it.' };
   return { open: unlocked, note: unlocked ? '' : 'Locked: finish a 6-pounder campaign.' };
 }

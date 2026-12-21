@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from './field.js';
-import { MISSIONS, heightAt, targetBoxes } from '../field/ground.js';
+import { MISSIONS, heightAt, targetBoxes, missionPoint } from '../field/ground.js';
 
 const gunPos = { e: 0, n: 0 };
 const miss = (a, b) => Math.hypot(a.e - b.e, a.n - b.n);
@@ -15,7 +15,7 @@ test('charge super reaches the published maximum range and the charges rise in o
 
 test('the dials for a point put a clean round on it, wind allowed for', () => {
   for (const m of MISSIONS) {
-    const aim = m.datum || m.targets[0];
+    const aim = missionPoint(m);
     const data = F.firingData(gunPos, aim, { heightAt, met: m.met });
     const r = F.fireRound(data, { heightAt, met: m.met });
     assert.ok(miss(r.impact, aim) < 30, `${m.id}: ${miss(r.impact, aim)}`);
@@ -51,7 +51,7 @@ test("the observer's correction brings a short, left burst onto the target", () 
 });
 
 test('each observation post can see its target, and a ridge hides ground', () => {
-  for (const m of MISSIONS) assert.ok(F.lineOfSight(m.op, m.datum || m.targets[0], heightAt), m.id);
+  for (const m of MISSIONS) assert.ok(F.lineOfSight(m.op, missionPoint(m), heightAt), m.id);
   const hill = (e, n) => (Math.abs(n - 500) < 20 ? 30 : 0);
   assert.equal(F.lineOfSight({ e: 0, n: 0 }, { e: 0, n: 1000 }, hill), false);
 });
@@ -63,4 +63,16 @@ test('fragments hurt what is close and spare what is far', () => {
   const far = F.fragmentHits({ e: t.e + 200, n: t.n, h: t.h }, [0, -0.7, 0.7], boxes, 1);
   assert.equal(far[t.id], 0);
   assert.ok(F.fragmentHits({ e: t.e, n: t.n, h: t.h + 0.5 }, [0, -1, 0], boxes, 1)[t.id] >= 100);
+});
+
+test('every point of the fire plan and every target can be seen and reached', () => {
+  for (const m of MISSIONS) {
+    for (const t of [...(m.timed || []), ...m.targets]) assert.ok(F.firingData(gunPos, t, { heightAt }), `${m.id} out of range`);
+    for (const t of m.timed || []) assert.ok(F.lineOfSight(m.op, t, heightAt), `${m.id} ${t.name} is in dead ground`);
+  }
+});
+
+test('the column reaches the crossroads at the time the mission says', () => {
+  const m = MISSIONS.find((x) => x.id === 'f3'), lead = targetBoxes(m, m.arrive)[0];
+  assert.ok(Math.hypot(lead.e - m.point.e, lead.n - m.point.n) < 1);
 });

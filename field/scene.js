@@ -1,7 +1,7 @@
 // What the 25-pounder's page draws: the ground, the troop of guns, targets, shell bursts and craters.
 // Scene frame: x = east, y = up, z = -north.
 import * as THREE from 'three';
-import { heightAt, MISSIONS, noise } from './ground.js';
+import { heightAt, MISSIONS, noise, missionPoint } from './ground.js';
 import { seg, mulberry32 } from '../render/params.js';
 
 export const toScene = (e, h, n) => new THREE.Vector3(e, h, -n);
@@ -33,7 +33,7 @@ function lines(centres, lo, hi) {
 }
 export function buildGround() {
   const es = [0], ns = [0];
-  for (const m of MISSIONS) { const t = m.datum || m.targets[0]; es.push(m.op.e, t.e); ns.push(m.op.n, t.n); }
+  for (const m of MISSIONS) for (const t of [m.op, missionPoint(m), ...(m.timed || [])]) { es.push(t.e); ns.push(t.n); }
   const xs = lines(es, -5000, 5000), ys = lines(ns, -2500, 9500);
   const pos = new Float32Array(xs.length * ys.length * 3), col = new Float32Array(pos.length), idx = [];
   const sand = new THREE.Color('#b99c68'), dark = new THREE.Color('#8f7749'), pale = new THREE.Color('#cdb581'), c = new THREE.Color();
@@ -191,6 +191,8 @@ export function createEffects(scene) {
       for (let i = 0; i < 12; i++) puff(pos.clone().addScaledVector(dir, rnd()), { color: '#b9b4a8', size: 0.6, grow: 1.6, life: 2 + rnd() * 3, vel: dir.clone().multiplyScalar(4 + rnd() * 10).add(jitter(3)), opacity: 0.55 });
       for (let i = 0; i < 8; i++) { const a = rnd() * 6.283; puff(V(pos.x + Math.cos(a), pos.y - 1.1, pos.z + Math.sin(a)), { color: '#c2a473', size: 0.8, grow: 1.6, life: 2.5, vel: V(Math.cos(a) * 3, 0.8, Math.sin(a) * 3), opacity: 0.5 }); }
     },
+    /** A distant gun's flash on the skyline. */
+    far(pos) { puff(pos, { color: '#ffcf80', size: 60, grow: 120, life: 0.18, opacity: 0.9, additive: true, drift: 0 }); },
     smoke(pos) { puff(pos.clone().add(jitter(1)), { color: '#1d1a17', size: 2.5, grow: 1.6, life: 9, vel: V(0, 4, 0), opacity: 0.8, drag: 0.15 }); },
     update(dt, wind) {
       for (let i = live.length - 1; i >= 0; i--) {
