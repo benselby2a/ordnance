@@ -242,3 +242,10 @@ Scale: each of B and C is a project of about the same size as the 6-pounder work
 | Missions per first campaign | **5, as now** | Five missions each, unlocking in turn |
 | The 25-pounder's first campaign | **North Africa 1942** | Desert ranges and ridges, reusing the desert scenery and tanks, ending with the Alamein opening at dusk |
 | The naval gun and campaign | **A frigate's 18-pounder, single-ship actions** | The weapon changes from a ship of the line's 32-pounder to a frigate's 18-pounder, because the famous single-ship actions were frigate fights. The 32-pounder and Trafalgar can follow as a later campaign with the same drill |
+| How the speed-up works | **Automatic, with control** | Waits with nothing to do run fast on their own and slow down for the moment that matters (the burst, the enemy coming into range). A setting turns this off to play every second in real time |
+| The rest of the troop | **Seen and firing** | The other 25-pounders stand beside yours in their pits, their crews (simple figures) serve them, and they fire with you on fire for effect |
+| The rest of the gun deck | **Guns only** | The frigate's other guns run out and recoil down the deck in the broadside, with smoke filling it; no crews are shown |
+| 25-pounder ammunition (first campaign) | **HE only** | High explosive with a percussion fuze. Smoke shell and smoke-screen missions come in a later campaign |
+| Frigate shot (first campaign) | **Round, double, chain or bar** | No grape |
+| Stars | **Few rounds to bracket; well-timed broadsides; speed of fire** | 25-pounder: rounds used before fire for effect. Naval: broadsides on the right part of the roll, and a quick rate of fire |
+| Orders and corrections | **Typed slips** | Fire orders and the observer's corrections arrive as typed slips in the paperwork style; no spoken voice |
