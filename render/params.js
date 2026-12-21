@@ -9,9 +9,9 @@ export const Q = new URLSearchParams(typeof location !== 'undefined' ? location.
  * query. 'high' is the engine's own defaults. A change takes effect on the next load.
  */
 export const QUALITY = {
-  saver: { dprMax: 1, accum: 2, ao: 0, dof: 0, lensfx: 0, fx: 1, ambientfps: 4 },   // Battery saver: the least drawing (fewer stills averaged, slower ambient motion, no dust or weather)
-  low: { dprMax: 1, accum: 4, ao: 0, dof: 0, lensfx: 0, fx: 1 },
-  medium: { dprMax: 1.5, accum: 12, ao: 0.2, dof: 0.008, lensfx: 0.6 },
+  saver: { msaa: 0, dprMax: 1, accum: 2, ao: 0, dof: 0, lensfx: 0, fx: 1, ambientfps: 4 },   // Battery saver: the least drawing (fewer stills averaged, slower ambient motion, no dust or weather)
+  low: { msaa: 2, dprMax: 1, accum: 4, ao: 0, dof: 0, lensfx: 0, fx: 1 },
+  medium: { msaa: 4, dprMax: 1.5, accum: 12, ao: 0.2, dof: 0.008, lensfx: 0.6 },
   high: { dprMax: 2, lensfx: 1 },
 };
 export const qualityName = () => {

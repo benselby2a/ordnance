@@ -53,6 +53,9 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
   const composer = new EffectComposer(renderer);
   // the atmosphere pass needs the scene's depth: both of the composer's buffers carry one
   for (const rt of [composer.renderTarget1, composer.renderTarget2]) rt.depthTexture = new THREE.DepthTexture(rt.width, rt.height);
+  // anti-aliasing of the scene's edges: the canvas's own multisampling does not reach the composer's buffers, so they carry it (the resolved depth still feeds the atmosphere pass)
+  const MSAA = Math.max(0, Math.round(num('msaa', 4)));
+  if (MSAA) for (const rt of [composer.renderTarget1, composer.renderTarget2]) rt.samples = MSAA;
   composer.addPass(new RenderPass(scene, camera));
   const atmos = new AtmospherePass(camera, sun, sunDir);
   composer.addPass(atmos);
