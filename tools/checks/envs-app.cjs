@@ -51,7 +51,7 @@ module.exports = [
     await page.click('#mn-campaign');
     await page.click('#mn-camp-na');
     if ((await page.$$('#menu .mn-weapon')).length !== 2) bad.push('both guns should be listed in a theatre');
-    if (!(await page.$eval('#mn-gun-qf25pdr', (b) => b.disabled && /coming soon/i.test(b.textContent)))) bad.push('the 25-pounder should be disabled and marked coming soon');
+    if (!(await page.$eval('#mn-gun-qf25pdr', (b) => /early build/i.test(b.textContent)))) bad.push('the 25-pounder should be marked as an early build');
     await page.click('#mn-gun-qf6pdr');
     if (!(await page.isVisible('#mn-news'))) bad.push("the What's new card is not shown on first opening");
     await page.click('#mn-news-ok');

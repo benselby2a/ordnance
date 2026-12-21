@@ -9,14 +9,17 @@ const fourOfFive = Object.fromEntries(CAMPAIGNS[0].missions.slice(0, 4).map((m) 
 
 test('the 6-pounder is always open', () => assert.equal(weaponState(six, CAMPAIGNS, {}).open, true));
 
-test('the 25-pounder is not built, and says what will unlock it', () => {
-  assert.equal(weaponState(field, CAMPAIGNS, {}).open, false);
-  assert.match(weaponState(field, CAMPAIGNS, {}).note, /Finish a 6-pounder campaign/);
-  assert.equal(weaponState(field, CAMPAIGNS, finished).note, 'Coming soon.');
+test('the unfinished 25-pounder offers its early build, or else says what will unlock it', () => {
+  const st = weaponState(field, CAMPAIGNS, {});
+  assert.equal(st.open, true); assert.equal(st.href, 'field.html'); assert.match(st.note, /testing/);
+  const none = { ...field, preview: null };
+  assert.equal(weaponState(none, CAMPAIGNS, {}).open, false);
+  assert.match(weaponState(none, CAMPAIGNS, {}).note, /Finish a 6-pounder campaign/);
+  assert.equal(weaponState(none, CAMPAIGNS, finished).note, 'Coming soon.');
 });
 
 test('a built 25-pounder opens only once a campaign is finished', () => {
-  const built = { ...field, built: true };
+  const built = { ...field, built: true, preview: null };
   assert.equal(weaponState(built, CAMPAIGNS, {}).open, false);
   assert.equal(weaponState(built, CAMPAIGNS, finished).open, true);
 });

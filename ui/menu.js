@@ -51,8 +51,8 @@ export function buildMenu(box, { editable = false, campaigns = [], weapons = [],
   function gunsFor(k) {
     gunsTitle.textContent = k.title; gunsHost.replaceChildren();
     for (const w of weapons) {
-      const b = btn('', 'mn-gun-' + w.id, 'pw-btn chip mn-opt mn-col-opt mn-weapon'); two(b, w.name, [w.note, w.open ? `${k.done} of ${k.total} missions done.` : '', w.lock].filter(Boolean).join(' '));
-      b.disabled = !w.open; b.addEventListener('click', () => { campFor(k); go('camp'); }); gunsHost.append(b);
+      const b = btn('', 'mn-gun-' + w.id, 'pw-btn chip mn-opt mn-col-opt mn-weapon'); two(b, w.name, [w.note, w.open && !w.href ? `${k.done} of ${k.total} missions done.` : '', w.lock].filter(Boolean).join(' '));
+      b.disabled = !w.open; b.addEventListener('click', () => { if (w.href) { location.href = w.href; return; } campFor(k); go('camp'); }); gunsHost.append(b);
     }
   }
 

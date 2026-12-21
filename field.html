@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#3a3a30">
+<link rel="icon" href="favicon.ico?v=3" sizes="any">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Ordnance: 25-pounder</title>
+<link rel="stylesheet" href="field/field.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="The view"></canvas>
+<div id="bino" hidden></div>
+<div id="grat" hidden><i></i></div>
+<canvas id="map" hidden aria-label="Map sheet"></canvas>
+<header id="top">
+  <a class="btn" id="home" href="index.html" aria-label="Back to the main menu">‹</a>
+  <div id="views" role="radiogroup" aria-label="View">
+    <button class="btn" data-view="gun" role="radio">Gun</button><button class="btn" data-view="op" role="radio">O.P.</button><button class="btn" data-view="map" role="radio">Map</button>
+  </div>
+  <button class="btn" id="speed" aria-pressed="true">Speed-up on</button>
+</header>
+<div id="slip" role="status" aria-live="polite"></div>
+<div id="controls"></div>
+<div id="card" hidden></div>
+<script type="module" src="field/app.js"></script>
+</body>
+</html>
