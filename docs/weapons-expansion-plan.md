@@ -41,7 +41,7 @@ Today the app is built around one gun: `app.js` builds the 6-pounder directly, a
 | **Time speed-up** | Flights of 20–40 s (**to verify**) and waits between rounds run fast on their own and slow down for the burst, with a clear on-screen marker. A setting turns it off. Sounds keep their true delays, timed to the slowed-down moment. |
 | **Bigger worlds** | Indirect fire works at about 3–12 km (**to verify**). The terrain needs a far region, detailed enough round the target to read through binoculars, plus the map sheet. |
 | **Physics additions** | Earth curvature and Coriolis (they matter at 10 km and over). Separate charges. Wind and temperature in height bands from the met message. Time fuzes, later. |
-| **Fragments** | Each burst throws fragments with sourced sizes, speeds and spread, and what reaches a target is hit part by part. The costliest new computation: a fixed fragment budget per burst, spread over frames on phones. |
+| **Fragments** | Each burst throws fragments with sourced sizes, speeds and spread, and what reaches a target is hit part by part. The costliest new computation, kept on every device with no simpler fallback: a fixed fragment budget per burst, spread over frames, accepting a lower frame rate while a burst is worked out. |
 | **Enemy fire** | Incoming shells that walk closer and knock out guns and equipment. Built once, used by the 25-pounder and then by the 6-pounder's missions. |
 | **New target families** | Area targets (gun pits, vehicle parks, trenches), bunkers and installations, and moving columns. No crew figures; only mechanical parts count. |
 
@@ -66,7 +66,7 @@ Today the app is built around one gun: `app.js` builds the 6-pounder directly, a
 
 Misfires happen, as now, and barrel heat limits the rate of fire. Ammunition is unlimited; rounds used count only for the stars. The same controls work on phone and desktop.
 
-**The troop.** You lay the ranging gun through the bracket. On "fire for effect" the other guns fire on your data, each with its own small scatter. A gun knocked out by enemy fire stays out for the mission. If your own gun is knocked out, the mission is lost.
+**The troop.** You lay the ranging gun through the bracket. On "fire for effect" the other guns fire on your data, each with its own small scatter. A gun knocked out by enemy fire stays out for the mission. If your own gun is knocked out, the mission is lost, but the incoming fire is scripted to the mission clock, so it reaches your gun only if you are slow.
 
 **Enemy fire.** Missions set a clock: their battery finds your range, or the advance needs its fire now. Incoming whistles and bursts land round the gun pits, walking closer, with dust and camera shake. The observer's line can be cut.
 
@@ -118,7 +118,7 @@ The gun can't see its target, so a new camera shows the target from the observer
 
 **What it needs built:** far terrain readable at binocular magnification, the line-of-sight check, and OP models for each theatre (sangar, hedge, tower window).
 
-**Missions.** Each mission states its own goal: knock out the target, deny the ground, screen for so many minutes, register within so many rounds. Short, 3–5 minutes with the speed-up.
+**Missions.** Each mission states its own goal: knock out the target, deny the ground, screen for so many minutes, register within so many rounds. Short, 3–5 minutes with the speed-up on Recruit and Gunner; Expert missions can run longer for the map work.
 - **Registration:** zero the gun on a datum point. The campaign opens with this.
 - **Adjust fire:** bracket a target, then fire for effect.
 - **Moving targets:** slow movers early on; later, predict a point ahead of a column (a junction, a bridge) and time the shells to arrive with it.
@@ -172,7 +172,7 @@ Each phase ends with a live build you try on the iPhone, iPad and desktop, as no
 
 Scale: B is a project of about the same size as the 6-pounder work so far.
 
-**Open points.** Losing your own gun loses the mission, and enemy fire walks closer, so luck alone could lose a mission. The proposal is to script the incoming fire to the mission clock, so it reaches your gun only if you are slow. Also open: every **(to verify)** figure above, notably the troop size, charges, flight times and binocular markings.
+**Open points.** Every **(to verify)** figure above, notably the troop size, charges, flight times and binocular markings. The search for a period 25-pounder range table starts first thing in B1.
 
 ---
 
@@ -243,3 +243,7 @@ Scale: B is a project of about the same size as the 6-pounder work so far.
 | The gun position | **A standard troop layout** | One period troop layout (guns in line, command post behind, the Quads parked) reused in each theatre, with the ground changed |
 | Guns knocked out by enemy fire | **Out for the mission** | A damaged gun stays out until the mission ends; the troop fires for effect with fewer guns |
 | Your own gun knocked out | **Mission lost** | Losing the ranging gun ends the mission |
+| Losing your own gun by luck | **Scripted to the clock** | Incoming fire follows the mission timer and reaches your gun only if you are slow; other guns can be hit along the way |
+| If fragments are slow on phones | **Fragments everywhere** | No simpler fallback: every device simulates fragments, accepting a lower frame rate while a burst is worked out |
+| Expert and mission length | **Expert can run longer** | 3–5 minutes stays the target for Recruit and Gunner; Expert missions may take longer for the map work |
+| Finding the range table | **Start of B1** | Search the archives first thing in the gun phase; build on estimates meanwhile and add the accuracy check when the table is found |
