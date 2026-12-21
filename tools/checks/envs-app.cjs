@@ -50,10 +50,13 @@ module.exports = [
     if (!(await page.$eval('#mn-camp-normandy', (b) => b.disabled))) bad.push('Normandy should be locked until three Sicily missions are done');
     await page.click('#mn-campaign');
     await page.click('#mn-camp-na');
+    if ((await page.$$('#menu .mn-weapon')).length !== 2) bad.push('both guns should be listed in a theatre');
+    if (!(await page.$eval('#mn-gun-qf25pdr', (b) => b.disabled && /coming soon/i.test(b.textContent)))) bad.push('the 25-pounder should be disabled and marked coming soon');
+    await page.click('#mn-gun-qf6pdr');
     if (!(await page.isVisible('#mn-news'))) bad.push("the What's new card is not shown on first opening");
     await page.click('#mn-news-ok');
     if (await page.isVisible('#mn-news')) bad.push("the What's new card did not go away");
-    await page.click('#menu .mn-back-c, #mn-back-c'); await page.click('#mn-camp-na');
+    await page.click('#mn-back-c'); await page.click('#mn-gun-qf6pdr');
     if (await page.isVisible('#mn-news')) bad.push("the What's new card came back after Got it");
     const dis = await page.$$eval('#menu [data-view="camp"] button[data-id]', (b) => b.map((x) => x.disabled));
     if (dis.join() !== 'false,true,true,true,true') bad.push('mission locks: ' + dis.join());

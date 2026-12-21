@@ -383,3 +383,4 @@ body:has(#card:not([hidden])) #cog, body:has(#gameover:not([hidden])) #cog { dis
 /* the mission summary is up: its own End Scenario button is enough */
 body:has(#gameover:not([hidden])) #endscn { display: none !important; }
 #briefing #brief-x { margin: 14px 0 0; width: 100%; }
+#menu .mn-weapon:disabled { opacity: .55; }

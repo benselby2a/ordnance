@@ -1,5 +1,5 @@
 {
- "build": 366,
+ "build": 367,
  "files": [
   "./",
   "app.js",
@@ -34,6 +34,7 @@
   "data/soft.js",
   "data/sources.js",
   "data/structures.js",
+  "data/weapons.js",
   "drill/gesturemath.js",
   "drill/machine.js",
   "gun/detail.js",
