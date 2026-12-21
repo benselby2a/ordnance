@@ -181,7 +181,7 @@ Scale: B is a project of about the same size as the 6-pounder work so far.
 | Roster | **British only** | The 25-pounder (and the Royal Navy, if the dreadnought follows); one viewpoint and the period paperwork style throughout |
 | The observer | **Played, by difficulty** | You judge each burst from the observation post and send the correction. Recruit: worked out and sent for you. Gunner: you judge the burst and pick the correction. Expert: you give it along the observer's own line |
 | Anti-aircraft | **Dropped** | No Bofors and no heavy AA; no aircraft targets |
-| Sea and weather | **Varied by mission** | Calm to rough seas and changing wind. A heavier sea means more roll, so the timing is harder; spray and rain in some missions |
+| Sea and weather (kept for the dreadnought) | **Varied by mission** | Calm to rough seas and changing wind. A heavier sea means more roll, so the timing is harder; spray and rain in some missions |
 | The 25-pounder's map | **A period map sheet** | The look of a 1940s military map: contours, grid squares and references, pins and chinagraph marks, in the paperwork style |
 | 25-pounder targets | **A wide variety** | Static and moving vehicles; smoke screens for advancing troops; bunkers and installations. Counter-battery against enemy guns stays a candidate mission type |
 | Moving targets for indirect fire | **Both kinds** | Slow movers early in a campaign, so ordinary bracketing works; later, predict a point ahead of a column (a junction, a bridge) and time the shells to arrive with it |
