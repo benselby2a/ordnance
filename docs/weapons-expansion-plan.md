@@ -218,3 +218,7 @@ Scale: B is a project of about the same size as the 6-pounder work so far.
 | The 25-pounder burst | **New, plus airbursts** | A new burst shaped by the ground: sand and dust in the desert, earth and turf in Normandy, rock in Sicily, leaving a crater. When time fuzes come, a black puff in the air with dust kicked up below |
 | Damage from near misses | **Fragments simulated** | Each burst throws fragments with sourced sizes, speeds and spread; what they reach on a target is hit part by part. Costly to compute, so it must be budgeted for phones |
 | Craters and scorch marks | **Whole mission** | Every crater stays until the mission ends, so the ground shows the whole bracket alongside the map pins |
+| Tractor and limber | **Scenery only** | The Morris Quad and its limber stand parked behind the gun pits, modelled to the same standard, but take no part in play |
+| Lay disturbed by firing | **Yes, a small drift** | Each round shifts the gun a little on its platform. The bubble and dial show it, and you correct before the next round |
+| The campaign's finale | **The Alamein barrage** | The fifth mission is the opening barrage of 23 October 1942: a timed fire plan, every round landing on the second |
+| Guns seen in the barrage | **Your battery modelled** | Eight guns modelled around you, firing; the rest of the barrage shown as flashes along the horizon and a continuous roar |
