@@ -229,3 +229,8 @@ Scale: B is a project of about the same size as the 6-pounder work so far.
 | The main menu with several guns | **Theatre first** | Choose the theatre (North Africa, Sicily, Normandy), then the gun. This sits naturally with the mixed theatre campaigns that come later |
 | Theatres the 25-pounder hasn't reached | **Always show the guns** | Every theatre lists both guns; where the 25-pounder isn't built yet it is shown as "coming soon" |
 | Sound at the OP | **The full chain, true delays** | The distant gun thud arrives seconds after firing, then the shell's whistle overhead, then the burst, each at its true sound delay. When the speed-up is running, the sounds are timed to the slowed-down moment of the burst, not compressed |
+| Desktop controls | **Same as the phone** | Click and scroll the dials, click the burst at the OP; one control scheme on every device |
+| Unlocking the 25-pounder | **After a 6-pounder campaign** | Finishing one 6-pounder campaign unlocks the 25-pounder, so new players learn the basics first. Its own tutorial then opens its campaign |
+| The gun position | **A standard troop layout** | One period troop layout (guns in line, command post behind, the Quads parked) reused in each theatre, with the ground changed |
+| Guns knocked out by enemy fire | **Out for the mission** | A damaged gun stays out until the mission ends; the troop fires for effect with fewer guns |
+| Your own gun knocked out | **Mission lost** | Losing the ranging gun ends the mission |
