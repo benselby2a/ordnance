@@ -137,7 +137,7 @@ Both reuse the desert and Normandy scenery we have, extended into a far region.
 
 **Gun and drill.**
 - **Gun:** the cast-iron gun on its wooden truck carriage, with breeching rope and tackles, a quoin for elevation, handspikes for training, a flintlock gunlock, and a gunport with its lid.
-- **Drill:** the crew (you do every job, as now) sponge, load the cartridge and wad, load the shot and wad, ram, run out, prime, point, and fire. The gun then recoils on its breeching rope.
+- **Drill:** you do every job, as now, and no crew are shown: sponge, load the cartridge and wad, load the shot and wad, ram, run out, prime, point, and fire. The gun then recoils on its breeching rope.
 - **Choices:** round shot, double shot, chain or bar shot (against rigging) and grape. The size of the charge is also a choice: smaller charges were used with double shot and at close range (**to verify** the period practice).
 
 **The ship.** The deck rolls. Gun captains timed the shot to the roll: firing on the down-roll hits the hull, and firing on the up-roll hits the rigging (**to verify** the period doctrine of each navy). Timing the roll is the core skill.
@@ -221,7 +221,7 @@ Scale: each of B and C is a project of about the same size as the 6-pounder work
 | Naval role | **Your gun, then the broadside** | You serve one 18-pounder by hand. The rest of the gun deck fires with you, so your timing on the roll sets off the broadside |
 | 25-pounder role | **Your gun leads the troop** | The same idea: you lay one gun, the ranging gun, through the bracket. On "fire for effect" the troop's other guns (3–4 in all; **to verify** the period troop size) fire on your data. Each gun has its own small scatter |
 | Slow or awkward history | **True, with speed-up** | Real timings and real odds. The player can speed up or skip the waits: flight time, the rest of the crew reloading, ships closing |
-| People | **Keep the current rule** | Crew are not modelled. Ships are beaten by hull, rigging and steering damage |
+| People | **No crew modelled** | No crew figures anywhere: not at your gun, the troop's guns or the gun deck, not in vehicles or ships, not at the observation post. Guns load, run out and recoil on their own. Ships are beaten by hull, rigging and steering damage |
 | How the weapons connect | **Separate, then mixed** | Each weapon has its own tutorial and campaign first. Mixed theatre campaigns unlock once you have learnt several weapons, for example North Africa 1942 with the 6-pounder and the 25-pounder |
 | Naval era | **Sail first** | The 18-pounder comes first; the dreadnought (Jutland 1916) stays a later option |
 | Roster | **British only** | The 25-pounder and a Royal Navy 18-pounder; one viewpoint and the period paperwork style throughout |
@@ -243,7 +243,7 @@ Scale: each of B and C is a project of about the same size as the 6-pounder work
 | The 25-pounder's first campaign | **North Africa 1942** | Desert ranges and ridges, reusing the desert scenery and tanks, ending with the Alamein opening at dusk |
 | The naval gun and campaign | **A frigate's 18-pounder, single-ship actions** | The weapon changes from a ship of the line's 32-pounder to a frigate's 18-pounder, because the famous single-ship actions were frigate fights. The 32-pounder and Trafalgar can follow as a later campaign with the same drill |
 | How the speed-up works | **Automatic, with control** | Waits with nothing to do run fast on their own and slow down for the moment that matters (the burst, the enemy coming into range). A setting turns this off to play every second in real time |
-| The rest of the troop | **Seen and firing** | The other 25-pounders stand beside yours in their pits, their crews (simple figures) serve them, and they fire with you on fire for effect |
+| The rest of the troop | **Seen and firing** | The other 25-pounders stand beside yours in their pits, they load and recoil on their own with no crews shown, and they fire with you on fire for effect |
 | The rest of the gun deck | **Guns only** | The frigate's other guns run out and recoil down the deck in the broadside, with smoke filling it; no crews are shown |
 | 25-pounder ammunition (first campaign) | **HE only** | High explosive with a percussion fuze. Smoke shell and smoke-screen missions come in a later campaign |
 | Frigate shot (first campaign) | **Round, double, chain or bar** | No grape |

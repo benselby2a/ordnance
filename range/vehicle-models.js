@@ -137,8 +137,7 @@ export function buildTruckModel(body, parts, mark) {
   // under the body: the fuel tank on the right, the spare wheel slung on the left, a tool box
   add(B(0.9, 0.34, 0.34), m.dark, -0.3, 0.76, -0.82); add(Cy(0.42, 0.42, 0.18, 16), m.rubber, -0.3, 0.76, 0.86, [Math.PI / 2, 0, 0]); add(Cy(0.26, 0.26, 0.2, 10), m.dark, -0.3, 0.76, 0.86, [Math.PI / 2, 0, 0]);
   add(B(0.4, 0.2, 0.3), m.dark, -2.4, 0.78, 0.8);
-  // the driver and mate in the cab, heads and shoulders
-  for (const p of parts) if (p.id === 'driver' || p.id === 'co-driver') addMan(body, m, (p.box[0] + p.box[1]) / 2 - 0.1, 1.05, (p.box[4] + p.box[5]) / 2, { sit: true, rifle: false });
+  // no crew figures in the cab
   // fine detail: rivets along the cab's belt line and door, hinges, wipers, a gutter, mud flaps, leaf springs, an exhaust, tail lamps, a number plate, cab and bonnet catches
   { const rv = Cy(0.014, 0.014, 0.012, 6), hing = B(0.05, 0.12, 0.012);
     for (const sz of [-1, 1]) {
