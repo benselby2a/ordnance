@@ -1,6 +1,6 @@
 # New weapons: expansion plan (draft for discussion)
 
-This plan covers indirect-fire artillery, anti-aircraft guns and naval gunnery, including an age-of-sail cannon. Nothing in it is built yet. It keeps the rules the 6-pounder follows (`PLAN.md` §1–2):
+This plan covers indirect-fire artillery and naval gunnery, starting with an age-of-sail cannon. Anti-aircraft guns were considered and dropped (section 7). Nothing in it is built yet. It keeps the rules the 6-pounder follows (`PLAN.md` §1–2):
 - realistic procedural models;
 - every number sourced and graded;
 - physics checked against period range tables;
@@ -22,9 +22,8 @@ One weapon per family to start, each chosen because good period documentation su
 | Family | Weapon | Era | Why this one | Plays like |
 |---|---|---|---|---|
 | Indirect fire | **Ordnance QF 25-pounder** gun-howitzer | 1940–45 | The British field gun of the war. Range tables, gunnery manuals and the forward-observer procedure are well documented. It shares the desert and Normandy settings, and the tanks, with the game we have | Slow and thoughtful: choose a charge, lay on a bearing with the dial sight, fire at an unseen target, correct from an observer's reports |
-| Anti-aircraft (light) | **Bofors 40 mm L/60** | 1939–45 | The most widely used light AA gun of the war, British service included. Clip-fed, two layers, simple sights | Fast and reflexive: lead a moving aircraft, keep the clips coming, watch the tracers |
 | Naval, age of sail | **32-pounder long gun** on a ship of the line's gun deck | c. 1800–1815 | Famous actions with good records (Trafalgar 1805; *Shannon* v *Chesapeake* 1813). Treatises with range tables survive (Douglas, *Treatise on Naval Gunnery*). The muzzle-loading drill is very physical | A crew drill: sponge, load, ram, run out, prime, then fire on the roll of the ship |
-| Later options | QF 3.7-inch heavy AA; a 15-inch turret (Jutland 1916); 3-inch mortar | — | Added after the first three, if wanted | Fuze setting and predictors; fire control from a rangefinder and plotting table; short, high indirect fire |
+| Later options | A 15-inch turret (Jutland 1916); 3-inch mortar | — | Added after the first two, if wanted | Fire control from a rangefinder and plotting table; short, high indirect fire |
 
 The 25-pounder could also fire armour-piercing shot directly at tanks, as it did in the desert (Sidi Rezegh, 1941; **to verify**). That gives a bridge mission between the existing game and the new one.
 
@@ -40,11 +39,11 @@ Today the app is built around one gun: `app.js` builds the 6-pounder directly, a
 | **Loaded on demand** | Each weapon's code and data download only when chosen, so phones don't carry all of them. The offline cache keeps the weapons already played. |
 | **Choose-your-gun menu** | A weapon and era picker above the campaigns. Tutorial, campaigns and the free range are kept per weapon. |
 | **Moving platforms** | The gun can sit on something that moves: a ship that rolls, pitches and heaves. The ballistics frame (`sim/frames.js`) gains the platform's motion at the moment of firing. |
-| **Many projectiles at once** | The Bofors fires 2 rounds a second. Flight, tracers and trails must handle several shells in the air together. The current flow assumes one shell at a time. |
+| **Many projectiles at once** | A troop firing for effect and a broadside both put several shots in the air together. Flight, trails and impacts must handle that. The current flow assumes one shell at a time. |
 | **Long flights** | A 25-pounder shell can be in the air for 30–40 s at long range (**to verify**). Add time acceleration with a clear on-screen marker, and a shell camera that copes with a high arc. |
 | **Bigger worlds** | Indirect fire works at about 3–12 km (**to verify**). The terrain needs a far region in lower detail, plus a map. Naval needs open sea to the horizon. |
 | **Physics additions** | Earth curvature and Coriolis (left out so far; they matter at 10 km and over water). Drag for round shot: spheres, no spin, with scatter from the gap between ball and bore. Time fuzes. Separate charges and charge temperature. Black-powder interior ballistics. |
-| **New target families** | Aircraft (fast 3D flight paths and a component damage model). Wooden ships (oak hull, masts and rigging). Area targets for artillery (gun pits, vehicle parks, trenches as earthworks). As now, crew inside targets are not modelled; only mechanical parts count. |
+| **New target families** | Wooden ships (oak hull, masts and rigging). Area targets for artillery (gun pits, vehicle parks, trenches as earthworks). As now, crew inside targets are not modelled; only mechanical parts count. |
 
 ---
 
@@ -58,7 +57,7 @@ Today the app is built around one gun: `app.js` builds the 6-pounder directly, a
 5. Set the elevation on the range drum or clinometer.
 6. Fire on the order.
 
-**The troop.** You lay one gun, the ranging gun. Once the bracket is closed, "fire for effect" brings in the troop's other guns on your data, each with its own scatter (section 8).
+**The troop.** You lay one gun, the ranging gun. Once the bracket is closed, "fire for effect" brings in the troop's other guns on your data, each with its own scatter (section 7).
 
 **The observer.** You don't see the target from the gun. A forward observation officer (FOO) watches it and sends corrections in the period form ("add 200", "left 50", "fire for effect"). You can play the gun, or switch to the observer. The observer's job is to bracket, then fire for effect. **Recruit** gets the corrections already worked out; **Expert** reads the fall of shot through binoculars and orders the corrections themselves.
 
@@ -134,55 +133,7 @@ Both reuse the desert and Normandy scenery we have, extended into a far region.
 
 ---
 
-## 4. Anti-aircraft: the Bofors 40 mm
-
-**Gun and drill.** The model shows the four-legged mount and the twin layers' seats: one layer for elevation and one for traverse. It also has the clip feed and the cooling jacket.
-
-The drill:
-- The loader keeps 4-round clips feeding the gun.
-- The layers track the target and lead it.
-- The gun fires at about 120 rounds a minute (**to verify**).
-
-The sights changed during the war, from simple ring sights to the Stiffkey stick, with a Kerrison predictor on some sites (**to verify** which units used which, and when). Each sight would be modelled as it was.
-
-**Aircraft.** The first types, all with period markings:
-- **Ju 87 Stuka:** dive-bombing.
-- **Ju 88:** shallow-dive and level bombing.
-- **Bf 109:** low strafing runs.
-
-Each flies a scripted attack path with realistic speeds. The damage model counts engine, fuel, wing structure and control surfaces. A hit can cause smoke, fire, loss of control or a break-up. **Recognition** matters: some aircraft are friendly (Hurricanes, Spitfires), and firing on them costs the mission.
-
-**Physics.**
-- **Shell flight at high angles through thinning air.** The atmosphere already varies with height.
-- **Tracer burn time.**
-- **Self-destruct:** the shell destroys itself at a set time (**to verify**).
-- **Contact fuze only.** There were no proximity fuzes on wartime Bofors ammunition, so the shell must hit.
-- **Lead.** The core skill is lead: aim where the aircraft will be, not where it is. **Recruit** gets a lead marker; **Gunner** uses the period sight; **Expert** uses tracers alone.
-
-**Cameras.**
-
-| Camera | Use |
-|---|---|
-| Layer's seat, through the sight | Tracking and leading the target |
-| Tracer camera | Follows a burst |
-| Aircraft chase | Follows the target |
-| Impact | Close-up of the hit and the damage |
-| Replay | Of the whole engagement |
-
-**Mission types.**
-- **Defend a point:** a bridge, airfield or harbour, scored on bombs that miss.
-- **Shoot down a number of aircraft.**
-- **Survive the raid.**
-- **Night raid:** searchlights pick out the targets.
-- **Recognition:** hold fire on friendly aircraft.
-
-**Campaigns.**
-- **Malta 1942:** Grand Harbour under constant raids.
-- **Normandy beaches 1944:** low-level fighter-bomber attacks.
-
----
-
-## 5. Naval, age of sail: the 32-pounder
+## 4. Naval, age of sail: the 32-pounder
 
 **Gun and drill.**
 - **Gun:** the cast-iron gun on its wooden truck carriage, with breeching rope and tackles, a quoin for elevation, handspikes for training, a flintlock gunlock, and a gunport with its lid.
@@ -233,7 +184,7 @@ Each flies a scripted attack path with realistic speeds. The damage model counts
 
 ---
 
-## 6. Later option: dreadnought fire control (Jutland 1916)
+## 5. Later option: dreadnought fire control (Jutland 1916)
 
 This would be a 15-inch turret on a *Queen Elizabeth*-class battleship (**to verify** the choice). The play is fire control, not hand drill:
 1. Take ranges from the rangefinder.
@@ -245,7 +196,7 @@ It reuses the naval world, the physics additions (curvature and Coriolis over 15
 
 ---
 
-## 7. Order of work
+## 6. Order of work
 
 Each phase ends with a live build you try on the iPhone, iPad and desktop, as now.
 
@@ -253,28 +204,26 @@ Each phase ends with a live build you try on the iPhone, iPad and desktop, as no
 |---|---|---|
 | A | Weapon module, on-demand loading, choose-your-gun menu. The 6-pounder is moved onto the new structure with no change in behaviour | Everything else depends on it |
 | B | **25-pounder:** gun, drill, dial sight, range-table validation, observer, map, far terrain, tutorial, first campaign | Closest to what exists (same era, scenery and tanks); adds the biggest physics features (curvature, Coriolis, charges, fuzes) |
-| C | **Bofors:** gun, aircraft and their flight paths, many shells at once, tracers, tutorial, Malta campaign | Needs the most new target work (aircraft); a very different feel |
-| D | **32-pounder:** ship, sea, rolling platform, black powder, round shot, wooden-ship damage, tutorial, campaign | The largest new world (open sea, ships), so it comes last |
-| E | Options: 3.7-inch HAA, dreadnought fire control, mortar | Built on A–D |
+| C | **32-pounder:** ship, sea, rolling platform, black powder, round shot, wooden-ship damage, tutorial, campaign | The largest new world (open sea, ships), so it comes last |
+| D | Options: dreadnought fire control, mortar | Built on A–C |
 
-Scale: each of B, C and D is a project of about the same size as the 6-pounder work so far.
+Scale: each of B and C is a project of about the same size as the 6-pounder work so far.
 
 ---
 
-## 8. Decided (interview, December 2026)
+## 7. Decided (interview, December 2026)
 
 | Question | Decision | What it means for the build |
 |---|---|---|
 | The payoff of indirect fire | **The bracket closing in** | The observer's view and the map pins are the heart of it. Each correction must visibly move the next burst, and the report shows the bracket shot by shot |
 | Crew work or puzzle | **An even mix** | You lay the gun by hand for every shot (dial sight, range drum, bubble), but each step is short, so the bracket stays the focus |
-| Which family matters most | **All equally** | The order of work follows technical sense: groundwork, then the 25-pounder, the Bofors and the 32-pounder |
+| Which family matters most | **All equally** | The order of work follows technical sense: groundwork, then the 25-pounder, then the 32-pounder |
 | Naval role | **Your gun, then the broadside** | You serve one 32-pounder by hand. The rest of the gun deck fires with you, so your timing on the roll sets off the broadside |
 | 25-pounder role | **Your gun leads the troop** | The same idea: you lay one gun, the ranging gun, through the bracket. On "fire for effect" the troop's other guns (3–4 in all; **to verify** the period troop size) fire on your data. Each gun has its own small scatter |
 | Slow or awkward history | **True, with speed-up** | Real timings and real odds. The player can speed up or skip the waits: flight time, the rest of the crew reloading, ships closing |
-| People | **Keep the current rule** | Crew are not modelled. Aircraft are downed by mechanical damage (engine, fuel, structure); ships by hull, rigging and steering damage |
-| How the weapons connect | **Separate, then mixed** | Each weapon has its own tutorial and campaign first. Mixed theatre campaigns unlock once you have learnt several weapons, for example North Africa 1942 with the 6-pounder, the 25-pounder and a Bofors |
-
-Still open:
-1. **Naval era:** age of sail first and the dreadnought later, as proposed?
-2. **Roster:** British only, or the other side as well (for example the German 88)?
-3. **The observer:** play the observer as well as the gun? The camera is planned (section 3.1); the question is whether you also send the corrections.
+| People | **Keep the current rule** | Crew are not modelled. Ships are beaten by hull, rigging and steering damage |
+| How the weapons connect | **Separate, then mixed** | Each weapon has its own tutorial and campaign first. Mixed theatre campaigns unlock once you have learnt several weapons, for example North Africa 1942 with the 6-pounder and the 25-pounder |
+| Naval era | **Sail first** | The 32-pounder comes first; the dreadnought (Jutland 1916) stays a later option |
+| Roster | **British only** | The 25-pounder and a Royal Navy 32-pounder; one viewpoint and the period paperwork style throughout |
+| The observer | **Played, by difficulty** | You judge each burst from the observation post and send the correction. Recruit: worked out and sent for you. Gunner: you judge the burst and pick the correction. Expert: you give it along the observer's own line |
+| Anti-aircraft | **Dropped** | No Bofors and no heavy AA; no aircraft targets |
