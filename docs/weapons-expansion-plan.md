@@ -222,3 +222,10 @@ Scale: B is a project of about the same size as the 6-pounder work so far.
 | Lay disturbed by firing | **Yes, a small drift** | Each round shifts the gun a little on its platform. The bubble and dial show it, and you correct before the next round |
 | The campaign's finale | **The Alamein barrage** | The fifth mission is the opening barrage of 23 October 1942: a timed fire plan, every round landing on the second |
 | Guns seen in the barrage | **Your battery modelled** | Eight guns modelled around you, firing; the rest of the barrage shown as flashes along the horizon and a continuous roar |
+| Giving the correction at the OP | **Tap where it landed** | On Gunner and Expert you tap the burst in the binocular view; the game reads its offset against the binocular scale and writes the slip for you to send |
+| Ammunition on 25-pounder missions | **Unlimited** | Rounds used affect only the stars |
+| Targets in dead ground | **Sound and map only** | A burst the OP can't see is reported "unobserved". You can still fire on map data, but get no correction from it |
+| Weather | **A met message slip** | A period meteor telegram arrives as a slip. On Expert you apply it to the firing data yourself; on lower levels it is applied for you |
+| The main menu with several guns | **Theatre first** | Choose the theatre (North Africa, Sicily, Normandy), then the gun. This sits naturally with the mixed theatre campaigns that come later |
+| Theatres the 25-pounder hasn't reached | **Always show the guns** | Every theatre lists both guns; where the 25-pounder isn't built yet it is shown as "coming soon" |
+| Sound at the OP | **The full chain, true delays** | The distant gun thud arrives seconds after firing, then the shell's whistle overhead, then the burst, each at its true sound delay. When the speed-up is running, the sounds are timed to the slowed-down moment of the burst, not compressed |
