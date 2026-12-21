@@ -2,7 +2,7 @@
 
 This plan covers indirect-fire artillery, with the 25-pounder. A dreadnought turret stays a later option, and ideas from the dropped age-of-sail frigate are kept for it (section 4). Anti-aircraft guns and the frigate were considered and dropped (section 6). Nothing in it is built yet. It keeps the rules the 6-pounder follows (`PLAN.md` §1–2):
 - realistic procedural models;
-- every number sourced and graded;
+- every number sourced and graded (a new weapon may go live on marked estimates first; section 6);
 - physics checked against period range tables;
 - hand-served drill;
 - a tutorial;
@@ -15,16 +15,16 @@ Figures marked **(to verify)** come from memory and still need a source in `data
 
 ---
 
-## 1. Recommended roster
+## 1. Roster
 
-One new weapon to start, the 25-pounder, each chosen because good period documentation survives and because it plays differently from the others.
+One new weapon to start, chosen because good period documentation survives and because it plays differently from the 6-pounder.
 
 | Family | Weapon | Era | Why this one | Plays like |
 |---|---|---|---|---|
-| Indirect fire | **Ordnance QF 25-pounder** gun-howitzer | 1940–45 | The British field gun of the war. Range tables, gunnery manuals and the forward-observer procedure are well documented. It shares the desert and Normandy settings, and the tanks, with the game we have | Slow and thoughtful: choose a charge, lay on a bearing with the dial sight, fire at an unseen target, correct from an observer's reports |
+| Indirect fire | **Ordnance QF 25-pounder** gun-howitzer | 1940–45 | The British field gun of the war. Range tables, gunnery manuals and the forward-observer procedure are well documented. It shares the desert and Normandy settings, and the tanks, with the game we have | Slow and thoughtful: work out the data, set the charge and dials, fire at a target you can't see, correct from the observation post |
 | Later options | A 15-inch turret (Jutland 1916); 3-inch mortar | — | Added after the 25-pounder, if wanted | Fire control from a rangefinder and plotting table; short, high indirect fire |
 
-The 25-pounder could also fire armour-piercing shot directly at tanks, as it did in the desert (Sidi Rezegh, 1941; **to verify**). That gives a bridge mission between the existing game and the new one.
+The 25-pounder also fired directly at tanks over open sights, as in the desert (Sidi Rezegh, 1941; **to verify**). That becomes a mission later in its campaign, not the opener.
 
 ---
 
@@ -34,100 +34,102 @@ Today the app is built around one gun: `app.js` builds the 6-pounder directly, a
 
 | Work | What it means |
 |---|---|
-| **Weapon module** | Each weapon becomes a package with a data file (`data/guns/*.js`, as now), a model builder (`gun/`), a drill step list (the drill machine already reads steps from data), a sight (period reticle or dial), its ammunition, mounts and sounds. The app loads one weapon at a time. |
+| **Theatre-first menu** | Ships first, ahead of the restructuring. Choose the theatre (North Africa, Sicily, Normandy), then the gun. Every theatre lists both guns: the 25-pounder shows "coming soon" where it isn't built, and stays locked until one 6-pounder campaign is finished. Tutorial, campaigns and the free range are kept per weapon. |
+| **Weapon module** | Each weapon becomes a package with a data file (`data/guns/*.js`, as now), a model builder (`gun/`), a drill step list (the drill machine already reads steps from data), a sight (period reticle or dial), its ammunition and sounds. The app loads one weapon at a time. |
 | **Loaded on demand** | Each weapon's code and data download only when chosen, so phones don't carry all of them. The offline cache keeps the weapons already played. |
-| **Choose-your-gun menu** | A weapon and era picker above the campaigns. Tutorial, campaigns and the free range are kept per weapon. |
-| **Many projectiles at once** | A troop firing for effect puts several shells in the air together. Flight, trails and impacts must handle that. The current flow assumes one shell at a time. |
-| **Long flights** | A 25-pounder shell can be in the air for 30–40 s at long range (**to verify**). Add time acceleration with a clear on-screen marker, and a shell camera that copes with a high arc. |
-| **Bigger worlds** | Indirect fire works at about 3–12 km (**to verify**). The terrain needs a far region in lower detail, plus a map. |
-| **Physics additions** | Earth curvature and Coriolis (left out so far; they matter at 10 km and over). Time fuzes. Separate charges and charge temperature. |
-| **New target families** | Area targets for artillery (gun pits, vehicle parks, trenches as earthworks). As now, crew inside targets are not modelled; only mechanical parts count. |
+| **Many shells at once** | The troop's four guns on fire for effect, eight guns in the Alamein barrage, and enemy shells landing round the gun line. Flight, trails, impacts and sound must handle that; the current flow assumes one shell at a time. |
+| **Time speed-up** | Flights of 20–40 s (**to verify**) and waits between rounds run fast on their own and slow down for the burst, with a clear on-screen marker. A setting turns it off. Sounds keep their true delays, timed to the slowed-down moment. |
+| **Bigger worlds** | Indirect fire works at about 3–12 km (**to verify**). The terrain needs a far region, detailed enough round the target to read through binoculars, plus the map sheet. |
+| **Physics additions** | Earth curvature and Coriolis (they matter at 10 km and over). Separate charges. Wind and temperature in height bands from the met message. Time fuzes, later. |
+| **Fragments** | Each burst throws fragments with sourced sizes, speeds and spread, and what reaches a target is hit part by part. The costliest new computation: a fixed fragment budget per burst, spread over frames on phones. |
+| **Enemy fire** | Incoming shells that walk closer and knock out guns and equipment. Built once, used by the 25-pounder and then by the 6-pounder's missions. |
+| **New target families** | Area targets (gun pits, vehicle parks, trenches), bunkers and installations, and moving columns. No crew figures; only mechanical parts count. |
 
 ---
 
 ## 3. Indirect fire: the 25-pounder
 
-**Gun and drill.** The model follows the same standard as the 6-pounder: the box trail, the circular firing platform, the shield, and the dial sight with clinometer. The drill:
-1. Set the charge: 1, 2, 3 or super (**to verify**). The 25-pounder used separate-loading ammunition, with the shell and the cartridge loaded separately.
-2. Set the fuze: percussion, or time for an airburst.
-3. Load and ram.
-4. Lay for line on the dial sight, using the bearing from the command post.
-5. Set the elevation on the range drum or clinometer.
+**The position.** One standard period troop layout reused in each theatre with the ground changed: four guns in line on their circular platforms (**to verify** the troop size), the command post behind, the Morris Quads and limbers parked as scenery. The guns are modelled to the 6-pounder's standard: box trail, platform, shield, dial sight and clinometer. No crew figures; the other guns load and recoil on their own.
+
+**The firing data,** by difficulty:
+- **Recruit:** bearing, elevation and charge arrive worked out on a typed slip.
+- **Gunner:** you are given the range and read the elevation and charge from the range table.
+- **Expert:** you measure bearing and range on the map sheet with a protractor, apply the met message, and work out the data yourself.
+
+**The drill.** Each step is short, so the bracket stays the focus.
+1. Choose the charge (**to verify** the charges). The first campaign fires HE with a percussion fuze only.
+2. Load and ram (separate-loading: shell, then cartridge).
+3. Set the bearing on the dial sight: tap and scroll the drum to the number on the slip, and the gun traverses to match.
+4. Set the elevation on the range drum the same way.
+5. Check the bubble. Each round shifts the gun a little on its platform, so you correct the drift before the next.
 6. Fire on the order.
 
-**The troop.** You lay one gun, the ranging gun. Once the bracket is closed, "fire for effect" brings in the troop's other guns on your data, each with its own scatter (section 6).
+Misfires happen, as now, and barrel heat limits the rate of fire. Ammunition is unlimited; rounds used count only for the stars. The same controls work on phone and desktop.
 
-**The observer.** You don't see the target from the gun. A forward observation officer (FOO) watches it and sends corrections in the period form ("add 200", "left 50", "fire for effect"). You can play the gun, or switch to the observer. The observer's job is to bracket, then fire for effect. **Recruit** gets the corrections already worked out; **Expert** reads the fall of shot through binoculars and orders the corrections themselves.
+**The troop.** You lay the ranging gun through the bracket. On "fire for effect" the other guns fire on your data, each with its own small scatter. A gun knocked out by enemy fire stays out for the mission. If your own gun is knocked out, the mission is lost.
+
+**Enemy fire.** Missions set a clock: their battery finds your range, or the advance needs its fire now. Incoming whistles and bursts land round the gun pits, walking closer, with dust and camera shake. The observer's line can be cut.
+
+**Weather.** A period meteor telegram arrives as a slip. On Expert you apply it; on lower levels it is applied for you. Dusk is the darkest it gets; there are no night missions.
 
 **Physics.**
 - **High-angle flight.** The point-mass model already handles a high arc.
-- **Weather by height.** The met message gives temperature and wind in height bands. The atmosphere already varies with height; we add the banded wind.
+- **Weather by height.** The met message gives temperature and wind in height bands; we add the banded wind.
 - **Charge temperature, curvature and Coriolis.** Charge temperature is already modelled; curvature and Coriolis are the additions.
-- **Accuracy check.** Our calculated range table must match the published 25-pounder range table, the same way the 6-pounder's does now.
+- **Accuracy check.** Our calculated range table must match the published 25-pounder table once one is in hand. Until then the weapon runs on marked estimates (section 6).
 
-**Cameras.** The same set, plus two new ones:
+**Cameras.** The same set, plus two new ones. The game moves you to where the next job is (the OP after each round, the gun when it is time to lay), and you can switch yourself at any time.
 
 | Camera | Use |
 |---|---|
-| Crew, dial sight | Laying the gun on its bearing |
-| Shell | Rides the high arc; time acceleration if the flight is long |
+| Gun view, dial sight | Setting the data and laying |
+| Shell | Rides the high arc, with the speed-up if the flight is long |
 | Target / impact | The fall of shot |
 | **Observer's binoculars (new)** | The target area seen from the observation post (section 3.1) |
-| **Map / plotting board (new)** | A 2D map with the target grid and the corrections |
+| **Map sheet (new)** | A 1940s map with contours, grid squares, pins and chinagraph marks |
 
 ### 3.1 The observer's camera
 
-The gun can't see its target, so a new camera shows the target from the observer's position. The observer has a concealed observation post (OP) some way off. This is where you watch every shot land.
+The gun can't see its target, so a new camera shows the target from the observer's position, a concealed observation post (OP) some way off. This is where you watch every shot land.
 
 **Where the OP is**
 - A concealed position with a view of the target area. Examples:
   - **North Africa:** a ridge crest or a stone sangar.
   - **Normandy:** a hedge line, a church tower or an upper window.
   - **Sicily:** a farmhouse roof.
-- It stands to one side of the line from gun to target, not on it, as most real OPs did. That makes the observer's corrections differ from the gun's directions, which the difficulty levels deal with (below).
+- It stands to one side of the line from gun to target, as most real OPs did, so the observer's corrections differ from the gun's directions.
 - It sits far enough from the target to be safe from your own shells (**to verify** period minimum distances).
-- Each mission places the OP. Some missions offer two or three to choose from, each with ground it can't see behind ridges and trees.
+- Each mission places the OP. A short fly-over takes you there from the gun line, showing the ground between gun and target. The OP does not move during the mission.
 
-**What you see**
-- The landscape through **binoculars**: a round double field of view, a little vignetting, and a scale for estimating how far a burst lands off target. The exact markings of the period binoculars are to research (**to verify**).
-- At high magnification the view shows a slight hand tremor. The OP edge (stone, sandbags, hedge leaves) frames it.
-- **The fall of shot:** the shell's whistle on the way in, the flash, then the dust and smoke column. Sound reaches the OP at the speed of sound, so far bursts are heard after they are seen, as they are now.
-- **Smoke drifts with the wind,** which is also how an Expert reads the wind.
-- **A short replay** of the last burst. It slows the burst down and marks where it landed against the target.
+**What you see and hear**
+- The landscape through **binoculars**: a round double field of view, a little vignetting and hand tremor, the OP's edge framing it, and a scale for judging how far a burst lands off target (**to verify** the period markings).
+- **The full sound chain at true delays:** the distant thud of your guns, the shell's whistle overhead, then the burst.
+- **The burst:** shaped by the ground (sand and dust, earth and turf, rock), leaving a crater that stays for the whole mission, so the ground shows the bracket. Smoke drifts with the wind.
+- **A short replay** of the last burst, slowed down, marking where it landed against the target.
 
 **What you do there**
-- Judge each burst as over or short, and left or right, of the target. Then send the correction ("add 200", "left 50"), or confirm a hit and order fire for effect.
-- How much you do depends on the difficulty:
-  - **Recruit:** each burst is marked automatically, with the correction already worked out and sent in the gun's own terms.
-  - **Gunner:** you read the burst against the binocular scale, and the correction is converted for the gun for you.
-  - **Expert:** you estimate the error yourself and give it along the observer's own line of sight. The command post converts it, as in period practice.
-- A small inset map shows the OP, the gun line and the target. Each shot adds a pin, so you can watch the bracket close.
+- **Recruit:** each burst is marked, and the correction is worked out and sent for you.
+- **Gunner:** you tap the burst in the binocular view; the game reads its offset against the scale and writes the slip in the gun's terms for you to send.
+- **Expert:** you tap the burst, and the correction is given along the observer's own line; the command post converts it, as in period practice.
+- When the burst is on target, you order fire for effect.
+- A small inset map shows the OP, the gun line and the target, with a pin for each round, so you watch the bracket close.
 
-**How it fits the other cameras**
-- **During the flight:** after you fire, the camera can cut to the OP and wait for the shell, with time acceleration if the flight is long. You can also stay at the gun, or ride the shell.
-- **Camera button:** cycles crew, dial sight, OP, map, then back to crew.
-- **Replays:** a replay starts at the gun and cuts to the OP for the landing.
-- **Rendering:** the OP view is a fixed camera with a narrow field of view, so it can use the still-picture refinement, which suits phones.
+**Dead ground.** A burst the OP can't see is heard, not seen, and reported "unobserved". You can still fire on map data, but get no correction from it. This needs a line-of-sight check from the OP and far terrain with ridges, hedges and buildings.
 
-**What it needs built**
-- **Far terrain:** the region round the target must be detailed enough to read at binocular magnification several kilometres away. It needs ridge lines, hedges and buildings for both cover and dead ground.
-- **A line-of-sight check from the OP:** a burst in dead ground is only heard, never seen. The report then says "unobserved", as it would have.
-- **OP models for each theatre:** sangar, hedge, tower window.
+**What it needs built:** far terrain readable at binocular magnification, the line-of-sight check, and OP models for each theatre (sangar, hedge, tower window).
 
-**Mission types.**
-- **Registration:** zero the gun on a datum point.
+**Missions.** Each mission states its own goal: knock out the target, deny the ground, screen for so many minutes, register within so many rounds. Short, 3–5 minutes with the speed-up.
+- **Registration:** zero the gun on a datum point. The campaign opens with this.
 - **Adjust fire:** bracket a target, then fire for effect.
-- **Counter-battery:** silence an enemy gun located by its flash or sound.
-- **Smoke screen:** cover an advance for a set time.
-- **Timed fire:** fire to a time programme, with all rounds landing on the second.
-- **Defensive fire on call:** a pre-recorded target, fired as fast as possible.
-- **Direct fire against tanks over open sights:** reuses the existing tanks.
+- **Moving targets:** slow movers early on; later, predict a point ahead of a column (a junction, a bridge) and time the shells to arrive with it.
+- **Bunkers and installations.**
+- **Timed fire:** a fire plan with every round landing on the second.
+- **Direct fire against tanks over open sights,** later in the campaign; reuses the existing tanks.
+- Later campaigns: smoke screens for advancing troops (smoke shell), airbursts (time fuze), counter-battery (a candidate).
 
-**Campaigns.**
-- **North Africa 1942:** the El Alamein opening barrage.
-- **Normandy 1944.**
+**The first campaign: North Africa 1942.** Five missions unlocking in turn, each with a dated briefing in the period style set in a real action, and no running characters. It reuses the desert scenery and tanks, extended into a far region. The finale is the Alamein opening barrage of 23 October 1942 at dusk: a timed fire plan with your battery of eight guns modelled and the rest shown as flashes along the horizon. Normandy 1944 follows later.
 
-Both reuse the desert and Normandy scenery we have, extended into a far region.
+**Tutorial, report, stars and replay.** A guided first run like the 6-pounder's, with tips only and no handbook. One report per mission: the bracket on the map, each round's fall, the damage and the rounds used. Stars for few rounds to bracket and speed of fire. The replay and share link show the decisive round, cutting from the gun to the OP for the landing.
 
 ---
 
@@ -159,11 +161,18 @@ Each phase ends with a live build you try on the iPhone, iPad and desktop, as no
 
 | Phase | Content | Why in this order |
 |---|---|---|
-| A | Weapon module, on-demand loading, choose-your-gun menu. The 6-pounder is moved onto the new structure with no change in behaviour | Everything else depends on it |
-| B | **25-pounder:** gun, drill, dial sight, range-table validation, observer, map, far terrain, tutorial, first campaign | Closest to what exists (same era, scenery and tanks); adds the biggest physics features (curvature, Coriolis, charges, fuzes) |
-| C | Options: dreadnought fire control, mortar | Built on A–B; the dreadnought brings the sea, the rolling platform and ship damage |
+| A1 | **Theatre-first menu,** with the 25-pounder shown as "coming soon" | Decided to ship first; small and visible |
+| A2 | Weapon module and on-demand loading. The 6-pounder moves onto the new structure with no change in behaviour | Everything else depends on it |
+| B1 | **25-pounder gun and drill:** model, troop position, dials, lay drift, charges, firing data by difficulty, range table, curvature and Coriolis | The gun must work on its own first |
+| B2 | **Observer:** far terrain, OP, binoculars, fly-over, tapping the burst, line of sight, map sheet, automatic camera moves, speed-up | The heart of indirect fire: the bracket closing in |
+| B3 | **Effect:** ground-shaped bursts, lasting craters, fragments, many shells at once, fire for effect with the troop | Makes the shooting pay off |
+| B4 | **Enemy fire, tutorial and campaign:** incoming shells and losses, met message, five North Africa missions, the Alamein barrage | Turns it into a game; unlocks after a 6-pounder campaign |
+| C | **Enemy fire for the 6-pounder:** time pressure and damage to the position, reusing B4 | Decided for the existing game too |
+| D | Options: dreadnought fire control, mortar | Built on A–B; the dreadnought brings the sea, the rolling platform and ship damage |
 
 Scale: B is a project of about the same size as the 6-pounder work so far.
+
+**Open points.** Losing your own gun loses the mission, and enemy fire walks closer, so luck alone could lose a mission. The proposal is to script the incoming fire to the mission clock, so it reaches your gun only if you are slow. Also open: every **(to verify)** figure above, notably the troop size, charges, flight times and binocular markings.
 
 ---
 
@@ -172,14 +181,14 @@ Scale: B is a project of about the same size as the 6-pounder work so far.
 | Question | Decision | What it means for the build |
 |---|---|---|
 | The payoff of indirect fire | **The bracket closing in** | The observer's view and the map pins are the heart of it. Each correction must visibly move the next burst, and the report shows the bracket shot by shot |
-| Crew work or puzzle | **An even mix** | You lay the gun by hand for every shot (dial sight, range drum, bubble), but each step is short, so the bracket stays the focus |
+| Crew work or puzzle | **An even mix** | You set the data and lay the gun for every shot (dial sight, range drum, bubble), but each step is short, so the bracket stays the focus |
 | Which family matters most | **All equally** | The order of work follows technical sense: groundwork, then the 25-pounder. Later options follow |
 | 25-pounder role | **Your gun leads the troop** | The same idea: you lay one gun, the ranging gun, through the bracket. On "fire for effect" the troop's other guns (3–4 in all; **to verify** the period troop size) fire on your data. Each gun has its own small scatter |
 | Slow or awkward history | **True, with speed-up** | Real timings and real odds. The player can speed up or skip the waits: flight time and waits between rounds |
 | People | **No crew modelled** | No crew figures anywhere: not at your gun or the troop's guns, not in vehicles, not at the observation post. Guns load and recoil on their own |
 | How the weapons connect | **Separate, then mixed** | Each weapon has its own tutorial and campaign first. Mixed theatre campaigns unlock once you have learnt several weapons, for example North Africa 1942 with the 6-pounder and the 25-pounder |
 | Roster | **British only** | The 25-pounder (and the Royal Navy, if the dreadnought follows); one viewpoint and the period paperwork style throughout |
-| The observer | **Played, by difficulty** | You judge each burst from the observation post and send the correction. Recruit: worked out and sent for you. Gunner: you judge the burst and pick the correction. Expert: you give it along the observer's own line |
+| The observer | **Played, by difficulty** | You judge each burst from the observation post and send the correction. Recruit: worked out and sent for you. Gunner: you tap the burst and the correction is written for you. Expert: you give it along the observer's own line |
 | Anti-aircraft | **Dropped** | No Bofors and no heavy AA; no aircraft targets |
 | Sea and weather (kept for the dreadnought) | **Varied by mission** | Calm to rough seas and changing wind. A heavier sea means more roll, so the timing is harder; spray and rain in some missions |
 | The 25-pounder's map | **A period map sheet** | The look of a 1940s military map: contours, grid squares and references, pins and chinagraph marks, in the paperwork style |
@@ -189,7 +198,7 @@ Scale: B is a project of about the same size as the 6-pounder work so far.
 | What can be damaged | **Guns and equipment** | 25-pounder: guns of the troop knocked out, leaving fewer for fire for effect; the observer's line cut. Crew are not modelled |
 | Night | **Dusk only** | Low light and evening haze; no full night missions, so no star shell |
 | Free range | **Same as now** | For each weapon: choose ammunition, conditions and targets, fire, and study the results |
-| Delivering the groundwork | **Menu first** | The choose-your-gun menu ships early, with the new weapons shown as "coming soon"; the restructuring follows behind it |
+| Delivering the groundwork | **Menu first** | The theatre-first menu ships early, with the 25-pounder shown as "coming soon"; the restructuring follows behind it |
 | Mission length | **3–5 minutes** | Short, phone-sized missions. With true timings this relies on the speed-up: a bracket of several shells with 20–40 s flights must not mean waiting |
 | Missions per first campaign | **5, as now** | Five missions each, unlocking in turn |
 | The 25-pounder's first campaign | **North Africa 1942** | Desert ranges and ridges, reusing the desert scenery and tanks, ending with the Alamein opening at dusk |
