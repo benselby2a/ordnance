@@ -208,3 +208,13 @@ Scale: B is a project of about the same size as the 6-pounder work so far.
 | In-game reference | **Tips only** | The tutorial and mission briefings; no separate handbook |
 | Back to the 6-pounder | **Enemy fire back** | 6-pounder missions also get time pressure and damage to your position from enemy fire (guns and equipment, not crew) |
 | Naval | **Frigate dropped** | The age-of-sail 18-pounder is no longer planned; the work is indirect fire. Its decisions that fit a dreadnought (rolling platform, open sea, scripted manoeuvres, ship damage, your own guns knocked out) are kept in section 4 |
+| Who works out the firing data | **You, by difficulty** | Recruit: bearing, elevation and charge arrive worked out on a slip. Gunner: you read the elevation from the range table for a given range. Expert: you measure bearing and range on the map sheet with a protractor and work out the data yourself |
+| The 25-pounder's first mission | **Straight to indirect** | The campaign opens with a registration shoot on a datum point. Direct fire against tanks comes later in the campaign |
+| Moving between gun and OP | **Automatic, with override** | After each round you are taken to the OP to watch the fall of shot, and back to the gun when it is time to lay. You can switch yourself at any time |
+| Enemy fire at the gun line | **Shells land nearby** | Incoming whistles and bursts around the gun pits, walking closer; dust and camera shake. Hits damage guns and equipment |
+| How a shoot is won | **Mission-specific** | Each mission states its own goal, for example knock out the target, deny the ground, screen for so many minutes, or register within so many rounds |
+| Laying the dial sight on a phone | **Set the dials directly** | Tap and scroll the bearing and range drums to the numbers on the slip; the gun traverses and elevates to match. No handwheel dragging |
+| Campaign story | **A loose period frame** | Each mission has a dated briefing in the period style, set in a real action (for example Alamein), with no running characters |
+| The 25-pounder burst | **New, plus airbursts** | A new burst shaped by the ground: sand and dust in the desert, earth and turf in Normandy, rock in Sicily, leaving a crater. When time fuzes come, a black puff in the air with dust kicked up below |
+| Damage from near misses | **Fragments simulated** | Each burst throws fragments with sourced sizes, speeds and spread; what they reach on a target is hit part by part. Costly to compute, so it must be budgeted for phones |
+| Craters and scorch marks | **Whole mission** | Every crater stays until the mission ends, so the ground shows the whole bracket alongside the map pins |
