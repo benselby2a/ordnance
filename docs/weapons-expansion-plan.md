@@ -227,3 +227,8 @@ Scale: each of B and C is a project of about the same size as the 6-pounder work
 | Roster | **British only** | The 25-pounder and a Royal Navy 32-pounder; one viewpoint and the period paperwork style throughout |
 | The observer | **Played, by difficulty** | You judge each burst from the observation post and send the correction. Recruit: worked out and sent for you. Gunner: you judge the burst and pick the correction. Expert: you give it along the observer's own line |
 | Anti-aircraft | **Dropped** | No Bofors and no heavy AA; no aircraft targets |
+| How the ships move | **Scripted manoeuvres** | Each mission scripts how the two ships close, pass and turn. You fight the gun; nobody sails the ship |
+| Aiming the 32-pounder | **Along the barrel** | No sight, as in the period: you look along the gun over the dispart sight on the muzzle, train it with handspikes and set the elevation with the quoin |
+| Sea and weather | **Varied by mission** | Calm to rough seas and changing wind. A heavier sea means more roll, so the timing is harder; spray and rain in some missions |
+| The 25-pounder's map | **A period map sheet** | The look of a 1940s military map: contours, grid squares and references, pins and chinagraph marks, in the paperwork style |
+| 25-pounder targets | **A wide variety** | Static and moving vehicles; smoke screens for advancing troops; bunkers and installations. Counter-battery against enemy guns stays a candidate mission type |
