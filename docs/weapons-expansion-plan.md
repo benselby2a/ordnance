@@ -232,3 +232,9 @@ Scale: each of B and C is a project of about the same size as the 6-pounder work
 | Sea and weather | **Varied by mission** | Calm to rough seas and changing wind. A heavier sea means more roll, so the timing is harder; spray and rain in some missions |
 | The 25-pounder's map | **A period map sheet** | The look of a 1940s military map: contours, grid squares and references, pins and chinagraph marks, in the paperwork style |
 | 25-pounder targets | **A wide variety** | Static and moving vehicles; smoke screens for advancing troops; bunkers and installations. Counter-battery against enemy guns stays a candidate mission type |
+| Moving targets for indirect fire | **Both kinds** | Slow movers early in a campaign, so ordinary bracketing works; later, predict a point ahead of a column (a junction, a bridge) and time the shells to arrive with it |
+| Return fire | **A clock and damage** | Enemy action sets time limits (their battery finds your range; the advance needs its smoke now). Their shells can also do damage |
+| What can be damaged | **Guns and equipment** | 25-pounder: guns of the troop knocked out, leaving fewer for fire for effect; the observer's line cut. Ship: guns dismounted, rigging and hull damaged. Crew are still not modelled |
+| Night | **Dusk only** | Low light and evening haze; no full night missions, so no star shell |
+| Free range | **Same as now** | For each weapon: choose ammunition, conditions and targets, fire, and study the results |
+| Delivering the groundwork | **Menu first** | The choose-your-gun menu ships early, with the new weapons shown as "coming soon"; the restructuring follows behind it |
