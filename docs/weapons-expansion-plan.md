@@ -257,3 +257,6 @@ Scale: each of B and C is a project of about the same size as the 6-pounder work
 | Your own frigate's guns | **Other guns only** | Enemy hits can knock out other guns on your deck, so the broadside weakens. The gun you serve is never put out of action |
 | Period failures | **Misfires; heat and wear** | Misfires on both weapons (the flintlock or priming on the frigate, as now on the 25-pounder). Barrel heat limits the rate of fire. No burst guns and no loading errors |
 | Getting to the observation post | **A fly-over** | A short camera flight from the gun line over the ground to the OP, which shows the geography between gun and target |
+| Research before release | **Playable on estimates** | A weapon can go live with marked estimates and be tightened to sources as research arrives. This relaxes `PLAN.md` principle 5 for the new weapons only: estimates stay marked (src EST, conf E), and the range-table check is added once a period table is in hand |
+| In-game reference | **Tips only** | The tutorial and mission briefings; no separate handbook |
+| Back to the 6-pounder | **Enemy fire back** | 6-pounder missions also get time pressure and damage to your position from enemy fire (guns and equipment, not crew) |
