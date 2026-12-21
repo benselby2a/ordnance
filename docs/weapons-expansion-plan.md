@@ -249,3 +249,7 @@ Scale: each of B and C is a project of about the same size as the 6-pounder work
 | Frigate shot (first campaign) | **Round, double, chain or bar** | No grape |
 | Stars | **Few rounds to bracket; well-timed broadsides; speed of fire** | 25-pounder: rounds used before fire for effect. Naval: broadsides on the right part of the roll, and a quick rate of fire |
 | Orders and corrections | **Typed slips** | Fire orders and the observer's corrections arrive as typed slips in the paperwork style; no spoken voice |
+| Tutorials | **Like the 6-pounder** | A guided first run for each weapon with tips at each step, done once and repeatable from the menu |
+| The report | **One per shoot or action** | A single report at the end: the bracket drawn on the map, each round's fall, the damage done and the rounds used |
+| Replays and share links | **The best moment** | The replay shows the decisive round, from gun to impact: the hit, the fire for effect, or the broadside that dismasted the enemy |
+| Battery | **Quality first** | As in the original plan: quality comes first even if phones drop frames, and Battery saver is the fallback. Still-frame refinement and drawing only when needed stay in use |
