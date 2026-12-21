@@ -58,6 +58,8 @@ Today the app is built around one gun: `app.js` builds the 6-pounder directly, a
 5. Set the elevation on the range drum or clinometer.
 6. Fire on the order.
 
+**The troop.** You lay one gun, the ranging gun. Once the bracket is closed, "fire for effect" brings in the troop's other guns on your data, each with its own scatter (section 8).
+
 **The observer.** You don't see the target from the gun. A forward observation officer (FOO) watches it and sends corrections in the period form ("add 200", "left 50", "fire for effect"). You can play the gun, or switch to the observer. The observer's job is to bracket, then fire for effect. **Recruit** gets the corrections already worked out; **Expert** reads the fall of shot through binoculars and orders the corrections themselves.
 
 **Physics.**
@@ -259,10 +261,20 @@ Scale: each of B, C and D is a project of about the same size as the 6-pounder w
 
 ---
 
-## 8. Decisions needed from you
+## 8. Decided (interview, December 2026)
 
-1. **First weapon after the groundwork:** I'd start with the 25-pounder. It is closest to the current game and adds the most new physics.
-2. **Naval era:** age of sail first and the dreadnought later (my suggestion), only one of them, or both together?
-3. **Roster:** keep the British focus (25-pounder, Bofors, a Royal Navy 32-pounder)? Or add the other side too, for example the German 88 as both AA and anti-tank gun, or a French ship's gun?
-4. **Crew:** keep the rule that crew inside targets are not modelled? That means aircraft are downed by mechanical damage, and ships by hull, rigging and steering damage, never by casualties.
-5. **The observer:** should indirect fire let you play the observer as well as the gun, or only the gun, with the corrections arriving by radio?
+| Question | Decision | What it means for the build |
+|---|---|---|
+| The payoff of indirect fire | **The bracket closing in** | The observer's view and the map pins are the heart of it. Each correction must visibly move the next burst, and the report shows the bracket shot by shot |
+| Crew work or puzzle | **An even mix** | You lay the gun by hand for every shot (dial sight, range drum, bubble), but each step is short, so the bracket stays the focus |
+| Which family matters most | **All equally** | The order of work follows technical sense: groundwork, then the 25-pounder, the Bofors and the 32-pounder |
+| Naval role | **Your gun, then the broadside** | You serve one 32-pounder by hand. The rest of the gun deck fires with you, so your timing on the roll sets off the broadside |
+| 25-pounder role | **Your gun leads the troop** | The same idea: you lay one gun, the ranging gun, through the bracket. On "fire for effect" the troop's other guns (3–4 in all; **to verify** the period troop size) fire on your data. Each gun has its own small scatter |
+| Slow or awkward history | **True, with speed-up** | Real timings and real odds. The player can speed up or skip the waits: flight time, the rest of the crew reloading, ships closing |
+| People | **Keep the current rule** | Crew are not modelled. Aircraft are downed by mechanical damage (engine, fuel, structure); ships by hull, rigging and steering damage |
+| How the weapons connect | **Separate, then mixed** | Each weapon has its own tutorial and campaign first. Mixed theatre campaigns unlock once you have learnt several weapons, for example North Africa 1942 with the 6-pounder, the 25-pounder and a Bofors |
+
+Still open:
+1. **Naval era:** age of sail first and the dreadnought later, as proposed?
+2. **Roster:** British only, or the other side as well (for example the German 88)?
+3. **The observer:** play the observer as well as the gun? The camera is planned (section 3.1); the question is whether you also send the corrections.
