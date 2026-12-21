@@ -253,3 +253,7 @@ Scale: each of B and C is a project of about the same size as the 6-pounder work
 | The report | **One per shoot or action** | A single report at the end: the bracket drawn on the map, each round's fall, the damage done and the rounds used |
 | Replays and share links | **The best moment** | The replay shows the decisive round, from gun to impact: the hit, the fire for effect, or the broadside that dismasted the enemy |
 | Battery | **Quality first** | As in the original plan: quality comes first even if phones drop frames, and Battery saver is the fallback. Still-frame refinement and drawing only when needed stay in use |
+| Enemy ship damage | **All of it** | Shot holes and splinters in the hull and ports; sails holed, yards falling, masts going by the board; fires and smoke after hits; and the enemy strikes its colours when beaten, which ends the action |
+| Your own frigate's guns | **Other guns only** | Enemy hits can knock out other guns on your deck, so the broadside weakens. The gun you serve is never put out of action |
+| Period failures | **Misfires; heat and wear** | Misfires on both weapons (the flintlock or priming on the frigate, as now on the 25-pounder). Barrel heat limits the rate of fire. No burst guns and no loading errors |
+| Getting to the observation post | **A fly-over** | A short camera flight from the gun line over the ground to the OP, which shows the geography between gun and target |
