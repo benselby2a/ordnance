@@ -1,6 +1,9 @@
 # New weapons: expansion plan (draft for discussion)
 
-This plan covers indirect-fire artillery, with the 25-pounder. A dreadnought turret stays a later option, and ideas from the dropped age-of-sail frigate are kept for it (section 4). Anti-aircraft guns and the frigate were considered and dropped (section 6). An early build of the 25-pounder is live (section 0). The plan keeps the rules the 6-pounder follows (`PLAN.md` §1–2):
+> **Shelved (December 2026).** Not being built: the game was reverted to how it was before. To come back to it, the early 25-pounder build (menu, page, five missions) is in the git history at commits `6b7493f`, `dbafff5` and `029fbd4`.
+
+
+This plan covers indirect-fire artillery, with the 25-pounder. A dreadnought turret stays a later option, and ideas from the dropped age-of-sail frigate are kept for it (section 4). Anti-aircraft guns and the frigate were considered and dropped (section 6). Nothing in it is built yet. It keeps the rules the 6-pounder follows (`PLAN.md` §1–2):
 - realistic procedural models;
 - every number sourced and graded (a new weapon may go live on marked estimates first; section 6);
 - physics checked against period range tables;
@@ -12,18 +15,6 @@ This plan covers indirect-fire artillery, with the 25-pounder. A dreadnought tur
 - no asset files.
 
 Figures marked **(to verify)** come from memory and still need a source in `data/research.md` before they go into a data file.
-
----
-
-## 0. Where the build stands (December 2026)
-
-**Built.** The theatre-first menu (A1). `field.html`, the 25-pounder's own page: gun and troop models, dials, charges, ballistics with wind, scatter and lay drift, the observation post with binoculars, tap-to-correct, the map with a ruler, fire for effect, fragment damage, craters, enemy fire on a mission clock, five North Africa missions with the barrage finale, stars and reports.
-
-**Changed from the plan.** The 25-pounder is a separate page rather than the 6-pounder app restructured (the old A2), so the existing game cannot be broken by it. The range drum is set to a range, as the period calibrating sight was, so Gunner chooses the charge and allows for wind.
-
-**Not yet built.** A guided tutorial (the first mission only has a short note); typed-slip styling and dated briefings; the map's grid references on Expert are basic; the met message does not include temperature by height; curvature and Coriolis; time fuzes and airbursts; bursts do not yet differ by ground; incoming fire does not cut the observer's line; fly-over to the post; replays and share links; Quads are simple models; the unlock behind a 6-pounder campaign (open while testing); enemy fire for the 6-pounder (phase C).
-
-**Figures.** All gun figures other than shell weight, calibre, maximum range and the lowest muzzle velocity are estimates; no period range table has been found on the sites reachable from the build.
 
 ---
 

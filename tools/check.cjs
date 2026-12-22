@@ -1,7 +1,7 @@
 // Tier 2: browser checks. One Chromium launch, named checks run in order, pass/FAIL lines,
 // and a final no-page-errors check.   usage: node tools/check.cjs [--only <name>]
 const B = require('./browser.cjs');
-const checks = ['engine-shots', 'ui-dialogs', 'missions', 'envs-app', 'field-app'].flatMap((f) => require('./checks/' + f + '.cjs'));   // the checks live in tools/checks/, in this order
+const checks = ['engine-shots', 'ui-dialogs', 'missions', 'envs-app'].flatMap((f) => require('./checks/' + f + '.cjs'));   // the checks live in tools/checks/, in this order
 // Each check: async (ctx) => true | string (failure detail). ctx = { browser, base, page }.
 
 (async () => {
