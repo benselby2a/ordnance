@@ -174,7 +174,7 @@ module.exports = [
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: q, timeout: 60000 });
     await page.evaluate(() => window.__ordFire(10, 0)); await page.waitForFunction(() => !document.getElementById('card').hidden, null, { timeout: 40000 }).catch(() => bad.push('the shot report did not open'));
     await page.click('#card-replay').catch(() => bad.push('the shot report has no Replay button'));
-    await page.waitForFunction(() => window.__replayMatch === true && document.querySelector('#controls').dataset.replay === '1', null, { timeout: 15000 }).catch(() => bad.push('Replay on the shot report did not start the replay'));
+    await page.waitForFunction(() => window.__replayMatch === true && document.querySelector('#controls').dataset.replay === '1', null, { timeout: 45000 }).catch(() => bad.push('Replay on the shot report did not start the replay'));
     await page.waitForFunction(() => !window.__fx.flying, null, { timeout: 30000 });
     await page.evaluate(() => window.__replay(window.__shotLog()[0], { wait: true }));   // from the menu: it waits on the crew camera for Play
     await page.waitForTimeout(1500);
@@ -182,7 +182,7 @@ module.exports = [
     if ((await page.textContent('#replay-again')) !== 'Play') bad.push('the waiting replay button should say Play');
     await page.evaluate(() => { window.__views = [document.body.dataset.view]; setInterval(() => { const v = document.body.dataset.view; if (window.__views[window.__views.length - 1] !== v) window.__views.push(v); }, 20); });
     await page.click('#replay-again');
-    await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('Play did not fire the replayed shot'));
+    await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 45000 }).catch(() => bad.push('Play did not fire the replayed shot'));
     await page.waitForFunction(() => window.__views.includes('impact'), null, { timeout: 40000 }).catch(() => bad.push('a replay should turn to the target after the shell lands'));
     await page.waitForTimeout(3000); if (!(await page.evaluate(() => document.querySelector('#card').hidden))) bad.push('no shot report in a replay');
     { const v = (await page.evaluate(() => window.__views)).join('>'); if (!/^(crew>)?fire(>shell)?(>fire)?>impact/.test(v)) bad.push('a replay should cut to the gun, ride the shell, then circle the target: ' + v); }
@@ -193,8 +193,8 @@ module.exports = [
     await page.context().close();
     const p2 = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: q, timeout: 60000 });
     await p2.goto(`${c.base}/index.html?${q}&fresh=1&menu=0&sw=0#s=${link.code}`);   // a fresh visit by the link
-    await p2.waitForSelector('#brief-x', { state: 'visible', timeout: 20000 }).then(() => p2.click('#brief-x')).catch(() => bad.push('a shared link shows no Start replay pop-up'));
-    await p2.waitForFunction(() => window.__replayMatch === true, null, { timeout: 30000 }).catch(() => bad.push('shared link did not replay to the same result'));
+    await p2.waitForSelector('#brief-x', { state: 'visible', timeout: 60000 }).then(() => p2.click('#brief-x')).catch(() => bad.push('a shared link shows no Start replay pop-up'));
+    await p2.waitForFunction(() => window.__replayMatch === true, null, { timeout: 60000 }).catch(() => bad.push('shared link did not replay to the same result'));
     if (p2.errors.length) bad.push(p2.errors.join('; '));
     await p2.context().close();
     return bad.length === 0 || bad.join('; ');

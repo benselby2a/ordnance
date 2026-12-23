@@ -884,13 +884,14 @@ const hooks = {
       gunSound.flightLevel(cams.view === 'shell' ? (inReplay ? 0.55 : 1) : inReplay && (cams.view === 'impact' || cams.view === 'fire') ? 0.2 + 0.8 * prog * prog : 0, 1 - 0.22 * prog); }   // a supersonic shell outruns its sound and loses about a fifth of its speed on the way
     const shellDt = inReplay && (replayPhase === 'fire' || replayPhase === 'flight') && fx.flying ? dtMs * flightK : sdt, flying = fx.update(shellDt, camera.position) | slots.reduce((f, S) => f | S.panzer3d.update(sdt) | (S.lurch.active ? (S.lurch.update(sdt), lurchApplyTo(S), 1) : 0), 0);   // all always update: no short-circuit
     if (inReplay && cams.view === 'shell') cams.update();   // the close shell camera must be placed after the shell has moved this frame, or it trails behind
-    engine.ambient = false;
+    engine.ambient = SAND_BLOWS && !reduceMotion && !menuUp() && GROUND.str.value > 0;   // the sand keeps moving when nothing else does: drawn at a slower pace, and not at all on the two lightest settings
     return moving || blast || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
   },
   focusPoint: focus,
   layoutCamera(W, H) { camera.aspect = W / H; cams.resize(W, H); },
 };
 // camera response to a shot: exposure dips after the flash and recovers, a brief radial smear, and heat shimmer over the muzzle
+const SAND_BLOWS = DETAIL > 1 && num('dust', 1) > 0 && env.ground?.texture !== 'grass';
 const SIGHT_SMOKE = 0.25;   // the gun's own smoke is thinned through the sight, so the target can still be made out
 const camFx = { t: -1, z: 0, k: 1, p: new THREE.Vector3(), d: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3() };
 function camFxUpdate(dtMs, realMs) {

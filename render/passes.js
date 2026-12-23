@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { Q, num, smooth } from './params.js';
 import { getNoise } from './noise.js';
-import { HAZE_GLSL } from './air.js';
+import { HAZE_GLSL, BROKEN_GLSL } from './air.js';
 import { CLOUD, CLOUD_GLSL } from './materials.js';
 
 // ---------------------------------------------------------------- atmosphere (post-processing)
@@ -17,6 +17,7 @@ export const SHAFT_STEPS = 8, SHAFT_LEN = 700;
 export const NEAR_R = Math.max(0, num('nearshadow', 40));   // half-size of the sharp shadow map around the camera, metres
 const FLARE = num('flare', 0.15);
 const AO_STRENGTH = num('ao', 0.3), AO_RADIUS = num('aor', 0.6);   // ambient occlusion in the still refinement frames (0 = off)
+export const PEAK = 12;   // the brightest a pixel may be when it reaches the smoothing and the bloom
 const GLINT = Math.max(1, num('glint', 4));   // the most light a lone pixel may hold
 export class AtmospherePass extends Pass {
   constructor(camera, sun, sunDir) {
@@ -45,6 +46,7 @@ export class AtmospherePass extends Pass {
         uniform float uAO, uAOStr, uAORad;
         uniform float uFrame, uHasShadow, uFlare, uAspect;
         ${HAZE_GLSL}
+        ${BROKEN_GLSL}
         uniform vec2 uSunUV;
         varying vec2 vUv;
         ${CLOUD_GLSL}
@@ -108,11 +110,11 @@ export class AtmospherePass extends Pass {
         // spread that into a flickering white square. A lone bright pixel is held to what its neighbours show; a broken value takes a neighbour's colour.
         float peak(vec3 c){ return max(c.r, max(c.g, c.b)); }
         vec4 calm(vec4 c){
-          bool bad = any(isnan(c.rgb)) || any(isinf(c.rgb)); float m = peak(c.rgb); if (!bad && m < ${GLINT.toFixed(1)}) return c;
+          bool bad = broken(c.rgb); float m = peak(c.rgb); if (!bad && m < ${GLINT.toFixed(1)}) return c;
           vec2 t = 2.0 / vec2(textureSize(tDiffuse, 0)); float n = ${GLINT.toFixed(1)}; vec3 other = vec3(0.0);
           for (int i = 0; i < 4; i++) {
             vec2 o = i < 2 ? vec2(float(i * 2 - 1), 0.0) : vec2(0.0, float(i * 2 - 5)); vec3 q = texture2D(tDiffuse, vUv + o * t).rgb;
-            if (any(isnan(q)) || any(isinf(q))) continue;
+            if (broken(q)) continue;
             n = max(n, peak(q)); other = q;
           }
           if (bad) return vec4(other, 1.0);
@@ -137,7 +139,7 @@ export class AtmospherePass extends Pass {
             lit /= float(STEPS);
           }
           vec3 air = hazeAir(rd, d, lit);
-          gl_FragColor = vec4(mix(air, col.rgb, T) + fl, col.a);
+          vec3 res = mix(air, col.rgb, T) + fl; gl_FragColor = vec4(broken(res) ? col.rgb : res, col.a);
         }`,
       depthTest: false, depthWrite: false,
     });
@@ -189,6 +191,9 @@ export class TAAPass extends Pass {
       fragmentShader: `
         uniform sampler2D tCur, tHist, tDepth; uniform vec2 uTexel; uniform mat4 uProjInv, uCamWorld, uPrevVP, uShipInv, uShipPrev; uniform vec3 uBoxC, uBoxH; uniform float uValid;
         varying vec2 vUv;
+        ${BROKEN_GLSL}
+        // read after the smoke and dust are drawn: a broken value counts as black, and nothing is brighter than ${PEAK}
+        vec3 cur3(vec2 uv){ vec3 c = texture2D(tCur, uv).rgb; return broken(c) ? vec3(0.0) : clamp(c, 0.0, ${PEAK.toFixed(1)}); }
         vec3 tm(vec3 c){ return c / (1.0 + max(c.r, max(c.g, c.b))); }       // blend in a squashed range,
         vec3 itm(vec3 c){ return c / max(1.0 - max(c.r, max(c.g, c.b)), 1e-3); } // so bright pixels don't dominate
         // old frame read with a sharp (Catmull-Rom) filter: plain bilinear reads would soften the
@@ -206,10 +211,10 @@ export class TAAPass extends Pass {
           return max(r / (w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y), 0.0);
         }
         void main(){
-          vec3 cur = tm(texture2D(tCur, vUv).rgb), mn = cur, mx = cur;
+          vec3 cur = tm(cur3(vUv)), mn = cur, mx = cur;
           for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
             if (i == 0 && j == 0) continue;
-            vec3 c = tm(texture2D(tCur, vUv + vec2(float(i), float(j)) * uTexel).rgb); mn = min(mn, c); mx = max(mx, c);
+            vec3 c = tm(cur3(vUv + vec2(float(i), float(j)) * uTexel)); mn = min(mn, c); mx = max(mx, c);
           }
           float z = texture2D(tDepth, vUv).x;
           vec4 v = uProjInv * vec4(vUv * 2.0 - 1.0, z * 2.0 - 1.0, 1.0); v /= v.w;
@@ -222,8 +227,8 @@ export class TAAPass extends Pass {
           float a = 1.0;
           vec3 h = cur;
           if (uValid > 0.5 && pc.w > 0.0 && all(greaterThan(puv, vec2(0.0))) && all(lessThan(puv, vec2(1.0)))) {
-            h = clamp(tm(histCR(puv)), mn, mx);
-            a = 0.15;
+            vec3 old = histCR(puv);
+            if (!broken(old)) { h = clamp(tm(old), mn, mx); a = 0.15; }
           }
           gl_FragColor = vec4(itm(mix(h, cur, a)), 1.0);
         }`,

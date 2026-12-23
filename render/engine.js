@@ -24,10 +24,10 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { Q, num, DPR, halton, quadVS } from './params.js';
-import { AtmospherePass, TAAPass, TAA } from './passes.js';
+import { AtmospherePass, TAAPass, TAA, PEAK } from './passes.js';
 import { makeLensPass, TONE } from './lens.js';
 import { OverlayPass } from './overlay.js';
-import { AirPass } from './air.js';
+import { AirPass, BROKEN_GLSL } from './air.js';
 import { NEAR_R } from './lights.js';
 
 const ACC_N = Math.max(0, Math.round(num('accum', 32)));            // frames averaged when still (0 = off)
@@ -66,6 +66,10 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
   const taa = TAA ? new TAAPass(camera, atmos) : null;
   if (taa) composer.addPass(taa);
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), num('bloom', 0.5), 0.55, num('thresh', 2.4));
+  {   // the bloom spreads every bright pixel over its neighbours, so it must never be handed a broken or runaway one (still frames do not pass through the smoothing)
+    const m = bloom.materialHighPassFilter, was = m.fragmentShader;
+    m.fragmentShader = was.replace('void main() {', `${BROKEN_GLSL}\n void main() {`).replace('vec4 texel = texture2D( tDiffuse, vUv );', `vec4 texel = texture2D( tDiffuse, vUv ); texel = broken(texel.rgb) ? vec4(0.0, 0.0, 0.0, 1.0) : clamp(texel, 0.0, ${PEAK.toFixed(1)});`);
+  }
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   composer.addPass(new OverlayPass(camera, { list: () => engine.overlays, projection: () => (taa?.enabled ? taa.projUnjit : camera.projectionMatrix) }));   // marks over the finished picture

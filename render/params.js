@@ -11,8 +11,8 @@ export const Q = new URLSearchParams(typeof location !== 'undefined' ? location.
 export const QUALITY = {
   saver: { msaa: 0, dprMax: 1, accum: 2, ao: 0, dof: 0, lensfx: 0, fx: 1, ambientfps: 4 },   // Battery saver: the least drawing (fewer stills averaged, slower ambient motion, no dust or weather)
   low: { msaa: 2, dprMax: 1, accum: 4, ao: 0, dof: 0, lensfx: 0, fx: 1 },
-  medium: { msaa: 4, dprMax: 1.5, accum: 12, ao: 0.2, dof: 0.008, lensfx: 0.6 },
-  high: { dprMax: 2, lensfx: 1 },
+  medium: { msaa: 4, dprMax: 1.5, accum: 12, ao: 0.2, dof: 0.008, lensfx: 0.6, ambientfps: 24 },
+  high: { dprMax: 2, lensfx: 1, ambientfps: 24 },
 };
 export const qualityName = () => {
   let q; try { q = typeof localStorage !== 'undefined' ? JSON.parse(localStorage.getItem('ord-ui') || '{}').quality : undefined; } catch { /* private mode */ }

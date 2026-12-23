@@ -26,6 +26,10 @@ export const HAZE_GLSL = /* glsl */`
     float mu = max(dot(rd, uSunDir), 0.0);
     return mix(uDust, uFar, smoothstep(150.0, 1500.0, d)) * mix(0.75, 1.0, lit) + uSunCol * uScatter * (0.35 + 1.4 * pow(mu, 6.0)) * lit;
   }`;
+/** Whether a colour holds a value that is not a number or has overflowed. The bits are looked at, because phone compilers may assume such values
+ *  never happen and drop isnan(). One such pixel would spread through the smoothing and the bloom into a white square or a black screen. */
+export const BROKEN_GLSL = /* glsl */`
+  bool broken(vec3 c){ uvec3 b = floatBitsToUint(c) & uvec3(0x7f800000u); return b.x == 0x7f800000u || b.y == 0x7f800000u || b.z == 0x7f800000u; }`;
 const SHARED = ['uCamPos', 'uSunDir', 'uSunCol', 'uDust', 'uFar', 'uDens', 'uHaze', 'uHazeH', 'uScatter', 'uCamWorld'];
 
 export class AirPass extends Pass {

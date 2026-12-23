@@ -1,6 +1,6 @@
 // Fine detail on the ground, worked out per pixel: gravel and wind ripples close to the camera, powdery dust lying in patches, the ruts the gun
-// was towed in along, and thin snakes of dust blowing low across the sand. Medium and high quality only. The blowing dust moves only while the
-// scene is already being drawn, so it costs no battery of its own. Cosmetic: heights here are only light and shade.
+// was towed in along, and thin snakes of dust blowing low across the sand. Medium and high quality only. The blowing dust keeps the
+// scene drawing by itself, at ambientfps (engine.ambient, set in app.js). Cosmetic: heights here are only light and shade.
 import * as THREE from 'three';
 
 /** Shared settings: time (s) the dust has blown, the way the air moves (unit x, z), its strength 0..1.25, and where the gun stands. */
