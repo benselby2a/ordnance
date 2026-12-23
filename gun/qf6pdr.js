@@ -17,6 +17,7 @@ import { staticShot } from '../range/shell3d.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { contactBlob } from '../render/contact.js';
 
+const CART_BEHIND = 0.86, CASE_OUT = 0.65, CART_TURN = 0.45;   // m on the bore line, in the recoiling frame: a round lined up clear behind the breech's back (0.62), and a spent case just clear of it; the share of the loading time spent bringing it there
 const BREECH_BACK = 0.45;   // m, trunnion axis to the breech face (placeholder until measured)
 
 /**
@@ -259,22 +260,18 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
     },
     /**
      * Play the round going in, coming out or a case being thrown out. kind: 'load' (from the loader's hand into the chamber),
-     * 'ram' (pushed from part way home to home), 'unload' (back out to the hand), 'eject' (a spent case flung back and down);
+     * 'ram' (pushed from part way home to home), 'unload' (back out to the hand), 'eject' (a spent case sliding out of the back);
      * k 0..1 through the move; opts {live, home}. Hands control back with setCartridge(...) when k reaches 1.
      */
     animateCartridge(kind, k, { live = true, home = true } = {}) {
-      const ease = k * k * (3 - 2 * k), end = BREECH_BACK + (home ? -0.24 : -0.12), start = { x: 0.3, y: 0.2, z: BREECH_BACK + 0.8 };
-      cart.visible = true; noseM.visible = live;
-      if (kind === 'load' || kind === 'unload') {
-        const u = kind === 'load' ? 1 - ease : ease;   // u 0 = in the chamber, 1 = in the hand
-        cart.position.set(start.x * u, start.y * u + 0.05 * Math.sin(Math.PI * u), end + (start.z - end) * u);
+      const S = (x) => x * x * (3 - 2 * x), ease = S(k), end = BREECH_BACK + (home ? -0.24 : -0.12);
+      cart.visible = true; noseM.visible = live; cart.rotation.set(0, 0, 0);
+      if (kind === 'load' || kind === 'unload') {   // from the hand to a point straight behind the breech (the nose clear of its back), then in along the bore: never through its side
+        const t = kind === 'load' ? k : 1 - k, u = t < CART_TURN ? 1 - S(t / CART_TURN) : 0, v = t < CART_TURN ? 0 : S((t - CART_TURN) / (1 - CART_TURN));   // u 1 = in the hand, 0 = lined up; v 0 = lined up, 1 = in the chamber
+        cart.position.set(0.3 * u, 0.2 * u + 0.04 * Math.sin(Math.PI * u), CART_BEHIND + 0.45 * u + (end - CART_BEHIND) * v);
         cart.rotation.set(0.45 * u, -0.5 * u, 0);
-      } else if (kind === 'ram') {
-        cart.position.set(0, 0, BREECH_BACK - 0.12 + (-0.24 + 0.12) * ease); cart.rotation.set(0, 0, 0);
-      } else {   // eject: out the back, to the left, falling
-        cart.position.set(-0.25 * ease, -0.9 * k * k, end + 0.7 * ease); cart.rotation.set(1.6 * k, 0.5 * k, 2.2 * k);
-        cart.visible = k < 0.98;
-      }
+      } else if (kind === 'ram') cart.position.set(0, 0, BREECH_BACK - 0.12 * (1 + ease));
+      else cart.position.set(0, 0, end + (CASE_OUT - end) * k);   // eject: the spent case slides straight out of the back; from there it is thrown (casePose)
     },
     /** The spent case in the breech as a thing to throw: its centre and orientation in the world, and the gun's back and left directions. */
     casePose() {

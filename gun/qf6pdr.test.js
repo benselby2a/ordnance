@@ -78,3 +78,17 @@ test('the detail pass: barrel profile is continuous and tapers, details are merg
   assert.ok(tris > 60000, `the model has detail: ${tris} triangles`); assert.ok(meshes < 260, `few draw calls: ${meshes} meshes`);
   assert.ok(g.parts.shieldDetail && Math.abs(g.parts.shieldDetail.position.z + 0.5) < 1e-9, 'shield details are in a group at the shield z (hidden with it in the sight view)');
 });
+
+test('a round goes in and comes out through the back of the breech, never through its side, and joins up with where it rests', () => {
+  const g = build(), cart = g.parts.cartridge, p = new THREE.Vector3();
+  const pts = []; for (const z of [-0.16, -0.08, 0, 0.1, 0.2, 0.3]) for (let i = 0; i < 8; i++) { const r = z < -0.1 ? 0.015 : 0.031; pts.push([r * Math.cos(i * Math.PI / 4), r * Math.sin(i * Math.PI / 4), z]); }
+  for (const kind of ['load', 'unload', 'ram', 'eject']) for (const home of [true, false]) {
+    let prev = null;
+    for (let i = 0; i <= 200; i++) {
+      g.animateCartridge(kind, i / 200, { home, live: kind !== 'eject' }); cart.updateMatrix();
+      for (const q of pts) { p.set(...q).applyMatrix4(cart.matrix); if (p.z < 0.64) assert.ok(Math.hypot(p.x, p.y) < 0.034, `${kind} ${i}: touches the breech at ${p.toArray()}`); }
+      if (prev) assert.ok(cart.position.distanceTo(prev) < 0.02, `${kind} jumps at ${i}`); prev = cart.position.clone();
+    }
+  }
+  for (const home of [true, false]) { g.animateCartridge('load', 1, { home }); const z = cart.position.z; g.setCartridge({ kind: 'live', home }, true); near(cart.position.z, z, 1e-9, 'resting place'); }
+});

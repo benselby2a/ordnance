@@ -339,14 +339,14 @@ const caseGeo = new THREE.CylinderGeometry(0.031, 0.026, 0.3, 14).rotateX(Math.P
 const caseGroup = new THREE.Group(); scene.add(caseGroup); const caseRest = []; let caseN = 0;
 function throwCase() {
   const p = gun.casePose(), n = caseN++, j = (k) => Math.sin(n * 12.9898 + k * 78.233) * 0.5;   // a repeatable scatter from case to case
-  const vel = new THREE.Vector3().addScaledVector(p.back, 1.7 + j(1) * 0.5).addScaledVector(p.left, 1.0 + j(2) * 0.6); vel.y += 0.35 + j(3) * 0.3;
+  const vel = new THREE.Vector3().addScaledVector(p.back, 2.3 + j(1) * 0.5).addScaledVector(p.left, 0.75 + j(2) * 0.5); vel.y += 0.35 + j(3) * 0.3;
   const spin = new THREE.Vector3(7 + j(4) * 6, j(5) * 6, 2 + j(6) * 4);
   const flight = flyCase({ pos: p.pos, quat: p.quat, vel, spin }, terrain.groundAt, caseRest); caseRest.push(flight.rest);
   const m = new THREE.Mesh(caseGeo, caseMat); m.castShadow = true; caseGroup.add(m); poseAt(flight, 0, m.position, m.quaternion);
   const dur = duration(flight) * 1000; anims.push({ t0: performance.now(), dur: dur / slowK(), fn(k) { poseAt(flight, k * duration(flight), m.position, m.quaternion); engine.invalidate(); }, done() { poseAt(flight, duration(flight), m.position, m.quaternion); engine.invalidate(); } });
   engine.kick();
 }
-function ejectCase(delay) { cartBusy++; setTimeout(() => { throwCase(); cartBusy--; refresh(); }, delay); }
+function ejectCase(delay) { cartBusy++; setTimeout(() => tween(120 / slowK(), (k) => { gun.animateCartridge('eject', k, { live: false }); engine.invalidate(); }, () => { throwCase(); cartBusy--; refresh(); }), delay); }
 function cartAnim(kind, dur, opts, delay = 0, onDone = null) {
   cartBusy++; gun.animateCartridge(kind, 0, opts);
   const go = () => tween(Math.max(80, dur * 1000) / slowK(), (k) => { gun.animateCartridge(kind, k, opts); engine.invalidate(); }, () => { cartBusy--; if (onDone) onDone(); refresh(); });
@@ -730,7 +730,7 @@ function runStep(id, args = {}) {
   const st = drill.state;
   if (id === 'openBreech') {
     moveBreech(1, res.duration);
-    if (before && before.kind === 'case') ejectCase(res.duration * 600 / slowK());   // the case is flung out as the block drops
+    if (before && before.kind === 'case') ejectCase(res.duration * 920 / slowK());   // the case is flung out once the block is down, clear of it
     if (hadCase || res.events.some((e) => e.type === 'caseEjected')) {   // opened on a fired case: the gas that is left curls out
       const b = gun.breechFace(), m = gun.muzzle(), back = new THREE.Vector3().subVectors(b, m).normalize();
       muzzleFx.breechSmoke(b, back, { amount: 1 }); engine.kick();
@@ -821,7 +821,7 @@ const hooks = {
   beforeRender() {
     holdMenuPose();
     // a nearer clipping plane only where something is close to the lens: the depth buffer then keeps the far hills and ridges apart (at 0.3 m they flicker and tear at 8 km)
-    const nn = ['impact', 'shell', 'menu'].includes(cams.view) ? 0.3 : 1; if (camera.near !== nn) { camera.near = nn; camera.updateProjectionMatrix(); }
+    const nn = ['impact', 'shell', 'menu'].includes(cams.view) || cams.closeToGun ? 0.3 : 1; if (camera.near !== nn) { camera.near = nn; camera.updateProjectionMatrix(); }
   },
   update(dtMs) {
     const now = performance.now();
