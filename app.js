@@ -7,7 +7,7 @@ import { createRenderer, createEngine } from './render/engine.js';
 import { addSun } from './render/lights.js';
 import { addSky, addClouds, sunDirection } from './render/sky.js';
 import { setEnv } from './render/env.js';
-import { num, qualityName, Q } from './render/params.js';
+import { num, DETAIL, qualityName, Q } from './render/params.js';
 import { buildTerrain } from './range/terrain.js';
 import { buildScenery } from './range/scenery.js';
 import { buildProps } from './range/props.js';
@@ -18,6 +18,7 @@ import { buildBackdrop } from './range/backdrop.js';
 import { flyCase, poseAt, duration } from './range/casephys.js';
 import range from './data/range.js';
 import { buildQF6 } from './gun/qf6pdr.js';
+import { loadQF6Model, wearQF6Model } from './gun/qf6-model.js';
 import gunData from './data/guns/qf6pdr.js';
 import { load } from './data/load.js';
 import { createShotFx } from './range/shotfx.js';
@@ -149,6 +150,7 @@ addEventListener('pointerdown', (e) => { blast.unlock(); const b = e.target.clos
 const trunnion = trunnionRender(range);
 await ldStage(0.82, 'Building the gun');
 const gun = buildQF6(scene, gunSI, { trunnion, mark: 'II' });
+if (DETAIL > 1 && !Q.has('codegun')) { const model = await loadQF6Model(); if (model) wearQF6Model(gun, model); }   // the Blender model over the rig; ?codegun shows the one drawn in code
 window.__gun = gun;
 
 // ---- shot playback: the sim computes a shot at once; the card is told only when the shell lands on screen
