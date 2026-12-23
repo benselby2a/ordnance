@@ -28,7 +28,7 @@ export function renderBed(kind, sr, { seed = 1, seconds = 7 } = {}) {
 }
 
 /** Engines by vehicle: firing rate in Hz (estimates: a V12 at cruising speed, a six-cylinder lorry), roughness, and how much track clatter. */
-export const ENGINES = { panzer: { f: 92, rough: 0.35, track: 0.5 }, halftrack: { f: 78, rough: 0.3, track: 0.3 }, truck: { f: 66, rough: 0.25, track: 0 } };
+export const ENGINES = { panzer: { f: 92, rough: 0.35, track: 0.25 }, halftrack: { f: 78, rough: 0.3, track: 0.3 }, truck: { f: 66, rough: 0.25, track: 0 } };
 
 /** A running engine as a seamless loop (a whole number of cycles): uneven firing, exhaust noise, and the tracks. */
 export function renderEngine(kind, sr, { seed = 1 } = {}) {
