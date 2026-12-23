@@ -121,6 +121,7 @@ body[data-mode="portrait-phone"] .app-units .pw-btn { margin-top: 3px; }
 #card .app-units { display: flex; gap: 6px; }
 #card .app-units .pw-btn { margin-top: 6px; flex: 1; width: auto; }
 #card:not(.more) #report { display: none; }
+#card:not(.more) #tgt-thumb:not([hidden]) ~ #section { display: none; }   /* the short report has one image: the vehicle, or the section for a plate */
 #card[hidden] { display: none; }
 #card [hidden] { display: none !important; }
 

@@ -924,17 +924,18 @@ cams.setView('crew', true);
 // ---- HUD placement
 const card = $('card');
 // the shot report is a pop up: it opens when the shell lands and closes with its button, Escape, or the next shot
-const KEEP = ['range', 'time of flight', 'drift', 'plate', 'area hit', 'effect', 'tank', 'burst', 'lethal radius', 'blast radius', 'crater'];   // the short report; More shows the rest
+const KEEP = ['range', 'effect', 'tank'], KEEP_PLATE = ['range', 'plate', 'wall'];   // the short report; More shows the rest. A bare plate or wall has no effect or tank row, so its verdict stands in
 const fitReport = () => {
-  const more = card.classList.contains('more');
-  for (const tr of $('numbers').rows) tr.hidden = !more && !KEEP.includes(tr.cells[0].textContent.trim().toLowerCase());
+  const more = card.classList.contains('more'), name = (tr) => tr.cells[0].textContent.trim().toLowerCase(), all = [...$('numbers').rows];
+  const keep = all.some((tr) => name(tr) === 'tank') ? KEEP : KEEP_PLATE;
+  for (const tr of all) tr.hidden = !more && !keep.includes(name(tr));
 };
 new MutationObserver(fitReport).observe($('numbers'), { childList: true });
 const setMore = (on) => { card.classList.toggle('more', on); if (on) clearTimeout(toastTimer); else toastStart(); $('card-more').textContent = on ? 'Less' : 'More'; $('card-more').setAttribute('aria-expanded', String(on)); fitReport(); engine.invalidate(); };
 $('card-more').addEventListener('click', () => setMore(!card.classList.contains('more')));
-// the report is a toast: it slides down from the top after a shot, waits 3 seconds (touching or hovering over it, or opening More, keeps it), then slides back up
+// the report is a toast: it slides down from the top after a shot, waits 2 seconds (touching or hovering over it, or opening More, keeps it), then slides back up
 let toastTimer = 0, toastHeld = false, toastHide = 0;
-const toastStart = () => { clearTimeout(toastTimer); if (!card.hidden && !toastHeld && !card.classList.contains('more')) toastTimer = setTimeout(hideReport, 3000); };
+const toastStart = () => { clearTimeout(toastTimer); if (!card.hidden && !toastHeld && !card.classList.contains('more')) toastTimer = setTimeout(hideReport, 2000); };
 card.addEventListener('pointerenter', () => { toastHeld = true; clearTimeout(toastTimer); }); card.addEventListener('pointerleave', () => { toastHeld = false; toastStart(); });
 card.addEventListener('pointerdown', () => { toastHeld = true; clearTimeout(toastTimer); });
 // a picture of the target as it stands now (damage, fire and its number), taken from a three-quarter view with the camera moved for one draw and put back

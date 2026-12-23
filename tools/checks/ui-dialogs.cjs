@@ -2,6 +2,25 @@
 const B = require('../browser.cjs');
 const { pastReplay, toView, pickRound, SIZES } = require('./helpers.cjs');
 module.exports = [
+  // The short report on a vehicle: its picture, range, effect and tank only; More shows the rest, Less puts it back; then it closes by itself.
+  ['report-short', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 844, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
+    const bad = [];
+    const seen = () => page.evaluate(() => { const v = (e) => getComputedStyle(e).display !== 'none'; return { rows: [...document.querySelectorAll('#numbers tr')].filter(v).map((r) => r.cells[0].textContent.toLowerCase()).join(), thumb: v(document.querySelector('#tgt-thumb')), section: v(document.querySelector('#section')) }; });
+    await page.evaluate(() => window.__setTarget({ kind: 'panzer', version: 'III', rangeYd: 100 }));
+    await page.evaluate(() => window.__ordFire(4, 0));
+    await page.waitForFunction(() => !document.querySelector('#card').hidden, null, { timeout: 90000 });
+    await page.evaluate(() => document.querySelector('#card-more').click());
+    const long = await seen(); if (!/time of flight/.test(long.rows) || !/area hit/.test(long.rows)) bad.push('More hides rows: ' + long.rows);
+    await page.evaluate(() => document.querySelector('#card-more').click());
+    const short = await seen(); if (short.rows !== 'range,effect,tank') bad.push('short report rows: ' + short.rows);
+    if (!short.thumb || short.section) bad.push('the short report should have the picture of the tank and no section');
+    if (process.env.REPORT_SHOT) await page.screenshot({ path: process.env.REPORT_SHOT });
+    await page.waitForFunction(() => document.querySelector('#card').hidden, null, { timeout: 15000 }).catch(() => bad.push('the report did not close by itself'));
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   ['report-popup', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
     const bad = [];
@@ -13,7 +32,7 @@ module.exports = [
     await page.waitForFunction(() => !document.querySelector('#card').hidden, null, { timeout: 8000 });
     const dt = Date.now() - t0; if (dt < 1200 || dt > 4500) bad.push('report opened after ' + dt + ' ms');
     if (!(await page.evaluate(() => { const s = document.querySelector('#section'); return !s.hidden && getComputedStyle(s).display !== 'none'; }))) bad.push('no section image in the short report');
-    await page.click('#card-close');
+    await page.evaluate(() => document.querySelector('#card-close').click());   // pressed in the page: the report closes itself after 2 s, sooner than a slow machine can aim the mouse
     await page.evaluate(() => window.__setTarget({ kind: 'none' })); await page.evaluate(() => window.__ordFire(4, 0));   // a miss: no report, just a line saying so
     await page.waitForFunction(() => /No hit/.test(document.querySelector('#msg').textContent), null, { timeout: 40000 }).catch(() => bad.push('a miss should say so in a message'));
     if (!(await page.evaluate(() => document.querySelector('#card').hidden))) bad.push('no shot report when no target is hit');
@@ -173,7 +192,7 @@ module.exports = [
     const q = B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', bad = [];
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: q, timeout: 60000 });
     await page.evaluate(() => window.__ordFire(10, 0)); await page.waitForFunction(() => !document.getElementById('card').hidden, null, { timeout: 40000 }).catch(() => bad.push('the shot report did not open'));
-    await page.click('#card-replay').catch(() => bad.push('the shot report has no Replay button'));
+    if (!(await page.evaluate(() => { const b = document.querySelector('#card-replay'); if (!b || b.hidden) return false; b.click(); return true; }))) bad.push('the shot report has no Replay button');
     await page.waitForFunction(() => window.__replayMatch === true && document.querySelector('#controls').dataset.replay === '1', null, { timeout: 45000 }).catch(() => bad.push('Replay on the shot report did not start the replay'));
     await page.waitForFunction(() => !window.__fx.flying, null, { timeout: 30000 });
     await page.evaluate(() => window.__replay(window.__shotLog()[0], { wait: true }));   // from the menu: it waits on the crew camera for Play

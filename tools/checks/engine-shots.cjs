@@ -119,7 +119,7 @@ module.exports = [
     if (!(s.breech === 'closed' && s.chamber && s.chamber.kind === 'live' && s.cocked)) bad.push('load did not leave a cocked live round: ' + JSON.stringify(s));
     await page.click('#controls .ctl-fire');
     await page.waitForFunction(() => !document.querySelector('#numbers').textContent.includes('--'), null, { timeout: 30000 });
-    await page.click('#card-close');   // the shot report is a pop up
+    await page.evaluate(() => document.querySelector('#card-close').click());   // the shot report is a pop up
     s = await st();
     if (s.chamber.kind !== 'case' || s.shots !== 1) bad.push('after the shot: ' + JSON.stringify(s));
     // a handwheel drag turns the elevation
