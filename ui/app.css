@@ -364,10 +364,6 @@ body:has(#gameover:not([hidden])) #controls, body[data-spent="1"] #controls { di
 #menu .mn-news { margin: 4px 0 8px; padding: 8px 10px; border: 1px solid var(--ink-soft); border-radius: 6px; background: rgba(255,255,255,.35); font-size: 12px; text-align: left; }
 #menu .mn-news p { margin: 4px 0 6px; }
 
-/* Rain (missions with look: rain): two layers of falling streaks drawn by the compositor, so it costs almost nothing. Off under Battery saver and reduced motion. */
-#rain { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: .32; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><g stroke='white' stroke-width='1.2' stroke-linecap='round' opacity='.75'><path d='M20 10l-6 28M70 60l-5 24M120 20l-7 30M170 90l-6 26M210 30l-5 22M40 130l-6 28M95 150l-7 30M150 170l-5 24M200 160l-6 28M15 205l-5 22M120 215l-6 20M60 100l-4 18'/></g></svg>"), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><g stroke='white' stroke-width='1.2' stroke-linecap='round' opacity='.75'><path d='M20 10l-6 28M70 60l-5 24M120 20l-7 30M170 90l-6 26M210 30l-5 22M40 130l-6 28M95 150l-7 30M150 170l-5 24M200 160l-6 28M15 205l-5 22M120 215l-6 20M60 100l-4 18'/></g></svg>"); background-size: 240px 240px, 180px 180px; animation: ord-rain .55s linear infinite; }
-@keyframes ord-rain { from { background-position: 0 0, 0 0; } to { background-position: -14px 240px, -10px 360px; } }
-@media (prefers-reduced-motion: reduce) { #rain { animation: none; } }
 /* the round icons: small side-on silhouettes of each shell type, on the ammo button and in its menu */
 .shell-ico { flex: none; vertical-align: middle; }
 .shell-ico .cut { fill: none; stroke: var(--paper, #e8dcae); stroke-width: 1; }

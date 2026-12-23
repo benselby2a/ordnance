@@ -1,5 +1,5 @@
 // The game's sound: a mixer over sounds computed in code (no sound files). The renderers are pure and tested: audio/shots.js (the report, the
-// country's echoes, arrivals), audio/render.js (working the gun, the shell in flight) and audio/ambience.js (wind, rain, sea, engines).
+// country's echoes, arrivals), audio/render.js (working the gun, the shell in flight) and audio/ambience.js (wind, sea, engines).
 // The mix, loudest first: the gun, bursts, hits, the drill, then the quiet life of the place (docs/sound-research.md). When the gun fires
 // everything else is pushed down for a moment, which is what makes it sound loud. The audio context starts on a button press, as browsers require.
 import { foleyPlan, playFoley, roomImpulse, rng, TUNING } from './foley.js';
@@ -8,7 +8,7 @@ import { renderReport, renderTail, renderImpact, tailLevel, overDistance, roundT
 import { renderBed, renderEngine, windLevel } from './ambience.js';
 
 /** Levels by ear and by measurement (tools/checks/audio.cjs holds them to their order). */
-export const LEVEL = { report: 1.75, tail: 1.0, he: 1.6, ricochet: 0.68, explode: 1.5, wall: 0.8, pop: 0.8, near: 1.1, far: 1.5, foley: 0.52, click: 1.0, crack: 0.45, wind: 0.05, rain: 0.032, sea: 0.07, engine: 0.065, guns: 0.12 };
+export const LEVEL = { report: 1.75, tail: 1.0, he: 1.6, ricochet: 0.68, explode: 1.5, wall: 0.8, pop: 0.8, near: 1.1, far: 1.5, foley: 0.52, click: 1.0, crack: 0.45, wind: 0.05, sea: 0.07, engine: 0.065, guns: 0.12 };
 const TAKES = 6, RATE_LOW = 24000;   // six different reports; echoes and beds hold nothing high, so half the sample rate is enough
 const PLATES = [15, 30, 50, 80, 120];   // plate thicknesses (mm) a hit is rendered for
 
@@ -148,10 +148,10 @@ export function createBlast() {
       }
     },
     /**
-     * The life of the place, told a few times a second. on: whether to hear it at all; windMph; rain, sea: true where they belong; guns: a distant
+     * The life of the place, told a few times a second. on: whether to hear it at all; windMph; sea: true where it belongs; guns: a distant
      * battle; engines: [{id, kind, dist, pan}] for the vehicles moving now (one left out of the list has stopped, and dies away).
      */
-    ambience({ on: live = true, windMph = 0, rain = false, sea = false, guns = false, engines = [] } = {}) {
+    ambience({ on: live = true, windMph = 0, sea = false, guns = false, engines = [] } = {}) {
       if (!ctx || !on || ctx.state !== 'running') return; const t = ctx.currentTime;
       life ??= { beds: {}, engines: new Map() };
       const bed = (kind, level) => {
@@ -159,7 +159,7 @@ export function createBlast() {
         if (!b) { if (!(level > 0)) return; const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(small); b = life.beds[kind] = { g };
           later(() => { const buf = sound('bed' + kind, (sr) => renderBed(kind, sr), RATE_LOW); for (const side of [-0.8, 0.8]) { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = side < 0 ? 1 : 0.93; const p = panner(side); s.connect(p); p.connect(g); s.start(0, side < 0 ? 0 : buf.duration * 0.45); } }); }   // the two sides drift apart, so it never sounds like a loop
         b.g.gain.setTargetAtTime(Math.max(0.0001, level), t, 0.8); };
-      bed('wind', live ? LEVEL.wind * windLevel(windMph) : 0); bed('rain', live && rain ? LEVEL.rain : 0); bed('sea', live && sea ? LEVEL.sea : 0);
+      bed('wind', live ? LEVEL.wind * windLevel(windMph) : 0); bed('sea', live && sea ? LEVEL.sea : 0);
       const here = new Set();
       for (const e of live ? engines : []) {
         here.add(e.id); let v = life.engines.get(e.id); if (v && v.kind !== e.kind) { v.src.stop(t + 0.3); v = null; }

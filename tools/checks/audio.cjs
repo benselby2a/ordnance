@@ -21,7 +21,7 @@ const SOUNDS = {
   gun: ['bang', [{ ears: false }]], gunner: ['bang', [{ ears: true }]], gunFar: ['bang', [{ ears: false, dist: 500, cos: 1 }]],
   he: ['impact', ['he', { dist: 450 }]], heNear: ['impact', ['he', { near: true }]], explode: ['impact', ['explode', { dist: 450 }]], armourNear: ['impact', ['armour', { near: true }]], perforatedNear: ['impact', ['perforated', { near: true }]], ricochetNear: ['impact', ['ricochet', { near: true }]], shatterNear: ['impact', ['shatter', { near: true }]],
   armourFar: ['impact', ['armour', { dist: 450, pan: 0.4 }]], perforatedFar: ['impact', ['perforated', { dist: 450 }]], ground: ['impact', ['ground', { dist: 450 }]], wall: ['impact', ['wall', { dist: 100 }]], pop: ['impact', ['pop', { dist: 450 }]],
-  open: ['foley', ['openBreech', 0.8, { eject: true }]], close: ['foley', ['closeBreech', 0.8]], load: ['foley', ['load', 0.8]], ram: ['foley', ['ram', 0.8]], click: ['click', []], wind: ['ambience', [{ windMph: 10 }], 20], rain: ['ambience', [{ rain: true }], 24], engineNear: ['ambience', [{ engines: [{ id: 0, kind: 'panzer', dist: 60, pan: 0.2 }] }], 24],
+  open: ['foley', ['openBreech', 0.8, { eject: true }]], close: ['foley', ['closeBreech', 0.8]], load: ['foley', ['load', 0.8]], ram: ['foley', ['ram', 0.8]], click: ['click', []], wind: ['ambience', [{ windMph: 10 }], 20], engineNear: ['ambience', [{ engines: [{ id: 0, kind: 'panzer', dist: 60, pan: 0.2 }] }], 24],
 };
 module.exports = [
   ['sound-mix', async (c) => {

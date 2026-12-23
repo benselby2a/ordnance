@@ -28,7 +28,7 @@ test('distance quietens and dulls; in front of the muzzle is louder and sharper 
 });
 test('the beds and engines loop without a seam', () => {
   const smooth = (a) => { let d = 0; for (let i = 1; i < a.length; i++) d = Math.max(d, Math.abs(a[i] - a[i - 1])); assert.ok(Math.abs(a[0] - a[a.length - 1]) <= d * 1.01); assert.ok(peak(a) > 0.89); };
-  for (const k of ['wind', 'rain', 'sea']) smooth(renderBed(k, 12000, { seconds: 3 }));
+  for (const k of ['wind', 'sea']) smooth(renderBed(k, 12000, { seconds: 3 }));
   for (const k of Object.keys(ENGINES)) smooth(renderEngine(k, 12000));
   assert.ok(windLevel(20) > windLevel(0) && windLevel(undefined) > 0);
 });

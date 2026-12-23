@@ -80,7 +80,6 @@ import { createTrail } from './range/trail.js';
 
 const $ = (id) => document.getElementById(id);
 // the gun's date is chosen on the start menu (or remembered from last time); ?menu=0 skips the menu
-const rainEl = document.getElementById('rain');   // set below once quality and motion settings are known
 const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;   // no camera shake or smear for people who ask for less motion
 const prefs = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}'); } catch { return {}; } })();
 const savePref = (k, v) => { try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), [k]: v })); } catch { /* ignore */ } };
@@ -105,7 +104,6 @@ const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 30000);
 const TOD = { morning: [17, 118], midday: [64, 200], afternoon: [38, 200], evening: [9, 252] };   // sun elevation and azimuth by time of day
 window.__scene = scene; window.__ricochet = (dx, dy, dz) => { const c = panzer3d.center; panzer3d.ricochet(new THREE.Vector3(c.x, c.y + 0.5, c.z + 2), { x: dx, y: dy, z: dz }); engine.kick(); };   // test hooks
 const todName = TOD[new URLSearchParams(location.search).get('tod')] ? new URLSearchParams(location.search).get('tod') : (TOD[scn.tod] ? scn.tod : 'afternoon');   // the scenario sets the time of day
-if (rainEl) rainEl.hidden = !(scn.look === 'rain' && qualityName() !== 'saver' && !reduceMotion);   // falling streaks over the picture in the rain missions
 for (const [k, v] of Object.entries(LOOKS[scn.look] || {})) if (!Q.has(k)) Q.set(k, String(v));   // a mission's atmosphere: haze, fog and sky, unless the address overrides it
 { const air = { morning: [5, 2.8], midday: [2.6, 2.2], afternoon: [3.2, 2.4], evening: [9, 3.4] }[todName]; if (!Q.has('turb')) Q.set('turb', air[0]); if (!Q.has('ray')) Q.set('ray', air[1]); }   // a low sun looks through more haze, so the sky goes warm
 const sunDir = sunDirection(num('elev', TOD[todName][0]), num('az', scn.sunAz ?? TOD[todName][1]));
@@ -114,7 +112,7 @@ const env = environmentById(new URLSearchParams(location.search).get('env') || s
 const dome = addClouds(scene, sunDir, env.clouds);
 const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400, light: env.light });
 await ldStage(0.5, 'Laying the ground');
-setSmokeSun(sunDir, env.light?.sunColour ?? 0xffd9b0, (env.light?.sun ?? 3.4) / 3.4 * (scn.look === 'rain' ? 0.45 : 1));   // smoke is lit by the same sun
+setSmokeSun(sunDir, env.light?.sunColour ?? 0xffd9b0, (env.light?.sun ?? 3.4) / 3.4 * (scn.look === 'overcast' ? 0.45 : 1));   // smoke is lit by the same sun
 const terrain = buildTerrain(scene, { seed: env.seed, style: env.terrain, ground: env.ground, sunDir, detail: !['low', 'saver'].includes(qualityName()) });
 await ldStage(0.62, 'Setting out the range');
 const props = buildProps(scene, { range, groundAt: terrain.groundAt, boards: !scn.mission });
@@ -879,7 +877,7 @@ const hooks = {
       if (R.speed > 0) { const o = offAtR(R, wclock), px = S._lx ?? 0, pz = S._lz ?? 0; { const sp = S.targetSpec, dl = Number.isFinite(o.yaw) && sp ? -(o.yaw - (sp.yawDeg || 0)) * Math.PI / 180 : 0, cs = Math.cos(dl), sn = Math.sin(dl), Px = sp?.zM || 0, Pz = sp ? -sp.rangeYd * 0.9144 : 0;   /* it steers: the model turns about its own middle, and the armour is rebuilt at that heading for each shot */
           S.mover.rotation.y = dl; S.mover.position.set(o.dz + Px - (Px * cs + Pz * sn), 0, -o.dx + Pz - (-Px * sn + Pz * cs)); } const ddx = o.dz - px, ddz = -o.dx - pz; S._lx = o.dz; S._lz = -o.dx;   /* the cameras follow the vehicle itself, not the pivot of its turn */ if (i === cur && (ddx || ddz) && Math.hypot(ddx, ddz) < 2.5) cams.followTarget(new THREE.Vector3(ddx, 0, ddz)); { const sp = Math.hypot(ddx, ddz); if (sp > 1e-4 && sp < 2.5 && dtMs > 0 && !(R.coast && wclock > R.coast.t0 + R.coast.T) && !R.frozen) { _trailV.copy(S.panzer3d.center); S.panzer3d.group.localToWorld(_trailV); trail.emit(_trailV.x - ddx / sp * 3.4, _trailV.z - ddz / sp * 3.4, sp / (dtMs / 1000), dtMs / 1000); } } }   /* dust behind a moving vehicle; the cameras that show the target move with it */   // render x is across (ballistic z), render -z is downrange (ballistic x)
     });
-    shimmerUpdate(); blockDust([...slots.map((S) => S.targetSpec && S.mover.visible ? S.panzer3d.footprint() : null).filter(Boolean).slice(0, 5), { x: trunnion.x, z: trunnion.z, fx: 0, fz: -1, l: 1.2, w: 0.95, h: 1.1 }]); blowDust(dtMs, reduceMotion ? 0 : weather.windMph, weather.windDeg, scn.look === 'rain');
+    shimmerUpdate(); blockDust([...slots.map((S) => S.targetSpec && S.mover.visible ? S.panzer3d.footprint() : null).filter(Boolean).slice(0, 5), { x: trunnion.x, z: trunnion.z, fx: 0, fz: -1, l: 1.2, w: 0.95, h: 1.1 }]); blowDust(dtMs, reduceMotion ? 0 : weather.windMph, weather.windDeg, scn.look === 'overcast');
     const blast = muzzleFx.update(sdt, cams.view === 'sight' ? SIGHT_SMOKE : 1) | camFxUpdate(sdt, dtMs) | trail.update(dtMs);
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
     fx.setFov(camera.fov); if (fx.flying) { const left = Math.min(1, Math.max(0, fx.remaining / Math.max(0.1, fx.duration))), prog = 1 - left;   // a replay from beside the target: the shell is heard coming in, a rush that swells to the crack (the shell camera hears it all the way; the gun hears none of it)
@@ -1093,11 +1091,11 @@ if (prefs.trace === true) fx.setTrace(true);
 
 if (!sharedShot) applyView('crew');   /* the game always opens on the crew view */
 if (!sharedShot && prefs.pose) cams.setPose(prefs.pose);   // the camera view and the switches (slow-mo, follow, trace) are remembered
-// the life of the place: wind by the weather, rain and sea where they belong, guns over the horizon in a mission, and the engines of whatever is moving
+// the life of the place: wind by the weather, the sea where it belongs, guns over the horizon in a mission, and the engines of whatever is moving
 if (qualityName() !== 'saver') setInterval(() => {
   if (document.hidden) return; const engines = [];
   if (!menuUp()) slots.forEach((S, i) => { const r = S.route, k = S.targetSpec?.kind; if (['panzer', 'truck', 'halftrack'].includes(k) && r?.speed > 0 && r.frozen == null && !r.coast && !S.met && S.mover.visible) { const c = S.panzer3d.center; engines.push({ id: i, kind: k, ...heard({ x: c.x + S.mover.position.x, y: c.y, z: c.z + S.mover.position.z }) }); } });
-  blast.ambience({ windMph: weather.windMph, rain: scn.look === 'rain', sea: env.id === 'beach', guns: !!scn.mission && !menuUp() && !inReplay, engines });
+  blast.ambience({ windMph: weather.windMph, sea: env.id === 'beach', guns: !!scn.mission && !menuUp() && !inReplay, engines });
 }, 250);
 window.__blast = blast; window.__ready = true;
 /* compile every shader the game will use while the loading screen is still up or the page is idle, so the first shot, flash or view change never stalls on a compile: everything hidden is shown for one compile pass and put back */
