@@ -26,6 +26,8 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { Q, num, DPR, halton, quadVS } from './params.js';
 import { AtmospherePass, TAAPass, TAA } from './passes.js';
 import { makeLensPass, TONE } from './lens.js';
+import { OverlayPass } from './overlay.js';
+import { AirPass } from './air.js';
 import { NEAR_R } from './lights.js';
 
 const ACC_N = Math.max(0, Math.round(num('accum', 32)));            // frames averaged when still (0 = off)
@@ -59,17 +61,21 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
   composer.addPass(new RenderPass(scene, camera));
   const atmos = new AtmospherePass(camera, sun, sunDir);
   composer.addPass(atmos);
+  const air = new AirPass(scene, camera, atmos);   // fire, smoke and dust, hazed by their own distance (render/air.js)
+  composer.addPass(air);
   const taa = TAA ? new TAAPass(camera, atmos) : null;
   if (taa) composer.addPass(taa);
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), num('bloom', 0.5), 0.55, num('thresh', 2.4));
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  composer.addPass(new OverlayPass(camera, { list: () => engine.overlays, projection: () => (taa?.enabled ? taa.projUnjit : camera.projectionMatrix) }));   // marks over the finished picture
   const lens = makeLensPass();
   composer.addPass(lens);
 
   // ---------------------------------------------- state
   const engine = {
-    renderer, scene, camera, composer, atmos, taa, bloom, lens, lights,
+    renderer, scene, camera, composer, atmos, air, taa, bloom, lens, lights,
+    overlays: [],           // sprites drawn over the finished picture, clear of haze and tone mapping (render/overlay.js)
     movers: [],             // objects that move: smoothed by TAA, kept out of the wide shadow map redraw
     moving: false,          // set by the app while a gesture is held
     renders: 0, taaFrame: 0, nearKey: '',
@@ -170,7 +176,7 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
     accRestore();
     camera.updateMatrixWorld();
     placeNearShadow(false);
-    hooks.beforeRender?.();
+    hooks.beforeRender?.(); air.scan();
     atmos.material.uniforms.uFrame.value = 0; atmos.material.uniforms.uAO.value = 0;   // moving frames skip the ambient occlusion
     if (taa) {   // moving: shift this frame by a fraction of a pixel, for the smoothing pass
       taa.enabled = true;
@@ -223,7 +229,7 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
       if (nearSun) nearSun.position.copy(nearBase);
       markShadows(true, true); acc.sunMoved = false;
     }
-    hooks.beforeRender?.();
+    hooks.beforeRender?.(); air.scan();
     if (taa) taa.enabled = false;   // refining averages frames itself
     atmos.material.uniforms.uAO.value = k > 0 ? 1 : 0;
     atmos.material.uniforms.uFrame.value = k;   // light-shaft samples move each frame, so averaging smooths them

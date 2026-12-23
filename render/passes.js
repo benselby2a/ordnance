@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { Q, num, smooth } from './params.js';
 import { getNoise } from './noise.js';
+import { HAZE_GLSL } from './air.js';
 import { CLOUD, CLOUD_GLSL } from './materials.js';
 
 // ---------------------------------------------------------------- atmosphere (post-processing)
@@ -41,8 +42,8 @@ export class AtmospherePass extends Pass {
         uniform sampler2D tDiffuse, tDepth, tShadow;
         uniform mat4 uProjInv, uCamWorld, uShadowMat, uProj;
         uniform float uAO, uAOStr, uAORad;
-        uniform vec3 uCamPos, uSunDir, uSunCol, uDust, uFar;
-        uniform float uDens, uHaze, uHazeH, uScatter, uFrame, uHasShadow, uFlare, uAspect;
+        uniform float uFrame, uHasShadow, uFlare, uAspect;
+        ${HAZE_GLSL}
         uniform vec2 uSunUV;
         varying vec2 vUv;
         ${CLOUD_GLSL}
@@ -111,12 +112,7 @@ export class AtmospherePass extends Pass {
           if (uAO > 0.5 && uAOStr > 0.0 && -v.z < 90.0) col.rgb *= mix(1.0, aoAt(v.xyz, uFrame), uAOStr * (1.0 - smoothstep(40.0, 90.0, -v.z)));
           vec3 wp = (uCamWorld * v).xyz, rd = wp - uCamPos;
           float d = length(rd); rd /= d;
-          // transmittance: overall haze (as the old fog), times dust that thins with height
-          float de = min(d, 1200.0) + max(0.0, d - 1200.0) * 0.45;   // beyond 1200 m the haze counts for less than half, so the far hills and targets stay clearer
-          float T = exp(-uDens * de);
-          float yc = max(uCamPos.y, -2.0), yp = max(wp.y, -2.0), dy = yp - yc;
-          float ec = exp(-yc / uHazeH), ep = exp(-yp / uHazeH);
-          T *= exp(-uHaze * de * (abs(dy) > 0.01 ? uHazeH * (ec - ep) / dy : ec));
+          float T = hazeT(wp, d);
           // light shafts: share of the ray (first part) that is in sunlight
           float lit = 1.0;
           if (uHasShadow > 0.5) {
@@ -125,9 +121,7 @@ export class AtmospherePass extends Pass {
             for (int i = 0; i < STEPS; i++) lit += litAt(uCamPos + rd * (L * (float(i) + j) / float(STEPS)));
             lit /= float(STEPS);
           }
-          float mu = max(dot(rd, uSunDir), 0.0);
-          vec3 air = mix(uDust, uFar, smoothstep(150.0, 1500.0, d)) * mix(0.75, 1.0, lit)
-                   + uSunCol * uScatter * (0.35 + 1.4 * pow(mu, 6.0)) * lit;
+          vec3 air = hazeAir(rd, d, lit);
           gl_FragColor = vec4(mix(air, col.rgb, T) + fl, col.a);
         }`,
       depthTest: false, depthWrite: false,

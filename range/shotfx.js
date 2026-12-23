@@ -14,10 +14,10 @@ const PUFF_N = Math.round(36 * FX), PUFF_S = 3.2;   // particles, seconds of lif
 export function createShotFx(scene, groundAt, { onLand } = {}) {
   const group = new THREE.Group(); scene.add(group);
   const own = [];
-  const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffa040, toneMapped: false, transparent: true, depthWrite: false }); own.push(tracerMat);
+  const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffa040, toneMapped: false, transparent: true, depthWrite: false }); tracerMat.userData.air = true; own.push(tracerMat);
   const tracer = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), tracerMat); own.push(tracer.geometry);
   tracer.visible = false; group.add(tracer);
-  const haloMat = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }); own.push(haloMat);
+  const haloMat = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }); haloMat.userData.air = true; own.push(haloMat);
   const halo = new THREE.Mesh(tracer.geometry, haloMat); halo.visible = false; group.add(halo);   // a soft glow round the tracer, so it reads through the sight
   let narrow = false, chase = false;   // chase: the follow camera behind the shell outside a replay: the shell is drawn larger and glowing so it can be found   // the sight's narrow view
   // the shell itself: a lathe-turned model per round, turned to face its flight and spun about its axis

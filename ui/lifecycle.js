@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { AIR_LAYER } from '../render/air.js';
 // Page lifecycle and the camera photo: shader warm-up, the photo button, and recovery when the phone takes the graphics memory back
 // or leaves the canvas black. Moved out of app.js; it only needs the engine and the scene objects.
 export let warmNow = () => {};   // draw everything hidden once, so nothing is uploaded or compiled at the moment of impact
@@ -10,12 +11,13 @@ export function createLifecycle({ scene, renderer, camera, engine, cams, say }) 
     const hid = [], cull = [];
     scene.traverse((o) => { if (!o.visible && !o.isLight) hid.push(o); if (o.isMesh || o.isSprite || o.isPoints || o.isLine) { cull.push([o, o.frustumCulled]); o.frustumCulled = false; } });
     for (const o of hid) o.visible = true;
+    const mask = camera.layers.mask; engine.air.scan(); camera.layers.enable(AIR_LAYER);   // the fire and smoke too
     try {
       renderer.compile(scene, camera);
       rt ??= new THREE.WebGLRenderTarget(1, 1);
       const prev = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(prev);
     } catch { /* the warm-up is only an optimisation */ }
-    for (const o of hid) o.visible = false;
+    camera.layers.mask = mask; for (const o of hid) o.visible = false;
     for (const [o, f] of cull) o.frustumCulled = f;
     engine.invalidate();
   }

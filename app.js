@@ -856,14 +856,12 @@ const hooks = {
     wclock += sdt / 1000;
     saveSlot();
     let moving = false;
+    engine.overlays = slots.map((S) => S.mover.userData.skull);
     slots.forEach((S, i) => {   // every target: its wreck effects, whether it is moving, and where it has got to
       { const sk = S.mover.userData.skull, on = slots.length > 1 && S.met && !shellUp && !inReplay && !!S.targetSpec; { const sc = S.mover.userData.scorch, burnt = S.met && !shellUp && !inReplay && !!S.targetSpec; if (sc.visible !== burnt) sc.visible = burnt; if (burnt) { const c = S.panzer3d.center; sc.position.set(c.x, terrain.groundAt(c.x + S.mover.position.x, c.z + S.mover.position.z) - S.mover.position.y + 0.05, c.z); } }
       if (sk.visible !== on) sk.visible = on; if (on) { const c = S.panzer3d.center; sk.position.set(c.x, c.y + 1.6, c.z); sk.getWorldPosition(_skW); const dist = camera.position.distanceTo(_skW), sz = 1.2 + 0.006 * dist;
         sk.position.set(c.x, c.y + 1.8 + sz * 0.6, c.z); sk.getWorldPosition(_skW);   // lifted by its own full size (not last frame's pulled-in scale), so its foot is above the roof
-        { const K = 1;   // it stands at the vehicle's true distance (its depth is written, so the haze pass hazes it exactly as it hazes the vehicle)
-          /* (it used to be pulled in to 60 m and shrunk, which left it crisp and un-hazed against a hazy vehicle) */    // seen from afar, it is drawn on the line to the vehicle but at most 60 m from the eye, and scaled to match: the haze pass works from depth, and at the vehicle's range the mark would be washed out
-          if (K < 1) { _skW.sub(camera.position).multiplyScalar(K).add(camera.position); S.mover.worldToLocal(_skW); sk.position.copy(_skW); }
-          sk.scale.set(sz * K, sz * K, 1); } } }   // above the hull, sized with its distance, so it never covers the vehicle   // a downed vehicle among others is marked with a skull, seen through the sight too
+        sk.scale.set(sz, sz, 1); } }   // above the hull, sized with its distance, so it never covers the vehicle   // a downed vehicle among others is marked with a skull, seen through the sight too
       const R = S.route; S.panzer3d.debrisRate = inReplay && replayPhase === 'final' ? 6 : 1;
       if (ch && scn.hold && R.speed > 0 && !S.met && !breached && !finished && !R.coast && !R.frozen && S.targetSpec && (S.targetSpec.rangeYd * 0.9144 + offAtR(R, wclock).dx) < HOLD_LINE_M) { breached = true; coach(); }
       if (R.speed > 0 && R.frozen == null && !(R.coast && wclock > R.coast.t0 + R.coast.T)) moving = true;

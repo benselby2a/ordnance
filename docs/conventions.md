@@ -136,7 +136,8 @@ Three tiers (`docs/strategy.md` §6):
 - **A test is never weakened to pass.** Don't change golden values, tolerances or assertions, and don't skip or delete a test. A `todo` marker is for tests written before their code, and the task that implements the code removes it.
 
 ## Depth
-The atmosphere (haze) pass and the depth of field both work from the depth buffer, so whether an effect writes depth decides how it is hazed.
-- Dense, dark, near-opaque smoke (a burning wreck, the muzzle blast) writes depth (`depthWrite: true`, with a low `alphaTest`): it is hazed as far off as it is, not as the hills behind it.
-- Thin or translucent things (dust, light smoke, wisps, glows and flashes, additive blends, decals) must not (`depthWrite: false`). Written depth makes the pixels the sprite covers look nearer, so the hill behind a puff of dust comes out sharper instead of fainter.
+The haze pass works from the depth of the solid world. Anything see-through that hangs in the air is therefore drawn after it, in its own pass, and hazed by its own distance (`render/air.js`).
+- Every `Sprite` and `Points` joins that pass by itself. A floating see-through mesh joins with `material.userData.air = true`.
+- Do not use `depthWrite` to steer the haze: the pass turns it off and compares with the world's depth in the shader.
+- Marks that must never be hazed or hidden (the skull) go on the overlay layer (`render/overlay.js`).
 - Decals sit on a surface with `polygonOffset`, never by writing depth of their own.
