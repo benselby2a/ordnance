@@ -662,7 +662,7 @@ function shoot(roundId, replay = null) {
     reportWanted = !!fired.result.armour; { const r = fired.result.rangeFlat; missText = `No hit: the shell landed ${metric ? Math.round(r) + ' m' : Math.round(r / 0.9144) + ' yd'} from the gun.`; }
     trajectory = cutAtHit(fired.trajectory, fired.result.armour); lastTraj = trajectory; lastBurst = fired.result.he ?? null;
   } catch (err) { say(err.message, true); return; }
-  say(''); clearTimeout(reportTimer); hideReport(); shellUp = true; blast.flightStart(); fx.setShell(roundId); fx.launch(trajectory, camera.position, inReplay && roundId === 'apds' ? { peel: true, onSabot: (list) => muzzleFx.release(list.map((it) => ({ pos: it.pos, quat: it.quat, scale: it.scale, vel: it.fwd.clone().multiplyScalar(it.speed * flightK * 0.8).addScaledVector(it.out, 1.2).add(new THREE.Vector3(0, 0.4, 0)) }))) } : undefined);
+  say(''); clearTimeout(reportTimer); hideReport(); shellUp = true; blast.flightStart(); fx.setShell(roundId); fx.launch(trajectory, camera.position, inReplay && roundId === 'apds' ? { muzzle: gun.muzzle().clone(), peel: true, onSabot: (list) => muzzleFx.release(list.map((it) => ({ pos: it.pos, quat: it.quat, scale: it.scale, vel: it.fwd.clone().multiplyScalar(it.speed * flightK * 0.8).addScaledVector(it.out, 1.2).add(new THREE.Vector3(0, 0.4, 0)) }))) } : { muzzle: gun.muzzle().clone() });
   const repFig = replay?.rep;   // the gun's figures: recorded with the shot, so a replay shows them as they were and does not heat the barrel or count a round
   const rc = shotRecoil(gunSI, { mass: round.mass, muzzleVelocity: shotRound.muzzleVelocity, charge: gunSI.interior.chargeMass, elevation: toRad(aimNow.elev) });
   let inside;

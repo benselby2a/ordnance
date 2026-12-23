@@ -57,15 +57,17 @@ export function buildShell(kind = 'ap') {
     if (kind === 'apcbc') { lathe(slice(prof.cap, 0.18, 0.235, 1.012, 10), white, 40); lathe(slice(prof.cap, 0.195, 0.208, 1.02, 4), red, 40); }
   }
   if (prof.stripe) lathe(prof.stripe, yellow, 36);
-  if (prof.band) lathe(prof.band, paintedAP ? copper : brass, 36);
+  const band = prof.band ? lathe(prof.band, paintedAP ? copper : brass, 36) : null;
   if (prof.core) lathe(prof.core, mat(0x2a2a2c, 0.5, 0.45), 20);
-  const sabot = [];   // the petals: they fall away at the muzzle (range/muzzlefx.js throws them), so the shell in flight is the bare dart
+  const sabot = [];   // the petals: they fall away at the muzzle (range/muzzlefx.js throws them), so the shell in flight is the bare dart. The driving band is part of the sabot and goes with them
+  if (prof.sabot && band) sabot.push(band);
   if (prof.sabot) for (let i = 0; i < 3; i++) sabot.push(lathe(prof.sabot, steel, 10, i * Math.PI * 2 / 3 + 0.12, Math.PI * 2 / 3 - 0.24));
   // a ring of knurled grooves in the driving band: thin dark rings
   const grooveG = new THREE.TorusGeometry(R * 1.07, 0.0009, 5, 36); own.push(grooveG);
   const gm = mat(0x3d2a12, 0.4, 0.6);
-  for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(grooveG, gm); t.rotation.x = Math.PI / 2; t.position.y = (prof.band ? prof.band[1][1] : 0.03) + 0.004 + i * 0.0045; group.add(t); }
+  for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(grooveG, gm); t.rotation.x = Math.PI / 2; t.position.y = (prof.band ? prof.band[1][1] : 0.03) + 0.004 + i * 0.0045; group.add(t); if (prof.sabot) sabot.push(t); }
   // the base: a recessed steel base plate with a dark rim and a tracer cup, its compound glowing white-hot at the centre and orange at the edge
+  const nParts = group.children.length;
   { const rimG = new THREE.TorusGeometry(0.0158, 0.0016, 8, 28); own.push(rimG); const rim = new THREE.Mesh(rimG, dark); rim.rotation.x = Math.PI / 2; rim.position.y = 0.0006; group.add(rim);
     const plateG = new THREE.CircleGeometry(0.0158, 28); own.push(plateG); const plate = new THREE.Mesh(plateG, mat(0x55585b, 0.85, 0.35)); plate.rotation.x = Math.PI / 2; plate.position.y = -0.0004; group.add(plate);
     const N = 32, px = new Uint8Array(N * N * 4);
@@ -75,6 +77,7 @@ export function buildShell(kind = 'ap') {
     const trG = new THREE.CircleGeometry(0.0085, 20); own.push(trG);
     const disc = new THREE.Mesh(trG, tr); disc.rotation.x = Math.PI / 2; disc.position.y = -0.0007; group.add(disc);
     const ringG = new THREE.TorusGeometry(0.0105, 0.0008, 6, 24); own.push(ringG); const ring = new THREE.Mesh(ringG, brass); ring.rotation.x = Math.PI / 2; ring.position.y = -0.0002; group.add(ring); }
+  if (prof.core) for (const o of group.children.slice(nParts)) o.scale.multiplyScalar(0.0125 / 0.0175);   // the dart's base is slimmer than a full-bore shell's
   group.position.y = -centre;   // pivot about the middle so it tumbles around its centre of mass
   const holder = new THREE.Group(); holder.add(group);
   return { group: holder, spinNode: group, sabot, length: kind === 'apcbc' ? 0.285 : kind === 'apds' ? 0.262 : kind === 'he' ? 0.216 : 0.23, dispose() { own.forEach((o) => o.dispose()); } };

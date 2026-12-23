@@ -24,16 +24,20 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   let hideNear = 0; const shells = {}; let shellKind = 'ap', shellObj = null, spinRate = 180; const _d = new THREE.Vector3(), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
   const showShell = (kind) => { shellObj = shells[kind] ??= buildShell(kind); if (!shellObj.group.parent) { group.add(shellObj.group); own.push(shellObj); } for (const o of Object.values(shells)) o.group.visible = false; shellObj.group.visible = true; };
   // APDS in a replay: the three sabot petals start on the dart and peel away from it as it leaves the barrel, then are handed on to fall
+  let muzzleAt = null;   // where the muzzle was as the shot was fired: the flight starts back at the trunnions, so the shell is not drawn until it is out of the barrel
   let peel = null, peelSet = null; const _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
   const PEEL_M = 4;   // metres of travel over which they come away
   function startPeel(onSabot) {
     peelSet ??= (() => { const mat = new THREE.MeshStandardMaterial({ color: 0x6a6d70, metalness: 0.8, roughness: 0.35, side: THREE.DoubleSide }); own.push(mat);
       return sabotPetals().map((q) => { own.push(q.geometry); const m = new THREE.Mesh(q.geometry, mat); m.castShadow = true; return { m, centre: q.centre, dir: q.dir }; }); })();
     for (const it of peelSet) { it.m.visible = true; it.m.position.copy(it.centre); it.m.rotation.set(0, 0, 0); it.m.scale.setScalar(1); shellObj.spinNode.add(it.m); }
-    peel = { p0: sampleAt(0).clone(), onSabot };
+    shellObj.sabot.slice(3).forEach((m) => { m.visible = true; });   // the driving band, whole until the petals part
+    peel = { onSabot };
   }
-  function stepPeel(p, speed, fwd) {
-    const u = Math.min(1, p.distanceTo(peel.p0) / PEEL_M), e = u * u * (3 - 2 * u);
+  /** out: metres the shell's base is past the muzzle. The sabot stays shut round the dart in the barrel and until it is well clear. */
+  function stepPeel(out, speed, fwd) {
+    const u = Math.max(0, Math.min(1, (out - 0.3) / PEEL_M)), e = u * u * (3 - 2 * u);
+    if (u > 0) shellObj.sabot.forEach((m) => { m.visible = false; });   // the band breaks up as they open
     for (const it of peelSet) {
       it.m.position.copy(it.centre).addScaledVector(it.dir, 0.8 * e);
       it.m.position.y -= 0.2 * e;   // the air holds them back
@@ -216,7 +220,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     get remaining() { return flying && traj ? traj.t[traj.t.length - 1] - clock : Infinity; },
     /** Start playback of a trajectory {t: Float64Array, pos: Float64Array (x,y,z per sample)}. */
     launch(trajectory, cameraPos, opts = {}) {
-      clear(); peel = null; traj = trajectory; clock = 0; flying = true; lastCam.copy(cameraPos || at.set(0, 0, 0));
+      clear(); peel = null; muzzleAt = opts.muzzle ?? null; traj = trajectory; clock = 0; flying = true; lastCam.copy(cameraPos || at.set(0, 0, 0));
       const n = traj.t.length, line = new THREE.BufferGeometry();
       line.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(traj.pos), 3));
       path = new THREE.Line(line, pathMat); path.frustumCulled = false; path.visible = false; group.add(path);   /* the faint path line is not drawn: only the trace ribbon, when it is switched on, shows where the shell has been */
@@ -280,8 +284,9 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
           const q = sampleAt(Math.min(clock + 0.02, end)); _d.set(q.x - p.x, q.y - p.y, q.z - p.z); if (_d.lengthSq() < 1e-12) _d.set(0, 0, -1); const simSpeed = _d.length() / 0.02;
           shellObj.group.position.copy(p); shellObj.group.quaternion.setFromUnitVectors(_up, _d.normalize()); shellObj.group.scale.setScalar(Math.max(1, dist * 0.012) * (chase ? 2.4 : 1));
           shellObj.spinNode.rotation.y = clock * spinRate;   // the rifling spins it
-          if (peel) { shellObj.group.updateMatrixWorld(true); stepPeel(p, simSpeed, _d); }
-          tracer.position.copy(p).addScaledVector(_d, -0.12 * shellObj.group.scale.x); halo.position.copy(tracer.position); tracer.visible = dist > 8 && !(narrow && fade <= 0.02); shellObj.group.visible = dist >= hideNear;   // up close the shell's own glowing base is the tracer; seen from behind in the sight it is only a grey blob, so the flame and smoke show instead
+          const out = muzzleAt ? (p.x - muzzleAt.x) * _d.x + (p.y - muzzleAt.y) * _d.y + (p.z - muzzleAt.z) * _d.z - 0.13 * shellObj.group.scale.x : 1e3;
+          if (peel) { shellObj.group.updateMatrixWorld(true); stepPeel(out, simSpeed, _d); }
+          tracer.position.copy(p).addScaledVector(_d, -0.12 * shellObj.group.scale.x); halo.position.copy(tracer.position); tracer.visible = dist > 8 && !(narrow && fade <= 0.02); shellObj.group.visible = dist >= hideNear && out > -0.13; if (out < 0) tracer.visible = halo.visible = false;   // up close the shell's own glowing base is the tracer; seen from behind in the sight it is only a grey blob, so the flame and smoke show instead
         }
         if (clock >= end) { flying = false; chase = false; tracer.visible = false; halo.visible = false; if (shellObj) shellObj.group.visible = false; reveal(0, true); impactAt(p); onLand?.(p, dist); } else moving = true;
         chase = false;   // the camera sets it again each frame it is the one following
