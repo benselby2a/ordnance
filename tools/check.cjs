@@ -17,7 +17,7 @@ const checks = ['engine-shots', 'ui-dialogs', 'missions', 'envs-app', 'audio'].f
     const { spawn } = require('child_process'), os = require('os'), path = require('path');
     const release = await B.acquireLock();   // one suite at a time on this machine; the workers use locks of their own
     const names = checks.map(([n]) => n).filter((n) => n !== 'kit-loads' && n !== 'layout');
-    const slow = ['shot-log', 'no-truncation', 'drill-flow', 'coach', 'fire-shot', 'offline-update', 'report-popup', 'remembered', 'follow-shell', 'start-menu', 'game-over', 'camera-button', 'sight-ammo'];   // longest first, so the end of the run is not one long straggler
+    const slow = ['shot-log', 'shot-log-share', 'no-truncation', 'drill-flow', 'coach', 'fire-shot', 'offline-update', 'report-popup', 'remembered', 'follow-shell', 'start-menu', 'game-over', 'camera-button', 'sight-ammo'];   // longest first, so the end of the run is not one long straggler
     const queue = [...slow.filter((n) => names.includes(n)), ...names.filter((n) => !slow.includes(n)), 'kit-loads', 'layout'];
     let running = 0, next = 0, bad = 0;
     await new Promise((done) => {
