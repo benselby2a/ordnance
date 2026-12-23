@@ -13,6 +13,7 @@ import { setSmokeSun } from './range/firelook.js';
 import { GROUND, blowDust, blockDust } from './range/grounddetail.js';
 import { buildScenery } from './range/scenery.js';
 import { buildProps } from './range/props.js';
+import { loadPitModel, wearPit } from './range/pit-model.js';
 import { createLurch } from './range/lurch.js';
 import { buildScatter } from './range/scatter.js';
 import { buildOasis } from './range/oasis.js';
@@ -155,7 +156,7 @@ const trunnion = trunnionRender(range); GROUND.gun.value.set(trunnion.x, trunnio
 await ldStage(0.82, 'Building the gun');
 const gun = buildQF6(scene, gunSI, { trunnion, mark: 'II' });
 useTankModels(DETAIL > 1 && !Q.has('codetank')); loadTankModels([...(scn.targets ?? []), scn.target].map(typeOf));   // started now, beside the gun, and waited for when the targets are placed
-if (DETAIL > 1 && !Q.has('codegun')) { const model = await loadQF6Model(); if (model) wearQF6Model(gun, model); }   // the Blender model over the rig; ?codegun shows the one drawn in code
+if (DETAIL > 1 && !Q.has('codegun')) { const [model, pit] = await Promise.all([loadQF6Model(), loadPitModel()]); if (model) wearQF6Model(gun, model); if (pit) wearPit(props.pit, pit); }   // the Blender model over the rig; ?codegun shows the one drawn in code
 window.__gun = gun;
 
 // ---- shot playback: the sim computes a shot at once; the card is told only when the shell lands on screen

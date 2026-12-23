@@ -1,5 +1,5 @@
 {
- "build": 384,
+ "build": 385,
  "files": [
   "./",
   "app.js",
@@ -70,6 +70,7 @@
   "range/paint.js",
   "range/panzer-model.js",
   "range/panzer3d.js",
+  "range/pit-model.js",
   "range/plates3d.js",
   "range/props.js",
   "range/scatter.js",
@@ -171,6 +172,10 @@
   "models/panther-normal.webp": "673c43500592",
   "models/panther-orm.webp": "b2d87f787502",
   "models/panther.glb": "f81dd28f4852",
+  "models/pit-base.webp": "bbb78975d081",
+  "models/pit-normal.webp": "e7a64b426815",
+  "models/pit-orm.webp": "c26c2f4a2676",
+  "models/pit.glb": "51be2c74b500",
   "models/pz3-base.webp": "46df648be5a9",
   "models/pz3-normal.webp": "d73449f65711",
   "models/pz3-orm.webp": "6def4ffb8e8c",

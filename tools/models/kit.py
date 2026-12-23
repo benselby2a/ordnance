@@ -16,7 +16,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 SC = bpy.context.scene
 
 G = lambda x, y, z: Vector((x, -z, y))
-MATS = ['paint', 'cast', 'steel', 'dark', 'rubber', 'brass', 'white', 'black', 'track', 'canvas', 'wood', 'soot', 'glass']
+MATS = ['paint', 'cast', 'steel', 'dark', 'rubber', 'brass', 'white', 'black', 'track', 'canvas', 'wood', 'soot', 'glass', 'sack', 'crate', 'red']
 M = {}
 
 # ------------------------------------------------------------------ mesh helpers: each appends to a node's bmesh
@@ -228,6 +228,20 @@ def shader(name):
     elif name in ('canvas', 'wood'):
         a, b_ = (col(0.17, 0.13, 0.075), col(0.27, 0.21, 0.13)) if name == 'canvas' else (col(0.12, 0.07, 0.035), col(0.25, 0.155, 0.08))
         base = mix(ss(mid if name == 'canvas' else scr, 0.3, 0.7), a, b_); base = mix(mt('MULTIPLY', grime, 0.7), base, col(0.05, 0.035, 0.02)); base = mix(mt('MULTIPLY', dust, 0.6), base, DUST); rough, metal, h, hd = 0.92, 0.0, mt('ADD', fine, mid), 0.0012
+    elif name == 'sack':     # coarse jute: a plain weave of thick and thin threads, sun-bleached on top, dark with damp and dirt below
+        wob = noise(9, 2, off=4); thr = lambda c, o: nd('ShaderNodeMath', operation='SINE', i={0: mt('ADD', mt('MULTIPLY', sep[c], SACK), mt('MULTIPLY', noise(14, 2, off=o), 9.0))}).outputs[0]
+        up3 = nd('ShaderNodeSeparateXYZ', i={0: geo.outputs['Normal']}).outputs; flat = ss(mt('ABSOLUTE', up3[2]), 0.45, 0.75)
+        other = mt('ADD', mt('MULTIPLY', thr(1, 13), flat), mt('MULTIPLY', thr(2, 17), mt('SUBTRACT', 1.0, flat))); weave = mt('MULTIPLY', mt('ADD', mt('ABSOLUTE', thr(0, 15)), mt('ABSOLUTE', other)), 0.5)
+        base = mix(ss(weave, 0.15, 0.75), col(0.13, 0.09, 0.05), col(0.42, 0.32, 0.19)); base = mix(mt('MULTIPLY', ss(big, 0.4, 0.65), 0.45), base, col(0.27, 0.185, 0.1)); base = mix(mt('MULTIPLY', ss(mid, 0.55, 0.7), 0.4), base, col(0.5, 0.41, 0.27))
+        base = mix(mt('MULTIPLY', ss(wob, 0.6, 0.7), 0.35), base, col(0.1, 0.07, 0.04)); base = mix(mt('MULTIPLY', grime, 0.75), base, col(0.07, 0.048, 0.028)); base = mix(mt('MULTIPLY', dust, 0.45), base, DUST)
+        rough, metal, h, hd = 0.97, 0.0, mt('ADD', mt('MULTIPLY', weave, 0.8), mt('MULTIPLY', mid, 1.2)), 0.0022
+    elif name == 'crate':    # deal boards under thin service paint, rubbed back to the wood on the corners and along the grain
+        grain = noise(42, 4, (0.06, 1, 1), 5); knot = ss(noise(7, 1, (0.35, 1, 1), 31), 0.70, 0.76); wd = mix(ss(grain, 0.35, 0.65), col(0.17, 0.1, 0.05), col(0.36, 0.24, 0.13)); wd = mix(knot, wd, col(0.09, 0.045, 0.02))
+        green = mix(mt('MULTIPLY', ss(big, 0.35, 0.7), 0.5), col(*PAINT['base']), col(*PAINT['fade'])); green = mix(mt('MULTIPLY', ss(grain, 0.5, 0.66), 0.3), green, col(0.04, 0.042, 0.02))
+        bare = mt('MAXIMUM', wear, mt('MULTIPLY', ss(mt('ADD', grain, mt('MULTIPLY', mt('SUBTRACT', big, 0.5), 0.6)), 0.62, 0.68), 0.75)); base = mix(bare, green, wd)
+        base = mix(mt('MULTIPLY', grime, 0.85), base, col(0.045, 0.034, 0.022)); base = mix(mt('MULTIPLY', dust, 0.6), base, DUST); rough, metal, h, hd = mt('ADD', 0.74, mt('MULTIPLY', bare, 0.16)), 0.0, mt('ADD', grain, mt('MULTIPLY', fine, 0.2)), 0.0012
+    elif name == 'red':
+        base = mix(chip, col(0.42, 0.045, 0.02), col(0.3, 0.2, 0.12)); rough, metal, h, hd = 0.55, 0.0, fine, 0.0002
     elif name == 'soot':
         base = mix(ss(mid, 0.35, 0.7), col(0.012, 0.011, 0.01), col(0.05, 0.043, 0.036)); rough, metal, h, hd = 0.95, 0.0, fine, 0.0008
     elif name == 'glass':
@@ -241,6 +255,7 @@ def shader(name):
     p = nd('ShaderNodeBsdfPrincipled', i={'Base Color': base, 'Roughness': rough, 'Metallic': metal, 'Normal': bump}); eb = nd('ShaderNodeEmission', i={0: base}); eo = nd('ShaderNodeEmission', i={0: orm}); out = nd('ShaderNodeOutputMaterial'); img = nd('ShaderNodeTexImage'); N.active = img
     return dict(nt=nt, out=out, p=p.outputs[0], base=eb.outputs[0], orm=eo.outputs[0], img=img)
 SH = {}
+SACK = 1150.0   # threads: radians per metre, about one each 2.7 mm
 def route(k):
     for s in SH.values(): s['nt'].links.new(s[k], s['out'].inputs[0])
 

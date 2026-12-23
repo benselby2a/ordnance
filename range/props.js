@@ -23,6 +23,13 @@ function labelTexture(text) {
   return t;
 }
 
+/** Spilled sand: a low heap that runs out to nothing at an uneven rim, one unit in radius and height, its rim just under the ground. */
+function heapGeometry() {
+  const g = new THREE.LatheGeometry([[0.001, 0.75], [0.16, 0.69], [0.34, 0.47], [0.55, 0.17], [0.78, -0.08], [1.05, -0.3]].reverse().map(([r, y]) => new THREE.Vector2(r, y)), 14), P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), a = Math.atan2(z, x), k = 1 + 0.12 * Math.sin(a * 3 + 1) + 0.08 * Math.sin(a * 5); P.setX(i, x * k); P.setZ(i, z * k); }
+  g.computeVertexNormals(); return g;
+}
+
 /**
  * @param {THREE.Scene} scene
  * @param {{range: typeof import('../data/range.js').default, groundAt: (x:number,z:number)=>number}} opts
@@ -87,8 +94,8 @@ export function buildProps(scene, { range, groundAt, boards: showBoards = true }
   }
   const bagMat = mat({ color: new THREE.Color(1, 1, 1), roughness: 1, map: burlap, bumpMap: burlap, bumpScale: 0.35 });
   const MAXB = 110, bags = new THREE.InstancedMesh(bagGeo, bagMat, MAXB);
-  const sandMat = mat({ color: new THREE.Color(0.66, 0.53, 0.34), roughness: 1 });
-  const MAXS = 260, sand = new THREE.InstancedMesh(geo(new THREE.IcosahedronGeometry(1, 1)), sandMat, MAXS);
+  const sandMat = mat({ color: new THREE.Color(0.60, 0.45, 0.27), roughness: 1 });
+  const MAXS = 260, sand = new THREE.InstancedMesh(geo(heapGeometry()), sandMat, MAXS);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), col = new THREE.Color();
   let rs = 91; const rnd = () => (rs = (Math.imul(rs, 1664525) + 1013904223) >>> 0) / 4294967296, jit = (k) => (rnd() - 0.5) * 2 * k;
   let n = 0, ns = 0;
@@ -117,6 +124,7 @@ export function buildProps(scene, { range, groundAt, boards: showBoards = true }
   sand.count = ns; sand.instanceMatrix.needsUpdate = true; sand.castShadow = false; sand.receiveShadow = true; group.add(sand);
   bags.castShadow = bags.receiveShadow = true; group.add(bags);
 
+  const crates = [];   // the ammunition boxes and whether each is open, for the modelled ones (range/pit-model.js)
   const box = new THREE.Mesh(geo(rbox(0.9, 0.45, 0.4, 0.02)), mat({ color: new THREE.Color(0.22, 0.26, 0.16), roughness: 0.75, metalness: 0.1 }));
   box.position.set(2.2, groundAt(2.2, tr.z + 1.5) + 0.225, tr.z + 1.5); box.rotation.y = 0.35; box.castShadow = box.receiveShadow = true; group.add(box);
 
@@ -146,7 +154,7 @@ export function buildProps(scene, { range, groundAt, boards: showBoards = true }
         for (let i = 0; i < 4; i++) { const r = round(true); r.position.set(-0.3 + i * 0.2, 0.45, 0); g.add(r); } }
       else { const lid = new THREE.Mesh(geo(rbox(0.92, 0.03, 0.42, 0.008)), olive); lid.position.y = 0.315; g.add(lid); }
       for (const hx of [-0.43, 0.43]) { const h = new THREE.Mesh(geo(new THREE.TorusGeometry(0.04, 0.005, 5, 10)), steelM); h.position.set(hx, 0.2, 0); h.rotation.y = Math.PI / 2; g.add(h); }
-      g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); const cb = contactBlob(1.3, 0.8, 0, 0, 0, 0, 0.5); if (!ry && !open) cb.visible = true; g.add(cb); return place(g, x, z, ry);
+      g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); const cb = contactBlob(1.3, 0.8, 0, 0, 0, 0, 0.5); if (!ry && !open) cb.visible = true; cb.userData.contact = true; g.add(cb); crates.push({ group: g, open: !!open }); return place(g, x, z, ry);
     };
     crate(2.2, gz + 1.5, 0.35, true); crate(2.6, gz + 2.5, 0.1, false); { const c = crate(2.5, gz + 2.35, 0.42, false); c.position.y += 0.31; c.rotation.z = 0.05; }
     crate(-2.4, gz + 2.0, -0.4, false); { const c = crate(-3.4, gz + 0.9, 1.1, true); c.rotation.x = 0.12; c.rotation.z = -0.1; c.position.y -= 0.03; }
@@ -168,5 +176,5 @@ export function buildProps(scene, { range, groundAt, boards: showBoards = true }
     for (const b of breakables) { if (b.gone || Math.hypot(b.x - x, b.z - z) > r + b.r) continue; b.gone = true; b.nodes.forEach((n) => { n.visible = false; }); out.push({ x: b.x, y: groundAt(b.x, b.z) + b.h * 0.4, z: b.z, colour: b.colour }); }
     return out;
   }
-  return { boards, group, destroyNear, dispose() { scene.remove(group); disposables.forEach((d) => d.dispose()); } };
+  return { boards, group, destroyNear, pit: { group, bags, crates, plain: [box] }, dispose() { scene.remove(group); disposables.forEach((d) => d.dispose()); } };
 }
