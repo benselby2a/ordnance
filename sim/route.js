@@ -23,25 +23,30 @@ function trackAt(u0, half, r) {
   const f = (u - 2 * L - A) / r; return { lat: -half - r * Math.sin(f), off: r * (1 + Math.cos(f)), tl: -Math.cos(f), to: -Math.sin(f) };
 }
 
+const weaveAt = (d, side = 1) => { const k = Math.min(1, d / 40); return (side < 0 ? -1 : 1) * ADVANCE.sway * k * k * (3 - 2 * k) * Math.sin(2 * Math.PI * d / ADVANCE.wave); };
+
 /**
  * Where the target is, as offsets from its starting place in the ballistic frame: dx along the range (positive away from the gun),
- * dz across it (to the right), and `yaw` (degrees, the Panzer convention: 0 = nose to the gun) it is steering at. `r` = {speed, dir, course: 'across'|'along', kind: 'fro'|'once'|'weave'}.
+ * dz across it (to the right), and `yaw` (degrees, the Panzer convention: 0 = nose to the gun) it is steering at. `r` = {speed, dir, course: 'across'|'along', kind: 'fro'|'once'|'weave'|'advance', sway: +1|-1}.
  * 'fro' drives a racetrack: along the leg, round a turn of radius TURN_R, back on the next lane. A weave sways toward and away from the
- * gun while it crosses (up to 8 m each way), so the range keeps changing.
+ * gun while it crosses (up to 8 m each way), so the range keeps changing. An 'advance' drives one way, as 'once' does, snaking from side to side as it comes:
+ * it sets off straight and the weave grows over the first stretch. `sway` is the side it swings to first.
  */
-export const ONCE_HALF = 700;   // m: a one-way run (an advance on the gun) keeps going this far from where it started, well past the hold line
+export const ADVANCE = { sway: 8, wave: 90 };   // m: how far an advancing vehicle swings each side of its line, and the length of one full weave (a heading of up to about 30 degrees)
+export const ONCE_HALF = 1000;   // m: a one-way run (an advance on the gun) keeps going this far from where it started, past the hold line from the longest mission range
 export function routeOffset(t, r, half = ROUTE_HALF) {
-  if (r.kind === 'once') half = Math.max(half, ONCE_HALF);
+  const oneWay = r.kind === 'once' || r.kind === 'advance';
+  if (oneWay) half = Math.max(half, ONCE_HALF);
   const sg = r.dir >= 0 ? 1 : -1, along = r.course === 'along';
   const at = (tt) => {
     let lat, off, tl, to;
     if (r.kind === 'fro' && r.speed > 0) { const k = trackAt(r.speed * tt + half, half, TURN_R); lat = sg * k.lat; off = k.off; tl = sg * k.tl; to = k.to; }
-    else { lat = routeZ(tt, r.speed, r.dir, half, r.kind === 'once'); off = r.kind === 'weave' ? 8 * Math.sin(lat / half * Math.PI * 1.5) : 0; tl = sg; to = 0; }
+    else { lat = routeZ(tt, r.speed, r.dir, half, oneWay); off = r.kind === 'weave' ? 8 * Math.sin(lat / half * Math.PI * 1.5) : r.kind === 'advance' ? weaveAt(Math.max(0, r.speed * tt), r.sway) : 0; tl = sg; to = 0; }
     return along ? { dx: lat + 0, dz: off, ux: tl, uz: to } : { dx: off, dz: lat, ux: to, uz: tl };
   };
   const p = at(t);
   let ux = p.ux, uz = p.uz;
-  if (r.kind === 'weave' && r.speed > 0) { const a = at(t + 0.05), b = at(t - 0.05), n = Math.hypot(a.dx - b.dx, a.dz - b.dz); if (n > 1e-9) { ux = (a.dx - b.dx) / n; uz = (a.dz - b.dz) / n; } }
+  if ((r.kind === 'weave' || r.kind === 'advance') && r.speed > 0) { const a = at(t + 0.05), b = at(t - 0.05), n = Math.hypot(a.dx - b.dx, a.dz - b.dz); if (n > 1e-9) { ux = (a.dx - b.dx) / n; uz = (a.dz - b.dz) / n; } }
   return { dx: p.dx, dz: p.dz, yaw: Math.atan2(-uz, -ux) * 180 / Math.PI };
 }
 

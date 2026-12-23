@@ -32,11 +32,11 @@ module.exports = [
     await page.waitForFunction(() => /Out of shots|Done in/.test(document.querySelector('#coach-text').textContent), null, { timeout: 40000 }).catch(() => bad.push('no verdict: ' + '')); 
     const won = () => page.evaluate(() => /Done in/.test(document.querySelector('#coach-text').textContent));
     for (let i = 0; i < 80 && !(await page.isVisible('#coach-btn')) && !(await won()); i++) {   // the replay, the report and the card come first: close each as a player would
-      for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel).catch(() => {});
+      for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel, { timeout: 2000 }).catch(() => {});
       await page.waitForTimeout(250);
     }
     for (let i = 0; i < 60 && !(await page.isVisible('#endscn')); i++) {   // it is hidden while a replay plays: close what is open and give it a moment
-      for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel).catch(() => {});
+      for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel, { timeout: 2000 }).catch(() => {});
       await page.waitForTimeout(250);
     }
     if (!(await page.isVisible('#endscn'))) bad.push('no End Scenario button once the scenario is decided');
@@ -104,6 +104,29 @@ module.exports = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // An attack on the gun: nobody moves until the briefing is closed, then they come on; the controls stay under a shot report while targets are left.
+  ['mission-attack', async (c) => {
+    const bad = [];
+    const ctx = await c.browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }); const page = await ctx.newPage(); page.errors = [];
+    page.on('pageerror', (e) => page.errors.push('pageerror: ' + e.message));
+    await page.addInitScript(() => { try { sessionStorage.setItem('ord-started', '1'); sessionStorage.setItem('ord-intro', '1'); } catch { /* ignore */ } });
+    await page.goto(c.base + '/index.html?scenario=na3&year=1942&misfire=0&hangfire=0&menu=0&sw=0&' + B.STD_QUERY);   // intro=0: straight to the briefing
+    await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+    await page.waitForFunction(() => !document.querySelector('#briefing').hidden, null, { timeout: 45000 }).catch(() => bad.push('no briefing'));
+    const now = () => page.evaluate(() => ({ z: window.__mover.position.z, clock: window.__route().wclock }));
+    await page.evaluate(() => window.__engine.invalidate()); await page.waitForTimeout(2500);
+    { const n = await now(); if (Math.abs(n.z) > 0.01 || n.clock !== 0) bad.push('it moved before the mission started: ' + JSON.stringify(n)); }
+    await page.evaluate(() => document.querySelector('#brief-x').click());
+    await page.waitForFunction(() => window.__mover.position.z > 3, null, { timeout: 20000 }).catch(() => bad.push('the attack did not start after the briefing'));
+    const shown = () => page.evaluate(() => { const card = document.querySelector('#card'); card.hidden = false; const r = ['#controls', '#snap'].map((q) => getComputedStyle(document.querySelector(q)).display !== 'none').join(); card.hidden = true; return r; });
+    if ((await shown()) !== 'true,true') bad.push('the controls go under a shot report with targets left: ' + await shown());
+    if (process.env.REPORT_SHOT) { await page.evaluate(() => { const k = document.querySelector('#card'); k.hidden = false; k.classList.add('in'); }); await page.waitForTimeout(600); await page.screenshot({ path: process.env.REPORT_SHOT }); await page.evaluate(() => { document.querySelector('#card').hidden = true; }); }
+    await page.evaluate(() => { for (let i = 0; i < 3; i++) window.__setMet(i); });
+    if ((await shown()) !== 'false,false') bad.push('the controls should go under the last report: ' + await shown());
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await ctx.close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   // A mission with several targets: they all stand on the range at once, each can be hit and destroyed, and the mission is won when all are down.
   ['mission-targets', async (c) => {
     const bad = [];
@@ -117,7 +140,7 @@ module.exports = [
         const before = await coach();
         await page.evaluate(([m, t]) => window.__ordFire(m, t), [e, trav]);
         await page.waitForTimeout(9000);
-        for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel).catch(() => {});
+        for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel, { timeout: 2000 }).catch(() => {});
         await page.waitForTimeout(1200);
         const now = await coach();
         if (/Targets down: [12] of 2/.test(now) && now !== before) break;
@@ -146,7 +169,7 @@ module.exports = [
     if (!(sk[0] && !sk[1])) bad.push('expected a skull on the first tank only: ' + JSON.stringify(sk));
     { const ic = await page.evaluate(() => [document.querySelectorAll('#coach-tgts svg').length, document.querySelectorAll('#coach-tgts .down').length]); if (ic.join() !== '2,1') bad.push('target icons (total, crossed): ' + ic); }
     await page.evaluate(() => window.__gameOver(1));
-    for (let i = 0; i < 100 && !(await vis('#gameover')); i++) { for (const s of ['#replay-exit', '#card-close']) if (await vis(s)) await page.click(s).catch(() => {}); await page.waitForTimeout(300); }
+    for (let i = 0; i < 100 && !(await vis('#gameover')); i++) { for (const s of ['#replay-exit', '#card-close']) if (await vis(s)) await page.click(s, { timeout: 2000 }).catch(() => {}); await page.waitForTimeout(300); }
     if (await page.evaluate(() => getComputedStyle(document.querySelector('#controls')).display) !== 'none') bad.push('the gun controls stay up under the end card');
     await page.click('#go-menu').catch(() => bad.push('no End Scenario button'));
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 }).catch(() => {});

@@ -53,3 +53,13 @@ test('every mission look is a defined preset', async () => {
 test('no mission is marked hard: the simulation shows no round is the only way through (AP perforates walls and Panzer IVs, APDS has no edge over AP)', () => {
   assert.equal(allMissions().filter((m) => m.hard).length, 0);
 });
+
+test('about half the missions are attacks on the gun: each attacker starts well out, drives at it, and the mission is lost if one arrives', () => {
+  const attackers = (m) => (m.targets ?? [m.target]).filter((t) => t.course === 'along' && t.dir === -1), attacks = allMissions().filter((m) => attackers(m).length);
+  assert.ok(attacks.length >= 8, `${attacks.length}`);
+  for (const m of attacks) {
+    assert.equal(m.objective, 'hold', m.id);
+    for (const t of attackers(m)) assert.ok(['once', 'advance'].includes(t.route) && t.speedMph > 0 && (t.rangeYd - 100) * 0.9144 / (t.speedMph * 0.44704) > 70, `${m.id}: ${t.rangeYd} yd at ${t.speedMph} mph leaves too little time`);
+  }
+  assert.ok(attacks.filter((m) => attackers(m).some((t) => t.route === 'advance')).length >= 8);
+});

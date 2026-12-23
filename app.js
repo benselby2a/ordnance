@@ -194,6 +194,9 @@ const lurchApplyTo = (S) => { S.plates3d.group.matrix.copy(S.lurch.matrix); S.pa
 function lurchApply() { lurchApplyTo({ plates3d, panzer3d, lurch }); }
 function lurchReset() { lurch.reset(); lurchApply(); }
 let wclock = 0;   // world seconds: advances with the shot's own (slow-motion) time, so a slow shot and a slow target stay together
+let introDue = (() => { try { return !!sessionStorage.getItem('ord-intro') && !/^#s=/.test(location.hash); } catch { return false; } })();   // the intro is to come: the targets' models are still loading
+/** Nobody moves before the mission starts (the intro and the briefing), nor once the position is lost: the world clock stands still. */
+const worldHeld = () => introDue || document.body.classList.contains('intro') || !$('briefing').hidden || (breached && !shellUp);
 const MOVERS = ['panzer', 'truck', 'halftrack'];
 let route = { speed: 0, dir: 1, t0: 0, frozen: null, coast: null, course: 'across', kind: 'fro' };
 /** Where the target is (metres across the range and along it from its starting place) at world time t. */
@@ -240,7 +243,7 @@ function aimAtTarget(hit) {
 }
 function placePlates(spec) {
   targetSpec = spec; slots[cur].met = false;
-  route = { speed: MOVERS.includes(spec.layout) ? (spec.speedMph || 0) * MPH : 0, dir: spec.dir === -1 ? -1 : 1, t0: wclock, frozen: null, course: spec.course === 'along' ? 'along' : 'across', kind: ['once', 'weave'].includes(spec.route) ? spec.route : 'fro', coast: null }; mover.position.set(0, 0, 0); mover.rotation.y = 0; slots[cur]._lx = slots[cur]._lz = 0;
+  route = { speed: MOVERS.includes(spec.layout) ? (spec.speedMph || 0) * MPH : 0, dir: spec.dir === -1 ? -1 : 1, t0: wclock, frozen: null, course: spec.course === 'along' ? 'along' : 'across', kind: ['once', 'weave', 'advance'].includes(spec.route) ? spec.route : 'fro', sway: spec.sway === -1 ? -1 : 1, coast: null }; mover.position.set(0, 0, 0); mover.rotation.y = 0; slots[cur]._lx = slots[cur]._lz = 0;
   const D = spec.rangeYd * 0.9144, e = spec.thicknessMm / 1000, ground = () => -trunnion.y;   // plates stand on a levelled pad at the firing point's ground level (the posts reach down to the dunes)
   const mk = (i, z, slope, thick) => makePlate({ id: 'p' + i, range: D, z, width: 2.0, height: 1.5, e: thick, slope, faceHardened: spec.faceHardened }, ground(D, z));
   tankNow = null; tankState = null; panzer3d.set(null); damageLog = []; lastHit = null; lurchReset();
@@ -481,6 +484,7 @@ let coachTimer = 0, lastCoachKey = '';
 function coach() {
   const box = $('coach'), txt = $('coach-text'), btn = $('coach-btn'), btn2 = $('coach-btn2');
   let text = '', action = null, action2 = null;
+  document.body.dataset.left = missionSpecs && !finished && !breached && !missionMet() ? '1' : '';   // targets still to deal with: the controls stay up under the shot report
   if (!$('card').hidden && scn.tutorial && tutorCtx.fired) tutorSawReport = true;
   if (inReplay || !$('card').hidden || !$('briefing').hidden) { box.hidden = true; return; }   // not over a replay, the shot report, or the scenario's introduction message (the banner waits until it is closed)
   if (scn.tutorial && !tutorDone) {
@@ -862,7 +866,7 @@ const hooks = {
     }
     fx.setHideNear(cams.view === 'sight' ? 250 : 0);
     const sdt = dtMs * slowK();
-    wclock += sdt / 1000;
+    const held = worldHeld(); if (!held) wclock += sdt / 1000;
     saveSlot();
     let moving = false;
     engine.overlays = slots.map((S) => S.mover.userData.skull);
@@ -873,7 +877,7 @@ const hooks = {
         sk.scale.set(sz, sz, 1); } }   // above the hull, sized with its distance, so it never covers the vehicle   // a downed vehicle among others is marked with a skull, seen through the sight too
       const R = S.route; S.panzer3d.debrisRate = inReplay && replayPhase === 'final' ? 6 : 1;
       if (ch && scn.hold && R.speed > 0 && !S.met && !breached && !finished && !R.coast && !R.frozen && S.targetSpec && (S.targetSpec.rangeYd * 0.9144 + offAtR(R, wclock).dx) < HOLD_LINE_M) { breached = true; coach(); }
-      if (R.speed > 0 && R.frozen == null && !(R.coast && wclock > R.coast.t0 + R.coast.T)) moving = true;
+      if (!held && R.speed > 0 && R.frozen == null && !(R.coast && wclock > R.coast.t0 + R.coast.T)) moving = true;
       if (R.speed > 0) { const o = offAtR(R, wclock), px = S._lx ?? 0, pz = S._lz ?? 0; { const sp = S.targetSpec, dl = Number.isFinite(o.yaw) && sp ? -(o.yaw - (sp.yawDeg || 0)) * Math.PI / 180 : 0, cs = Math.cos(dl), sn = Math.sin(dl), Px = sp?.zM || 0, Pz = sp ? -sp.rangeYd * 0.9144 : 0;   /* it steers: the model turns about its own middle, and the armour is rebuilt at that heading for each shot */
           S.mover.rotation.y = dl; S.mover.position.set(o.dz + Px - (Px * cs + Pz * sn), 0, -o.dx + Pz - (-Px * sn + Pz * cs)); } const ddx = o.dz - px, ddz = -o.dx - pz; S._lx = o.dz; S._lz = -o.dx;   /* the cameras follow the vehicle itself, not the pivot of its turn */ if (i === cur && (ddx || ddz) && Math.hypot(ddx, ddz) < 2.5) cams.followTarget(new THREE.Vector3(ddx, 0, ddz)); { const sp = Math.hypot(ddx, ddz); if (sp > 1e-4 && sp < 2.5 && dtMs > 0 && !(R.coast && wclock > R.coast.t0 + R.coast.T) && !R.frozen) { _trailV.copy(S.panzer3d.center); S.panzer3d.group.localToWorld(_trailV); trail.emit(_trailV.x - ddx / sp * 3.4, _trailV.z - ddz / sp * 3.4, sp / (dtMs / 1000), dtMs / 1000); } } }   /* dust behind a moving vehicle; the cameras that show the target move with it */   // render x is across (ballistic z), render -z is downrange (ballistic x)
     });
@@ -1079,7 +1083,7 @@ const { runIntro } = createIntro({ $, scn, slots, cams, panel, engine, terrain, 
 window.__cases = caseGroup; window.__engine = engine; window.__breakAll = () => breakers().reduce((n, f) => n + f(0, 0, 500).length, 0); window.__checkUpdate = () => updates.check(); window.__setMetric = setMetric; window.__openLog = () => openShotLog(); window.__plates3d = plates3d; window.__panzer3d = panzer3d; window.__fx = fx; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
 await loadTankModels((missionSpecs ?? [targetFor(scn, remembered.target)]).map(typeOf));   // the Blender tanks and vehicles this range needs; ?codetank shows the ones drawn in code
 if (missionSpecs) placeTargets(missionSpecs); else { const t = targetFor(scn, remembered.target); placePlates({ ...t, layout: layoutOf(t) }); }
-try { if (sessionStorage.getItem('ord-intro') && !sharedShot && $('menu').hidden) { sessionStorage.removeItem('ord-intro'); setTimeout(runIntro, 600); } } catch { /* ignore */ }   // after the targets are placed: they wait for their models
+try { if (sessionStorage.getItem('ord-intro') && !sharedShot && $('menu').hidden) { sessionStorage.removeItem('ord-intro'); setTimeout(() => { introDue = false; runIntro(); }, 600); } else introDue = false; } catch { introDue = false; }   // after the targets are placed: they wait for their models
 // test hooks: set the target or weather without the start menu
 window.__setTarget = (o) => { const t = { ...targetFor(scn), ...(targetSpec || {}), ...o }; placePlates({ ...t, layout: layoutOf(t) }); };
 window.__setWeather = (o) => { Object.assign(weather, o); };
@@ -1094,7 +1098,7 @@ if (!sharedShot && prefs.pose) cams.setPose(prefs.pose);   // the camera view an
 // the life of the place: wind by the weather, the sea where it belongs, guns over the horizon in a mission, and the engines of whatever is moving
 if (qualityName() !== 'saver') setInterval(() => {
   if (document.hidden) return; const engines = [];
-  if (!menuUp()) slots.forEach((S, i) => { const r = S.route, k = S.targetSpec?.kind; if (['panzer', 'truck', 'halftrack'].includes(k) && r?.speed > 0 && r.frozen == null && !r.coast && !S.met && S.mover.visible) { const c = S.panzer3d.center; engines.push({ id: i, kind: k, ...heard({ x: c.x + S.mover.position.x, y: c.y, z: c.z + S.mover.position.z }) }); } });
+  if (!menuUp() && !worldHeld()) slots.forEach((S, i) => { const r = S.route, k = S.targetSpec?.kind; if (['panzer', 'truck', 'halftrack'].includes(k) && r?.speed > 0 && r.frozen == null && !r.coast && !S.met && S.mover.visible) { const c = S.panzer3d.center; engines.push({ id: i, kind: k, ...heard({ x: c.x + S.mover.position.x, y: c.y, z: c.z + S.mover.position.z }) }); } });
   blast.ambience({ windMph: weather.windMph, sea: env.id === 'beach', guns: !!scn.mission && !menuUp() && !inReplay, engines });
 }, 250);
 window.__blast = blast; window.__ready = true;

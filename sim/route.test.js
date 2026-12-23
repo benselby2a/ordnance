@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { routeZ, routeVz, routeOffset, coastOffset, leadAngle, ROUTE_HALF, TURN_R } from './route.js';
+import { routeZ, routeVz, routeOffset, coastOffset, leadAngle, ROUTE_HALF, TURN_R, ADVANCE } from './route.js';
 
 test('starts in the middle and moves the chosen way', () => {
   assert.equal(routeZ(0, 5, 1), 0); assert.equal(routeZ(2, 5, 1), 10); assert.equal(routeZ(2, 5, -1), -10);
@@ -44,4 +44,17 @@ test('a vehicle steers round a racetrack: it never jumps, turns smoothly and com
   assert.ok(Math.abs(maxOff - 2 * TURN_R) < 0.2 && sawBack);
   const a = routeOffset(0, r).yaw, b = routeOffset(14, r).yaw; assert.ok(Math.abs(Math.abs(a - b) - 180) < 1 || Math.abs(a - b) < 1);   // pointing along the leg (back on the return leg: reversed)
   for (const dir of [1, -1]) { const y0 = routeOffset(0.5, { speed: 5, dir, course: 'across', kind: 'fro' }).yaw; assert.ok(Math.abs(Math.abs(y0) - 90) < 1e-6); }
+});
+
+test('an advance comes all the way in, weaving, and sets off nose to the gun without a jump', () => {
+  const r = { speed: 6, dir: -1, course: 'along', kind: 'advance', sway: 1 }, o0 = routeOffset(0, r);
+  assert.ok(Math.abs(o0.dx) < 1e-9 && Math.abs(o0.dz) < 1e-9 && Math.abs(o0.yaw) < 1, JSON.stringify(o0));
+  let prev = o0, lo = 0, hi = 0, maxTurn = 0, maxYaw = 0;
+  for (let t = 0.05; t < 150; t += 0.05) {
+    const o = routeOffset(t, r); assert.ok(o.dx < prev.dx, 'always closing');
+    maxTurn = Math.max(maxTurn, Math.abs(o.yaw - prev.yaw)); maxYaw = Math.max(maxYaw, Math.abs(o.yaw)); lo = Math.min(lo, o.dz); hi = Math.max(hi, o.dz); prev = o;
+  }
+  assert.ok(lo < -7 && hi > 7 && lo >= -ADVANCE.sway && hi <= ADVANCE.sway, `${lo}..${hi}`);
+  assert.ok(maxTurn < 2 && maxYaw < 35, `turn ${maxTurn}, heading ${maxYaw}`);   // mostly towards the gun, and steering, not spinning
+  assert.ok(Math.abs(routeOffset(20, { ...r, sway: -1 }).dz + routeOffset(20, r).dz) < 1e-9);
 });
