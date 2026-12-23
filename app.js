@@ -152,6 +152,7 @@ addEventListener('pointerdown', (e) => { blast.unlock(); const b = e.target.clos
 const trunnion = trunnionRender(range); GROUND.gun.value.set(trunnion.x, trunnion.z);
 await ldStage(0.82, 'Building the gun');
 const gun = buildQF6(scene, gunSI, { trunnion, mark: 'II' });
+useTankModels(DETAIL > 1 && !Q.has('codetank')); loadTankModels([...(scn.targets ?? []), scn.target].map((t) => t?.version));   // started now, beside the gun, and waited for when the targets are placed
 if (DETAIL > 1 && !Q.has('codegun')) { const model = await loadQF6Model(); if (model) wearQF6Model(gun, model); }   // the Blender model over the rig; ?codegun shows the one drawn in code
 window.__gun = gun;
 
@@ -1053,7 +1054,6 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
 // ---- the scenario intro: the camera turns round the gun for 1 s, then flies low past each target in turn, then pans back to the crew view. No controls show; a tap skips it.
 new MutationObserver(() => coach()).observe($('briefing'), { attributes: true, attributeFilter: ['hidden'] });   // the tutorial's steps wait for the welcome message to close
 const { runIntro } = createIntro({ $, scn, slots, cams, panel, engine, terrain, trunnion, applyView, reduceMotion, sharedShot, get metric() { return metric; }, get targetSpec() { return targetSpec; }, afterIntro: () => { lastCoachKey = ''; coach(); } });   // ui/intro.js
-try { if (sessionStorage.getItem('ord-intro') && !sharedShot && $('menu').hidden) { sessionStorage.removeItem('ord-intro'); setTimeout(runIntro, 600); } } catch { /* ignore */ }
 {
   const dlg = $('shotlog'), body = $('shotlog-body');
   let only = null;
@@ -1071,8 +1071,9 @@ try { if (sessionStorage.getItem('ord-intro') && !sharedShot && $('menu').hidden
 }
 // (updates: ui/update.js asks the service worker for a new build and shows the Restart bar; with no service worker the page just stays as it is)
 window.__cases = caseGroup; window.__breakAll = () => breakers().reduce((n, f) => n + f(0, 0, 500).length, 0); window.__checkUpdate = () => updates.check(); window.__setMetric = setMetric; window.__openLog = () => openShotLog(); window.__plates3d = plates3d; window.__panzer3d = panzer3d; window.__fx = fx; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
-useTankModels(DETAIL > 1 && !Q.has('codetank')); await loadTankModels((missionSpecs ?? [targetFor(scn, remembered.target)]).filter((t) => t?.version && (t.layout ?? layoutOf(t)) === 'panzer').map((t) => t.version));   // the Blender tanks this range needs; ?codetank shows the ones drawn in code
+await loadTankModels((missionSpecs ?? [targetFor(scn, remembered.target)]).filter((t) => t?.version && (t.layout ?? layoutOf(t)) === 'panzer').map((t) => t.version));   // the Blender tanks this range needs; ?codetank shows the ones drawn in code
 if (missionSpecs) placeTargets(missionSpecs); else { const t = targetFor(scn, remembered.target); placePlates({ ...t, layout: layoutOf(t) }); }
+try { if (sessionStorage.getItem('ord-intro') && !sharedShot && $('menu').hidden) { sessionStorage.removeItem('ord-intro'); setTimeout(runIntro, 600); } } catch { /* ignore */ }   // after the targets are placed: they wait for their models
 // test hooks: set the target or weather without the start menu
 window.__setTarget = (o) => { const t = { ...targetFor(scn), ...(targetSpec || {}), ...o }; placePlates({ ...t, layout: layoutOf(t) }); };
 window.__setWeather = (o) => { Object.assign(weather, o); };
