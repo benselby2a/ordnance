@@ -124,6 +124,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
       s.visible = true;
     });
   }
+  let veil = 1;   // how thickly smoke and dust are drawn: less through the sight
   function updateWisps(dtMs) {
     if (wAge < 0) return false;
     const dt = Math.min(0.05, dtMs / 1000); wAge += dt;
@@ -132,15 +133,16 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
       s.position.x += windX * dt * 0.3; s.position.z += windZ * dt * 0.3;
       s.position.addScaledVector(wv[i], dt); wv[i].multiplyScalar(Math.max(0, 1 - 0.8 * dt)); wv[i].y += 0.12 * dt;
       s.scale.setScalar((0.35 + 1.2 * k * (0.7 + rng(i + 640))) * DENS);
-      s.material.opacity = Math.max(0, 0.4 * DENS * wAmt * (1 - k) * Math.min(1, wAge * 5));
+      s.material.opacity = Math.max(0, 0.4 * DENS * veil * wAmt * (1 - k) * Math.min(1, wAge * 5));
       s.visible = k < 1;
     });
     if (k >= 1) { wAge = -1; wisps.forEach((s) => { s.visible = false; }); return false; }
     return true;
   }
 
-  /** Advance by dtMs. True while anything is still moving. */
-  function update(dtMs) {
+  /** Advance by dtMs. True while anything is still moving. `thin`: how thickly the smoke and dust show (1 = as they are). */
+  function update(dtMs, thin = 1) {
+    veil = thin;
     const w = updateWisps(dtMs);
     if (age < 0) return w;
     const dt = Math.min(0.05, dtMs / 1000); age += dt;
@@ -167,7 +169,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
       s.position.x += windX * dt * Math.min(1, age); s.position.z += windZ * dt * Math.min(1, age);   // a head wind blows it back over the crew
       s.position.addScaledVector(sv[i], dt); sv[i].multiplyScalar(Math.max(0, 1 - 1.6 * dt)); sv[i].y += 0.25 * dt;
       s.scale.setScalar((0.7 + 2.4 * sk * (0.6 + rng(i + 300))) * base * (1 + 0.45 * (emph - 1)) * DENS);
-      s.material.opacity = Math.max(0, Math.min(0.85, 0.45 * emph * DENS) * (1 - sk) * Math.min(1, age * 6));
+      s.material.opacity = Math.max(0, Math.min(0.85, 0.45 * emph * DENS) * veil * (1 - sk) * Math.min(1, age * 6));
       s.material.color.setRGB(0.72 + 0.28 * Math.exp(-age * 5), 0.70 + 0.2 * Math.exp(-age * 5), 0.66 + 0.05 * Math.exp(-age * 5));   // sun-warmed and bright at first, then grey
       s.visible = sk < 1;
     });
@@ -176,7 +178,7 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
       s.position.x += windX * dt * 0.4; s.position.z += windZ * dt * 0.4;
       s.position.addScaledVector(dv[i], dt); dv[i].multiplyScalar(Math.max(0, 1 - 1.8 * dt)); dv[i].y -= 0.5 * dt;
       s.scale.setScalar((0.4 + 1.1 * dk) * base * DENS);
-      s.material.opacity = Math.max(0, 0.14 * DENS * (1 - dk) * Math.min(1, age * 8));
+      s.material.opacity = Math.max(0, 0.14 * DENS * veil * (1 - dk) * Math.min(1, age * 8));
       s.visible = dk < 1;
     });
     const sh = Math.max(0, 1 - age / SHAKE_S), env = sh * sh * shakeScale * base;

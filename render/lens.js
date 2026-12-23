@@ -34,7 +34,8 @@ export function makeLensPass() {
         vec2 ca = (uv - 0.5) * (0.0014 * uFx);
         vec3 c = vec3(0.0);
         if (uZoom > 0.002) {   // the jolt of a shot: a radial smear that eases off in a few frames
-          for (int i = 0; i < 6; i++) { vec2 u2 = (uv - 0.5) * (1.0 - uZoom * 0.03 * float(i)) + 0.5; c += vec3(texture2D(tDiffuse, u2 + ca).r, texture2D(tDiffuse, u2).g, texture2D(tDiffuse, u2 - ca).b); }
+          float j = h12(gl_FragCoord.xy + 17.0);   // each pixel starts at its own offset, so the steps blend into a smear and never show as separate copies
+          for (int i = 0; i < 6; i++) { vec2 u2 = (uv - 0.5) * (1.0 - uZoom * 0.03 * (float(i) + j)) + 0.5; c += vec3(texture2D(tDiffuse, u2 + ca).r, texture2D(tDiffuse, u2).g, texture2D(tDiffuse, u2 - ca).b); }
           c /= 6.0;
         } else c = vec3(texture2D(tDiffuse, uv + ca).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - ca).b);
         c *= uExpo;   // the eye (or the sensor) closes down after a bright flash, then recovers

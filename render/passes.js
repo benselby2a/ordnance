@@ -17,6 +17,7 @@ export const SHAFT_STEPS = 8, SHAFT_LEN = 700;
 export const NEAR_R = Math.max(0, num('nearshadow', 40));   // half-size of the sharp shadow map around the camera, metres
 const FLARE = num('flare', 0.15);
 const AO_STRENGTH = num('ao', 0.3), AO_RADIUS = num('aor', 0.6);   // ambient occlusion in the still refinement frames (0 = off)
+const GLINT = Math.max(1, num('glint', 4));   // the most light a lone pixel may hold
 export class AtmospherePass extends Pass {
   constructor(camera, sun, sunDir) {
     super();
@@ -103,8 +104,22 @@ export class AtmospherePass extends Pass {
           }
           return 1.0 - occ / 10.0;
         }
+        // A glint far off can fill one pixel with thousands of times the light round it, on one frame and not the next, and the bloom would
+        // spread that into a flickering white square. A lone bright pixel is held to what its neighbours show; a broken value takes a neighbour's colour.
+        float peak(vec3 c){ return max(c.r, max(c.g, c.b)); }
+        vec4 calm(vec4 c){
+          bool bad = any(isnan(c.rgb)) || any(isinf(c.rgb)); float m = peak(c.rgb); if (!bad && m < ${GLINT.toFixed(1)}) return c;
+          vec2 t = 2.0 / vec2(textureSize(tDiffuse, 0)); float n = ${GLINT.toFixed(1)}; vec3 other = vec3(0.0);
+          for (int i = 0; i < 4; i++) {
+            vec2 o = i < 2 ? vec2(float(i * 2 - 1), 0.0) : vec2(0.0, float(i * 2 - 5)); vec3 q = texture2D(tDiffuse, vUv + o * t).rgb;
+            if (any(isnan(q)) || any(isinf(q))) continue;
+            n = max(n, peak(q)); other = q;
+          }
+          if (bad) return vec4(other, 1.0);
+          return vec4(c.rgb * min(1.0, n / m), c.a);
+        }
         void main(){
-          vec4 col = texture2D(tDiffuse, vUv);
+          vec4 col = calm(texture2D(tDiffuse, vUv));
           float z = texture2D(tDepth, vUv).x;
           vec3 fl = uFlare > 0.0 ? flare() : vec3(0.0);
           if (z >= 1.0) { gl_FragColor = vec4(col.rgb + fl, col.a); return; }   // sky and clouds
