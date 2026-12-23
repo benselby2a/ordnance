@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { trackPath } from './panzer-model.js';
+import { trackPath } from './trackpath.js';
 import { makeBaker } from './bake.js';
 
 test('the track path wraps its circles, closes on itself and has evenly spaced links', () => {

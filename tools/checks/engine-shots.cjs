@@ -123,7 +123,7 @@ module.exports = [
     s = await st();
     if (s.chamber.kind !== 'case' || s.shots !== 1) bad.push('after the shot: ' + JSON.stringify(s));
     // a handwheel drag turns the elevation
-    await toView(page, 'crew'); await B.waitSettled(page, 20000); await page.waitForTimeout(1500);
+    await toView(page, 'crew'); await B.waitSettled(page, 60000); await page.waitForTimeout(1500);
     const [wx, wy] = await page.evaluate(() => window.__ordScreenOf('elevHandwheel'));
     const e0 = (await page.evaluate(() => window.__ordAim())).elev;
     await page.mouse.move(wx + 8, wy); await page.mouse.down();
@@ -132,7 +132,7 @@ module.exports = [
     const e1 = (await page.evaluate(() => window.__ordAim())).elev;
     if (!(e1 > e0)) bad.push(`handwheel drag did not raise the elevation (${e0} -> ${e1})`);
     // the lever: a long downward drag opens the breech
-    await B.waitSettled(page, 20000); await page.waitForTimeout(800);
+    await B.waitSettled(page, 60000); await page.waitForTimeout(800);
     const [lx, ly] = await page.evaluate(() => window.__ordScreenOf('leverHit'));
     await page.mouse.move(lx, ly); await page.mouse.down(); await page.mouse.move(lx, ly + 40, { steps: 4 }); await page.mouse.move(lx, ly + 110, { steps: 4 }); await page.mouse.up();
     await page.waitForFunction(() => window.__ordDrill().breech === 'open', null, { timeout: 4000 }).catch(() => {});

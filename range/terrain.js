@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { makeLitMaterial } from '../render/materials.js';
 import { mulberry32 } from '../render/params.js';
 import { makeGrid, OASIS } from './heightfield.js';
+import { patchGround } from './grounddetail.js';
 
 const GROUND_TILE = 6;   // metres per texture repeat
 
@@ -36,10 +37,10 @@ function groundTexture(seed, kind = 'sand') {
   for (let i = 0; i < 9000; i++) { const v = 185 + rnd() * 70; g.fillStyle = `rgba(${v},${v},${v},0.35)`; g.fillRect(rnd() * N, rnd() * N, 1 + rnd() * 2, 1 + rnd() * 2); }   // grain
   for (let i = 0; i < 26; i++) { const y = rnd() * N, a = 3 + rnd() * 5; g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 2 + rnd() * 3; g.beginPath(); for (let x = 0; x <= N; x += 16) g.lineTo(x, y + Math.sin(x * 0.03 + i) * a); g.stroke(); }   // wind ripples
   for (let i = 0; i < 230; i++) {   // pebbles: shadow, body, highlight
-    const x = rnd() * N, y = rnd() * N, r = 1.2 + rnd() * rnd() * 5.5, t = 150 + rnd() * 90;
+    const x = rnd() * N, y = rnd() * N, r = 0.9 + rnd() * rnd() * 2.4, t = 150 + rnd() * 90;
     wrap(() => { g.fillStyle = 'rgba(90,90,90,0.5)'; g.beginPath(); g.ellipse(x + r * 0.35, y + r * 0.35, r * 1.1, r * 0.9, 0, 0, 7); g.fill(); g.fillStyle = `rgb(${t},${t - 6},${t - 14})`; g.beginPath(); g.ellipse(x, y, r, r * 0.85, rnd() * 3, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.ellipse(x - r * 0.3, y - r * 0.3, r * 0.4, r * 0.3, 0, 0, 7); g.fill(); });
   }
-  g.strokeStyle = 'rgba(110,100,90,0.55)'; g.lineCap = 'round';   // dry cracks: a few jointed polylines with branches
+  g.strokeStyle = 'rgba(110,100,90,0.3)'; g.lineCap = 'round';   // dry cracks: a few jointed polylines with branches
   for (let i = 0; i < 7; i++) {
     let x = rnd() * N, y = rnd() * N, a = rnd() * 6.28; g.lineWidth = 1.2;
     for (let s = 0; s < 22; s++) { const nx = x + Math.cos(a) * 14, ny = y + Math.sin(a) * 14; wrap(() => { g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); }); x = nx; y = ny; a += (rnd() - 0.5) * 1.1; if (rnd() < 0.12) { const bx = x + Math.cos(a + 1.2) * 20, by = y + Math.sin(a + 1.2) * 20; wrap(() => { g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(bx, by); g.stroke(); g.lineWidth = 1.2; }); } }
@@ -127,8 +128,9 @@ export function buildTerrain(scene, { seed = 1, style = 'dunes', sunDir = null, 
           return mix(a, b, smoothstep(0.2, 0.8, f - 0.1 * (a.x - b.x)));
         }`).replace('vec4 sampledDiffuseColor = texture2D( map, vMapUv );', 'vec4 sampledDiffuseColor = ordNoTile( map, vMapUv );');
       sh.fragmentShader = sh.fragmentShader.replace(/texture2D\( bumpMap, ([^)]*?) \)\.x/g, '(texture2D( bumpMap, $1 ).x + 0.7 * texture2D( bumpMap, ($1) * 0.1622 + vec2(0.37, 0.11) ).x)');
+      patchGround(sh, { sand: gnd.texture !== 'grass' });
     };
-    mat.customProgramCacheKey = () => 'ord-sand-detail';
+    mat.customProgramCacheKey = () => 'ord-ground-' + (gnd.texture ?? 'sand');
   }
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;

@@ -9,6 +9,7 @@ import { addSky, addClouds, sunDirection } from './render/sky.js';
 import { setEnv } from './render/env.js';
 import { num, DETAIL, qualityName, Q } from './render/params.js';
 import { buildTerrain } from './range/terrain.js';
+import { GROUND, blowDust } from './range/grounddetail.js';
 import { buildScenery } from './range/scenery.js';
 import { buildProps } from './range/props.js';
 import { createLurch } from './range/lurch.js';
@@ -35,6 +36,7 @@ import structureData from './data/structures.js';
 import { buildStructure } from './sim/structure.js';
 import { exportData, parseBackup, applyBackup } from './ui/backup.js';
 import { createPanzer3d } from './range/panzer3d.js';
+import { useTankModels, loadTankModels } from './range/tank-model.js';
 import { buildPanzer, freshState } from './sim/tank.js';
 import panzerData from './data/panzer3.js';
 import { makePlate } from './sim/plates.js';
@@ -147,7 +149,7 @@ const heard = (p) => { _hv.set(p.x, p.y, p.z).sub(camera.position); const dist =
 let gunHeardAt = 0, hitMm = 50;   // when the report reached the listener (0: not yet, from the target); the plate last struck (mm)
 for (const ev of ['pointerup', 'touchend', 'click']) addEventListener(ev, () => blast.unlock(), { passive: true, capture: true });   // iOS only lets audio start from the end of a touch (or a click), not its start: unlock again there, or the first presses after a pause are silent
 addEventListener('pointerdown', (e) => { blast.unlock(); const b = e.target.closest?.('button, [role=button], .chip'); if (b && !b.disabled && b.closest('#menu')) blast.click(); }, { passive: true, capture: true });   // a click sound on the main menus only, not in the game
-const trunnion = trunnionRender(range);
+const trunnion = trunnionRender(range); GROUND.gun.value.set(trunnion.x, trunnion.z);
 await ldStage(0.82, 'Building the gun');
 const gun = buildQF6(scene, gunSI, { trunnion, mark: 'II' });
 if (DETAIL > 1 && !Q.has('codegun')) { const model = await loadQF6Model(); if (model) wearQF6Model(gun, model); }   // the Blender model over the rig; ?codegun shows the one drawn in code
@@ -179,7 +181,8 @@ const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.
 // wreck effects, and a group that slides across the range. The variables below belong to the CURRENT target; useSlot() swaps them.
 const _skW = new THREE.Vector3();
 function newParts() {
-  const p3 = createPlates(scene, trunnion), pz = createPanzer3d(scene, trunnion), mv = new THREE.Group(), lu = createLurch();
+  const p3 = createPlates(scene, trunnion), pz = createPanzer3d(scene, trunnion); pz.onDressed = () => { pz.warm(renderer, camera, scene); engine.markShadows(true, true); engine.invalidate(); };
+  const mv = new THREE.Group(), lu = createLurch();
   scene.add(mv); mv.add(p3.group, pz.group); p3.group.matrixAutoUpdate = pz.group.matrixAutoUpdate = false;   // a struck vehicle is shoved back and rocks on its tracks: the model and its plates move together
   const sk = skullSprite(); mv.add(sk); mv.userData.skull = sk; const sc = scorchMesh(); mv.add(sc); mv.userData.scorch = sc;   // the mark over a knocked-out vehicle while others still stand
   return { plates3d: p3, panzer3d: pz, mover: mv, lurch: lu };
@@ -870,7 +873,7 @@ const hooks = {
       if (R.speed > 0) { const o = offAtR(R, wclock), px = S._lx ?? 0, pz = S._lz ?? 0; { const sp = S.targetSpec, dl = Number.isFinite(o.yaw) && sp ? -(o.yaw - (sp.yawDeg || 0)) * Math.PI / 180 : 0, cs = Math.cos(dl), sn = Math.sin(dl), Px = sp?.zM || 0, Pz = sp ? -sp.rangeYd * 0.9144 : 0;   /* it steers: the model turns about its own middle, and the armour is rebuilt at that heading for each shot */
           S.mover.rotation.y = dl; S.mover.position.set(o.dz + Px - (Px * cs + Pz * sn), 0, -o.dx + Pz - (-Px * sn + Pz * cs)); } const ddx = o.dz - px, ddz = -o.dx - pz; S._lx = o.dz; S._lz = -o.dx;   /* the cameras follow the vehicle itself, not the pivot of its turn */ if (i === cur && (ddx || ddz) && Math.hypot(ddx, ddz) < 2.5) cams.followTarget(new THREE.Vector3(ddx, 0, ddz)); { const sp = Math.hypot(ddx, ddz); if (sp > 1e-4 && sp < 2.5 && dtMs > 0 && !(R.coast && wclock > R.coast.t0 + R.coast.T) && !R.frozen) { _trailV.copy(S.panzer3d.center); S.panzer3d.group.localToWorld(_trailV); trail.emit(_trailV.x - ddx / sp * 3.4, _trailV.z - ddz / sp * 3.4, sp / (dtMs / 1000), dtMs / 1000); } } }   /* dust behind a moving vehicle; the cameras that show the target move with it */   // render x is across (ballistic z), render -z is downrange (ballistic x)
     });
-    shimmerUpdate();
+    shimmerUpdate(); blowDust(dtMs, reduceMotion ? 0 : weather.windMph, weather.windDeg, scn.look === 'rain');
     const blast = muzzleFx.update(sdt) | camFxUpdate(sdt) | trail.update(dtMs);
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
     fx.setFov(camera.fov); if (fx.flying) { const left = Math.min(1, Math.max(0, fx.remaining / Math.max(0.1, fx.duration))), prog = 1 - left;   // a replay from beside the target: the shell is heard coming in, a rush that swells to the crack (the shell camera hears it all the way; the gun hears none of it)
@@ -1068,6 +1071,7 @@ try { if (sessionStorage.getItem('ord-intro') && !sharedShot && $('menu').hidden
 }
 // (updates: ui/update.js asks the service worker for a new build and shows the Restart bar; with no service worker the page just stays as it is)
 window.__cases = caseGroup; window.__breakAll = () => breakers().reduce((n, f) => n + f(0, 0, 500).length, 0); window.__checkUpdate = () => updates.check(); window.__setMetric = setMetric; window.__openLog = () => openShotLog(); window.__plates3d = plates3d; window.__panzer3d = panzer3d; window.__fx = fx; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
+useTankModels(DETAIL > 1 && !Q.has('codetank')); await loadTankModels((missionSpecs ?? [targetFor(scn, remembered.target)]).filter((t) => t?.version && (t.layout ?? layoutOf(t)) === 'panzer').map((t) => t.version));   // the Blender tanks this range needs; ?codetank shows the ones drawn in code
 if (missionSpecs) placeTargets(missionSpecs); else { const t = targetFor(scn, remembered.target); placePlates({ ...t, layout: layoutOf(t) }); }
 // test hooks: set the target or weather without the start menu
 window.__setTarget = (o) => { const t = { ...targetFor(scn), ...(targetSpec || {}), ...o }; placePlates({ ...t, layout: layoutOf(t) }); };

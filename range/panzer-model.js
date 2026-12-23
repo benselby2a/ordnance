@@ -14,6 +14,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paintedMaterial, disposePaint } from './paint.js';
 import { makeBaker } from './bake.js';
 import { seg } from '../render/params.js';
+import { trackPath } from './trackpath.js';
 
 const PI = Math.PI, TAU = PI * 2;
 const V2 = (a) => a.map(([x, y]) => new THREE.Vector2(x, y));
@@ -46,30 +47,6 @@ function loftPlan(lo, hi, y0, y1) {
     for (const q of cy > 0 ? P : [P[0], P[2], P[1]]) { pos.push(q[0], y1, q[1]); uv.push(q[0], q[1]); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
-}
-
-/** Convex hull (counter-clockwise) of 2D points, Andrew's monotone chain. */
-function hull2(pts) {
-  const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lo = [], up = [];
-  for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
-  for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
-  lo.pop(); up.pop(); return lo.concat(up);
-}
-
-/** The track's path: the outline that wraps the given circles [x, y, r], as points spaced `pitch` apart along it, each with its tangent angle. */
-export function trackPath(circles, pitch) {
-  const pts = [];
-  for (const [cx, cy, r] of circles) for (let i = 0; i < 180; i++) { const a = i / 180 * TAU; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
-  const h = hull2(pts), seg = [], total = [];
-  let len = 0; for (let i = 0; i < h.length; i++) { const a = h[i], b = h[(i + 1) % h.length], d = Math.hypot(b[0] - a[0], b[1] - a[1]); seg.push(d); total.push(len); len += d; }
-  const n = Math.round(len / pitch), out = [];
-  for (let k = 0; k < n; k++) {
-    const t = k / n * len; let i = 0; while (i < h.length - 1 && total[i + 1] <= t) i++;
-    const a = h[i], b = h[(i + 1) % h.length], f = (t - total[i]) / seg[i];
-    out.push({ x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, a: Math.atan2(b[1] - a[1], b[0] - a[0]) });
-  }
-  return { points: out, length: len };
 }
 
 /** A white hull or turret number with a dark outline on a transparent canvas. */
