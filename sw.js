@@ -3,15 +3,27 @@
 // the page then sends 'skip', the new worker takes over and the page reloads. Every file is fetched from the network, bypassing the
 // browser's HTTP cache, and the install fails (and is retried at the next check) if the files fetched are not all from this build:
 // that guards against a host that is part way through publishing.
-const BUILD = 380;   // stamped by tools/stamp.mjs
+// The 3D models (models/) are the exception: each is fetched the first time a mission needs it and then kept in a cache of its own, which
+// outlives updates; a model is fetched again only when its fingerprint in precache.json changes. With no network and no copy, the game
+// draws its built-in shape instead.
+const BUILD = 381;   // stamped by tools/stamp.mjs
 const CACHE = 'ordnance-b' + BUILD;
+const MODELS = 'ordnance-models';
 const url = (f) => new URL(f, self.registration.scope).href;
+
+/** This build's models and their fingerprints. */
+async function models() { const r = await (await caches.open(CACHE)).match(url('precache.json')); return r ? (await r.json()).models ?? {} : {}; }
+async function model(req, f) {
+  const h = (await models())[f]; if (!h) return fetch(req);
+  const kept = await caches.open(MODELS), key = url(f) + '?h=' + h, hit = await kept.match(key); if (hit) return hit;
+  const r = await fetch(url(f), { cache: 'no-cache' }); if (r.ok) await kept.put(key, r.clone()).catch(() => {}); return r;   // no room to keep it: still usable now
+}
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const list = await (await fetch(url('precache.json'), { cache: 'reload' })).json();
     if (list.build !== BUILD) throw new Error('precache.json is from build ' + list.build + ', expected ' + BUILD);
-    const cache = await caches.open(CACHE);
+    const cache = await caches.open(CACHE); await cache.put(url('precache.json'), new Response(JSON.stringify(list)));
     await Promise.all(list.files.map(async (f) => {
       const r = await fetch(url(f), { cache: 'reload' });
       if (!r.ok) throw new Error(f + ' ' + r.status);
@@ -25,6 +37,8 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     for (const k of await caches.keys()) if (k.startsWith('ordnance-b') && k !== CACHE) await caches.delete(k);
+    const m = await models(), keep = new Set(Object.entries(m).map(([f, h]) => url(f) + '?h=' + h)), kept = await caches.open(MODELS);
+    for (const k of await kept.keys()) if (!keep.has(k.url)) await kept.delete(k);
     await self.clients.claim();
   })());
 });
@@ -34,6 +48,7 @@ self.addEventListener('message', (e) => { if (e.data === 'skip') self.skipWaitin
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const f = req.url.split(/[?#]/)[0].slice(self.registration.scope.length); if (f.startsWith('models/')) { e.respondWith(model(req, f)); return; }
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(req, { ignoreSearch: true });

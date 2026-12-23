@@ -266,14 +266,20 @@ module.exports = [
     try {
       const page = await B.openPage(c.browser, base, '/index.html', { width: 390, height: 780, query: B.STD_QUERY + '&sw=1&menu=1&free=1', timeout: 60000 });
       await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
-      const info = await page.evaluate(async () => { const ks = await caches.keys(); const n = (await (await caches.open(ks[0])).keys()).length; return { ks, n }; });
+      const info = await page.evaluate(async () => { const ks = (await caches.keys()).filter((k) => k !== 'ordnance-models'); const n = (await (await caches.open(ks[0])).keys()).length; return { ks, n }; });
       const want = JSON.parse(fs.readFileSync(path.join(root, 'precache.json'), 'utf8'));
       if (info.ks.length !== 1 || info.ks[0] !== 'ordnance-b' + want.build) bad.push('cache names ' + info.ks);
       if (info.n < want.files.length - 1) bad.push(`cached ${info.n} of ${want.files.length} files`);
+      // a model is not fetched on install; once a mission has asked for it, it is there with no network
+      if (want.files.some((f) => f.startsWith('models/'))) bad.push('models are fetched on install');
+      const kept = () => page.evaluate(async () => (await (await caches.open('ordnance-models')).keys()).map((k) => k.url).filter((u) => /m13\.glb/.test(u)).length);
+      if (await kept()) bad.push('a model was kept before it was needed'); await page.waitForTimeout(1500);
+      await page.evaluate(async () => { await (await fetch('models/m13.glb')).arrayBuffer(); }); if ((await kept()) !== 1) bad.push('a used model was not kept');
       // offline: reload with no network
       await page.context().setOffline(true);
       await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
       if (!(await page.locator('#cog').count())) bad.push('the game did not start offline');
+      if (!(await page.evaluate(async () => (await (await fetch('models/m13.glb')).arrayBuffer()).byteLength > 1e5).catch(() => false))) bad.push('the kept model is not there offline');
       await page.context().setOffline(false);
       // a newer build is published: Check for updates finds it, the bar appears, and the build changes only after Restart
       bump = true;
@@ -290,7 +296,7 @@ module.exports = [
       }
       await page.waitForFunction(() => window.__marker === undefined && window.__ready === true, null, { timeout: 60000 });
       if (await page.evaluate(() => sessionStorage.getItem('ord-started'))) bad.push('after an update the game should go back to the main menu');
-      const after = await page.evaluate(() => caches.keys());
+      const after = (await page.evaluate(() => caches.keys())).filter((k) => k !== 'ordnance-models');
       if (after.length !== 1 || after[0] !== 'ordnance-b' + (want.build + 1)) bad.push('after Restart the cache should be the new build only: ' + after);
       if (page.errors.length) bad.push(page.errors.join('; '));
       await page.context().close();

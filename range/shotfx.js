@@ -3,7 +3,8 @@
 // while anything is still moving, so the engine keeps drawing exactly that long.
 // Playback reads only a trajectory (render frame: t, pos) from the sim; it never touches sim state.
 import * as THREE from 'three';
-import { fireTexture, smokeTexture } from './firetex.js';
+import { smokeTexture } from './firetex.js';
+import { look, billowTexture, flickerTexture } from './firelook.js';
 import { buildShell, sabotPetals } from './shell3d.js';
 import { sparkTexture, dotTexture } from './sparktex.js';
 import { FX, FXTEX } from '../render/params.js';
@@ -76,7 +77,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = Math.round(255 * a * a * (3 - 2 * a));
   }
   const sprite = new THREE.DataTexture(px, N, N); sprite.minFilter = sprite.magFilter = THREE.LinearFilter; sprite.needsUpdate = true; own.push(sprite);
-  const smokeSprite = smokeTexture(13), fireSprite = fireTexture(17); own.push(smokeSprite, fireSprite);
+  const smokeSprite = smokeTexture(13), flicker = flickerTexture(17), billows = [billowTexture(13), billowTexture(29)]; own.push(smokeSprite, flicker, ...billows);
   const puffMat = new THREE.PointsMaterial({ map: smokeSprite, color: 0xb89a70, size: 1, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false }); own.push(puffMat);   // thin dust: no depth (see docs/conventions.md, Depth)
   const puff = new THREE.Points(puffGeo, puffMat); puff.frustumCulled = false; puff.visible = false; group.add(puff);
 
@@ -138,7 +139,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
 
   // a flash and a fireball (additive sprites), and sparks, for a strike on metal or a high-explosive burst
   const glowMat = (c, map = sprite) => new THREE.SpriteMaterial({ map, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false });
-  const flash = new THREE.Sprite(glowMat(0xfff0c0)), ball = new THREE.Sprite(glowMat(0xff8a30, fireSprite)); own.push(flash.material, ball.material);
+  const flash = new THREE.Sprite(glowMat(0xfff0c0)), ball = new THREE.Sprite(glowMat(0xff8a30, flicker)); ball.material.blending = THREE.NormalBlending; look(ball.material, 'ball'); own.push(flash.material, ball.material);
   flash.visible = ball.visible = false; group.add(flash, ball);
   let flashAge = -1, ballAge = -1, ballSize = 3, flashSize = 1, ballY0 = 0, ballDur = 0.9;
   const SP_N = Math.round(160 * FX), spPos = new Float32Array(SP_N * 3), spVel = new Float32Array(SP_N * 3), spGeo = new THREE.BufferGeometry(); own.push(spGeo);
@@ -170,7 +171,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     debGeo.attributes.position.needsUpdate = true; debAge = 0; deb.visible = true;
   }
   // the dust and smoke of a strike: a pool of soft billows of different sizes, a skirt thrown out low along the ground and a column that climbs, billows and thins
-  const PL_N = Math.round(26 * Math.max(0.5, FX)), plume = Array.from({ length: PL_N }, () => { const m = new THREE.SpriteMaterial({ map: smokeSprite, color: 0xb89a70, transparent: true, depthWrite: false, opacity: 0 }); own.push(m); const sp = new THREE.Sprite(m); sp.visible = false; group.add(sp); return { sp, m, v: new THREE.Vector3(), s0: 1, life: 1, delay: 0, drag: 1, grow: 1, peak: 0.5, base: 0 }; });
+  const PL_N = Math.round(26 * Math.max(0.5, FX)), plume = Array.from({ length: PL_N }, (_0, _) => { const m = new THREE.SpriteMaterial({ map: billows[_ % 2], color: 0xb89a70, transparent: true, depthWrite: false, opacity: 0 }); look(m, 'smoke'); own.push(m); const sp = new THREE.Sprite(m); sp.visible = false; group.add(sp); return { sp, m, v: new THREE.Vector3(), s0: 1, life: 1, delay: 0, drag: 1, grow: 1, peak: 0.5, base: 0 }; });
   let plumeAge = -1;
   function startPlume(p, g, base, big, col, col2) {
     plumeAge = 0;
@@ -198,7 +199,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     }
     if (burst?.big) {   // a high-explosive burst: a white flash, an orange fireball, and a dark column
       flash.position.set(p.x, p.y + 0.4, p.z); const cr = Math.max(1.5, burst.craterRadius || 0); flashSize = (5 + cr * 2) * 1.7;   /* HE bursts are big whatever they hit */ flashAge = 0; flash.visible = true;
-      ball.position.set(p.x, p.y + 1.0, p.z); ballY0 = p.y + 1.0; ballDur = 1.9; ballSize = (6 + cr * 4) * 1.7; ballAge = 0; ball.visible = true;   // it climbs as it burns out
+      ball.position.set(p.x, p.y + 1.0, p.z); ballY0 = p.y + 1.0; ballDur = 1.9; ballSize = (6 + cr * 4) * 1.15; ballAge = 0; ball.visible = true;   // it climbs as it burns out
       strike(p, upN);
     }
     shock.position.set(p.x, (burst?.hit ? p.y : groundAt(p.x, p.z)) + 0.08, p.z); shockR = burst?.big ? (6 + Math.max(1.5, burst.craterRadius || 1) * 5) * 1.5 : burst?.hit ? 1.2 : 3; shockAge = 0; shock.visible = true;
@@ -298,7 +299,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       }
       if (ballAge >= 0) {
         ballAge += dtMs / 1000; const k = ballAge / ballDur; ball.position.y = ballY0 + (ballDur > 1 ? ballSize * 0.55 * Math.sqrt(Math.min(1, k)) : 0); ball.material.rotation = k * 0.8;
-        ball.scale.setScalar(ballSize * (0.3 + 0.9 * Math.sqrt(Math.min(1, k)))); ball.material.opacity = Math.max(0, 0.9 * (1 - k)); ball.material.color.setHex(k < 0.25 ? 0xffd070 : k < 0.55 ? 0xff8a30 : 0xa8380f);
+        ball.material.userData.look.uAge.value = Math.min(1, k); ball.scale.setScalar(ballSize * (0.3 + 0.9 * Math.sqrt(Math.min(1, k)))); ball.material.opacity = Math.min(1, Math.max(0, 1.8 * (1 - k))); ball.material.color.setHex(k < 0.25 ? 0xffd070 : k < 0.55 ? 0xff8a30 : 0xa8380f);
         if (k >= 1) { ballAge = -1; ball.visible = false; } else moving = true;
       }
       if (spAge >= 0) {

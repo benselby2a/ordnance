@@ -1,5 +1,5 @@
 {
- "build": 380,
+ "build": 381,
  "files": [
   "./",
   "app.js",
@@ -54,22 +54,11 @@
   "icons/icon-maskable-512.png",
   "index.html",
   "manifest.webmanifest",
-  "models/m13-base.webp",
-  "models/m13-normal.webp",
-  "models/m13-orm.webp",
-  "models/m13.glb",
-  "models/pz3-base.webp",
-  "models/pz3-normal.webp",
-  "models/pz3-orm.webp",
-  "models/pz3.glb",
-  "models/qf6-base.webp",
-  "models/qf6-normal.webp",
-  "models/qf6-orm.webp",
-  "models/qf6.glb",
   "range/backdrop.js",
   "range/bake.js",
   "range/casephys.js",
   "range/dust.js",
+  "range/firelook.js",
   "range/firetex.js",
   "range/grounddetail.js",
   "range/heightfield.js",
@@ -168,5 +157,19 @@
   "version.js",
   "views/cameras.js",
   "views/keepout.js"
- ]
+ ],
+ "models": {
+  "models/m13-base.webp": "8dfe8a8cf419",
+  "models/m13-normal.webp": "06c002972466",
+  "models/m13-orm.webp": "8e9926415f57",
+  "models/m13.glb": "a3b560a64638",
+  "models/pz3-base.webp": "46df648be5a9",
+  "models/pz3-normal.webp": "d73449f65711",
+  "models/pz3-orm.webp": "6def4ffb8e8c",
+  "models/pz3.glb": "4faf579e27cb",
+  "models/qf6-base.webp": "804a41f00b99",
+  "models/qf6-normal.webp": "2643faf2a076",
+  "models/qf6-orm.webp": "2b58d9bdbbfb",
+  "models/qf6.glb": "fb556abbcbe5"
+ }
 }

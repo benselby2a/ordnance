@@ -9,6 +9,7 @@ import { addSky, addClouds, sunDirection } from './render/sky.js';
 import { setEnv } from './render/env.js';
 import { num, DETAIL, qualityName, Q } from './render/params.js';
 import { buildTerrain } from './range/terrain.js';
+import { setSmokeSun } from './range/firelook.js';
 import { GROUND, blowDust } from './range/grounddetail.js';
 import { buildScenery } from './range/scenery.js';
 import { buildProps } from './range/props.js';
@@ -112,6 +113,7 @@ const env = environmentById(new URLSearchParams(location.search).get('env') || s
 const dome = addClouds(scene, sunDir, env.clouds);
 const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400, light: env.light });
 await ldStage(0.5, 'Laying the ground');
+setSmokeSun(sunDir, env.light?.sunColour ?? 0xffd9b0, (env.light?.sun ?? 3.4) / 3.4 * (scn.look === 'rain' ? 0.45 : 1));   // smoke is lit by the same sun
 const terrain = buildTerrain(scene, { seed: env.seed, style: env.terrain, ground: env.ground, sunDir, detail: !['low', 'saver'].includes(qualityName()) });
 await ldStage(0.62, 'Setting out the range');
 const props = buildProps(scene, { range, groundAt: terrain.groundAt, boards: !scn.mission });

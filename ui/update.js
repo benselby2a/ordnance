@@ -28,6 +28,10 @@ export function setupUpdates({ onReady }) {
   };
   const watch = (w) => w.addEventListener('statechange', () => { if (w.state === 'installed') announce(w); });
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (restarting) location.reload(); });
+  if (!navigator.serviceWorker.controller) {   // the first visit: models fetched before the worker took over are asked for once more through it (from the browser's own cache), so it keeps them for playing offline
+    const keep = () => { for (const e of performance.getEntriesByType('resource')) if (e.name.includes('/models/')) fetch(e.name).catch(() => {}); };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { keep(); setTimeout(keep, 15000); }, { once: true });
+  }
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => {
     reg = r;
     if (r.waiting) announce(r.waiting);

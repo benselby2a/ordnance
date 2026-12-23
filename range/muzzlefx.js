@@ -3,6 +3,7 @@
 // Particles are sprites with a computed soft round texture (no image files). A tiny local generator
 // (seeded by the shot count) keeps every shot looking the same on every run.
 import * as THREE from 'three';
+import { look, billowTexture } from './firelook.js';
 import { sabotPetals } from './shell3d.js';
 import { sparkTexture } from './sparktex.js';
 import { FX, FXTEX } from '../render/params.js';
@@ -19,21 +20,6 @@ function softTexture() {
   const t = new THREE.DataTexture(px, N, N); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
-/** A puff of smoke: several overlapping soft blobs, lit from the upper left, so it reads as a billowing cloud and not a round smudge. */
-function puffTexture(seed) {
-  if (typeof document === 'undefined') return null;
-  const K = FXTEX, N = 96 * K, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
-  let a = seed; const rnd = () => (a = (Math.imul(a, 1664525) + 1013904223) >>> 0) / 4294967296;
-  for (let i = 0; i < 22 * K; i++) {
-    const r = (10 + rnd() * 20) * K * (K > 1 ? 0.75 : 1), ang = rnd() * 6.283, d = rnd() * 22 * K, x = N / 2 + Math.cos(ang) * d, y = N / 2 + Math.sin(ang) * d;
-    const lit = 0.5 + 0.5 * (-(Math.cos(ang)) * 0.6 - Math.sin(ang) * 0.8), v = Math.round(150 + 105 * lit);
-    const gr = g.createRadialGradient(x - r * 0.25, y - r * 0.25, r * 0.1, x, y, r); gr.addColorStop(0, `rgba(${v},${v},${v},0.55)`); gr.addColorStop(1, `rgba(${v - 40},${v - 40},${v - 40},0)`);
-    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-  }
-  // soft round fade so the edge never shows
-  g.globalCompositeOperation = 'destination-in'; const m = g.createRadialGradient(N / 2, N / 2, N * 0.2, N / 2, N / 2, N / 2); m.addColorStop(0, '#fff'); m.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = m; g.fillRect(0, 0, N, N);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
 function ringTexture() {
   if (typeof document === 'undefined') return null;
   const N = 128 * FXTEX, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
@@ -48,11 +34,11 @@ function ringTexture() {
 export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   const group = new THREE.Group(); scene.add(group);
   const own = [], tex = softTexture(); own.push(tex);
-  const puffs = [puffTexture(3), puffTexture(8), puffTexture(21)].filter(Boolean); own.push(...puffs);
+  const puffs = [billowTexture(3), billowTexture(8), billowTexture(21)]; own.push(...puffs);
   let pi = 0;
   const sprite = (color, additive, puff) => {
-    const m = new THREE.SpriteMaterial({ map: puff && puffs.length ? puffs[pi++ % puffs.length] : tex, rotation: puff ? pi * 1.7 : 0, color, transparent: true, depthWrite: true, alphaTest: 0.03, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !additive, opacity: 0 });
-    own.push(m); const s = new THREE.Sprite(m); s.visible = false; group.add(s); return s;
+    const m = new THREE.SpriteMaterial({ map: puff ? puffs[pi++ % puffs.length] : tex, rotation: puff ? pi * 1.7 : 0, color, transparent: true, depthWrite: true, alphaTest: 0.03, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !additive, opacity: 0 });
+    if (puff) look(m, 'smoke'); own.push(m); const s = new THREE.Sprite(m); s.visible = false; group.add(s); return s;
   };
   const flash = sprite(0xffd890, true), flash2 = sprite(0xff9a40, true);
   // the flame: a small, intense jet licking out of the muzzle along the line of fire, white-hot at the mouth and orange further out, for a tenth of a second

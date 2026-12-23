@@ -4,12 +4,13 @@
 import * as THREE from 'three';
 import { FX } from '../render/params.js';
 import { sparkTexture } from './sparktex.js';
+import { look } from './firelook.js';
 
-/** @param {THREE.Group} group where the effects are added  @param {THREE.Texture} tex a fireball texture (additive)  @param {THREE.Texture} [smokeTex] a smoke texture (normal blending) */
-export function createWreckFx(group, tex, smokeTex = tex) {
+/** @param {THREE.Group} group where the effects are added  @param {THREE.Texture} tex a flickerTexture for the fireballs  @param {THREE.Texture[]} billows billowTextures for the smoke */
+export function createWreckFx(group, tex, billows) {
   const pops = [], NP = 28 * FX;
   for (let i = 0; i < NP; i++) {
-    const m = new THREE.SpriteMaterial({ map: tex, color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false });
+    const m = new THREE.SpriteMaterial({ map: tex, color: 0xffa040, transparent: true, depthWrite: false, opacity: 0, toneMapped: false }); look(m, 'ball');
     const s = new THREE.Sprite(m); s.visible = false; group.add(s); pops.push({ s, on: false, age: 0, dur: 1, size: 1, grow: 1, rise: 0, y0: 0, hot: 0xffc060, cool: 0xd8501a });
   }
   /** A fireball or flash at p: `size` metres across at its largest, lasting `dur` s, drifting up by `rise` m. */
@@ -21,7 +22,7 @@ export function createWreckFx(group, tex, smokeTex = tex) {
   // smoke and dust: normal-blended puffs that grow, drift and thin out; they start dense and dark (or pale for dust) and fade
   const puffs = [], NPF = 44 * FX;
   for (let i = 0; i < NPF; i++) {
-    const m = new THREE.SpriteMaterial({ map: smokeTex, color: 0x222222, transparent: true, depthWrite: true, alphaTest: 0.03, opacity: 0 })   /* depth written: the haze pass works from depth, and smoke must be hazed as far off as it is, not as the hills behind it */;
+    const m = new THREE.SpriteMaterial({ map: billows[i % billows.length], color: 0x222222, transparent: true, depthWrite: true, alphaTest: 0.03, opacity: 0 })   /* depth written: the haze pass works from depth, and smoke must be hazed as far off as it is, not as the hills behind it */; look(m, 'smoke');
     const s = new THREE.Sprite(m); s.visible = false; group.add(s); puffs.push({ s, on: false, age: 0, dur: 1, size: 1, grow: 3, rise: 0, vx: 0, vz: 0, op: 0.8, c0: 0x111111, c1: 0x666666, spin: 0, p: new THREE.Vector3() });
   }
   /** A smoke or dust puff at p: starts `size` m across, grows to size*grow over `dur` s while rising `rise` m and drifting (vx, vz) m/s. */
@@ -61,7 +62,7 @@ export function createWreckFx(group, tex, smokeTex = tex) {
       const k = q.age / q.dur; if (k >= 1) { q.on = false; q.s.visible = false; q.s.material.opacity = 0; continue; }
       moving = true; q.s.visible = true;
       q.s.scale.setScalar(q.size * (0.25 + 0.75 * Math.sqrt(k))); q.s.position.y = q.y0 + q.rise * k;
-      q.s.material.opacity = Math.min(1, 1.6 * (1 - k)); q.s.material.color.copy(c1.set(q.hot).lerp(c2.set(q.cool), Math.min(1, k * 1.6)));
+      q.s.material.opacity = Math.min(1, 1.6 * (1 - k)); q.s.material.userData.look.uAge.value = k; q.s.material.color.copy(c1.set(q.hot).lerp(c2.set(q.cool), Math.min(1, k * 1.6)));
     }
     for (const q of puffs) {
       if (!q.on) continue;
@@ -70,7 +71,7 @@ export function createWreckFx(group, tex, smokeTex = tex) {
       moving = true; q.s.visible = true; const e = 1 - Math.pow(1 - k, 2);   // quick at first, slowing as it spreads
       q.s.position.set(q.p.x + q.vx * q.age, q.p.y + q.rise * e, q.p.z + q.vz * q.age);
       q.s.scale.setScalar(q.size * (1 + (q.grow - 1) * e)); q.s.material.rotation += q.spin * dt;
-      q.s.material.opacity = q.op * Math.min(1, k * 8) * Math.pow(1 - k, 1.4); q.s.material.color.copy(c1.set(q.c0).lerp(c2.set(q.c1), Math.min(1, k * 1.8)));
+      q.s.material.opacity = q.op * Math.min(1, k * 8) * Math.pow(1 - k, 1.4); q.s.material.userData.look.uGlow.value = (q.c0 & 255) < 0x30 ? 0.5 * Math.exp(-q.age * 5) : 0; q.s.material.color.copy(c1.set(q.c0).lerp(c2.set(q.c1), Math.min(1, k * 1.8)));
     }
     if (sparks.visible) {
       let live = 0;
@@ -85,7 +86,7 @@ export function createWreckFx(group, tex, smokeTex = tex) {
     }
     if (ringAge >= 0) {
       ringAge += dt; const k = ringAge / 0.7;
-      if (k >= 1) { ringAge = -1; ring.visible = false; } else { ring.scale.setScalar(1 + ringMax * Math.sqrt(k)); ringMat.opacity = 0.7 * (1 - k); moving = true; }
+      if (k >= 1) { ringAge = -1; ring.visible = false; } else { ring.scale.setScalar(1 + ringMax * Math.sqrt(k)); ringMat.opacity = 0.22 * (1 - k) * (1 - k); moving = true; }
     }
     return moving;
   }

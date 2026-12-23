@@ -1,15 +1,15 @@
 // Dust kicked up behind a moving vehicle: soft sand-coloured puffs left at its tail that swell, rise a little, drift with the wind and fade.
 // Cosmetic only. update() returns true while any puff is alive, so the engine keeps drawing only while there is something to see.
 import * as THREE from 'three';
-import { smokeTexture } from './firetex.js';
+import { look, billowTexture } from './firelook.js';
 
 const POOL = 36, LIFE = 2.6;   // puffs alive at once, seconds each lasts
 
 export function createTrail(scene, groundAt) {
   const group = new THREE.Group(); scene.add(group);
-  const map = smokeTexture(33);
+  const map = billowTexture(33);
   const puffs = Array.from({ length: POOL }, () => {
-    const m = new THREE.SpriteMaterial({ map, color: 0xc4ad88, transparent: true, depthWrite: false, opacity: 0 });
+    const m = new THREE.SpriteMaterial({ map, color: 0xc4ad88, transparent: true, depthWrite: false, opacity: 0 }); look(m, 'smoke'); m.rotation = Math.random() * 6.283;
     const s = new THREE.Sprite(m); s.visible = false; group.add(s);
     return { s, age: -1, x: 0, y: 0, z: 0, size: 1, vx: 0, vz: 0 };
   });
