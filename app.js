@@ -258,10 +258,12 @@ function placePlates(spec) {
     : spec.layout === 'ladder' ? [mk(1, -2.4, spec.slopeDeg, e * 0.6), mk(2, 0, spec.slopeDeg, e), mk(3, 2.4, spec.slopeDeg, e * 1.5)] : [];
   plates3d.set(platesNow); aimAtTarget(null); if (tankNow && !inReplay) setTimeout(() => { panzer3d.warm(renderer, camera, scene); setTimeout(warmNow, 100); }, 0);   /* build and compile the explosion's parts, and draw them once to upload them, now, not at impact */ engine.invalidate();
 }
+/** A wreck's rounds cook off with a pop, but not after a high-explosive hit, where the pops read as tapping. The same for every target. */
+const popSound = (p3d) => { p3d.onPop = () => { if (!lastHe) blast.impact('pop', heard(p3d.center)); }; };
 /** Stand another target on the range beside the first. */
 function addTarget(spec) {
   saveSlot(); const keep = cur, parts = pool.pop() ?? newParts(); parts.mover.visible = true; parts.mover.position.set(0, 0, 0); parts.mover.rotation.y = 0;
-  parts.panzer3d.onPop = () => blast.impact('pop', heard(parts.panzer3d.center));
+  popSound(parts.panzer3d);
   slots.push({ ...parts, route: noRoute(), tankNow: null, tankState: null, platesNow: [], targetSpec: null, damageLog: [], lastHit: null, met: false });
   loadSlot(slots.length - 1); placePlates(spec); saveSlot(); loadSlot(keep);
 }
@@ -809,7 +811,7 @@ const panel = buildPanel($('controls'), {
   report: reportOn, onReport: (on) => { reportShown = on; if (!on) hideReport(); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), report: on })); } catch { /* ignore */ } },
   onFire: () => runStep('fire'),
 });
-panzer3d.onPop = () => { if (!lastHe) blast.impact('pop', heard(panzer3d.center)); };   // no cook-off pops after a high-explosive hit
+popSound(panzer3d);
 cams.onSightZoom = (k) => panel.setSightZoom(k); panel.setSightZoom(cams.sightZoom);
 
 panel.setView('crew');
@@ -1057,9 +1059,9 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
   }
   try { if (sessionStorage.getItem('ord-openlog')) { sessionStorage.removeItem('ord-openlog'); setTimeout(() => openShotLog(), 0); } } catch { /* ignore */ }
 }
-// ---- the scenario intro: the camera turns round the gun for 1 s, then flies low past each target in turn, then pans back to the crew view. No controls show; a tap skips it.
+// ---- the scenario intro: the camera turns round the gun for 1 s, then shows every target at once with a yellow circle round each for 4 s, then pans back to the crew view. No controls show; a tap skips it.
 new MutationObserver(() => coach()).observe($('briefing'), { attributes: true, attributeFilter: ['hidden'] });   // the tutorial's steps wait for the welcome message to close
-const { runIntro } = createIntro({ $, scn, slots, cams, panel, engine, terrain, trunnion, applyView, reduceMotion, sharedShot, get metric() { return metric; }, get targetSpec() { return targetSpec; }, afterIntro: () => { lastCoachKey = ''; coach(); } });   // ui/intro.js
+const { runIntro } = createIntro({ $, scn, slots, cams, panel, engine, terrain, trunnion, camera, applyView, reduceMotion, sharedShot, get metric() { return metric; }, get targetSpec() { return targetSpec; }, afterIntro: () => { lastCoachKey = ''; coach(); } });   // ui/intro.js
 {
   const dlg = $('shotlog'), body = $('shotlog-body');
   let only = null;

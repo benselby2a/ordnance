@@ -8,7 +8,7 @@ import { renderReport, renderTail, renderImpact, tailLevel, overDistance, roundT
 import { renderBed, renderEngine, windLevel } from './ambience.js';
 
 /** Levels by ear and by measurement (tools/checks/audio.cjs holds them to their order). */
-export const LEVEL = { report: 1.75, tail: 1.0, he: 1.6, ricochet: 0.68, explode: 1.5, wall: 0.8, pop: 0.8, near: 1.1, far: 1.5, foley: 0.52, click: 0.9, crack: 0.45, wind: 0.05, rain: 0.032, sea: 0.07, engine: 0.065, guns: 0.12 };
+export const LEVEL = { report: 1.75, tail: 1.0, he: 1.6, ricochet: 0.68, explode: 1.5, wall: 0.8, pop: 0.8, near: 1.1, far: 1.5, foley: 0.52, click: 1.0, crack: 0.45, wind: 0.05, rain: 0.032, sea: 0.07, engine: 0.065, guns: 0.12 };
 const TAKES = 6, RATE_LOW = 24000;   // six different reports; echoes and beds hold nothing high, so half the sample rate is enough
 const PLATES = [15, 30, 50, 80, 120];   // plate thicknesses (mm) a hit is rendered for
 
@@ -107,7 +107,7 @@ export function createBlast() {
       if (crack) { if (!crackBuf) { const d = renderCrack(ctx.sampleRate); crackBuf = ctx.createBuffer(1, d.length, ctx.sampleRate); crackBuf.copyToChannel(d, 0); }
         const s = ctx.createBufferSource(); s.buffer = crackBuf; s.playbackRate.value = 0.95 + 0.1 * Math.random(); const g = ctx.createGain(); g.gain.value = LEVEL.crack; s.connect(g); g.connect(small); s.start(t); }
     },
-    /** A menu button: one quick typewriter tick, the same every time. Waits for the audio context to be running so the first press is heard too. */
+    /** A menu button: one light, quick tick, the same every time. Waits for the audio context to be running so the first press is heard too. */
     click() {
       const c = ensure(); if (!c) return;
       const play = () => { if (!tickBuf) { const d = renderTick(c.sampleRate); tickBuf = c.createBuffer(1, d.length, c.sampleRate); tickBuf.copyToChannel(d, 0); }

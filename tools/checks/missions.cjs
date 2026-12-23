@@ -80,6 +80,8 @@ module.exports = [
     await page.goto(c.base + '/index.html?scenario=na1&year=1942&dpr=0.25&dust=0&showcase=0&accum=3&menu=0&sw=0');
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
     await page.waitForFunction(() => document.body.classList.contains('intro'), null, { timeout: 20000 }).catch(() => bad.push('the intro did not start'));
+    const off = await page.waitForFunction(() => { const l = [...document.querySelectorAll('#intro-rings circle')]; return l.length === 2 && 'off:' + l.filter((e) => { const [x, y, r] = ['cx', 'cy', 'r'].map((k) => +e.getAttribute(k)); return !(x - r >= 0 && x + r <= innerWidth && y - r >= 0 && y + r <= innerHeight && r >= 20); }).length; }, null, { timeout: 12000 }).then((h) => h.jsonValue(), () => 'the two targets were not circled together');
+    if (off !== 'off:0') bad.push('intro circles: ' + off);
     await page.waitForFunction(() => !document.body.classList.contains('intro'), null, { timeout: 15000 }).catch(() => bad.push('the intro did not end'));
     if (await page.evaluate(() => window.__targets()) !== 2) bad.push('two targets should stand on the range');
     if (!/Targets down: 0 of 2/.test(await page.textContent('#coach-text'))) bad.push('coach: ' + await page.textContent('#coach-text'));
@@ -237,7 +239,7 @@ module.exports = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
-  // The scenario intro: round the gun, a fly-past of each target, a pan back; no controls on screen meanwhile; a tap skips it.
+  // The scenario intro: round the gun, all the targets at once with a circle round each, a pan back; no controls on screen meanwhile; a tap skips it.
   ['intro', async (c) => {
     const bad = [];
     const open = async () => {
@@ -251,7 +253,7 @@ module.exports = [
     let page = await open();
     await page.waitForFunction(() => document.body.classList.contains('intro'), null, { timeout: 20000 }).catch(() => bad.push('the intro did not start'));
     if (await page.isVisible('#controls') || await page.isVisible('#cog') || await page.isVisible('#snap')) bad.push('controls are showing during the intro');
-    await page.waitForFunction(() => window.__camView() === 'fire', null, { timeout: 12000 }).catch(() => bad.push('the intro never flew past the targets'));
+    await page.waitForFunction(() => window.__camView() === 'fire', null, { timeout: 12000 }).catch(() => bad.push('the intro never showed the targets'));
     await page.waitForFunction(() => !document.body.classList.contains('intro'), null, { timeout: 15000 }).catch(() => bad.push('the intro did not end'));
     if ((await page.evaluate(() => document.body.dataset.view)) !== 'crew' || !(await page.isVisible('#controls'))) bad.push('after the intro the crew view and the controls should be back');
     if (page.errors.length) bad.push(page.errors.join('; '));

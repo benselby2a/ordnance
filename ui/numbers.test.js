@@ -21,3 +21,10 @@ test('drift is measured across the aim line, not along z', () => {
   assert.equal(rows(at(0), { elevation: 0, traverse: tr }, true)[5][1], 'R 0.00 m');
   assert.equal(rows(at(100), { elevation: 0, traverse: tr }, true)[5][1], 'R 100.00 m');
 });
+
+test('the dead are a number, not a list of names', () => {
+  const effect = (effects) => rows(impact, { elevation: 0, traverse: 0, armour: { outcome: 'burst', tank: { area: 'hull side', effects, status: 'Burning' } } }, false).find(([k]) => k === 'Effect')[1];
+  assert.equal(effect(['driver killed', 'co-driver killed', 'engine disabled', 'passenger 1 killed', 'blown apart']), '3 crew killed, engine disabled, blown apart');
+  assert.equal(effect(['man 1 killed', 'man 3 killed']), '2 men killed');
+  assert.equal(effect(['track broken']), 'track broken');
+});

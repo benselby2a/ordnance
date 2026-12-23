@@ -10,6 +10,12 @@ function driftText(impact, result, metric) {
   return `${d >= -0.005 ? 'R ' : 'L '}${height(Math.abs(d), metric)}`;   // a miss under half a centimetre is not called left
 }
 
+/** This shot's effects as one line, with the dead as a number and not by name: "3 crew killed, engine disabled". */
+function effectText(effects) {
+  const dead = effects.filter((e) => / killed$/.test(e)), men = dead.length && dead.every((e) => /^man \d/.test(e));   // the men behind a wall are not a crew
+  const n = dead.length ? [`${dead.length} ${men ? (dead.length > 1 ? 'men' : 'man') : 'crew'} killed`] : [];
+  return [...n, ...effects.filter((e) => !dead.includes(e))].join(', ');
+}
 const VERDICT = { perforated: 'Perforated', stopped: 'Stopped', ricochet: 'Ricochet' };
 function heRows(h, metric) {
   return [
@@ -26,16 +32,16 @@ function armourRows(a, metric) {
     ['Speed at wall', speed(a.speed, metric)],
     ['Reaches', height(a.depth, metric) + ' deep'],
     ...(a.outcome === 'perforated' ? [['Speed through', speed(a.vResidual, metric)]] : []),
-    ...(a.tank ? [['Effect', a.tank.effects.join(', ')], ['Tank', a.tank.status]] : []),
+    ...(a.tank ? [['Effect', effectText(a.tank.effects)], ['Tank', a.tank.status]] : []),
   ];
-  if (a.outcome === 'burst') return a.tank ? [['Area hit', a.tank.area], ['Effect', a.tank.effects.join(', ')], ['Tank', a.tank.status]] : [];
+  if (a.outcome === 'burst') return a.tank ? [['Area hit', a.tank.area], ['Effect', effectText(a.tank.effects)], ['Tank', a.tank.status]] : [];
   return [
     ['Plate', VERDICT[a.outcome] + (a.shattered ? ', shot shattered' : '')],
     ['Speed at plate', speed(a.speed, metric)],
     ['Limit speed', speed(a.vLimit, metric)],
     ...(a.outcome === 'perforated' ? [['Speed through', speed(a.vResidual, metric)]] : []),
     ['Angle to normal', angleDeg(a.theta)],
-    ...(a.tank ? [['Area hit', a.tank.area], ['Effect', a.tank.effects.join(', ')], ['Tank', a.tank.status]] : []),
+    ...(a.tank ? [['Area hit', a.tank.area], ['Effect', effectText(a.tank.effects)], ['Tank', a.tank.status]] : []),
   ];
 }
 
