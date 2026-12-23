@@ -133,12 +133,17 @@ setLevel(level);
 const bore = createBore();
 const blast = createBlast(), gunSound = blast;   // gunSound: for scopes where a local `blast` (the muzzle flash) shadows it
 let lastKind = 'ground';
-const soundKind = (r) => r.he ? 'he' : r.armour ? (r.armour.material ? 'wall' : r.armour.outcome === 'ricochet' ? 'ricochet' : r.armour.outcome === 'perforated' ? 'perforated' : r.armour.outcome === 'burst' ? 'ground' : 'armour') : 'ground';   // which impact sound a result makes
+const soundKind = (r) => r.he ? 'he' : r.armour ? (r.armour.material ? 'wall' : r.armour.outcome === 'ricochet' ? 'ricochet' : r.armour.outcome === 'perforated' ? 'perforated' : r.armour.outcome === 'burst' ? 'ground' : r.armour.outcome === 'shatter' ? 'shatter' : 'armour') : 'ground';   // which impact sound a result makes
 
 const reportOn = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}').report !== false; } catch { return true; } })();
 let reportDue = false, deadBefore = false, reportWanted = false, missText = '', reportShown = reportOn, reportTimer = 0, busyTimer = 0;
 const soundOn = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}').sound !== false; } catch { return true; } })();
-blast.setEnabled(soundOn);
+blast.setEnabled(soundOn); blast.setSpace(env.id);   // the echoes belong to the country
+const GROUND_SOFT = { desert: 0.8, beach: 0.9, hammada: 0.25, sicily: 0.4, normandy: 0.6 }[env.id] ?? 0.5;
+/** Where a point is for the listener, who stands at the camera: how far (m), and how far to one side (-1 left .. 1 right). */
+const _hv = new THREE.Vector3(), _hr = new THREE.Vector3();
+const heard = (p) => { _hv.set(p.x, p.y, p.z).sub(camera.position); const dist = _hv.length(); _hr.setFromMatrixColumn(camera.matrixWorld, 0); return { dist, pan: dist > 0.5 ? 0.75 * _hv.dot(_hr) / dist : 0 }; };
+let gunHeardAt = 0, hitMm = 50;   // when the report reached the listener (0: not yet, from the target); the plate last struck (mm)
 for (const ev of ['pointerup', 'touchend', 'click']) addEventListener(ev, () => blast.unlock(), { passive: true, capture: true });   // iOS only lets audio start from the end of a touch (or a click), not its start: unlock again there, or the first presses after a pause are silent
 addEventListener('pointerdown', (e) => { blast.unlock(); const b = e.target.closest?.('button, [role=button], .chip'); if (b && !b.disabled && b.closest('#menu')) blast.click(); }, { passive: true, capture: true });   // a click sound on the main menus only, not in the game
 const trunnion = trunnionRender(range);
@@ -158,7 +163,10 @@ function cutAtHit(tr, a) {
   return { t: Float64Array.from([...tr.t.subarray(0, n), a.t]), pos: Float64Array.from([...tr.pos.subarray(0, 3 * n), p.x, p.y, p.z]) };
 }
 let held = [], heldAgain = [], replayRec = null;   // heldAgain: what the first landing of a replay reported, kept so the real-time hit can show it on a clean target
-const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { shellUp = false; blast.flightStop(cams.view === 'shell' || cams.view === 'impact'); knockDown(p); if (cams.view === 'shell' && !inReplay && !(goPending && killRec)) applyView(viewBeforeShell);   /* a killing shot goes straight to its replay: no flick back to the old view between */ blast.impact(lastKind, { power: lastHe ? 1.3 : 1, delay: Math.min(1.2, dist / 343), near: cams.view === 'impact' || cams.view === 'shell' }); if (inReplay && impactStage === 0) heldAgain = held.slice(); for (const [n, e] of held) display.emit(n, e); held = []; if (inReplay) replayImpact();   // after the shell lands a replay shows the impact again, from other angles and speeds
+const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { const near = cams.view === 'impact' || cams.view === 'shell', h = heard(p), gunAt = heard(gun.muzzle());   /* where the listener is now, before the view changes */
+    shellUp = false; blast.flightStop(cams.view === 'shell' || cams.view === 'impact'); knockDown(p); if (cams.view === 'shell' && !inReplay && !(goPending && killRec)) applyView(viewBeforeShell);   /* a killing shot goes straight to its replay: no flick back to the old view between */ { blast.impact(lastKind, { power: lastHe ? 1.1 : 1, delay: Math.min(1.2, dist / 343), near: near && h.dist < 120, dist: h.dist, pan: h.pan, mm: hitMm, soft: GROUND_SOFT });
+    const g = gunAt; if (near && (cams.view === 'impact' || cams.view === 'shell') && g.dist > 150 && !gunHeardAt && !lastHe) { gunHeardAt = 1; blast.bang({ power: 0.8, ears: false, dist: g.dist, pan: g.pan, cos: 1, delay: Math.max(0.15, Math.min(1.8, g.dist / 343 - fx.duration)) }); } }   // the shell outruns its own gun: at the target the crack and the hit come first, then the report
+    if (inReplay && impactStage === 0) heldAgain = held.slice(); for (const [n, e] of held) display.emit(n, e); held = []; if (inReplay) replayImpact();   // after the shell lands a replay shows the impact again, from other angles and speeds
  if (goReplay) { clearTimeout(goTimer); goTimer = setTimeout(() => { if (goReplay) endReplay(); }, 20000); }   /* a safety net: the replay's own last stage ends it sooner */
  clearTimeout(reportTimer); reportDue = reportWanted && reportShown && !deadBefore; reportTimer = setTimeout(() => { reportDue = false; if (inReplay) return; if (reportWanted && reportShown && !deadBefore) { if (goPending && killRec && !replayRec) { goReplay = reportAfter = true; numSnap = $('numbers').innerHTML; replayShot(killRec); return; } showReport(); } else if (!reportWanted) say(missText); if (!(reportWanted && reportShown && !deadBefore)) setTimeout(tryGameOver, 700); }, 2000); engine.invalidate(); } });
 const trail = createTrail(scene, terrain.groundAt); const _trailV = new THREE.Vector3();   // dust behind moving vehicles
@@ -244,7 +252,7 @@ function placePlates(spec) {
 /** Stand another target on the range beside the first. */
 function addTarget(spec) {
   saveSlot(); const keep = cur, parts = pool.pop() ?? newParts(); parts.mover.visible = true; parts.mover.position.set(0, 0, 0); parts.mover.rotation.y = 0;
-  parts.panzer3d.onPop = () => blast.impact('pop');
+  parts.panzer3d.onPop = () => blast.impact('pop', heard(parts.panzer3d.center));
   slots.push({ ...parts, route: noRoute(), tankNow: null, tankState: null, platesNow: [], targetSpec: null, damageLog: [], lastHit: null, met: false });
   loadSlot(slots.length - 1); placePlates(spec); saveSlot(); loadSlot(keep);
 }
@@ -283,7 +291,7 @@ function skinHit(armour) {
   return panzer3d.surfaceAt(P, _sd.clone().normalize());
 }
 const hitNormal = (r) => { const pl = r.armour && platesNow.find((q) => q.id === r.armour.plateId); if (!pl) return null; const n = toRender({ x: pl.n[0], y: pl.n[1], z: pl.n[2] }, trunnion, true); return { x: n.x, y: n.y, z: n.z }; };
-sim.bus.on(EVENTS.shotResult, (r) => { focusHit(r); lastHe = !!r.he; lastKind = soundKind(r); fx.setBurst(r.he || r.armour ? { craterRadius: r.he ? r.he.craterRadius : 0, big: !!r.he, hit: !!r.armour && !r.armour.material && r.armour.outcome !== 'burst', normal: hitNormal(r), at: r.armour && r.armour.outcome !== 'burst' ? toRender(r.armour.pos, trunnion) : null, debris: r.armour?.material === 'brick' ? 0x9a4a35 : r.armour?.material === 'sandbags' ? 0xa89868 : 0 } : null); });
+sim.bus.on(EVENTS.shotResult, (r) => { focusHit(r); lastHe = !!r.he; lastKind = soundKind(r); { const pl = r.armour && platesNow.find((q) => q.id === r.armour.plateId); hitMm = pl?.e > 0 ? pl.e * 1000 : 50; } fx.setBurst(r.he || r.armour ? { craterRadius: r.he ? r.he.craterRadius : 0, big: !!r.he, hit: !!r.armour && !r.armour.material && r.armour.outcome !== 'burst', normal: hitNormal(r), at: r.armour && r.armour.outcome !== 'burst' ? toRender(r.armour.pos, trunnion) : null, debris: r.armour?.material === 'brick' ? 0x9a4a35 : r.armour?.material === 'sandbags' ? 0xa89868 : 0 } : null); });
 display.on(EVENTS.shotResult, (r) => {
   focusHit(r); lastKind = soundKind(r);
   if (lastLead && lastLead.travel > 0.05) {
@@ -296,7 +304,7 @@ display.on(EVENTS.shotResult, (r) => {
     if (r.armour.tank) { tankState = r.armour.tank.state; { const ip = skin ? { x: skin.point.x, y: skin.point.y, z: skin.point.z } : toRender(r.armour.pos, trunnion), nrm = skin ? { x: skin.normal.x, y: skin.normal.y, z: skin.normal.z } : hitNormal(r), power = (r.armour.outcome === 'ricochet' ? 0.45 : r.armour.outcome === 'perforated' ? 1.5 : r.armour.outcome === 'burst' ? (r.he ? 1.9 : 1.2) : 0.9) * Math.min(1.4, Math.max(0.7, r.armour.energyFraction ?? 1));
       panzer3d.react(r.armour.tank.effects ?? [], tankState, ip, nrm, power);
       if (r.armour.outcome === 'ricochet' && nrm && lastTraj && lastTraj.pos.length >= 6) { const P = lastTraj.pos, m = P.length - 3, v = new THREE.Vector3(P[m] - P[m - 3], P[m + 1] - P[m - 2], P[m + 2] - P[m - 1]).normalize(), n = new THREE.Vector3(nrm.x, nrm.y, nrm.z).normalize(); panzer3d.ricochet(new THREE.Vector3(ip.x, ip.y, ip.z), v.addScaledVector(n, -2 * v.dot(n))); }   // the shell flies on along the mirror of its path
-      const c = panzer3d.center; lurch.kick({ x: ip.x, z: ip.z }, { x: c.x, y: panzer3d.groundY, z: c.z }, power); lurchApply(); engine.invalidate(); } panzer3d.setFire(tankState.fire || tankState.ammoBlown || tankState.wrecked); if ((tankState.ammoBlown || tankState.wrecked) && !panzer3d.exploded) { panzer3d.explode(); blast.impact('explode', { delay: 0.05 }); } }   // fire: a burning wreck; ammunition: it blows apart
+      const c = panzer3d.center; lurch.kick({ x: ip.x, z: ip.z }, { x: c.x, y: panzer3d.groundY, z: c.z }, power); lurchApply(); engine.invalidate(); } panzer3d.setFire(tankState.fire || tankState.ammoBlown || tankState.wrecked); if ((tankState.ammoBlown || tankState.wrecked) && !panzer3d.exploded) { panzer3d.explode(); blast.impact('explode', { delay: 0.05, ...heard(panzer3d.center) }); } }   // fire: a burning wreck; ammunition: it blows apart
     const pl = platesNow.find((q) => q.id === r.armour.plateId);
     if (pl && r.armour.outcome !== 'burst') aimAtTarget(pl);   // the Target view turns to the last target hit
     if (r.armour.outcome !== 'burst') section.draw(r.armour, pl);
@@ -686,7 +694,9 @@ function shoot(roundId, replay = null) {
       replayPhase = 'flight'; if (fx.flying) applyView('shell'); else after?.();
     }, d)];
   } else if (followShell) { if (cams.view !== 'shell') viewBeforeShell = cams.view; applyView('shell'); }   // a replay always rides the shell   // ride the shell; it returns when the shell stops
-  blast.bang({ power: roundId === 'apcbc' ? 1.1 : 1, ears: level !== 'recruit' });
+  { const M = gun.muzzle(), h = heard(M), back = gun.breechFace(), ax = _hr.set(M.x - back.x, M.y - back.y, M.z - back.z).normalize(), cos = h.dist > 0.1 ? -_hv.dot(ax) / h.dist : -1, far = h.dist > 60;
+    blast.bang({ power: roundId === 'apcbc' ? 1.08 : 1, ears: level !== 'recruit', dist: h.dist, pan: h.pan, cos, delay: far ? Math.min(2.5, h.dist / 343) : 0 }); gunHeardAt = far ? 1 : 0;
+    blast.expect(lastKind, { mm: hitMm, soft: GROUND_SOFT }); }
   if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(level === 'recruit' ? 25 : 45);   // a thump in the hand where the browser allows it
   recoilAnim(rc);
   { const e = toRad(aimNow.elev), t = toRad(aimNow.trav), c = Math.cos(e);
@@ -714,7 +724,7 @@ function runStep(id, args = {}) {
   if (!res.ok) { for (const ev of res.events) handle(ev); say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1) + '.', true); if (res.events.length) refresh(); return false; }
   if (id === 'chooseRound') { tutorCtx.chosen = true; coach(); }
   say(STEP_SAYS[id]?.(st0()) ?? ''); if (id !== 'chooseRound') { busyUntil = now + res.duration; panel.setBusy(true); clearTimeout(busyTimer); busyTimer = setTimeout(() => panel.setBusy(false), res.duration * 1000 + 30); }   // choosing a round does not tie up the gun
-  blast.foley(id, res.duration, { eject: id === 'openBreech' && (hadCase || res.events.some((e) => e.type === 'caseEjected')) });
+  blast.foley(id, res.duration, { pan: 0.6 * heard(gun.breechFace()).pan, eject: id === 'openBreech' && (hadCase || res.events.some((e) => e.type === 'caseEjected')) });
   const st = drill.state;
   if (id === 'openBreech') {
     moveBreech(1, res.duration);
@@ -790,7 +800,7 @@ const panel = buildPanel($('controls'), {
   report: reportOn, onReport: (on) => { reportShown = on; if (!on) hideReport(); try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), report: on })); } catch { /* ignore */ } },
   onFire: () => runStep('fire'),
 });
-panzer3d.onPop = () => { if (!lastHe) blast.impact('pop'); };   // no cook-off pops after a high-explosive hit
+panzer3d.onPop = () => { if (!lastHe) blast.impact('pop', heard(panzer3d.center)); };   // no cook-off pops after a high-explosive hit
 cams.onSightZoom = (k) => panel.setSightZoom(k); panel.setSightZoom(cams.sightZoom);
 
 panel.setView('crew');
@@ -1070,7 +1080,13 @@ if (prefs.trace === true) fx.setTrace(true);
 
 if (!sharedShot) applyView('crew');   /* the game always opens on the crew view */
 if (!sharedShot && prefs.pose) cams.setPose(prefs.pose);   // the camera view and the switches (slow-mo, follow, trace) are remembered
-window.__ready = true;
+// the life of the place: wind by the weather, rain and sea where they belong, guns over the horizon in a mission, and the engines of whatever is moving
+if (qualityName() !== 'saver') setInterval(() => {
+  if (document.hidden) return; const engines = [];
+  if (!menuUp()) slots.forEach((S, i) => { const r = S.route, k = S.targetSpec?.kind; if (['panzer', 'truck', 'halftrack'].includes(k) && r?.speed > 0 && r.frozen == null && !r.coast && !S.met && S.mover.visible) { const c = S.panzer3d.center; engines.push({ id: i, kind: k, ...heard({ x: c.x + S.mover.position.x, y: c.y, z: c.z + S.mover.position.z }) }); } });
+  blast.ambience({ windMph: weather.windMph, rain: scn.look === 'rain', sea: env.id === 'beach', guns: !!scn.mission && !menuUp() && !inReplay, engines });
+}, 250);
+window.__blast = blast; window.__ready = true;
 /* compile every shader the game will use while the loading screen is still up or the page is idle, so the first shot, flash or view change never stalls on a compile: everything hidden is shown for one compile pass and put back */
 createLifecycle({ scene, renderer, camera, engine, cams, say });   // ui/lifecycle.js
 if (sharedShot) {   // a shared shot: a pop-up with the shot report and a Start replay button first, then the replay (Exit goes to the main menu)

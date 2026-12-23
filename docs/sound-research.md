@@ -1,6 +1,8 @@
 # Making the sounds better: research and plan (December 2026)
 
-Research only; nothing here is built. Measurements are of the game's own sounds, rendered offline in Chromium.
+**Built (December 2026).** All eight steps of the plan, in `audio/shots.js` (report, echoes, arrivals), `audio/ambience.js` (wind, rain, sea, engines) and `audio/blast.js` (the mixer). `tools/checks/audio.cjs` holds the gun as the loudest sound (`MIX=1` prints the levels). Decided: silent mode stays silent (audio session "ambient"), no recordings. The Saver quality setting has no background sounds.
+
+The measurements below are of the sounds as they were before that work, rendered offline in Chromium.
 The papers' sites are blocked from the build machine, so paper figures come from search extracts, not a full reading.
 
 ## What was measured
