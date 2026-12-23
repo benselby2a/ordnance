@@ -51,7 +51,7 @@ Scenery: desert, rocky ground, wadis. Existing desert range with sand variants a
 | 4 | Medenine | March 1943 | Panzer III plus halftracks | 500–900 yd, ground haze | AP against APCBC, side shots |
 | 5 | Mareth | March–April 1943 | Panzer IIIs (thicker armour variants), M13/40 | 400–1,100 yd, sandstorm, limited shots | Everything |
 
-Note: the 1943 Panzer III variants (up-armoured) give the "harder front" case without a new model.
+Note: there is now one type each of the Panzer III, Panzer IV, Panther and M13/40 (data/panzer3.js); variants were dropped. Old saves and links that name one load the single type.
 
 ### Campaign 2: Sicily 1943 (Mk II, HE introduced)
 Scenery: terraced hills, stone walls, olive groves, farmhouses, golden-hour light. New scenery set (see 5).

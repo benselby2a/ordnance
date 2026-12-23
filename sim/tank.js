@@ -25,12 +25,15 @@ export const PARTS = [
   { id: 'fuel tank (right)', kind: 'fuel', box: [-1.2, -0.4, 0.55, 1.0, 0.6, 1.1] },
 ];
 
+/** The tank a version name means. The game once told marks apart; saved targets and replay links may still name them. */
+export const tankVersion = (v) => (/^[EGHJL]$/.test(v) ? 'III' : /^4[FGH]$/.test(v) ? 'IV' : v);
+
 /**
  * @param {object} data  loaded data/panzer3.js (SI: thicknesses in metres)
  * @param {{version:string, range:number, z?:number, yaw?:number, groundY?:number}} o  range in metres, yaw in degrees
  */
-export function buildPanzer(data, { version, range, z = 0, yaw = 0, groundY = 0, turretYaw = 0 }) {
-  const V = data.versions[version]; if (!V) throw new Error('unknown Panzer III version ' + version);
+export function buildPanzer(data, { version: named, range, z = 0, yaw = 0, groundY = 0, turretYaw = 0 }) {
+  const version = tankVersion(named), V = data.versions[version]; if (!V) throw new Error('unknown tank ' + named);
   const ya = yaw * DEG;
   const fwd = [-cos(ya), 0, -sin(ya)], right = [sin(ya), 0, -cos(ya)], up = [0, 1, 0];
   const base = [range, groundY, z];

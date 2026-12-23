@@ -16,7 +16,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 SC = bpy.context.scene
 
 G = lambda x, y, z: Vector((x, -z, y))
-MATS = ['paint', 'cast', 'steel', 'dark', 'rubber', 'brass', 'white', 'black', 'track', 'canvas', 'wood', 'soot']
+MATS = ['paint', 'cast', 'steel', 'dark', 'rubber', 'brass', 'white', 'black', 'track', 'canvas', 'wood', 'soot', 'glass']
 M = {}
 
 # ------------------------------------------------------------------ mesh helpers: each appends to a node's bmesh
@@ -144,10 +144,26 @@ objs = {}
 flip = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 def act(sel, a=None):
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in sel]; bpy.context.view_layer.objects.active = a or sel[0]
+def outward(bm):
+    """Turn round any closed piece that recalc_face_normals left inside out (it guesses from one face, and now and then guesses wrong)."""
+    seen = set()
+    for f0 in bm.faces:
+        if f0 in seen: continue
+        piece, todo, gaps = [], [f0], 0; seen.add(f0)
+        while todo:
+            f = todo.pop(); piece.append(f)
+            for e in f.edges:
+                gaps += len(e.link_faces) != 2
+                for g in e.link_faces:
+                    if g not in seen: seen.add(g); todo.append(g)
+        o = piece[0].verts[0].co
+        if gaps <= 0.1 * len(piece) and sum((f.verts[0].co - o).dot((f.verts[i].co - o).cross(f.verts[i + 1].co - o)) for f in piece for i in range(1, len(f.verts) - 1)) < -1e-9:
+            for f in piece: f.normal_flip()
+
 def make(NODES, scale=1.0):
     """Turn the nodes into objects, standing where each belongs."""
     for n in NODES:
-        bmesh.ops.transform(n.bm, matrix=flip @ Matrix.Scale(scale, 4), verts=n.bm.verts); bmesh.ops.recalc_face_normals(n.bm, faces=n.bm.faces); bmesh.ops.triangulate(n.bm, faces=n.bm.faces)
+        bmesh.ops.transform(n.bm, matrix=flip @ Matrix.Scale(scale, 4), verts=n.bm.verts); bmesh.ops.recalc_face_normals(n.bm, faces=n.bm.faces); outward(n.bm); bmesh.ops.triangulate(n.bm, faces=n.bm.faces)
         me = bpy.data.meshes.new(n.name); n.bm.to_mesh(me); n.bm.free()
         for m in MATS: me.materials.append(M[m])
         ob = bpy.data.objects.new(n.name, me); SC.collection.objects.link(ob); ob.location = G(*n.at) * scale; ob['at'] = [float(v) * scale for v in n.at]; objs[n.name] = ob
@@ -214,6 +230,8 @@ def shader(name):
         base = mix(ss(mid if name == 'canvas' else scr, 0.3, 0.7), a, b_); base = mix(mt('MULTIPLY', grime, 0.7), base, col(0.05, 0.035, 0.02)); base = mix(mt('MULTIPLY', dust, 0.6), base, DUST); rough, metal, h, hd = 0.92, 0.0, mt('ADD', fine, mid), 0.0012
     elif name == 'soot':
         base = mix(ss(mid, 0.35, 0.7), col(0.012, 0.011, 0.01), col(0.05, 0.043, 0.036)); rough, metal, h, hd = 0.95, 0.0, fine, 0.0008
+    elif name == 'glass':
+        base = mix(ss(mid, 0.35, 0.7), col(0.012, 0.016, 0.018), col(0.03, 0.036, 0.038)); base = mix(mt('MULTIPLY', dust, 0.45), base, DUST); rough, metal, h, hd = mt('ADD', 0.08, mt('MULTIPLY', dust, 0.6)), 0.0, 0.0, 0.0001
     elif name == 'white':
         base = mix(mt('MAXIMUM', chip, mt('MULTIPLY', ss(mid, 0.55, 0.62), 0.8)), col(0.62, 0.59, 0.5), col(0.4, 0.3, 0.17)); rough, metal, h, hd = 0.75, 0.0, fine, 0.0002
     else: base, rough, metal, h, hd = nd('ShaderNodeRGB').outputs[0], 1.0, 0.0, 0.0, 0.0001; N[-1].outputs[0].default_value = col(0.004, 0.004, 0.004)
@@ -310,3 +328,11 @@ def hinge(n, w, x=0, y=0, z=0, m='paint'):
 def far(name, k, dx=0.0):
     """Stand a repeated part well away from the rest while baking, so nothing shades it."""
     objs[name].location = (30 + 4 * k + dx, 0, 1)
+
+def loft(n, m, rings, caps=True):
+    """A skin over closed cross-sections: rings of 3D points, the same number in each, joined in order."""
+    bm = bmesh.new(); R = [[bm.verts.new(p) for p in r] for r in rings]; k = len(R[0])
+    for a, b in zip(R, R[1:]):
+        for i in range(k): j = (i + 1) % k; bm.faces.new((a[i], a[j], b[j], b[i]))
+    if caps: bm.faces.new(R[0][::-1]); bm.faces.new(R[-1])
+    n.add(bm, m)

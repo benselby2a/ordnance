@@ -323,7 +323,7 @@ module.exports = [
   ['panzer-shot', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });
     const bad = [];
-    await page.evaluate(() => window.__setTarget({ kind: 'panzer', version: 'E', rangeYd: 100 }));
+    await page.evaluate(() => window.__setTarget({ kind: 'panzer', version: 'III', rangeYd: 100 }));
     await page.evaluate(() => window.__ordFire(4, 0));
     await page.waitForFunction(() => document.querySelector('#numbers').textContent.includes('Area hit'), null, { timeout: 30000 });
     const txt = await page.textContent('#numbers');

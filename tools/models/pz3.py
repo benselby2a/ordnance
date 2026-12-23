@@ -1,4 +1,4 @@
-"""Builds the Panzer III (Ausf. G to L) in Blender and bakes its paint, wear and shading.
+"""Builds the Panzer III in Blender and bakes its paint, wear and shading.
 
   python tools/models/pz3.py OUTDIR [--size 2048] [--samples 16] [--nobake] [--preview]
 
@@ -227,26 +227,14 @@ for (xa, za), (xb, zb) in zip(back, back[1:]): slab(t, 'paint', [(xa, 1.68, za),
 lid(t, 'paint', [(-.98, -.47)] + back + [(-.98, .47)], .008, 1.69); slab(t, 'paint', [(-.66, 2.105, -.485), (-.90, 2.125, -.485), (-.90, 2.125, .485), (-.66, 2.105, .485)], .008, .002, (-1, 1.8, 0)); slab(t, 'paint', [(-.90, 2.125, -.485)] + [(x - .012, 2.047, z * 1.03) for x, z in back] + [(-.90, 2.125, .485)], .008, .002, (-1, 1.8, 0))
 [hinge(On(t, T(-.90, 2.128, z, -pi / 2, pi / 2, 0)), .07) for z in (-.33, 0, .33)]; [box(t, 'steel', .008, .09, .03, -1.525, 1.99, z, b=.002) for z in (-.2, .2)]; [rivet(t, -.98 - .11 * i, 1.72, s * .474, 'z' if s > 0 else '-z', .007) for i in range(5) for s in (-1, 1)]
 
-# ================================================================== guns: pivot GUNP; the short 5 cm (to early Ausf. J) and the long one, both with the recoil housing
+# ================================================================== guns: pivot GUNP; the long 5 cm with the recoil housing
 def gun(name, tip):
     n = Node(name, (GUNP[0], GUNP[1], 0), 1.1)
     plate(n, 'paint', rrect(-.20, -.15, .20, .15, .045, 6), .05, xf=frame((-.03, 0, 0), (1, 0, 0)), b=.01); [bolt(On(n, frame((.02, 0, 0), (1, 0, 0))), sx * .16, sy * .11, 0, 'z', .013, .011) for sx in (-1, 1) for sy in (-1, 1)]
     lathe(n, 'paint', [(.135, .0), (.135, .03), (.125, .05), (.125, .20), (.112, .21), (.112, .235), (.092, .24), (.092, .50), (.086, .515), (.07, .52)], 0, 0, 0, 'x', 36); [bolt(n, .225, cos(tau * i / 8) * .102, sin(tau * i / 8) * .102, 'x', .008, .007) for i in range(8)]
     lathe(n, 'paint', [(.078, .515), (.072, .54), (.056, .66), (.0465, .72), (.0445, tip - .02), (.043, tip), (.030, tip), (.026, tip - .01), (.026, tip - .10), (0, tip - .10)], 0, 0, 0, 'x', 28); lathe(n, 'black', [(.0262, tip - .006), (.0262, tip - .099), (0, tip - .099)], 0, 0, 0, 'x', 20)
     return n
-GS, GL = gun('gunShort', 1.33), gun('gunLong', 2.23)
-# Ausf. L: spaced plates ahead of the mantlet and the driver's plate; Ausf. H and early J carry a plate bolted on
-SP = Node('spacedMantlet', (TC, 0, 0), .9); sp = Shift(SP, (TC, 0, 0))
-pf = [(1.10, 2.06), (1.17, 2.0), (1.20, 1.87), (1.185, 1.75), (1.13, 1.655)]; q0 = pf + [(a - .02, b) for a, b in pf][::-1]
-for z0, z1 in ((-.60, -.215), (.215, .60)): plate(sp, 'paint', q0, z1 - z0, xf=T(0, 0, z0), b=.004)
-for z in (-.5, -.3, .3, .5): cyl(sp, 'steel', .016, .12, 1.12, 1.99, z, 'x', 8); cyl(sp, 'steel', .016, .12, 1.13, 1.71, z, 'x', 8)
-slab(sp, 'paint', [(1.10, 2.06, -.215), (1.17, 2.0, -.215), (1.17, 2.0, .215), (1.10, 2.06, .215)], .018, .003, (0, 1.8, 0))
-for z in (-.42, .42): box(sp, 'black', .006, .06, .13, 1.2, 1.88, z, b=0)
-SF = Node('spacedFront', (0, 0, 0), .9)
-fr = On(SF, frame((1.535, 1.405, 0), (.304, .07, 0))); plate(fr, 'paint', [(-.88, -.115), (.88, -.115), (.86, .125), (-.86, .125)], .02, [circle(mg, 0, .13, 20), rrect(vis - .28, -.09, vis + .28, .115, .01, 2)], b=.004)
-for x in (-.84, -.38, 0, .16, .82): [bolt(fr, x, y, .02, 'z', .011, .01) for y in (-.09, .095)]; box(SF, 'paint', .13, .03, .02, 1.48, 1.51, -x, b=.003)
-BO = Node('boltedFront', (0, 0, 0), .9)
-fb = On(BO, frame((1.462, 1.405, 0), (.304, .07, 0))); plate(fb, 'paint', [(-.90, -.125), (.90, -.125), (.89, .10), (-.89, .10)], .03, [circle(mg, 0, .15, 20), rrect(vis - .29, -.11, vis + .29, .095, .01, 2)], b=.005); [bolt(fb, x, y, .03, 'z', .014, .013) for x in (-.86, -.40, -.1, .12, .84) for y in (-.09, .07)]
+GN = gun('gun', 2.23)
 
 # ================================================================== running gear: one of each, drawn many times by the game; local +z is the outside
 WH = Node('roadWheel', (0, 0, 0), 1.15); roadwheel(WH, 0, 0, 0)
@@ -269,11 +257,9 @@ LK = Node('link', (0, 0, 0), 1.1)      # x along the track, z across, +y inward 
 ln = On(LK, T(0, 0, 0, pi / 2, pi / 2, 0)); lk = On(LK, Matrix(((0, 1, 0, 0), (0, 0, -1, 0), (1, 0, 0, 0), (0, 0, 0, 1))).to_4x4() @ Matrix.Scale(-1, 4, (1, 0, 0)))
 link(lk); plate(LK, 'track', [(-.028, .0), (.028, .0), (.010, .072), (-.010, .072)], .018, xf=T(0, 0, -.009), b=0)
 
-NODES = [H, U, GS, GL, SP, SF, BO] + FITS + [WH, RO, SK, ID, LK]
+NODES = [H, U, GN] + FITS + [WH, RO, SK, ID, LK]
 make(NODES)
 for k, n in enumerate((WH, RO, SK, ID, LK)): far(n.name, k)
-for k, n in enumerate((GL, SP, SF)): objs[n.name].hide_render = '--preview' in A and '--nobake' in A and '--late' not in A
-if '--late' in A: objs['gunShort'].hide_render = objs['boltedFront'].hide_render = True
 if '--preview' in A:     # stand the running gear in place for the pictures
     def inst(name, x, y, s, k=0):
         o = bpy.data.objects.new(name + str(x) + str(s), objs[name].data); o.location = G(x, y, s * ZT); o.rotation_euler = (0, 0, 0 if s > 0 else pi); SC.collection.objects.link(o); TMP.append(o)

@@ -6,7 +6,7 @@
 // The 3D models (models/) are the exception: each is fetched the first time a mission needs it and then kept in a cache of its own, which
 // outlives updates; a model is fetched again only when its fingerprint in precache.json changes. With no network and no copy, the game
 // draws its built-in shape instead.
-const BUILD = 381;   // stamped by tools/stamp.mjs
+const BUILD = 382;   // stamped by tools/stamp.mjs
 const CACHE = 'ordnance-b' + BUILD;
 const MODELS = 'ordnance-models';
 const url = (f) => new URL(f, self.registration.scope).href;

@@ -1,5 +1,5 @@
 {
- "build": 381,
+ "build": 382,
  "files": [
   "./",
   "app.js",
@@ -159,17 +159,33 @@
   "views/keepout.js"
  ],
  "models": {
+  "models/halftrack-base.webp": "081ad2fcf2c8",
+  "models/halftrack-normal.webp": "7788049e3567",
+  "models/halftrack-orm.webp": "8468cd863253",
+  "models/halftrack.glb": "595d668ec16e",
   "models/m13-base.webp": "8dfe8a8cf419",
   "models/m13-normal.webp": "06c002972466",
   "models/m13-orm.webp": "8e9926415f57",
-  "models/m13.glb": "a3b560a64638",
+  "models/m13.glb": "d4b9ac4dc156",
+  "models/panther-base.webp": "bf9ca7b927d3",
+  "models/panther-normal.webp": "673c43500592",
+  "models/panther-orm.webp": "b2d87f787502",
+  "models/panther.glb": "f81dd28f4852",
   "models/pz3-base.webp": "46df648be5a9",
   "models/pz3-normal.webp": "d73449f65711",
   "models/pz3-orm.webp": "6def4ffb8e8c",
-  "models/pz3.glb": "4faf579e27cb",
+  "models/pz3.glb": "2fe3b3c0f01b",
+  "models/pz4-base.webp": "e6c95b951c9e",
+  "models/pz4-normal.webp": "1d7724ed84ac",
+  "models/pz4-orm.webp": "2648432b72b3",
+  "models/pz4.glb": "b989b008069f",
   "models/qf6-base.webp": "804a41f00b99",
   "models/qf6-normal.webp": "2643faf2a076",
   "models/qf6-orm.webp": "2b58d9bdbbfb",
-  "models/qf6.glb": "fb556abbcbe5"
+  "models/qf6.glb": "fb556abbcbe5",
+  "models/truck-base.webp": "15069d1a0052",
+  "models/truck-normal.webp": "41c7fa150c81",
+  "models/truck-orm.webp": "c1485e31997b",
+  "models/truck.glb": "f230bfe3ea4a"
  }
 }

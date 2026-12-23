@@ -65,11 +65,10 @@ function numberTexture(text) {
  */
 export function buildPanzerModel(body, tur, tank) {
   const TC = tank.turretCentre.map((q) => q / (tank.scale || 1));   // the model is drawn full size; the body group scales it
-  // paint by tank and theatre: the Italian tank a duller sand with a grey-green mottle; the Panzer IV in Sicily the German sand-yellow with a green camouflage; the later
+  // paint by tank and theatre: the Italian tank a duller sand with a grey-green mottle; the
   // Panzer IV and the Panther the 1944 dark yellow with a green and brown ambush pattern, dirtier (mud, not desert dust)
-  const V4 = tank.version === '4F' ? 1 : /^4[GH]$/.test(tank.version) ? 2 : tank.version === 'P' ? 3 : 0;
+  const V4 = tank.version === 'IV' ? 2 : tank.version === 'P' ? 3 : 0;
   const sand = tank.version === 'M' ? { base: 0xa39465, camo: { colour: 0x6e6a44 } }
-    : V4 === 1 ? { base: 0xb09658, camo: { colour: 0x5e6636, bands: 9 } }
     : V4 === 2 ? { base: 0x948a4c, camo: { colour: 0x3a4a26, bands: 13, blobs: 14 }, dustColour: 0x6a5a3a }
     : V4 === 3 ? { base: 0x8c844c, camo: { colour: 0x33441f, bands: 15, blobs: 16 }, dustColour: 0x54442c }
     : { base: 0xb8995a, camo: { colour: 0x646a38 } };
@@ -181,7 +180,7 @@ export function buildPanzerModel(body, tur, tank) {
   }
 
   // ================================================================ running gear: each side
-  const M13 = tank.version === 'M', IV = /^4/.test(tank.version) || PA || M13;   // the M13/40 shares the eight small wheels and four rollers   // the Panzer IV: eight small road wheels, four return rollers, a longer gun, and skirts on the later marks
+  const M13 = tank.version === 'M', IV = tank.version === 'IV' || PA || M13;   // the M13/40 shares the eight small wheels and four rollers   // the Panzer IV: eight small road wheels, four return rollers, a longer gun, and skirts on the later marks
   const ZT = 1.30, wheelX = PA ? [1.9, 1.32, 0.74, 0.16, -0.42, -1.0, -1.58, -2.16] : IV ? [1.30, 0.84, 0.38, -0.08, -0.54, -1.0, -1.46, -1.92] : [1.255, 0.702, 0.143, -0.432, -0.991, -1.55], wheelY = PA ? 0.37 : IV ? 0.30 : 0.333, wheelR = PA ? 0.37 : IV ? 0.235 : 0.275, dk = wheelR / 0.275;
   const sprocket = PA ? [2.5, 0.78, 0.33] : [2.007, 0.713, 0.33], idler = PA ? [-2.5, 0.72, 0.35] : [-2.25, 0.808, 0.37], rollers = PA ? [] : IV ? [[1.2, 0.99], [0.3, 0.99], [-0.6, 0.99], [-1.5, 0.99]] : [[1.146, 0.99], [-0.12, 0.99], [-1.13, 0.99]];
   const circles = [[sprocket[0], sprocket[1], sprocket[2] + 0.045], [idler[0], idler[1], idler[2] + 0.045], [wheelX[0], wheelY, wheelR + 0.025], [wheelX[wheelX.length - 1], wheelY, wheelR + 0.025]];
@@ -306,7 +305,7 @@ export function buildPanzerModel(body, tur, tank) {
   for (const sz of [-1, 1]) { tput(dark, B(0.28, 0.3, 0.05), 1.18, 1.88, sz * 0.26); for (const dy of [-0.1, 0.1]) bolt(TB, steel, 1.15 - TC[0], 1.88 + dy, sz * 0.29, 'z', sz, 0.01, 0.01); }
   tput(steel, C(0.12, 0.05, 20), 1.4, 1.88, 0, 0, 0, PI / 2);
   }
-  if (IV && !M13 && tank.version !== '4F') {   // the spaced side skirts (Schürzen) of the later marks: drawn, not counted as armour
+  if (IV && !M13) {   // the spaced side skirts (Schürzen) of the Panzer IV and the Panther: drawn, not counted as armour
     for (const sz of [-1, 1]) {
       hput(hull, B(4.1, 0.62, 0.012), -0.2, 0.9, sz * 1.56); hput(dark, B(4.1, 0.03, 0.05), -0.2, 1.22, sz * 1.54);
       for (let i = 0; i < 8; i++) hput(dark, B(0.03, 0.62, 0.014), -2.1 + i * 0.55, 0.9, sz * 1.568);

@@ -2,18 +2,20 @@
 // the whole target and weather through onChange; the scenario supplies the defaults.
 import { DEFAULT_FORM, FORM_LIMITS } from './conditions.js';
 import { environmentById } from '../data/environments/index.js';
+import { tankVersion } from '../sim/tank.js';
 
 const el = (tag, cls, text, attrs) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; for (const k in attrs || {}) e.setAttribute(k, attrs[k]); return e; };
 const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { type: 'button', ...attrs });
 
-export const DEFAULT_TARGET = { kind: 'panzer', set: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false, version: 'J', yawDeg: 30, turretDeg: 0, layers: 1, speedMph: 0, dir: 1, course: 'across', route: 'fro' };
+export const DEFAULT_TARGET = { kind: 'panzer', set: 'one', rangeYd: 100, thicknessMm: 50, slopeDeg: 0, faceHardened: false, version: 'III', yawDeg: 30, turretDeg: 0, layers: 1, speedMph: 0, dir: 1, course: 'across', route: 'fro' };
 const VEHICLES = ['panzer', 'truck', 'halftrack'], STRUCTS = ['brick', 'sandbags'];
 
 /** The layout name app.js places: a plate set, a vehicle or structure kind, or none. */
 export const layoutOf = (t) => (t.kind === 'plate' ? t.set : [...VEHICLES, ...STRUCTS].includes(t.kind) ? t.kind : 'none');
 
 /** Scenario defaults over the standard target and day. */
-export const targetFor = (scn, over = {}) => ({ ...DEFAULT_TARGET, ...scn.target, ...over });
+const named = (t) => ({ ...t, version: tankVersion(t.version) });   // saves from before the marks were dropped
+export const targetFor = (scn, over = {}) => named({ ...DEFAULT_TARGET, ...scn.target, ...over });
 const TOD_TEMP = { morning: -6, midday: 3, afternoon: 0, evening: -4 };   // degrees C against the environment's afternoon figure
 /** The day's weather: the environment's climate (cooler at either end of the day), over which the scenario's own figures and the player's choices sit. */
 export const weatherFor = (scn, over = {}) => {
@@ -27,7 +29,7 @@ const compass = (d) => ['tail wind', 'wind from the left', 'head wind', 'wind fr
 export function describe(t, w, metric = false) {
   const rng = metric ? `${Math.round(t.rangeYd * 0.9144)} m` : `${t.rangeYd} yd`, mph = metric ? `${Math.round(w.windMph * 0.447)} m/s` : `${w.windMph} mph`;
   let what = KIND_NAME[t.kind] || t.kind;
-  if (t.kind === 'panzer') what = t.version === 'M' ? 'Italian M13/40' : t.version === 'P' ? 'Panther' : /^4/.test(t.version) ? `Panzer IV Ausf. ${t.version.slice(1)}` : what + ` Ausf. ${t.version}`;
+  if (t.kind === 'panzer') what = t.version === 'M' ? 'Italian M13/40' : t.version === 'P' ? 'Panther' : t.version === 'IV' ? 'Panzer IV' : what;
   if (t.kind === 'plate') what += `: ${t.thicknessMm} mm${t.slopeDeg ? ` at ${t.slopeDeg}°` : ''}${t.faceHardened ? ', hard-faced' : ''}`;
   if (t.kind === 'brick' || t.kind === 'sandbags') what += `, ${['single', 'double', 'triple'][(t.layers || 1) - 1]}`;
   const moving = VEHICLES.includes(t.kind) && t.speedMph > 0;
@@ -42,7 +44,7 @@ export function describe(t, w, metric = false) {
  * @returns {{target:()=>object, weather:()=>object}}
  */
 export function buildSetup(root, { target, weather, onChange = () => {} }) {
-  const tg = { ...DEFAULT_TARGET, ...target }, form = { ...DEFAULT_FORM, ...weather };
+  const tg = named({ ...DEFAULT_TARGET, ...target }), form = { ...DEFAULT_FORM, ...weather };
   const emit = () => onChange({ target: { ...tg }, weather: { ...form } });
   // ---- weather
   const inputs = {}, wgrid = el('div', 'wgrid');
@@ -70,10 +72,10 @@ export function buildSetup(root, { target, weather, onChange = () => {} }) {
   const note = (text, kinds) => { const p = el('p', 'note', text); modeEls.push([p, kinds]); return p; };
   root.replaceChildren(
     el('div', 'mn-label', 'Target'),
-    chips([['none', 'None'], ['plate', 'Test plate'], ['panzer', 'Panzer III'], ['truck', '3-ton truck'], ['halftrack', 'Halftrack'], ['brick', 'Brick wall'], ['sandbags', 'Sandbags']], 'kind', 'Target', undefined, { cls: 'kinds' }),
+    chips([['none', 'None'], ['plate', 'Test plate'], ['panzer', 'Tank'], ['truck', '3-ton truck'], ['halftrack', 'Halftrack'], ['brick', 'Brick wall'], ['sandbags', 'Sandbags']], 'kind', 'Target', undefined, { cls: 'kinds' }),
     chips([['one', 'One plate'], ['slopes', '3 angles'], ['ladder', '3 thick']], 'set', 'Plates', ['plate']),
     chips([[false, 'Plain steel'], [true, 'Hard-faced']], 'faceHardened', 'Steel', ['plate']),
-    chips([['P', 'Panther: 80 at 55°'], ['4H', 'Pz IV H: 80 front'], ['4G', 'Pz IV G: 80 front'], ['4F', 'Pz IV F2: 50 front'], ['M', 'M13/40: 30 front'], ['E', 'E: 30 mm'], ['G', 'G: 30 mm'], ['H', 'H: 60 front'], ['J', 'J: 50 front'], ['L', 'L: 70 front']], 'version', 'Tank model', ['panzer'], { data: 'data-version' }),
+    chips([['III', 'Panzer III: 50 front'], ['IV', 'Panzer IV: 80 front'], ['P', 'Panther: 80 at 55°'], ['M', 'M13/40: 30 front']], 'version', 'Tank', ['panzer'], { data: 'data-version' }),
     chips([[1, 'Single'], [2, 'Double'], [3, 'Triple']], 'layers', 'Thickness', STRUCTS),
     chips([['across', 'Across'], ['along', 'Toward or away']], 'course', 'Course (when moving)', VEHICLES, { data: 'data-course' }),
     chips([[1, 'Right or away'], [-1, 'Left or toward']], 'dir', 'Direction', VEHICLES, { data: 'data-dir' }),

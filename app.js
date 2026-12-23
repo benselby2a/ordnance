@@ -10,7 +10,7 @@ import { setEnv } from './render/env.js';
 import { num, DETAIL, qualityName, Q } from './render/params.js';
 import { buildTerrain } from './range/terrain.js';
 import { setSmokeSun } from './range/firelook.js';
-import { GROUND, blowDust } from './range/grounddetail.js';
+import { GROUND, blowDust, blockDust } from './range/grounddetail.js';
 import { buildScenery } from './range/scenery.js';
 import { buildProps } from './range/props.js';
 import { createLurch } from './range/lurch.js';
@@ -37,7 +37,7 @@ import structureData from './data/structures.js';
 import { buildStructure } from './sim/structure.js';
 import { exportData, parseBackup, applyBackup } from './ui/backup.js';
 import { createPanzer3d } from './range/panzer3d.js';
-import { useTankModels, loadTankModels } from './range/tank-model.js';
+import { useTankModels, loadTankModels, typeOf } from './range/tank-model.js';
 import { buildPanzer, freshState } from './sim/tank.js';
 import panzerData from './data/panzer3.js';
 import { makePlate } from './sim/plates.js';
@@ -154,7 +154,7 @@ addEventListener('pointerdown', (e) => { blast.unlock(); const b = e.target.clos
 const trunnion = trunnionRender(range); GROUND.gun.value.set(trunnion.x, trunnion.z);
 await ldStage(0.82, 'Building the gun');
 const gun = buildQF6(scene, gunSI, { trunnion, mark: 'II' });
-useTankModels(DETAIL > 1 && !Q.has('codetank')); loadTankModels([...(scn.targets ?? []), scn.target].map((t) => t?.version));   // started now, beside the gun, and waited for when the targets are placed
+useTankModels(DETAIL > 1 && !Q.has('codetank')); loadTankModels([...(scn.targets ?? []), scn.target].map(typeOf));   // started now, beside the gun, and waited for when the targets are placed
 if (DETAIL > 1 && !Q.has('codegun')) { const model = await loadQF6Model(); if (model) wearQF6Model(gun, model); }   // the Blender model over the rig; ?codegun shows the one drawn in code
 window.__gun = gun;
 
@@ -876,7 +876,7 @@ const hooks = {
       if (R.speed > 0) { const o = offAtR(R, wclock), px = S._lx ?? 0, pz = S._lz ?? 0; { const sp = S.targetSpec, dl = Number.isFinite(o.yaw) && sp ? -(o.yaw - (sp.yawDeg || 0)) * Math.PI / 180 : 0, cs = Math.cos(dl), sn = Math.sin(dl), Px = sp?.zM || 0, Pz = sp ? -sp.rangeYd * 0.9144 : 0;   /* it steers: the model turns about its own middle, and the armour is rebuilt at that heading for each shot */
           S.mover.rotation.y = dl; S.mover.position.set(o.dz + Px - (Px * cs + Pz * sn), 0, -o.dx + Pz - (-Px * sn + Pz * cs)); } const ddx = o.dz - px, ddz = -o.dx - pz; S._lx = o.dz; S._lz = -o.dx;   /* the cameras follow the vehicle itself, not the pivot of its turn */ if (i === cur && (ddx || ddz) && Math.hypot(ddx, ddz) < 2.5) cams.followTarget(new THREE.Vector3(ddx, 0, ddz)); { const sp = Math.hypot(ddx, ddz); if (sp > 1e-4 && sp < 2.5 && dtMs > 0 && !(R.coast && wclock > R.coast.t0 + R.coast.T) && !R.frozen) { _trailV.copy(S.panzer3d.center); S.panzer3d.group.localToWorld(_trailV); trail.emit(_trailV.x - ddx / sp * 3.4, _trailV.z - ddz / sp * 3.4, sp / (dtMs / 1000), dtMs / 1000); } } }   /* dust behind a moving vehicle; the cameras that show the target move with it */   // render x is across (ballistic z), render -z is downrange (ballistic x)
     });
-    shimmerUpdate(); blowDust(dtMs, reduceMotion ? 0 : weather.windMph, weather.windDeg, scn.look === 'rain');
+    shimmerUpdate(); blockDust([...slots.map((S) => S.targetSpec && S.mover.visible ? S.panzer3d.footprint() : null).filter(Boolean).slice(0, 5), { x: trunnion.x, z: trunnion.z, fx: 0, fz: -1, l: 1.2, w: 0.95, h: 1.1 }]); blowDust(dtMs, reduceMotion ? 0 : weather.windMph, weather.windDeg, scn.look === 'rain');
     const blast = muzzleFx.update(sdt) | camFxUpdate(sdt) | trail.update(dtMs);
     if (!reduceMotion && (blast || muzzleFx.shake.x !== lastShake)) { cams.setShake(muzzleFx.shake.x, muzzleFx.shake.y, muzzleFx.shake.rot); lastShake = muzzleFx.shake.x; }
     fx.setFov(camera.fov); if (fx.flying) { const left = Math.min(1, Math.max(0, fx.remaining / Math.max(0.1, fx.duration))), prog = 1 - left;   // a replay from beside the target: the shell is heard coming in, a rush that swells to the crack (the shell camera hears it all the way; the gun hears none of it)
@@ -1073,7 +1073,7 @@ const { runIntro } = createIntro({ $, scn, slots, cams, panel, engine, terrain, 
 }
 // (updates: ui/update.js asks the service worker for a new build and shows the Restart bar; with no service worker the page just stays as it is)
 window.__cases = caseGroup; window.__breakAll = () => breakers().reduce((n, f) => n + f(0, 0, 500).length, 0); window.__checkUpdate = () => updates.check(); window.__setMetric = setMetric; window.__openLog = () => openShotLog(); window.__plates3d = plates3d; window.__panzer3d = panzer3d; window.__fx = fx; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
-await loadTankModels((missionSpecs ?? [targetFor(scn, remembered.target)]).filter((t) => t?.version && (t.layout ?? layoutOf(t)) === 'panzer').map((t) => t.version));   // the Blender tanks this range needs; ?codetank shows the ones drawn in code
+await loadTankModels((missionSpecs ?? [targetFor(scn, remembered.target)]).map(typeOf));   // the Blender tanks and vehicles this range needs; ?codetank shows the ones drawn in code
 if (missionSpecs) placeTargets(missionSpecs); else { const t = targetFor(scn, remembered.target); placePlates({ ...t, layout: layoutOf(t) }); }
 try { if (sessionStorage.getItem('ord-intro') && !sharedShot && $('menu').hidden) { sessionStorage.removeItem('ord-intro'); setTimeout(runIntro, 600); } } catch { /* ignore */ }   // after the targets are placed: they wait for their models
 // test hooks: set the target or weather without the start menu

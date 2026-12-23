@@ -5,6 +5,7 @@
 //
 // Every Sprite and Points in the scene is taken in by itself (scan); a mesh joins with `material.userData.air = true`. Decals and rings that lie on
 // a surface stay in the world: they are as far off as the surface, so the haze pass already has them right.
+// `material.userData.airDeep = metres`: a glow that also shows on solid things up to that far in front of it, fading over the last half.
 import * as THREE from 'three';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { OVERLAY_LAYER } from './overlay.js';
@@ -46,7 +47,7 @@ export class AirPass extends Pass {
   }
 
   #patch(m, soft) {
-    this.done.add(m); const before = m.onBeforeCompile, key = m.customProgramCacheKey(), test = m.depthTest, add = m.blending === THREE.AdditiveBlending, pass = this;
+    this.done.add(m); const before = m.onBeforeCompile, key = m.customProgramCacheKey(), test = m.depthTest, add = m.blending === THREE.AdditiveBlending, deep = m.userData?.airDeep ?? 0, pass = this;
     m.depthTest = false; m.depthWrite = false; m.transparent = true;   // the world's depth is compared in the shader
     m.onBeforeCompile = function (s, r) {
       before.call(this, s, r); for (const k of SHARED) s.uniforms[k] = pass.atmos.material.uniforms[k]; Object.assign(s.uniforms, pass.own);
@@ -54,12 +55,12 @@ export class AirPass extends Pass {
       s.fragmentShader = 'varying vec3 vAir; uniform sampler2D uAirDepth; uniform vec2 uAirSize, uAirNF; uniform mat4 uCamWorld;\n' + HAZE_GLSL + '\n' + s.fragmentShader.replace('#include <fog_fragment>', /* glsl */`{
         ${test ? `float zb = texture2D(uAirDepth, gl_FragCoord.xy / uAirSize).x;
         float solid = zb >= 1.0 ? 1e6 : uAirNF.x * uAirNF.y / (uAirNF.y - zb * (uAirNF.y - uAirNF.x)), gap = solid + vAir.z;   // how far in front of the solid world this is
-        gl_FragColor.a *= ${soft ? 'smoothstep(-0.05, clamp(-vAir.z * 0.004, 0.12, 0.8), gap)' : 'step(-0.02 + vAir.z * 0.0004, gap)'};` : ''}
+        gl_FragColor.a *= ${deep ? `smoothstep(${(-deep).toFixed(1)}, ${(-deep * 0.5).toFixed(1)}, gap)` : soft ? 'smoothstep(-0.05, clamp(-vAir.z * 0.004, 0.12, 0.8), gap)' : 'step(-0.02 + vAir.z * 0.0004, gap)'};` : ''}
         vec3 wp = (uCamWorld * vec4(vAir, 1.0)).xyz, rd = wp - uCamPos; float d = max(length(rd), 0.001), T = hazeT(wp, d);
         gl_FragColor.rgb = ${add ? 'gl_FragColor.rgb * T' : 'mix(hazeAir(rd / d, d, 1.0), gl_FragColor.rgb, T)'};   // a glow is dimmed by the air; smoke fades into its colour
       }`);
     };
-    const id = `air|${key}|${soft ? 1 : 0}${test ? 1 : 0}${add ? 1 : 0}`; m.customProgramCacheKey = () => id; m.needsUpdate = true;
+    const id = `air|${key}|${soft ? 1 : 0}${test ? 1 : 0}${add ? 1 : 0}${deep}`; m.customProgramCacheKey = () => id; m.needsUpdate = true;
   }
 
   render(renderer, writeBuffer, readBuffer) {

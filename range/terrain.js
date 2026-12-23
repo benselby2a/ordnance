@@ -137,7 +137,10 @@ export function buildTerrain(scene, { seed = 1, style = 'dunes', sunDir = null, 
 
   // Beyond the grid the ground is flat at height 0, just under the mesh edge so the two never z-fight.
   const skirtMat = makeLitMaterial({ color: style === 'dunes' ? new THREE.Color(0.64, 0.47, 0.27) : new THREE.Color(gnd.base[0] * 1.1, gnd.base[1] * 1.1, gnd.base[2] * 1.1), roughness: 0.96 });
-  const skirt = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), skirtMat);
+  // The plain to the horizon, cut into cells: as two 40 km triangles its depth was rounded so coarsely that it drew over wheels close to the eye.
+  const cuts = [-20000, -8000, -3000, ...Array.from({ length: 21 }, (_, i) => (i - 10) * 100), 3000, 8000, 20000], plain = new THREE.PlaneGeometry(40000, 40000, cuts.length - 1, cuts.length - 1);
+  { const P = plain.attributes.position, U = plain.attributes.uv, n = cuts.length; for (let i = 0; i < P.count; i++) { const x = cuts[i % n], y = -cuts[Math.floor(i / n)]; P.setXY(i, x, y); U.setXY(i, x / 40000 + 0.5, y / 40000 + 0.5); } plain.computeBoundingSphere(); }
+  const skirt = new THREE.Mesh(plain, skirtMat);
   skirt.rotation.x = -Math.PI / 2; skirt.position.y = -0.02; skirt.receiveShadow = true;
 
   const group = new THREE.Group();

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { FXTEX, FX } from '../render/params.js';
 import { toRender } from '../sim/frames.js';
 import { buildPanzerModel } from './panzer-model.js';
-import { dressTank, hasTankModel, loadTankModels, modelFor } from './tank-model.js';
+import { dressTank, dressVehicle, hasTankModel, loadTankModels, modelFor } from './tank-model.js';
 import { createWreckFx } from './wreckfx.js';
 import { fireTexture } from './firetex.js';
 import { look, billowTexture, flickerTexture } from './firelook.js';
@@ -59,10 +59,19 @@ export function createPanzer3d(scene, origin) {
     burn = 0; shared = null;
   }
 
+  let engineAt = [-2, 1.7, 0.4];   // where smoke comes out when the engine is hit
+  let foot = null;   // half length, half width and height on the ground
+  /** Where the target stands now, as a box for the blowing dust to go round (range/grounddetail.js), or null. */
+  function footprint() {
+    if (!body || !foot) return null; body.updateWorldMatrix(true, false); const e = body.matrixWorld.elements, n = Math.hypot(e[0], e[2]) || 1;
+    return { x: e[12], z: e[14], fx: e[0] / n, fz: e[2] / n, l: foot[0], w: foot[1], h: foot[2] };
+  }
   let touched = false, onDressed = null;   // touched: a shot has marked this tank
   /** Build the extras for a tank from sim/tank.js buildPanzer. */
   function set(tank) {
-    clear(); touched = false; if (!tank) return;
+    clear(); touched = false; foot = null; if (!tank) return;
+    { const s = tank.scale || 1, wall = tank.plates[0]; foot = tank.id === 'pz3' ? [2.75 * s, 1.45 * s, 2.2 * s] : tank.id === 'wall' ? [0.3, wall.width / 2, wall.height] : [2.9, 1.05, 2]; }
+    engineAt = tank.id === 'pz3' ? [-2, 1.7, 0.4] : [2.2, 1.5, 0.3];
     const b = toRender({ x: tank.base[0], y: tank.base[1], z: tank.base[2] }, origin);
     const R = (v) => toRender({ x: v[0], y: v[1], z: v[2] }, origin, true);
     const f = R(tank.fwd), r = R(tank.right);
@@ -74,10 +83,11 @@ export function createPanzer3d(scene, origin) {
     if (tank.id === 'pz3') {
       const tur = new THREE.Group(); tur.rotation.y = -(tank.turretYaw || 0) * Math.PI / 180; body.add(tur); turretNode = tur;
       body.userData.paint = 0xa08a58; disposeModel = (hasTankModel(tank.version) ? dressTank : buildPanzerModel)(body, tur, tank);
-      if (modelFor(tank.version) && !hasTankModel(tank.version)) { const mine = body; loadTankModels([tank.version]).then(() => { if (body === mine && !touched && hasTankModel(tank.version)) { const was = body.matrix.clone(); set(tank); body.matrix.copy(was); onDressed?.(); } }); }   // still loading: the code-drawn tank stands in, and is swapped if nothing has hit it yet
-    } else if (tank.id === 'truck') disposeModel = buildTruckModel(body, tank.parts, tank.mark);
+    } else if (hasTankModel(tank.id)) { body.userData.paint = 0xa08a58; disposeModel = dressVehicle(body, tank); }
+    else if (tank.id === 'truck') disposeModel = buildTruckModel(body, tank.parts, tank.mark);
     else if (tank.id === 'wall') disposeModel = buildWallMen(body, tank.parts);
     else disposeModel = buildHalftrackModel(body, tank.parts, tank.mark);
+    const type = tank.id === 'pz3' ? tank.version : tank.id; if (modelFor(type) && !hasTankModel(type)) { const mine = body; loadTankModels([type]).then(() => { if (body === mine && !touched && hasTankModel(type)) { const was = body.matrix.clone(); set(tank); body.matrix.copy(was); onDressed?.(); } }); }   // still loading: the code-drawn tank stands in, and is swapped if nothing has hit it yet
     group.add(body);
     // ruts behind the vehicle, a scorch mark and a firelight (for when it burns) on the ground
     const flat = (w, l, x0, z0, tex, opacity, color = 0x000000) => {
@@ -99,6 +109,7 @@ export function createPanzer3d(scene, origin) {
       const mt = new THREE.SpriteMaterial({ map: billows[i % 3], color: 0x201e1c, transparent: true, depthWrite: true, alphaTest: 0.03, opacity: 0 }); look(mt, 'smoke'); const s = new THREE.Sprite(mt); s.visible = false; group.add(s); smoke.push(s);
     }
     const gm = new THREE.SpriteMaterial({ map: fireTex, color: 0xff8a2a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false });
+    gm.userData.airDeep = 5;   // light, not a thing: it lies over the whole hull, instead of tinting only the half behind its card with a hard edge
     flame = new THREE.Sprite(gm); flame.visible = false; group.add(flame); flames.push(flame);   // flames[0]: the glow at the base of the fire
     for (let i = 0; i < 18 * EK; i++) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: flicker, transparent: true, depthWrite: false, opacity: 0, toneMapped: false })); look(f.material, 'flame'); f.center.set(0.5, 0.06); f.visible = false; group.add(f); flames.push(f); }   // tongues of flame that rise, lick and die
     for (let i = 0; i < 10 * EK; i++) { const w = new THREE.Sprite(new THREE.SpriteMaterial({ map: billows[i % 3], color: 0x8a8782, transparent: true, depthWrite: false, opacity: 0 })); look(w.material, 'smoke'); w.visible = false; group.add(w); wisps.push(w); }   // thinner smoke: an engine hit, or a knocked-out crew
@@ -116,8 +127,8 @@ export function createPanzer3d(scene, origin) {
    * wreck (gravity, a bounce, a skid, then still), under a fireball; the hulk burns on after.
    */
   function explode() {
-    if (!body || exploded) return; exploded = true; body.updateMatrixWorld(true);
-    const tb = new THREE.Box3(), ts = new THREE.Vector3(), parts = [...body.children].filter((o) => o !== turretNode && !o.isInstancedMesh && tb.setFromObject(o).getSize(ts).length() < 3.2), pick = [];   // the hull and the tracks stay; the small fittings fly
+    if (!body || exploded) return; exploded = true; body.updateMatrixWorld(true); const tilt = body.getObjectByName('tilt'); if (tilt) tilt.visible = false;   // the canvas burns away in the blast
+    const tb = new THREE.Box3(), ts = new THREE.Vector3(), parts = [...body.children].filter((o) => o !== turretNode && !o.isInstancedMesh && o.visible && tb.setFromObject(o).getSize(ts).length() < 3.2), pick = [];   // the hull and the tracks stay; the small fittings fly
     parts.forEach((o) => { if (pick.length < 70) pick.push(o); });   // nearly every fitting comes off
     if (turretNode) pick.unshift(turretNode);
     { const wh = body.children.find((o) => o.isInstancedMesh && o.name === 'roadWheel'), im = new THREE.Matrix4();   // a few road wheels are blown off their arms
@@ -380,7 +391,7 @@ export function createPanzer3d(scene, origin) {
     if (later.length) { moving = true; for (const l of later) l.t -= dts; const due = later.filter((l) => l.t <= 0); later = later.filter((l) => l.t > 0); for (const l of due) l.fn(); }
     if ((engineSmoke || knockedOut) && wisps.length && body) {   // thin grey smoke from the engine deck, or from the hatches of a knocked-out tank
       wispT += dts; moving = wispT < 40 || moving; const src = [];
-      if (engineSmoke) src.push(body.localToWorld(new THREE.Vector3(-2.0, 1.7, 0.4)));
+      if (engineSmoke) src.push(body.localToWorld(new THREE.Vector3(...engineAt)));
       if (knockedOut && turretNode) src.push(turretNode.localToWorld(new THREE.Vector3(-0.35, 2.5, -0.35)));
       wisps.forEach((w, i) => {
         const o = src[i % Math.max(1, src.length)]; if (!o) { w.visible = false; return; }
@@ -409,7 +420,7 @@ export function createPanzer3d(scene, origin) {
     if (fireLight) fireLight.intensity = ((14 + 6 * Math.sin(t * 13) + 4 * Math.sin(t * 31 + 1) + 5 * Math.sin(t * 7.3)) * Math.min(1, t * 2) * (live ? 1 : 0.6)) * big + 260 * flashT * flashT;
     flames.forEach((f, i) => {
       if (i === 0) {   // the glow at the base of the fire
-        f.visible = true; f.position.set(tankPos.x, tankPos.y + 0.3, tankPos.z); f.scale.setScalar(5 * big * (1 + 0.12 * Math.sin(t * 11) + 0.08 * Math.sin(t * 23))); f.material.opacity = 0.32 * Math.min(1, t * 3);
+        f.visible = true; f.position.set(tankPos.x, tankPos.y + 0.3, tankPos.z); f.scale.setScalar(5 * big * (1 + 0.12 * Math.sin(t * 11) + 0.08 * Math.sin(t * 23))); f.material.opacity = 0.2 * Math.min(1, t * 3);
         return;
       }
       // two sorts: flames that stay where they burn, leaping and sinking, and every third a rag that tears loose, rises and goes out
@@ -429,5 +440,5 @@ export function createPanzer3d(scene, origin) {
     return live || moving;
   }
 
-  return { group, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, surfaceAt, restore, warm, ricochet, set onPop(f) { onPop = f; }, set onDressed(f) { onDressed = f; }, get exploded() { return exploded; }, set debrisRate(v) { debrisRate = v; }, get settled() { return pieces.every((p) => p.rest); }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest, big: !!p.big, low: p.big ? lowestY(p.obj) : p.obj.position.y - p.rad })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
+  return { group, footprint, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, surfaceAt, restore, warm, ricochet, set onPop(f) { onPop = f; }, set onDressed(f) { onDressed = f; }, get exploded() { return exploded; }, set debrisRate(v) { debrisRate = v; }, get settled() { return pieces.every((p) => p.rest); }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest, big: !!p.big, low: p.big ? lowestY(p.obj) : p.obj.position.y - p.rad })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
 }
