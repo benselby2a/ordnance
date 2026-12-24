@@ -22,3 +22,16 @@ export function gunOutline(x, z, muzzle, swing = 0) {
   for (const k of [-1, 1]) out.push([x + k * 0.87, 0, z - 0.3], [x + k * 0.87, 0.8, z + 0.1], [x + k * 0.87, 0, z + 0.5], [x + k * 0.85, 1.26, z - 0.36], [x + k * 1.3, 0, z + 3.12], [x + k * 1.25, 0.3, z + 2.95]);
   return out;
 }
+
+/**
+ * The greatest clipping distance from `least` to `far` at which every corner of the cut is over the ground. Nothing nearer than that distance is drawn,
+ * so where the cut dips into the ground there is a hole in it, and the player sees underneath.
+ * @param {{pos:number[], right:number[], up:number[], ahead:number[], tan:number, aspect:number}} eye  tan: of half the upright field of view
+ */
+export function nearClear({ pos, right, up, ahead, tan, aspect }, groundAt, far, least, spare = 0.05) {
+  const over = (n) => [-1, 0, 1].every((i) => [-1, 1].every((j) => {
+    const [x, y, z] = [0, 1, 2].map((k) => pos[k] + n * (ahead[k] + right[k] * i * tan * aspect + up[k] * j * tan)); return y > groundAt(x, z) + spare;
+  }));
+  for (let n = far; n > least; n -= 0.1) if (over(n)) return n;
+  return least;
+}

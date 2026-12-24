@@ -1,5 +1,5 @@
 {
- "build": 405,
+ "build": 406,
  "files": [
   "./",
   "app.js",
@@ -204,7 +204,7 @@
   "models/truck.glb": "f230bfe3ea4a"
  },
  "sizes": {
-  "app.js": 88201,
+  "app.js": 88225,
   "audio/ambience.js": 3393,
   "audio/blast.js": 20750,
   "audio/foley.js": 5813,
@@ -271,7 +271,7 @@
   "range/shotfx.js": 32559,
   "range/sparktex.js": 1696,
   "range/tank-model.js": 12466,
-  "range/terrain.js": 15191,
+  "range/terrain.js": 15363,
   "range/trackpath.js": 1681,
   "range/trail.js": 2366,
   "range/vehicle-models.js": 26884,
@@ -350,9 +350,9 @@
   "vendor/three/addons/utils/BufferGeometryUtils.js": 31768,
   "vendor/three/three.module.min.js": 691648,
   "version.js": 100,
-  "views/cameras.js": 20994,
+  "views/cameras.js": 21502,
   "views/camfx.js": 2817,
-  "views/keepout.js": 1990,
+  "views/keepout.js": 2805,
   "models/halftrack-base.webp": 418436,
   "models/halftrack-normal.webp": 97092,
   "models/halftrack-orm.webp": 187016,

@@ -892,7 +892,7 @@ function runStep(id, args = {}) {
 
 fx.setSpin((gunSI.rifling?.twistCalibresPerTurn ?? 0) > 0 ? 180 : 0);   // a rifled barrel spins the shell
 const cams = createCameras({ camera, gun, gunData: gunSI, round: ROUNDS.ap, trunnion, engine: { invalidate: () => engine.invalidate() }, shellPose: (a, b) => fx.pose(a, b, inReplay),
-  shellClose: () => inReplay, groundAt: (x, z) => terrain.groundAt(x, z) });
+  shellClose: () => inReplay, groundAt: (x, z) => terrain.seenAt(x, z) });
 let followShell = prefs.follow === true, viewBeforeShell = 'crew';
 // the view button shows what it will switch to: crosshairs for the sight, a small gun for the crew view, a small tank for the target view
 const SNAP_ICONS = {
@@ -972,7 +972,7 @@ const hooks = {
   beforeRender() {
     startMenu.holdPose();
     // a nearer clipping plane only where something is close to the lens: the depth buffer then keeps the far hills and ridges apart (at 0.3 m they flicker and tear at 8 km)
-    const nn = ['impact', 'shell', 'menu'].includes(cams.view) || cams.closeToGun ? 0.3 : 1; if (camera.near !== nn) { camera.near = nn; camera.updateProjectionMatrix(); }
+    const nn = ['impact', 'shell', 'menu'].includes(cams.view) || cams.closeToGun ? 0.3 : cams.nearOverGround(1, 0.3); if (camera.near !== nn) { camera.near = nn; camera.updateProjectionMatrix(); }
   },
   update(dtMs) {
     const clockT = now();

@@ -379,6 +379,14 @@ module.exports = [
     });
     if (!r.right) bad.push('the camera button is not at the bottom right, above the controls: ' + JSON.stringify(r));
     if (r.w < 44 || r.h < 44 || !r.svg) bad.push('the camera button is too small or has no icon');
+    // turned as low as it goes, the picture's bottom edge must not cut through the ground (level at 0 round the gun) and show what is under it
+    const low = await page.evaluate(async () => {
+      for (let i = 0; i < 40; i++) dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+      await new Promise((r) => setTimeout(r, 800));
+      const c = window.__cam, V = c.position.constructor; c.updateMatrixWorld();
+      return { eye: c.position.y, edge: Math.min(...[-1, 1].map((x) => new V(x, -1, -1).unproject(c).y)) };
+    });
+    if (!(low.eye < 0.7 && low.edge > 0)) bad.push('the camera sees under the ground, or did not go down: ' + JSON.stringify(low));
     const view = () => page.evaluate(() => document.body.dataset.view);
     const seen = [await view()];
     for (let i = 0; i < 4; i++) { await page.click('#snap'); await page.waitForTimeout(500); seen.push(await view()); }

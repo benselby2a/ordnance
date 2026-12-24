@@ -3,7 +3,7 @@
 // Render frame: x right, y up, -z downrange.
 import { now } from '../ui/clock.js';
 import * as THREE from 'three';
-import { nearestAllowed, gunOutline } from './keepout.js';
+import { nearestAllowed, gunOutline, nearClear } from './keepout.js';
 import { graticule, markPixels, leadMarks } from '../gun/sight.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -108,7 +108,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
 
   const shake = { x: 0, y: 0, rot: 0 };   // set each frame by the muzzle effects
   const CLEAR = 0.45;   // the camera never goes nearer the ground than this (m)
-  function keepAbove() { if (view === 'sight' || view === 'shell') return; const g = groundAt(s.pos.x, s.pos.z); if (s.pos.y < g + CLEAR) s.pos.y = g + CLEAR; }
+  function keepAbove() { if (view === 'sight') return; const g = groundAt(s.pos.x, s.pos.z); if (s.pos.y < g + CLEAR) s.pos.y = g + CLEAR; }
   function apply() {
     keepAbove();
     camera.position.set(s.pos.x + shake.x, s.pos.y + shake.y, s.pos.z); camera.rotation.order = 'YXZ'; camera.rotation.set(s.pitch + shake.y * 0.3, s.yaw + shake.x * 0.3, shake.rot);
@@ -157,6 +157,11 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     get fov() { return camera.fov; },
     /** True when the crew camera is close to the gun, so nearer things must be drawn. */
     get closeToGun() { return view === 'crew' && room < 1.2; },
+    /** The clipping distance (m) for where the camera is: `far` when it can be, less when it is so low that the bottom of the picture would be cut open under the ground. */
+    nearOverGround(far, least) {
+      camera.updateMatrixWorld(); const e = camera.matrixWorld.elements;
+      return nearClear({ pos: camera.position.toArray(), right: [e[0], e[1], e[2]], up: [e[4], e[5], e[6]], ahead: [-e[8], -e[9], -e[10]], tan: Math.tan(camera.fov * Math.PI / 360), aspect: camera.aspect }, groundAt, far, least);
+    },
     locked: false, menuLock: false,
     /** Circle slowly round the crew or target view, or stop. */
     autoOrbit(on) { auto = !!on; autoT = autoT0 = now(); if (on) engine.invalidate(); },

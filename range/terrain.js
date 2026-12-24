@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { makeLitMaterial } from '../render/materials.js';
 import { mulberry32 } from '../render/params.js';
-import { makeGrid, OASIS, EXTENT, ROAD } from './heightfield.js';
+import { makeGrid, meshHeight, OASIS, EXTENT, ROAD } from './heightfield.js';
 import { patchGround } from './grounddetail.js';
 
 const TRACK = [0.66, 0.58, 0.44];   // the colour of a beaten road
@@ -235,6 +235,7 @@ export function buildTerrain(scene, { seed = 1, style = 'dunes', sunDir = null, 
   scene.add(group);
   return {
     groundAt: (x, z) => grid.height(x, z),
+    seenAt: (x, z) => Math.max(grid.height(x, z), meshHeight(grid, x, z)),   // the higher of the true ground and its triangles: what the camera must stay over
     mesh: group, grid,
     dispose() { texOwn.forEach((t) => t.dispose()); geo.dispose(); mat.dispose(); skirt.geometry.dispose(); scene.remove(group); },
   };
