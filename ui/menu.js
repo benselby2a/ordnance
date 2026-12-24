@@ -2,7 +2,13 @@
 // a star for done or not -> Briefing (the scenario's target and weather, then Start). Settings holds difficulty and units.
 // Built from plain data (ui/scenarios.js, sim/realism.js LEVELS); the app decides what happens on Start.
 import { buildSetup, describe } from './setup.js';
-const el = (tag, cls, text, attrs = {}) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+const el = (tag, cls, text, attrs = {}) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+};
 
 /**
  * @param {HTMLElement} box  the element to fill
@@ -11,7 +17,8 @@ const el = (tag, cls, text, attrs = {}) => { const e = document.createElement(ta
  *          setupFor:(id:string)=>{fixed:boolean, target:object, weather:object},
  *          onStart:(choice:object)=>void, onLog:()=>void}} cfg
  */
-export function buildMenu(box, { editable = false, campaigns = [], openCampaign = '', scenarios, levels, guns, choice, onStart, setupFor, onLog = () => {}, onHelp = () => {}, onExport = () => {}, onImport = async () => '', onReset = async () => {} }) {
+export function buildMenu(box, { editable = false, campaigns = [], openCampaign = '', scenarios, levels, guns, choice, onStart, setupFor, onLog = () => {}, onHelp = () => {}, onExport = () => {},
+  onImport = async () => '', onReset = async () => {} }) {
   const c = { ...choice };
   const btn = (text, id, cls = '') => el('button', 'pw-btn ' + cls, text, { type: 'button', id });
   const views = {};
@@ -20,14 +27,21 @@ export function buildMenu(box, { editable = false, campaigns = [], openCampaign 
   const two = (b, title, sub) => { b.append(el('span', 'mn-t', title), ...(sub ? [el('span', 'mn-s', sub)] : [])); };
   const radio = (title, items, key, render) => {   // a radio group of options for c[key]
     const wrap = el('div', 'mn-group'), row = el('div', 'mn-list', null, { role: 'radiogroup', 'aria-label': title }), note = el('p', 'mn-note');
-    const btns = items.map((it) => { const b = el('button', 'pw-btn chip mn-opt', null, { type: 'button', role: 'radio', 'data-id': String(it.id) }); render(b, it); b.addEventListener('click', () => { c[key] = it.id; sync(); }); row.append(b); return [b, it]; });
+    const btns = items.map((it) => {
+      const b = el('button', 'pw-btn chip mn-opt', null, { type: 'button', role: 'radio', 'data-id': String(it.id) });
+      render(b, it);
+      b.addEventListener('click', () => { c[key] = it.id; sync(); });
+      row.append(b);
+      return [b, it];
+    });
     const sync = () => { for (const [b, it] of btns) b.setAttribute('aria-checked', String(it.id === c[key])); note.textContent = items.find((it) => it.id === c[key])?.note ?? ''; };
     sync(); wrap.append(el('div', 'mn-label', title), row, note); return wrap;
   };
 
   // ---- main
   views.main = el('div', 'mn-view', null, { 'data-view': 'main' });
-  const tut = btn('Tutorial', 'mn-tutorial', 'mn-main'), pick = btn('Free Range', 'mn-pick', 'mn-main'), settings = btn('Settings', 'mn-settings', 'mn-main'), log = btn('Shot Log', 'mn-log', 'mn-main');
+  const tut = btn('Tutorial', 'mn-tutorial', 'mn-main'), pick = btn('Free Range', 'mn-pick', 'mn-main'), settings = btn('Settings', 'mn-settings', 'mn-main'), log = btn('Shot Log', 'mn-log',
+    'mn-main');
   tut.addEventListener('click', () => { const t = scenarios.find((x) => x.tutorial); if (t) { c.scenario = t.id; brief(t); backTo = 'main'; go('brief'); } });
   if (new URLSearchParams(location.search).get('free') !== '1') { pick.hidden = true; pick.style.display = 'none'; }   // Free Range is kept but not offered (open it with ?free=1)
   pick.addEventListener('click', () => go('weapon')); settings.addEventListener('click', () => go('settings')); log.addEventListener('click', () => onLog());
@@ -58,7 +72,16 @@ export function buildMenu(box, { editable = false, campaigns = [], openCampaign 
     for (const m of k.missions) {
       const b = el('button', 'pw-btn chip mn-opt mn-col-opt', null, { type: 'button', 'data-id': m.id });
       two(b, `${m.n}. ${m.title}`, m.open ? `${m.place}: ${m.brief}` : 'Locked: finish the mission before it.'); b.prepend(el('span', 'mn-star', m.star));
-      b.disabled = !m.open; b.addEventListener('click', () => { c.scenario = m.id; c.year = k.year; const s = scenarios.find((x) => x.id === m.id); brief(s); backTo = 'camp'; go('brief'); }); campHost.append(b);
+      b.disabled = !m.open;
+      b.addEventListener('click', () => {
+        c.scenario = m.id;
+        c.year = k.year;
+        const s = scenarios.find((x) => x.id === m.id);
+        brief(s);
+        backTo = 'camp';
+        go('brief');
+      });
+      campHost.append(b);
     }
   }
 
@@ -94,7 +117,15 @@ export function buildMenu(box, { editable = false, campaigns = [], openCampaign 
   const sumT = el('p', 'mn-sum-t'), sumW = el('p', 'mn-sum-w'), sum = el('div', 'mn-sum'); sum.append(el('div', 'mn-label', 'Target'), sumT, el('div', 'mn-label', 'Weather'), sumW);
   const refresh = () => { const d = describe(setup.target(), setup.weather(), !!c.metric); sumT.textContent = d.target; sumW.textContent = d.weather; };
   // the controls are built either way (the app reads the values from them) but only show with ?setup=1; a scenario's own conditions are not the player's to change
-  function brief(s) { briefTitle.textContent = s.title.replace(/\s+[★☆]+$/, ''); briefNote.textContent = s.note; const d = setupFor(s.id); details.hidden = !editable || !!d.fixed; details.open = false; setup = buildSetup(host, { target: d.target, weather: d.weather, onChange: refresh }); refresh(); }
+  function brief(s) {
+    briefTitle.textContent = s.title.replace(/\s+[★☆]+$/, '');
+    briefNote.textContent = s.note;
+    const d = setupFor(s.id);
+    details.hidden = !editable || !!d.fixed;
+    details.open = false;
+    setup = buildSetup(host, { target: d.target, weather: d.weather, onChange: refresh });
+    refresh();
+  }
   start.addEventListener('click', () => onStart({ ...c, target: setup.target(), weather: setup.weather() }));
   const backB = btn('‹ Back', 'mn-back-b', 'mn-back'); backB.addEventListener('click', () => go(backTo));
   views.brief.append(backB, briefTitle, briefNote, sum, details, start);
@@ -103,11 +134,18 @@ export function buildMenu(box, { editable = false, campaigns = [], openCampaign 
   views.settings = el('div', 'mn-view', null, { 'data-view': 'settings' });
   const helpBtn = btn('How to play…', 'mn-help', 'mn-nav'); helpBtn.addEventListener('click', () => onHelp());
   // saved data: everything the game keeps on this device, as a file to keep or move
-  const exp = btn('Export saved data', 'mn-export', 'mn-nav'), imp = btn('Import saved data', 'mn-import', 'mn-nav'), dataMsg = el('p', 'note', ''); dataMsg.id = 'mn-data-msg'; dataMsg.setAttribute('role', 'status');
+  const exp = btn('Export saved data', 'mn-export', 'mn-nav'), imp = btn('Import saved data', 'mn-import', 'mn-nav'), dataMsg = el('p', 'note', '');
+  dataMsg.id = 'mn-data-msg';
+  dataMsg.setAttribute('role', 'status');
   const file = document.createElement('input'); file.type = 'file'; file.accept = 'application/json,.json'; file.id = 'mn-import-file'; file.hidden = true;
   exp.addEventListener('click', () => { dataMsg.textContent = onExport() || ''; });
   imp.addEventListener('click', () => file.click());
-  file.addEventListener('change', async () => { const f = file.files?.[0]; if (!f) return; try { dataMsg.textContent = await onImport(await f.text()); } catch { dataMsg.textContent = 'That file could not be read.'; } file.value = ''; });
+  file.addEventListener('change', async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    try { dataMsg.textContent = await onImport(await f.text()); } catch { dataMsg.textContent = 'That file could not be read.'; }
+    file.value = '';
+  });
   // reset: wipes everything the game keeps on this device and fetches a fresh copy of the game; it asks twice
   const reset = btn('Reset cache and saved data', 'mn-reset', 'mn-nav'); let armed = 0;
   reset.addEventListener('click', async () => {
@@ -117,8 +155,10 @@ export function buildMenu(box, { editable = false, campaigns = [], openCampaign 
   const done = btn('Done', 'mn-done-g', 'mn-nav'); done.addEventListener('click', () => go('main'));
   views.settings.append(back('mn-back-g', 'main', '‹ Back to the menu'), radio('Difficulty', levels.map((l) => ({ id: l.id, label: l.label, note: l.note })), 'level', (b, l) => two(b, l.label)),
     radio('Units', [{ id: false, label: 'Yards, ft/s' }, { id: true, label: 'Metres, m/s' }], 'metric', (b, u) => two(b, u.label)),
-    radio('Graphics quality', [{ id: 'saver', label: 'Battery saver' }, { id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }], 'quality', (b, q) => two(b, q.label)),
-    el('div', 'mn-h', 'Saved data'), el('p', 'note', 'Settings, best stars and the shot log. Export them to a file to keep or move to another browser; importing replaces what is saved here.'), exp, imp, file, dataMsg, reset, el('p', 'note', 'Wipes the settings, stars, shot log and the stored copy of the game on this device, then reloads a fresh one.'), helpBtn, done);
+    radio('Graphics quality', [{ id: 'saver', label: 'Battery saver' }, { id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }], 'quality',
+      (b, q) => two(b, q.label)),
+    el('div', 'mn-h', 'Saved data'), el('p', 'note', 'Settings, best stars and the shot log. Export them to a file to keep or move to another browser; importing replaces what is saved here.'), exp,
+      imp, file, dataMsg, reset, el('p', 'note', 'Wipes the settings, stars, shot log and the stored copy of the game on this device, then reloads a fresh one.'), helpBtn, done);
 
   box.replaceChildren(views.main, views.camps, views.camp, views.weapon, views.list, views.brief, views.settings);
   brief(scenarios.find((s) => s.id === c.scenario) ?? scenarios[0]);

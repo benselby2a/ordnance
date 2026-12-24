@@ -10,6 +10,12 @@ test('a hit shoves the vehicle away along the shot, then it settles back and sto
   assert.ok(Math.abs(l.state.x) < 0.01); assert.ok(l.matrix.equals(new THREE.Matrix4()));
 });
 test('the shove is along the shot direction, and a bigger blow moves it more', () => {
-  const run = (p) => { const l = createLurch(); l.kick(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, -50), p); l.update(0.1); const v = new THREE.Vector3(0, 0, -50).applyMatrix4(l.matrix); return v.z + 50; };
+  const run = (p) => {
+    const l = createLurch();
+    l.kick(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, -50), p);
+    l.update(0.1);
+    const v = new THREE.Vector3(0, 0, -50).applyMatrix4(l.matrix);
+    return v.z + 50;
+  };
   assert.ok(run(1) < -0.05, 'moves downrange (-z)'); assert.ok(Math.abs(run(2)) > Math.abs(run(0.5)));
 });

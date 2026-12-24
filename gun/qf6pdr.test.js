@@ -71,7 +71,12 @@ test('the detail pass: barrel profile is continuous and tapers, details are merg
   const { barrelRadius } = await import('./detail2.js');
   const L = 43 * gun.calibre;
   let prev = barrelRadius(0, L);
-  for (let s = 0.005; s <= L; s += 0.005) { const r = barrelRadius(s, L); assert.ok(Math.abs(r - prev) < 0.009, `jump at ${s}`); assert.ok(r > gun.calibre / 2, 'bore stays inside the wall'); prev = r; }
+  for (let s = 0.005; s <= L; s += 0.005) {
+    const r = barrelRadius(s, L);
+    assert.ok(Math.abs(r - prev) < 0.009, `jump at ${s}`);
+    assert.ok(r > gun.calibre / 2, 'bore stays inside the wall');
+    prev = r;
+  }
   assert.ok(barrelRadius(0.5, L) > barrelRadius(1.5, L), 'tapers');
   const g = build(); let meshes = 0, tris = 0;
   g.group.traverse((o) => { if (o.isMesh) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.count || 1); } });
@@ -81,7 +86,11 @@ test('the detail pass: barrel profile is continuous and tapers, details are merg
 
 test('a round goes in and comes out through the back of the breech, never through its side, and joins up with where it rests', () => {
   const g = build(), cart = g.parts.cartridge, p = new THREE.Vector3();
-  const pts = []; for (const z of [-0.16, -0.08, 0, 0.1, 0.2, 0.3]) for (let i = 0; i < 8; i++) { const r = z < -0.1 ? 0.015 : 0.031; pts.push([r * Math.cos(i * Math.PI / 4), r * Math.sin(i * Math.PI / 4), z]); }
+  const pts = [];
+  for (const z of [-0.16, -0.08, 0, 0.1, 0.2, 0.3]) for (let i = 0; i < 8; i++) {
+    const r = z < -0.1 ? 0.015 : 0.031;
+    pts.push([r * Math.cos(i * Math.PI / 4), r * Math.sin(i * Math.PI / 4), z]);
+  }
   for (const kind of ['load', 'unload', 'ram', 'eject']) for (const home of [true, false]) {
     let prev = null;
     for (let i = 0; i <= 200; i++) {
@@ -90,5 +99,10 @@ test('a round goes in and comes out through the back of the breech, never throug
       if (prev) assert.ok(cart.position.distanceTo(prev) < 0.02, `${kind} jumps at ${i}`); prev = cart.position.clone();
     }
   }
-  for (const home of [true, false]) { g.animateCartridge('load', 1, { home }); const z = cart.position.z; g.setCartridge({ kind: 'live', home }, true); near(cart.position.z, z, 1e-9, 'resting place'); }
+  for (const home of [true, false]) {
+    g.animateCartridge('load', 1, { home });
+    const z = cart.position.z;
+    g.setCartridge({ kind: 'live', home }, true);
+    near(cart.position.z, z, 1e-9, 'resting place');
+  }
 });

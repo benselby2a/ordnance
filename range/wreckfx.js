@@ -16,24 +16,54 @@ export function createWreckFx(group, tex, billows) {
   /** A fireball or flash at p: `size` metres across at its largest, lasting `dur` s, drifting up by `rise` m. */
   function pop(p, size, dur, { rise = 0, hot = 0xffd070, cool = 0xd8501a, delay = 0 } = {}) {
     const q = pops.find((o) => !o.on) ?? pops[0];
-    q.s.material.rotation = Math.random() * 6.283; q.on = true; q.age = -delay; q.dur = dur; q.size = size; q.rise = rise; q.hot = hot; q.cool = cool; q.s.position.copy(p); q.y0 = p.y; q.s.visible = false;
+    q.s.material.rotation = Math.random() * 6.283;
+    q.on = true;
+    q.age = -delay;
+    q.dur = dur;
+    q.size = size;
+    q.rise = rise;
+    q.hot = hot;
+    q.cool = cool;
+    q.s.position.copy(p);
+    q.y0 = p.y;
+    q.s.visible = false;
   }
 
   // smoke and dust: normal-blended puffs that grow, drift and thin out; they start dense and dark (or pale for dust) and fade
   const puffs = [], NPF = 44 * FX;
   for (let i = 0; i < NPF; i++) {
-    const m = new THREE.SpriteMaterial({ map: billows[i % billows.length], color: 0x222222, transparent: true, depthWrite: true, alphaTest: 0.03, opacity: 0 })   /* depth written: the haze pass works from depth, and smoke must be hazed as far off as it is, not as the hills behind it */; look(m, 'smoke');
-    const s = new THREE.Sprite(m); s.visible = false; group.add(s); puffs.push({ s, on: false, age: 0, dur: 1, size: 1, grow: 3, rise: 0, vx: 0, vz: 0, op: 0.8, c0: 0x111111, c1: 0x666666, spin: 0, p: new THREE.Vector3() });
+    const m = new THREE.SpriteMaterial({ map: billows[i % billows.length], color: 0x222222, transparent: true, depthWrite: true, alphaTest: 0.03,
+      opacity: 0 })   /* depth written: the haze pass works from depth, and smoke must be hazed as far off as it is, not as the hills behind it */;
+    look(m, 'smoke');
+    const s = new THREE.Sprite(m);
+    s.visible = false;
+    group.add(s);
+    puffs.push({ s, on: false, age: 0, dur: 1, size: 1, grow: 3, rise: 0, vx: 0, vz: 0, op: 0.8, c0: 0x111111, c1: 0x666666, spin: 0, p: new THREE.Vector3() });
   }
   /** A smoke or dust puff at p: starts `size` m across, grows to size*grow over `dur` s while rising `rise` m and drifting (vx, vz) m/s. */
   function puff(p, size, dur, { rise = 4, vx = 0, vz = 0, grow = 3.2, color = 0x141312, color2 = 0x6a6762, opacity = 0.8, delay = 0 } = {}) {
     const q = puffs.find((o) => !o.on) ?? puffs[0];
-    q.on = true; q.age = -delay; q.dur = dur; q.size = size; q.grow = grow; q.rise = rise; q.vx = vx; q.vz = vz; q.op = opacity; q.c0 = color; q.c1 = color2; q.p.copy(p); q.spin = (Math.random() - 0.5) * 0.6; q.s.material.rotation = Math.random() * 6.283; q.s.visible = false;
+    q.on = true;
+    q.age = -delay;
+    q.dur = dur;
+    q.size = size;
+    q.grow = grow;
+    q.rise = rise;
+    q.vx = vx;
+    q.vz = vz;
+    q.op = opacity;
+    q.c0 = color;
+    q.c1 = color2;
+    q.p.copy(p);
+    q.spin = (Math.random() - 0.5) * 0.6;
+    q.s.material.rotation = Math.random() * 6.283;
+    q.s.visible = false;
   }
 
   const NS = 420 * FX, sp = { pos: new Float32Array(NS * 3), vel: new Float32Array(NS * 3), life: new Float32Array(NS), n: 0 };
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp.pos, 3));
-  const sm = new THREE.PointsMaterial({ map: sparkTexture(), color: 0xffd0a0, size: 0.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, sizeAttenuation: true });
+  const sm = new THREE.PointsMaterial({ map: sparkTexture(), color: 0xffd0a0, size: 0.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    sizeAttenuation: true });
   const sparks = new THREE.Points(sg, sm); sparks.frustumCulled = false; sparks.visible = false; group.add(sparks);
   /** A spray of `n` glowing sparks from p, up to `speed` m/s, in a cone about `dir` (or all round when dir is null). */
   function spray(p, n, speed, dir = null, ground = 0) {
@@ -71,7 +101,9 @@ export function createWreckFx(group, tex, billows) {
       moving = true; q.s.visible = true; const e = 1 - Math.pow(1 - k, 2);   // quick at first, slowing as it spreads
       q.s.position.set(q.p.x + q.vx * q.age, q.p.y + q.rise * e, q.p.z + q.vz * q.age);
       q.s.scale.setScalar(q.size * (1 + (q.grow - 1) * e)); q.s.material.rotation += q.spin * dt;
-      q.s.material.opacity = q.op * Math.min(1, k * 8) * Math.pow(1 - k, 1.4); q.s.material.userData.look.uGlow.value = (q.c0 & 255) < 0x30 ? 0.5 * Math.exp(-q.age * 5) : 0; q.s.material.color.copy(c1.set(q.c0).lerp(c2.set(q.c1), Math.min(1, k * 1.8)));
+      q.s.material.opacity = q.op * Math.min(1, k * 8) * Math.pow(1 - k, 1.4);
+      q.s.material.userData.look.uGlow.value = (q.c0 & 255) < 0x30 ? 0.5 * Math.exp(-q.age * 5) : 0;
+      q.s.material.color.copy(c1.set(q.c0).lerp(c2.set(q.c1), Math.min(1, k * 1.8)));
     }
     if (sparks.visible) {
       let live = 0;
@@ -95,6 +127,16 @@ export function createWreckFx(group, tex, billows) {
     for (const q of puffs) { q.on = false; q.s.visible = false; q.s.material.opacity = 0; }
     sp.life.fill(0); sparks.visible = false; ringAge = -1; ring.visible = false;
   }
-  function dispose() { clear(); for (const q of pops) { group.remove(q.s); q.s.material.dispose(); } for (const q of puffs) { group.remove(q.s); q.s.material.dispose(); } group.remove(sparks); sg.dispose(); sm.dispose(); group.remove(ring); ring.geometry.dispose(); ringMat.dispose(); }
+  function dispose() {
+    clear();
+    for (const q of pops) { group.remove(q.s); q.s.material.dispose(); }
+    for (const q of puffs) { group.remove(q.s); q.s.material.dispose(); }
+    group.remove(sparks);
+    sg.dispose();
+    sm.dispose();
+    group.remove(ring);
+    ring.geometry.dispose();
+    ringMat.dispose();
+  }
   return { pop, puff, spray, shock, update, clear, dispose };
 }

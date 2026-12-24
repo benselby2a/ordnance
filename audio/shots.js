@@ -71,10 +71,12 @@ export const SPACES = {
 
 /** The country's answer to a blast: two channels [left, right], peak 0.95 across the pair. */
 export function renderTail(sr, space = 'desert', { seed = 1 } = {}) {
-  const S = SPACES[space] ?? SPACES.desert, R = rng(seed * 4099 + space.length * 31), len = Math.min(3.8, Math.max(S.wash.tau * 4.5, ...S.echoes.map((e) => e[0] + e[4] * 6))), n = Math.floor(sr * len), ch = [new Float32Array(n), new Float32Array(n)];
+  const S = SPACES[space] ?? SPACES.desert, R = rng(seed * 4099 + space.length * 31), len = Math.min(3.8, Math.max(S.wash.tau * 4.5, ...S.echoes.map((e) => e[0] + e[4] * 6))), n = Math.floor(
+    sr * len), ch = [new Float32Array(n), new Float32Array(n)];
   for (const [d, g, f, side, smear] of S.echoes) {
     const at = d * (1 + (R() - 0.5) * 0.12), lv = g * (0.8 + 0.4 * R());
-    for (const c of [0, 1]) noise(ch[c], sr, R, { at: at + (c ? 1 : -1) * side * -0.0003 + 0.001, g: lv * Math.sqrt(0.5 * (1 + (c ? side : -side) * 0.85)), f0: f, f1: f * 0.45, ft: smear, hp: 80, atk: smear * 0.35, tau: smear, rough: 0.4 });
+    for (const c of [0, 1]) noise(ch[c], sr, R, { at: at + (c ? 1 : -1) * side * -0.0003 + 0.001, g: lv * Math.sqrt(0.5 * (1 + (c ? side : -side) * 0.85)), f0: f, f1: f * 0.45, ft: smear, hp: 80,
+      atk: smear * 0.35, tau: smear, rough: 0.4 });
   }
   for (const c of ch) noise(c, sr, R, { at: 0.03, g: S.wash.g, f0: S.wash.f * 1.6, f1: S.wash.f * 0.4, ft: S.wash.tau * 0.6, hp: 70, atk: 0.09, tau: S.wash.tau, rough: 0.8 });
   let m = 1e-9; for (const c of ch) for (const x of c) m = Math.max(m, Math.abs(x));
@@ -102,15 +104,15 @@ export function renderImpact(kind, sr, { seed = 1, near = false, mm = 50, soft =
     for (let i = 0, a = Math.floor(at * sr); i < s.length && a + i < out.length; i++) out[a + i] += g * s[i]; };
   switch (kind) {
     case 'ground':
-      N({ g: 0.9, f0: 2600 - 1500 * soft, f1: 180, ft: 0.03, hp: 70, atk: 0.0012 + 0.002 * soft, tau: 0.05 + 0.02 * soft });
-      B({ g: 1, f0: 120 * v(0.1), f1: 52, tau: 0.075, over: 0.8 });
-      N({ at: 0.015, g: near ? 0.3 : 0.12, f0: 3200, f1: 900, ft: 0.2, hp: 350, atk: 0.05, tau: 0.13 + 0.06 * soft, rough: 0.5 });   // earth thrown up: a soft rush
-      break;
+    N({ g: 0.9, f0: 2600 - 1500 * soft, f1: 180, ft: 0.03, hp: 70, atk: 0.0012 + 0.002 * soft, tau: 0.05 + 0.02 * soft });
+    B({ g: 1, f0: 120 * v(0.1), f1: 52, tau: 0.075, over: 0.8 });
+    N({ at: 0.015, g: near ? 0.3 : 0.12, f0: 3200, f1: 900, ft: 0.2, hp: 350, atk: 0.05, tau: 0.13 + 0.06 * soft, rough: 0.5 });   // earth thrown up: a soft rush
+    break;
     case 'wall':
-      N({ g: 1.1, f0: 9000, f1: 700, ft: 0.02, hp: 200, atk: 0.0004, tau: 0.03 }); B({ g: 0.9, f0: 150 * v(0.1), f1: 60, tau: 0.08 });
-      N({ at: 0.02, g: 0.55, f0: 2600, f1: 500, ft: 0.25, hp: 140, atk: 0.03, tau: 0.17, rough: 1.1 });   // masonry breaking and sliding
-      if (near) N({ at: 0.18, g: 0.28, f0: 1500, f1: 350, ft: 0.3, hp: 110, atk: 0.09, tau: 0.2, rough: 1.2 });
-      break;
+    N({ g: 1.1, f0: 9000, f1: 700, ft: 0.02, hp: 200, atk: 0.0004, tau: 0.03 }); B({ g: 0.9, f0: 150 * v(0.1), f1: 60, tau: 0.08 });
+    N({ at: 0.02, g: 0.55, f0: 2600, f1: 500, ft: 0.25, hp: 140, atk: 0.03, tau: 0.17, rough: 1.1 });   // masonry breaking and sliding
+    if (near) N({ at: 0.18, g: 0.28, f0: 1500, f1: 350, ft: 0.3, hp: 110, atk: 0.09, tau: 0.2, rough: 1.2 });
+    break;
     case 'armour': case 'shatter': case 'ricochet': case 'perforated': {
       const through = kind === 'perforated', skip = kind === 'ricochet';
       if (!near) {
@@ -126,20 +128,25 @@ export function renderImpact(kind, sr, { seed = 1, near = false, mm = 50, soft =
       if (skip) {   // and it whines away, falling, unsteady as it tumbles
         let ph = 0, a = 0, b = 0; const f0 = 2500 * v(0.15), wob = 23 * v(0.25), k = onePole(5200, sr);
         for (let i = Math.floor(sr * 0.015); i < out.length; i++) { const t = i / sr, f = 420 + (f0 - 420) * Math.exp(-t / 0.42); ph += TAU * f * (1 + 0.02 * Math.sin(TAU * wob * t)) / sr;
-          a += ((R() * 2 - 1) - a) * onePole(f, sr); b += (a - b) * k; const e = Math.min(1, t / 0.05) * Math.exp(-t / 0.3); out[i] += e * (0.3 * Math.sin(ph) + 0.1 * Math.sin(2 * ph) + 0.35 * b) * (0.72 + 0.28 * Math.sin(TAU * wob * t)); } }
+          a += ((R() * 2 - 1) - a) * onePole(f, sr);
+          b += (a - b) * k;
+          const e = Math.min(1, t / 0.05) * Math.exp(-t / 0.3);
+          out[i] += e * (0.3 * Math.sin(ph) + 0.1 * Math.sin(2 * ph) + 0.35 * b) * (0.72 + 0.28 * Math.sin(TAU * wob * t));
+        }
+      }
       break; }
     case 'he':
-      wave(0.0045, 1.4); N({ g: 1.3, f0: 13000, f1: 1500, ft: 0.018, hp: 350, atk: 0.0002, tau: 0.024 });
-      N({ g: 1.2, f0: 4800, f1: 260, ft: 0.11, hp: 70, atk: 0.002, tau: 0.15, rough: 0.4 }); B({ g: 1.3, f0: 105 * v(0.1), f1: 40, tau: 0.18, over: 0.8 });
-      N({ at: 0.06, g: 0.35, f0: 1100, f1: 160, ft: 0.4, hp: 60, atk: 0.08, tau: 0.32, rough: 0.7 }); break;
+    wave(0.0045, 1.4); N({ g: 1.3, f0: 13000, f1: 1500, ft: 0.018, hp: 350, atk: 0.0002, tau: 0.024 });
+    N({ g: 1.2, f0: 4800, f1: 260, ft: 0.11, hp: 70, atk: 0.002, tau: 0.15, rough: 0.4 }); B({ g: 1.3, f0: 105 * v(0.1), f1: 40, tau: 0.18, over: 0.8 });
+    N({ at: 0.06, g: 0.35, f0: 1100, f1: 160, ft: 0.4, hp: 60, atk: 0.08, tau: 0.32, rough: 0.7 }); break;
     case 'explode':
-      wave(0.007, 1.4); N({ g: 1.1, f0: 10000, f1: 1100, ft: 0.03, hp: 250, atk: 0.0003, tau: 0.04 });
-      N({ g: 1.2, f0: 3800, f1: 200, ft: 0.2, hp: 55, atk: 0.003, tau: 0.26, rough: 0.6 }); B({ g: 1.4, f0: 90 * v(0.1), f1: 34, tau: 0.28, over: 0.8 });
-      N({ at: 0.12, g: 0.5, f0: 900, f1: 140, ft: 0.6, hp: 50, atk: 0.16, tau: 0.5, rough: 0.9 });
-      if (near) strike(0.03, 0.4, 0.8);
-      break;
+    wave(0.007, 1.4); N({ g: 1.1, f0: 10000, f1: 1100, ft: 0.03, hp: 250, atk: 0.0003, tau: 0.04 });
+    N({ g: 1.2, f0: 3800, f1: 200, ft: 0.2, hp: 55, atk: 0.003, tau: 0.26, rough: 0.6 }); B({ g: 1.4, f0: 90 * v(0.1), f1: 34, tau: 0.28, over: 0.8 });
+    N({ at: 0.12, g: 0.5, f0: 900, f1: 140, ft: 0.6, hp: 50, atk: 0.16, tau: 0.5, rough: 0.9 });
+    if (near) strike(0.03, 0.4, 0.8);
+    break;
     case 'pop': default:
-      N({ g: 0.9, f0: 5000, f1: 500, ft: 0.025, hp: 150, atk: 0.0008, tau: 0.04 }); B({ g: 0.8, f0: 150 * v(0.15), f1: 70, tau: 0.06 });
+    N({ g: 0.9, f0: 5000, f1: 500, ft: 0.025, hp: 150, atk: 0.0008, tau: 0.04 }); B({ g: 0.8, f0: 150 * v(0.15), f1: 70, tau: 0.06 });
   }
   return finish(out, kind === 'he' || kind === 'explode' ? 2.4 : near ? 2.6 : 1.7);
 }

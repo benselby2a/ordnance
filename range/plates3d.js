@@ -7,7 +7,10 @@ import { brushedTexture } from '../gun/wear.js';
 
 const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 /** Smooth angular noise: a ragged edge round a hole. */
-const ragged = (th, seed, k = 6) => { const p = (th + Math.PI) / (2 * Math.PI) * k, i = Math.floor(p), f = p - i, e = f * f * (3 - 2 * f); return hash(seed + (i % k)) * (1 - e) + hash(seed + ((i + 1) % k)) * e; };
+const ragged = (th, seed, k = 6) => {
+  const p = (th + Math.PI) / (2 * Math.PI) * k, i = Math.floor(p), f = p - i, e = f * f * (3 - 2 * f);
+  return hash(seed + (i % k)) * (1 - e) + hash(seed + ((i + 1) % k)) * e;
+};
 function markTexture(kind) {   // 128x128 RGBA drawn in code: a torn hole, a dished dent, a bright gouge
   const N = 128, d = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -17,12 +20,24 @@ function markTexture(kind) {   // 128x128 RGBA drawn in code: a torn hole, a dis
       const edge = 0.26 + 0.12 * ragged(th, 3, 7), petal = 0.52 + 0.2 * ragged(th, 17, 7);          // a ragged hole, then petals of torn metal bent outward
       const soot = Math.max(0, 1 - rr) * (0.55 + 0.45 * ragged(th * 3, 29, 12));                       // black streaks thrown out round the hole
       if (rr < edge) { r = g = b = 3; a = 255; }
-      else if (rr < petal) { const k = (rr - edge) / (petal - edge), lit = 0.55 + 0.45 * Math.cos(th * 3.5 + 1); r = (200 - 80 * k) * lit; g = (188 - 80 * k) * lit; b = (172 - 80 * k) * lit; a = 255 * (1 - k * 0.35); }
+      else if (rr < petal) {
+        const k = (rr - edge) / (petal - edge), lit = 0.55 + 0.45 * Math.cos(th * 3.5 + 1);
+        r = (200 - 80 * k) * lit;
+        g = (188 - 80 * k) * lit;
+        b = (172 - 80 * k) * lit;
+        a = 255 * (1 - k * 0.35);
+      }
       else if (rr < 1) { const k = (rr - petal) / (1 - petal); r = g = b = 16; a = 190 * soot * (1 - k * 0.6); }
     } else if (kind === 'dent') {
       const shade = Math.cos(th - 0.8);   // lit from the upper left: a bright rim on one side, shadow on the other
       if (rr < 0.4) { const k = rr / 0.4; r = 50 + 60 * (1 - k) * (-shade * 0.5 + 0.5); g = r * 0.97; b = r * 0.93; a = 230; }
-      else if (rr < 0.62) { const k = (rr - 0.4) / 0.22, lit = 0.35 + 0.65 * (shade * 0.5 + 0.5); r = 215 * lit * (1 - 0.3 * k); g = 208 * lit * (1 - 0.3 * k); b = 195 * lit * (1 - 0.3 * k); a = 255 * (1 - k * 0.5); }
+      else if (rr < 0.62) {
+        const k = (rr - 0.4) / 0.22, lit = 0.35 + 0.65 * (shade * 0.5 + 0.5);
+        r = 215 * lit * (1 - 0.3 * k);
+        g = 208 * lit * (1 - 0.3 * k);
+        b = 195 * lit * (1 - 0.3 * k);
+        a = 255 * (1 - k * 0.5);
+      }
       else if (rr < 1) { r = g = b = 28; a = 120 * (1 - (rr - 0.62) / 0.38) * (0.6 + 0.4 * ragged(th * 2, 41, 9)); }
     } else if (kind === 'burn') {   // a scorched, heat-tinted smudge with soot thrown out in streaks
       const streak = 0.55 + 0.45 * ragged(th * 5, 61, 16), fall = Math.max(0, 1 - rr);
@@ -58,10 +73,18 @@ export function createPlates(scene, origin) {
     frame: new THREE.MeshStandardMaterial({ color: 0xe8561c, roughness: 0.6, emissive: 0x8a2a08, emissiveIntensity: 0.6 }),
     stand: new THREE.MeshStandardMaterial({ color: 0x5a4a38, roughness: 0.9, metalness: 0 }),
   }; own.push(...Object.values(mats));
-  const colours = new Map(), colour = (c) => { if (!colours.has(c)) { const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, metalness: 0.35 }); colours.set(c, m); own.push(m); } return colours.get(c); };
+  const colours = new Map(), colour = (c) => {
+    if (!colours.has(c)) { const m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, metalness: 0.35 }); colours.set(c, m); own.push(m); }
+    return colours.get(c);
+  };
   const masonry = new Map();   // brick and sandbag materials, made when first needed
   const masonryMat = (kind) => {
-    if (!masonry.has(kind)) { const t = masonryTextures(kind), m = new THREE.MeshStandardMaterial({ map: t.map, bumpMap: t.bump, bumpScale: 2.5, roughness: 0.95, metalness: 0 }); m.userData.tile = t.tile; masonry.set(kind, m); own.push(m, t.map, t.bump); }
+    if (!masonry.has(kind)) {
+      const t = masonryTextures(kind), m = new THREE.MeshStandardMaterial({ map: t.map, bumpMap: t.bump, bumpScale: 2.5, roughness: 0.95, metalness: 0 });
+      m.userData.tile = t.tile;
+      masonry.set(kind, m);
+      own.push(m, t.map, t.bump);
+    }
     return masonry.get(kind);
   };
   /** Scale a box's UVs so a texture repeat covers tile[0] x tile[1] metres on every face. */
@@ -72,7 +95,11 @@ export function createPlates(scene, origin) {
   };
   const byId = new Map(); let items = [];
 
-  function clear() { for (const it of items) { group.remove(it.node); it.node.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.userData.mat) o.userData.mat.dispose(); }); } items = []; byId.clear(); }
+  function clear() {
+    for (const it of items) { group.remove(it.node); it.node.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.userData.mat) o.userData.mat.dispose(); }); }
+    items = [];
+    byId.clear();
+  }
 
   /** Build meshes for plates made by sim/plates.js makePlate. */
   function set(plates) {
@@ -82,13 +109,40 @@ export function createPlates(scene, origin) {
       const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3(t1.x, t1.y, t1.z), new THREE.Vector3(up.x, up.y, up.z), new THREE.Vector3(n.x, n.y, n.z));
       const q = new THREE.Quaternion().setFromRotationMatrix(basis);
       const node = new THREE.Group(); node.position.set(c.x - n.x * p.e / 2, c.y - n.y * p.e / 2, c.z - n.z * p.e / 2); node.quaternion.copy(q);
-      const mm = p.material ? masonryMat(p.material) : null, slab = new THREE.Mesh(mm ? tileUV(new THREE.BoxGeometry(p.width, p.height, p.e), p.width, p.height, p.e, mm.userData.tile) : new THREE.BoxGeometry(p.width, p.height, p.e), mm ? mm : p.tankId ? (p.running ? mats.track : p.color ? colour(p.color) : mats.tank) : p.faceHardened ? mats.hard : mats.plain); slab.castShadow = slab.receiveShadow = true; slab.visible = !p.hideSlab; node.add(slab);
+      const mm = p.material ? masonryMat(p.material) : null, slab = new THREE.Mesh(mm ? tileUV(new THREE.BoxGeometry(p.width, p.height, p.e), p.width, p.height, p.e, mm.userData.tile)
+        : new THREE.BoxGeometry(p.width, p.height, p.e), mm ? mm : p.tankId ? (p.running ? mats.track : p.color ? colour(p.color) : mats.tank) : p.faceHardened ? mats.hard : mats.plain);
+      slab.castShadow = slab.receiveShadow = true;
+      slab.visible = !p.hideSlab;
+      node.add(slab);
       const cols = [];   // a wall is built of columns, so a hit can bring part of it down
-      if (mm) { slab.visible = false; const N = Math.max(6, Math.round(p.width / 0.3)), cw = p.width / N;   /* columns 0.3 m wide: twice as fine as they were */ for (let i = 0; i < N; i++) { const c = new THREE.Mesh(tileUV(new THREE.BoxGeometry(cw, p.height, p.e), cw, p.height, p.e, mm.userData.tile), mm); c.position.x = -p.width / 2 + cw * (i + 0.5); c.castShadow = c.receiveShadow = true; c.userData.cx = c.position.x; c.userData.cw = cw; c.userData.h = p.height; node.add(c); cols.push(c); } }
+      if (mm) {
+        slab.visible = false;
+        const N = Math.max(6, Math.round(p.width / 0.3)), cw = p.width / N;   /* columns 0.3 m wide: twice as fine as they were */
+        for (let i = 0; i < N; i++) {
+          const c = new THREE.Mesh(tileUV(new THREE.BoxGeometry(cw, p.height, p.e), cw, p.height, p.e, mm.userData.tile), mm);
+          c.position.x = -p.width / 2 + cw * (i + 0.5);
+          c.castShadow = c.receiveShadow = true;
+          c.userData.cx = c.position.x;
+          c.userData.cw = cw;
+          c.userData.h = p.height;
+          node.add(c);
+          cols.push(c);
+        }
+      }
       // a bright painted border so the target reads against the dunes at range
-      if (!p.tankId) for (const [w, h, x, y] of [[p.width + 0.3, 0.12, 0, p.height / 2 + 0.06], [p.width + 0.3, 0.12, 0, -p.height / 2 - 0.06], [0.12, p.height, -p.width / 2 - 0.06, 0], [0.12, p.height, p.width / 2 + 0.06, 0]]) { const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, p.e + 0.02), mats.frame); f.position.set(x, y, 0); node.add(f); }
+      if (!p.tankId) for (const [w, h, x, y] of [[p.width + 0.3, 0.12, 0, p.height / 2 + 0.06], [p.width + 0.3, 0.12, 0, -p.height / 2 - 0.06], [0.12, p.height, -p.width / 2 - 0.06, 0],
+        [0.12, p.height, p.width / 2 + 0.06, 0]]) {
+        const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, p.e + 0.02), mats.frame);
+        f.position.set(x, y, 0);
+        node.add(f);
+      }
       // a stand: two posts behind the plate
-      if (!p.tankId) for (const sx of [-0.35, 0.35]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, p.height * 0.9 + 1.6, 0.12), mats.stand); post.position.set(sx * p.width, -p.height * 0.05 - 0.8, -p.e / 2 - 0.1); post.castShadow = true; node.add(post); }
+      if (!p.tankId) for (const sx of [-0.35, 0.35]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, p.height * 0.9 + 1.6, 0.12), mats.stand);
+        post.position.set(sx * p.width, -p.height * 0.05 - 0.8, -p.e / 2 - 0.1);
+        post.castShadow = true;
+        node.add(post);
+      }
       group.add(node);
       const it = { plate: p, node, cols, rubble: [] }; items.push(it); byId.set(p.id, it);
     }
@@ -104,7 +158,9 @@ export function createPlates(scene, origin) {
       const m = new THREE.MeshBasicMaterial({ map: tex[kindTex], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -order, polygonOffsetUnits: -order });
       const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); plane.userData.mat = m; plane.rotation.z = roll;
       if (snap) {   // lie on the model's skin: the normal, turned into the plate's frame, and a hair off the surface
-        it.node.updateWorldMatrix(true, false); const inv = it.node.matrixWorld.clone().invert(), p = snap.point.clone().addScaledVector(snap.normal, 0.004 + 4 * off).applyMatrix4(inv), nl = snap.normal.clone().transformDirection(inv).normalize();
+        it.node.updateWorldMatrix(true, false);
+        const inv = it.node.matrixWorld.clone().invert(), p = snap.point.clone().addScaledVector(snap.normal, 0.004 + 4 * off).applyMatrix4(inv),
+          nl = snap.normal.clone().transformDirection(inv).normalize();
         plane.position.copy(p); plane.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), nl); plane.rotateZ(roll);
       } else plane.position.set(armour.u, armour.w, z0 + off);
       it.node.add(plane); return plane;
@@ -133,18 +189,35 @@ export function createPlates(scene, origin) {
       // the column keeps what is below the crater: lower where the crater is deeper; the middle columns come down whole
       const h = bite > 0.82 ? 0.06 * H : Math.max(0.06 * H, Math.min(c.userData.h, vv + H / 2 - r * bite * 1.1 + rag));
       if (h >= c.userData.h - 0.02) continue;
-      c.geometry.dispose(); c.geometry = tileUV(new THREE.BoxGeometry(c.userData.cw, h, e), c.userData.cw, h, e, c.material.userData.tile); c.userData.h = h; c.position.y = -H / 2 + h / 2; c.userData.down = true; hit = true;
+      c.geometry.dispose();
+      c.geometry = tileUV(new THREE.BoxGeometry(c.userData.cw, h, e), c.userData.cw, h, e, c.material.userData.tile);
+      c.userData.h = h;
+      c.position.y = -H / 2 + h / 2;
+      c.userData.down = true;
+      hit = true;
     }
     if (!hit) return null;
     const mm = it.cols[0].material, n = 5 + Math.floor(hash(seed + 3) * 6);   // loose pieces on the ground in front of the wall
     for (let k = 0; k < n && it.rubble.length < 48; k++) {
-      const sz = 0.1 + 0.2 * hash(seed + k * 7.7), m = new THREE.Mesh(tileUV(new THREE.BoxGeometry(sz * (1 + hash(seed + k) * 0.8), sz * (0.6 + hash(seed + k + 9) * 0.5), sz), sz, sz, sz, mm.userData.tile), mm);
-      m.position.set(u + (hash(seed + k * 3.1) - 0.5) * r * 2.2, -H / 2 + sz * 0.3, e / 2 + 0.05 + hash(seed + k * 5.3) * (0.4 + r * 0.5)); m.rotation.set(hash(seed + k * 1.3) * 0.6, hash(seed + k * 2.9) * 6.28, hash(seed + k * 4.1) * 0.6);
+      const sz = 0.1 + 0.2 * hash(seed + k * 7.7), m = new THREE.Mesh(tileUV(new THREE.BoxGeometry(sz * (1 + hash(seed + k) * 0.8), sz * (0.6 + hash(seed + k + 9) * 0.5), sz), sz, sz, sz,
+        mm.userData.tile), mm);
+      m.position.set(u + (hash(seed + k * 3.1) - 0.5) * r * 2.2, -H / 2 + sz * 0.3, e / 2 + 0.05 + hash(seed + k * 5.3) * (0.4 + r * 0.5));
+      m.rotation.set(hash(seed + k * 1.3) * 0.6, hash(seed + k * 2.9) * 6.28, hash(seed + k * 4.1) * 0.6);
       m.castShadow = m.receiveShadow = true; it.node.add(m); it.rubble.push(m);
     }
     const pt = new THREE.Vector3(u, vv, 0); it.node.localToWorld(pt); return pt;
   }
   function clearMarks() { for (const it of items) for (const ch of [...it.node.children]) if (ch.userData.mat) { it.node.remove(ch); ch.geometry.dispose(); ch.userData.mat.dispose(); } }
 
-  return { group, set, mark, damage, clearMarks, clear, get count() { return items.length; }, get fallen() { return items.reduce((n, i) => n + i.cols.filter((c) => c.userData.down).length, 0); }, get plates() { return items.map((i) => i.plate); }, dispose() { clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
+  return { group, set, mark, damage, clearMarks, clear, get count() {
+    return items.length;
+  }, get fallen() {
+    return items.reduce((n, i) => n + i.cols.filter((c) => c.userData.down).length, 0);
+  }, get plates() {
+    return items.map((i) => i.plate);
+  }, dispose() {
+    clear();
+    scene.remove(group);
+    own.forEach((o) => o.dispose());
+  } };
 }

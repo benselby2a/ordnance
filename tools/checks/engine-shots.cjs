@@ -136,7 +136,10 @@ module.exports = [
     const [lx, ly] = await page.evaluate(() => window.__ordScreenOf('leverHit'));
     await page.mouse.move(lx, ly); await page.mouse.down(); await page.mouse.move(lx, ly + 40, { steps: 4 }); await page.mouse.move(lx, ly + 110, { steps: 4 }); await page.mouse.up();
     await page.waitForFunction(() => window.__ordDrill().breech === 'open', null, { timeout: 4000 }).catch(() => {});
-    if ((await st()).breech !== 'open') bad.push('lever drag did not open the breech at ' + [lx, ly].map(Math.round) + ' over ' + (await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? e.tagName + '#' + e.id + '.' + e.className : 'none'; }, [lx, ly])) + ' msg ' + (await page.textContent('#msg')) + ': ' + JSON.stringify(await st()));
+    if ((await st()).breech !== 'open') bad.push('lever drag did not open the breech at ' + [lx, ly].map(Math.round) + ' over ' + (await page.evaluate(([x, y]) => {
+      const e = document.elementFromPoint(x, y);
+      return e ? e.tagName + '#' + e.id + '.' + e.className : 'none';
+    }, [lx, ly])) + ' msg ' + (await page.textContent('#msg')) + ': ' + JSON.stringify(await st()));
     // the sight view draws the graticule
     await toView(page, 'sight'); await page.waitForTimeout(400);
     if (!(await page.evaluate(() => { const r = document.getElementById('reticle'); return !!r && r.style.display === 'block'; }))) bad.push('sight view has no graticule');
@@ -208,7 +211,8 @@ module.exports = [
     const p0 = await page.evaluate(() => window.__camera.position.toArray());
     await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
     const p1 = await page.evaluate(() => window.__camera.position.toArray());
-    if (Math.hypot(p0[0] - p1[0], p0[1] - p1[1], p0[2] - p1[2]) > 0.01 || Math.abs(p0[0]) < 0.3) bad.push('where the camera was left is not remembered: ' + p0.map((v) => v.toFixed(2)) + ' then ' + p1.map((v) => v.toFixed(2)));
+    if (Math.hypot(p0[0] - p1[0], p0[1] - p1[1], p0[2] - p1[2]) > 0.01 || Math.abs(p0[0]) < 0.3) bad.push('where the camera was left is not remembered: ' + p0.map(
+      (v) => v.toFixed(2)) + ' then ' + p1.map((v) => v.toFixed(2)));
     await page.click('#trace-btn'); await page.click('#follow-btn');
     await toView(page, 'sight');
     await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
@@ -216,7 +220,12 @@ module.exports = [
     if ((await page.evaluate(() => document.body.dataset.view)) !== 'crew') bad.push('the game did not start on the crew view');
     await toView(page, 'sight'); await page.waitForTimeout(500);
     await pickRound(page, 'apcbc'); await page.waitForTimeout(500);
-    const ink = await page.evaluate(() => { const r = document.getElementById('reticle'); if (!r) return -1; const g = r.getContext('2d'), x = Math.round(r.width / 2), y = Math.round(r.height / 2); return g.getImageData(x, y + 30, 1, 1).data[3] + g.getImageData(x + 30, y, 1, 1).data[3]; });
+    const ink = await page.evaluate(() => {
+      const r = document.getElementById('reticle');
+      if (!r) return -1;
+      const g = r.getContext('2d'), x = Math.round(r.width / 2), y = Math.round(r.height / 2);
+      return g.getImageData(x, y + 30, 1, 1).data[3] + g.getImageData(x + 30, y, 1, 1).data[3];
+    });
     if (!(ink > 100)) bad.push('the sight lines vanished after changing the round (' + ink + ')');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.evaluate(() => window.__setTarget({ kind: 'plate', rangeYd: 200, set: 'slopes' }));
@@ -238,71 +247,85 @@ module.exports = [
     // a vehicle whose ammunition goes up blows apart: the turret and parts come down scattered on the floor, and the hulk burns
     await page.evaluate(() => window.__setTarget({ kind: 'panzer', rangeYd: 200 }));
     await page.evaluate(() => { window.__panzer3d.explode(); window.__panzer3d.setFire(true); });
-    await page.waitForFunction(() => { const d = window.__panzer3d.debris(); return d.length > 5 && d.every((p) => p.rest); }, null, { timeout: 30000 }).catch(() => bad.push('the blown-up parts did not come to rest'));
+    await page.waitForFunction(() => {
+      const d = window.__panzer3d.debris();
+      return d.length > 5 && d.every((p) => p.rest);
+    }, null, { timeout: 30000 }).catch(() => bad.push('the blown-up parts did not come to rest'));
     const parts = await page.evaluate(() => window.__panzer3d.debris());
     const gy = await page.evaluate(() => window.__plates()[0].c[1] - 0);   // plate heights are above the ground: use the lowest part instead
     if (Math.max(...parts.map((p) => Math.hypot(p.x - parts[0].x, p.z - parts[0].z))) < 2) bad.push('the parts were not scattered');
-    { const lows = parts.map((p) => p.low), lo = Math.min(...lows); if (lo < -0.3 || lo > 0.5) bad.push('parts did not come to rest on the ground: ' + lo.toFixed(2)); const t = parts.find((p) => p.big); if (!t || Math.abs(t.low) > 0.15) bad.push('the turret should lie on the ground, its lowest point at ' + (t ? t.low.toFixed(2) : 'n/a')); } void gy;
+    {
+      const lows = parts.map((p) => p.low), lo = Math.min(...lows);
+      if (lo < -0.3 || lo > 0.5) bad.push('parts did not come to rest on the ground: ' + lo.toFixed(2));
+      const t = parts.find((p) => p.big);
+      if (!t || Math.abs(t.low) > 0.15) bad.push('the turret should lie on the ground, its lowest point at ' + (t ? t.low.toFixed(2) : 'n/a'));
+    }
+    void gy;
     if (!(await page.evaluate(() => window.__panzer3d.burning))) bad.push('the wreck should burn');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
   // Offline play and updates: the app caches itself, starts with no network, finds a newer build, and only switches when told to.
-  ...[false, true].map((auto) => [auto ? 'update-on-menu' : 'offline-update', async (c) => {   // auto: the main menu is up, so a new build is applied with no tap
-    const http = require('http'), fs = require('fs'), path = require('path');
-    const root = path.join(__dirname, '..', '..'), types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
-    let bump = false;
-    const srv = http.createServer((req, res) => {
-      let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
-      const f = path.join(root, p);
-      if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
-      let body = fs.readFileSync(f);
-      if (bump && ['/sw.js', '/precache.json', '/version.js'].includes(p)) body = Buffer.from(body.toString().replace(/(const BUILD = |"build": |build: )(\d+)/, (m, a, n) => a + (Number(n) + 1)));
-      res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); res.end(body);
-    });
-    await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-    const base = 'http://localhost:' + srv.address().port, bad = [];
-    try {
-      const page = await B.openPage(c.browser, base, '/index.html', { width: 390, height: 780, query: B.STD_QUERY + '&sw=1&menu=1&free=1', timeout: 60000 });
-      await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
-      const info = await page.evaluate(async () => { const ks = (await caches.keys()).filter((k) => k !== 'ordnance-models'); const n = (await (await caches.open(ks[0])).keys()).length; return { ks, n }; });
-      const want = JSON.parse(fs.readFileSync(path.join(root, 'precache.json'), 'utf8'));
-      if (info.ks.length !== 1 || info.ks[0] !== 'ordnance-b' + want.build) bad.push('cache names ' + info.ks);
-      if (info.n < want.files.length - 1) bad.push(`cached ${info.n} of ${want.files.length} files`);
-      // a model is not fetched on install; once a mission has asked for it, it is there with no network
-      if (want.files.some((f) => f.startsWith('models/'))) bad.push('models are fetched on install');
-      const kept = () => page.evaluate(async () => (await (await caches.open('ordnance-models')).keys()).map((k) => k.url).filter((u) => /m13\.glb/.test(u)).length);
-      if (await kept()) bad.push('a model was kept before it was needed'); await page.waitForTimeout(1500);
-      await page.evaluate(async () => { await (await fetch('models/m13.glb')).arrayBuffer(); }); if ((await kept()) !== 1) bad.push('a used model was not kept');
-      // offline: reload with no network
-      await page.context().setOffline(true);
-      await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
-      if (!(await page.locator('#cog').count())) bad.push('the game did not start offline');
-      if (!(await page.evaluate(async () => (await (await fetch('models/m13.glb')).arrayBuffer()).byteLength > 1e5).catch(() => false))) bad.push('the kept model is not there offline');
-      await page.context().setOffline(false);
-      // a newer build is published: Check for updates finds it, the bar appears, and the build changes only after Restart
-      bump = true;
-      if (!auto) await page.evaluate(() => { document.getElementById('menu').hidden = true; });   // in a game: the bar, not a restart
-      if (auto) await page.evaluate(() => { window.__marker = 1; });
-      const found = await page.evaluate(() => window.__checkUpdate()).catch(() => 'ready');   // on the menu the page restarts under us
-      if (found !== 'ready') bad.push('the update check did not find the newer build');
-      if (!auto && await page.$eval('#update-bar', (e) => e.hidden)) bad.push('the update bar did not show');
-      if (!auto) {
-        const before = await page.evaluate(() => caches.keys());
-        if (before.length < 2) bad.push('the new build should be cached alongside the old: ' + before);
-        await page.evaluate(() => { window.__marker = 1; sessionStorage.setItem('ord-started', '1'); });
-        await page.click('#update-go');
-      }
-      await page.waitForFunction(() => window.__marker === undefined && window.__ready === true, null, { timeout: 60000 });
-      if (await page.evaluate(() => sessionStorage.getItem('ord-started'))) bad.push('after an update the game should go back to the main menu');
-      const after = (await page.evaluate(() => caches.keys())).filter((k) => k !== 'ordnance-models');
-      if (after.length !== 1 || after[0] !== 'ordnance-b' + (want.build + 1)) bad.push('after Restart the cache should be the new build only: ' + after);
-      if (page.errors.length) bad.push(page.errors.join('; '));
-      await page.context().close();
-    } finally { srv.close(); }
-    return bad.length === 0 || bad.join('; ');
-  }]),
+    ...[false, true].map((auto) => [auto ? 'update-on-menu' : 'offline-update', async (c) => {   // auto: the main menu is up, so a new build is applied with no tap
+      const http = require('http'), fs = require('fs'), path = require('path');
+      const root = path.join(__dirname, '..', '..'), types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json',
+        '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+      let bump = false;
+      const srv = http.createServer((req, res) => {
+        let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
+        const f = path.join(root, p);
+        if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
+        let body = fs.readFileSync(f);
+        if (bump && ['/sw.js', '/precache.json', '/version.js'].includes(p)) body = Buffer.from(body.toString().replace(/(const BUILD = |"build": |build: )(\d+)/, (m, a, n) => a + (Number(n) + 1)));
+        res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); res.end(body);
+      });
+      await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+      const base = 'http://localhost:' + srv.address().port, bad = [];
+      try {
+        const page = await B.openPage(c.browser, base, '/index.html', { width: 390, height: 780, query: B.STD_QUERY + '&sw=1&menu=1&free=1', timeout: 60000 });
+        await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
+        const info = await page.evaluate(async () => {
+          const ks = (await caches.keys()).filter((k) => k !== 'ordnance-models');
+          const n = (await (await caches.open(ks[0])).keys()).length;
+          return { ks, n };
+        });
+        const want = JSON.parse(fs.readFileSync(path.join(root, 'precache.json'), 'utf8'));
+        if (info.ks.length !== 1 || info.ks[0] !== 'ordnance-b' + want.build) bad.push('cache names ' + info.ks);
+        if (info.n < want.files.length - 1) bad.push(`cached ${info.n} of ${want.files.length} files`);
+        // a model is not fetched on install; once a mission has asked for it, it is there with no network
+        if (want.files.some((f) => f.startsWith('models/'))) bad.push('models are fetched on install');
+        const kept = () => page.evaluate(async () => (await (await caches.open('ordnance-models')).keys()).map((k) => k.url).filter((u) => /m13\.glb/.test(u)).length);
+        if (await kept()) bad.push('a model was kept before it was needed'); await page.waitForTimeout(1500);
+        await page.evaluate(async () => { await (await fetch('models/m13.glb')).arrayBuffer(); }); if ((await kept()) !== 1) bad.push('a used model was not kept');
+        // offline: reload with no network
+        await page.context().setOffline(true);
+        await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+        if (!(await page.locator('#cog').count())) bad.push('the game did not start offline');
+        if (!(await page.evaluate(async () => (await (await fetch('models/m13.glb')).arrayBuffer()).byteLength > 1e5).catch(() => false))) bad.push('the kept model is not there offline');
+        await page.context().setOffline(false);
+        // a newer build is published: Check for updates finds it, the bar appears, and the build changes only after Restart
+        bump = true;
+        if (!auto) await page.evaluate(() => { document.getElementById('menu').hidden = true; });   // in a game: the bar, not a restart
+        if (auto) await page.evaluate(() => { window.__marker = 1; });
+        const found = await page.evaluate(() => window.__checkUpdate()).catch(() => 'ready');   // on the menu the page restarts under us
+        if (found !== 'ready') bad.push('the update check did not find the newer build');
+        if (!auto && await page.$eval('#update-bar', (e) => e.hidden)) bad.push('the update bar did not show');
+        if (!auto) {
+          const before = await page.evaluate(() => caches.keys());
+          if (before.length < 2) bad.push('the new build should be cached alongside the old: ' + before);
+          await page.evaluate(() => { window.__marker = 1; sessionStorage.setItem('ord-started', '1'); });
+          await page.click('#update-go');
+        }
+        await page.waitForFunction(() => window.__marker === undefined && window.__ready === true, null, { timeout: 60000 });
+        if (await page.evaluate(() => sessionStorage.getItem('ord-started'))) bad.push('after an update the game should go back to the main menu');
+        const after = (await page.evaluate(() => caches.keys())).filter((k) => k !== 'ordnance-models');
+        if (after.length !== 1 || after[0] !== 'ordnance-b' + (want.build + 1)) bad.push('after Restart the cache should be the new build only: ' + after);
+        if (page.errors.length) bad.push(page.errors.join('; '));
+        await page.context().close();
+      } finally { srv.close(); }
+      return bad.length === 0 || bad.join('; ');
+    }]),
   // Follow: the camera rides the shell while it flies, then goes back to the view it had.
   ['follow-shell', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: B.STD_QUERY + '&misfire=0&hangfire=0', timeout: 60000 });

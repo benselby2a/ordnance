@@ -14,14 +14,14 @@ const PARTS = {
     { id: 'co-driver', kind: 'crew', box: [0.6, 1.3, 1.0, 1.9, -0.8, -0.1] },
     { id: 'engine', kind: 'engine', box: [1.9, 3.0, 0.5, 1.3, -0.6, 0.6] },
     { id: 'fuel tank', kind: 'fuel', box: [-0.4, 0.4, 0.5, 0.95, -1.0, -0.6] },
-    ...passengers([-0.5, -1.5, -2.5], 1.0, 2.0),
+      ...passengers([-0.5, -1.5, -2.5], 1.0, 2.0),
   ],
   halftrack: [
     { id: 'driver', kind: 'crew', box: [0.4, 1.0, 0.8, 1.6, 0.1, 0.8] },
     { id: 'co-driver', kind: 'crew', box: [0.4, 1.0, 0.8, 1.6, -0.8, -0.1] },
     { id: 'engine', kind: 'engine', box: [1.4, 2.8, 0.6, 1.3, -0.6, 0.6] },
     { id: 'fuel tank', kind: 'fuel', box: [-2.6, -2.0, 0.6, 1.0, -0.9, 0.9] },
-    ...passengers([-0.4, -1.1, -1.8], 0.7, 1.6),
+      ...passengers([-0.4, -1.1, -1.8], 0.7, 1.6),
   ],
 };
 
@@ -38,7 +38,8 @@ export function buildSoft(kind, data, { range, z = 0, yaw = 0, groundY = 0 }) {
   const plates = [];
   const add = (id, area, c, n, upL, width, height, e) => {
     const nb = vec(n), ub = vec(upL);
-    plates.push({ id, area, tankId: kind, c: pos(c), n: nb, up: ub, t1: cross(ub, nb), width, height, e, faceHardened: false, slope: 0, yaw, groundY, turret: false, hideSlab: true, color: kind === 'truck' ? 0x5a6247 : 0x6d6c5c });
+    plates.push({ id, area, tankId: kind, c: pos(c), n: nb, up: ub, t1: cross(ub, nb), width, height, e, faceHardened: false, slope: 0, yaw, groundY, turret: false, hideSlab: true,
+      color: kind === 'truck' ? 0x5a6247 : 0x6d6c5c });
   };
   if (kind === 'truck') {
     add('bonnet-front', 'radiator and bonnet front', [3.0, 0.95, 0], [1, 0, 0], up, 1.8, 0.9, V.bonnetFront);
@@ -66,5 +67,9 @@ export function buildSoft(kind, data, { range, z = 0, yaw = 0, groundY = 0 }) {
     add('front-low', 'front wheels and bumper', [2.9, 0.3, 0], [1, 0, 0], up, 1.8, 0.6, V.runningGear);
     add('rear-low', 'rear running gear', [-2.9, 0.3, 0], [-1, 0, 0], up, 2.1, 0.6, V.runningGear);
   }
-  return { id: kind, version: kind, label: V.label, base, fwd, right, yaw, turretYaw: 0, turretCentre: [0, 0], plates, parts: PARTS[kind], localVec: (d) => [dot(d, fwd), dot(d, up), dot(d, right)], localPos: (p) => { const r = [p[0] - base[0], p[1] - base[1], p[2] - base[2]]; return [dot(r, fwd), dot(r, up), dot(r, right)]; }, worldPos: pos, worldVec: vec };
+  return { id: kind, version: kind, label: V.label, base, fwd, right, yaw, turretYaw: 0, turretCentre: [0, 0], plates, parts: PARTS[kind], localVec: (d) => [dot(d, fwd), dot(d, up), dot(d, right)],
+    localPos: (p) => {
+    const r = [p[0] - base[0], p[1] - base[1], p[2] - base[2]];
+    return [dot(r, fwd), dot(r, up), dot(r, right)];
+  }, worldPos: pos, worldVec: vec };
 }

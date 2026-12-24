@@ -39,7 +39,13 @@ test('a high-explosive burst that leaves a truck or halftrack burning blows it a
     const t = buildSoft(kind, D, { range: 90 }), near = t.worldPos([-1.4, 1.0, -1.4]);
     const burst = burstOnVehicle(ROUNDS.he, t, near, 0.003);
     let blown = false;
-    for (let seed = 1; seed < 40 && !blown; seed++) { const r = applyDamage(freshState(), t.plates[0], { outcome: 'burst' }, burst, seed); if (r.state.fire || r.state.dead.length >= 2) { blown = r.state.wrecked && r.effects.includes('blown apart') && statusOf(r.state, t) === 'Destroyed, burning'; assert.ok(blown, kind + ' on fire after HE but not wrecked'); } }
+    for (let seed = 1; seed < 40 && !blown; seed++) {
+      const r = applyDamage(freshState(), t.plates[0], { outcome: 'burst' }, burst, seed);
+      if (r.state.fire || r.state.dead.length >= 2) {
+        blown = r.state.wrecked && r.effects.includes('blown apart') && statusOf(r.state, t) === 'Destroyed, burning';
+        assert.ok(blown, kind + ' on fire after HE but not wrecked');
+      }
+    }
     assert.ok(blown, kind + ': no seed set it alight');
     const ap = applyDamage(freshState(), t.plates[0], { outcome: 'perforated' }, burst, 3);
     assert.equal(ap.state.wrecked, false);   // only a burst does it

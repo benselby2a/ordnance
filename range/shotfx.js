@@ -18,12 +18,19 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   const tracerMat = new THREE.MeshBasicMaterial({ color: 0xffa040, toneMapped: false, transparent: true, depthWrite: false }); tracerMat.userData.air = true; own.push(tracerMat);
   const tracer = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), tracerMat); own.push(tracer.geometry);
   tracer.visible = false; group.add(tracer);
-  const haloMat = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }); haloMat.userData.air = true; own.push(haloMat);
+  const haloMat = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.35, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
+  haloMat.userData.air = true;
+  own.push(haloMat);
   const halo = new THREE.Mesh(tracer.geometry, haloMat); halo.visible = false; group.add(halo);   // a soft glow round the tracer, so it reads through the sight
   let narrow = false, chase = false;   // chase: the follow camera behind the shell outside a replay: the shell is drawn larger and glowing so it can be found   // the sight's narrow view
   // the shell itself: a lathe-turned model per round, turned to face its flight and spun about its axis
   let hideNear = 0; const shells = {}; let shellKind = 'ap', shellObj = null, spinRate = 180; const _d = new THREE.Vector3(), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
-  const showShell = (kind) => { shellObj = shells[kind] ??= buildShell(kind); if (!shellObj.group.parent) { group.add(shellObj.group); own.push(shellObj); } for (const o of Object.values(shells)) o.group.visible = false; shellObj.group.visible = true; };
+  const showShell = (kind) => {
+    shellObj = shells[kind] ??= buildShell(kind);
+    if (!shellObj.group.parent) { group.add(shellObj.group); own.push(shellObj); }
+    for (const o of Object.values(shells)) o.group.visible = false;
+    shellObj.group.visible = true;
+  };
   // APDS in a replay: the three sabot petals start on the dart and peel away from it as it leaves the barrel, then are handed on to fall
   let muzzleAt = null;   // where the muzzle was as the shot was fired: the flight starts back at the trunnions, so the shell is not drawn until it is out of the barrel
   let peel = null, peelSet = null; const _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
@@ -56,7 +63,8 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     const cb = peel.onSabot; peel = null; cb?.(list);
   }
   // a shock ring: the blast front racing outwards along the ground
-  const shockMat = new THREE.MeshBasicMaterial({ color: 0xfff0d0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }); own.push(shockMat);
+  const shockMat = new THREE.MeshBasicMaterial({ color: 0xfff0d0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
+  own.push(shockMat);
   const shock = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), shockMat); own.push(shock.geometry);
   shock.rotation.x = -Math.PI / 2; shock.visible = false; group.add(shock); let shockAge = -1, shockR = 1;
 
@@ -100,25 +108,56 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     const m = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }), uK = { value: k }; m.userData.k = uK;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uK = uK; sh.uniforms.uFov = fovU;
-      sh.vertexShader = 'attribute vec3 off;\nuniform float uK;\nuniform float uFov;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3(position);\n{ float d = length((modelViewMatrix * vec4(position, 1.0)).xyz); transformed += off * uK * max(uFov, 0.25) * (0.002 + 0.0012 * d); }');
+      sh.vertexShader = 'attribute vec3 off;\nuniform float uK;\nuniform float uFov;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+        'vec3 transformed = vec3(position);\n{ float d = length((modelViewMatrix * vec4(position, 1.0)).xyz); transformed += off * uK * max(uFov, 0.25) * (0.002 + 0.0012 * d); }');
     };
     return m;
   };
-  const decim = (P, Tt) => { const n = P.length / 3, step = Math.max(1, Math.floor(n / 90)), out = [], ts = []; for (let i = startOf(P); i < n; i += step) { out.push(P[3 * i], P[3 * i + 1], P[3 * i + 2]); ts.push(Tt[i]); } if (startOf(P) < n) { out.push(P[3 * n - 3], P[3 * n - 2], P[3 * n - 1]); ts.push(Tt[n - 1]); } return { out, ts }; };
+  const decim = (P, Tt) => {
+    const n = P.length / 3, step = Math.max(1, Math.floor(n / 90)), out = [], ts = [];
+    for (let i = startOf(P); i < n; i += step) { out.push(P[3 * i], P[3 * i + 1], P[3 * i + 2]); ts.push(Tt[i]); }
+    if (startOf(P) < n) { out.push(P[3 * n - 3], P[3 * n - 2], P[3 * n - 1]); ts.push(Tt[n - 1]); }
+    return { out, ts };
+  };
   const clearHistory = () => { for (const h of history) { group.remove(h.mesh); h.mesh.geometry.dispose(); h.mesh.material.dispose(); } history.length = 0; };
-  const restyle = () => history.forEach((h, i) => { const newest = i === history.length - 1, age = history.length - 1 - i; h.mesh.material.userData.k.value = newest ? 1 : 0.6; h.mesh.material.opacity = newest ? 0.95 : Math.max(0.1, 0.35 - 0.05 * age); h.mesh.material.color.setHex(newest ? 0xffe14a : 0xffb866); });
+  const restyle = () => history.forEach((h, i) => {
+    const newest = i === history.length - 1, age = history.length - 1 - i;
+    h.mesh.material.userData.k.value = newest ? 1 : 0.6;
+    h.mesh.material.opacity = newest ? 0.95 : Math.max(0.1, 0.35 - 0.05 * age);
+    h.mesh.material.color.setHex(newest ? 0xffe14a : 0xffb866);
+  });
   const addTrace = (P, Tt, cam) => {
     const d = decim(P, Tt), pts = d.out; if (pts.length < 6) return;
-    const mesh = new THREE.Mesh(ribbonGeo(pts), ribbonMat(0xffe14a, 0.95, 1)); mesh.frustumCulled = false; group.add(mesh); let trim = pts.length / 3; { const n = trim, e = pts.length - 3; while (trim > 2 && Math.hypot(pts[3 * (trim - 1)] - pts[e], pts[3 * (trim - 1) + 1] - pts[e + 1], pts[3 * (trim - 1) + 2] - pts[e + 2]) < 20) trim--; } history.push({ mesh, pts, ts: d.ts, trim, cam: cam.clone() });
+    const mesh = new THREE.Mesh(ribbonGeo(pts), ribbonMat(0xffe14a, 0.95, 1));
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    let trim = pts.length / 3;
+    {
+      const n = trim, e = pts.length - 3;
+      while (trim > 2 && Math.hypot(pts[3 * (trim - 1)] - pts[e], pts[3 * (trim - 1) + 1] - pts[e + 1], pts[3 * (trim - 1) + 2] - pts[e + 2]) < 20) trim--;
+    }
+    history.push({ mesh, pts, ts: d.ts, trim, cam: cam.clone() });
     while (history.length > KEEP) { const h = history.shift(); group.remove(h.mesh); h.mesh.geometry.dispose(); h.mesh.material.dispose(); }
     restyle();
   };
   // the path is drawn only as far as the shell has flown, so it trails the shell and never runs ahead of it
   const reveal = (t, whole) => {
-    if (path && traj) { const T = traj.t; let k = T.length; if (!whole) { k = 0; while (k < T.length && T[k] <= t) k++; k = Math.max(2, k); } const a = Math.min(startOf(traj.pos), k); path.geometry.setDrawRange(a, Math.max(0, k - a)); }
+    if (path && traj) {
+      const T = traj.t;
+      let k = T.length;
+      if (!whole) { k = 0; while (k < T.length && T[k] <= t) k++; k = Math.max(2, k); }
+      const a = Math.min(startOf(traj.pos), k);
+      path.geometry.setDrawRange(a, Math.max(0, k - a));
+    }
     for (const o of history) if (!o.live) o.mesh.geometry.setDrawRange(0, Math.max(0, (narrow ? o.trim : o.ts.length) - 1) * 24);   // older flights: whole, or short of the target through the sight
     const h = history[history.length - 1];
-    if (h && traj && h.live) { let k = h.ts.length; if (!whole) { k = 0; while (k < h.ts.length && h.ts[k] <= t) k++; } if (narrow) k = Math.min(k, h.trim); h.mesh.geometry.setDrawRange(0, Math.max(0, k - 1) * 24); }   // through the sight the last 20 m of the trace is left off, so the line never runs across the target
+    // through the sight the last 20 m of the trace is left off, so the line never runs across the target
+    if (h && traj && h.live) {
+      let k = h.ts.length;
+      if (!whole) { k = 0; while (k < h.ts.length && h.ts[k] <= t) k++; }
+      if (narrow) k = Math.min(k, h.trim);
+      h.mesh.geometry.setDrawRange(0, Math.max(0, k - 1) * 24);
+    }
   };
   let traj = null, clock = 0, puffAge = -1, puffBase = 1, flying = false;
   const at = new THREE.Vector3();
@@ -133,18 +172,38 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   }
 
   function clear() {
-    flying = false; traj = null; if (shellObj) shellObj.group.visible = false; shockAge = -1; shock.visible = false; tracer.visible = false; halo.visible = false; ring.visible = false; puff.visible = false; puffAge = -1; plumeAge = -1; for (const q of plume) q.sp.visible = false; debAge = -1; deb.visible = false; flashAge = ballAge = spAge = -1; flash.visible = ball.visible = sparks.visible = false;
+    flying = false;
+    traj = null;
+    if (shellObj) shellObj.group.visible = false;
+    shockAge = -1;
+    shock.visible = false;
+    tracer.visible = false;
+    halo.visible = false;
+    ring.visible = false;
+    puff.visible = false;
+    puffAge = -1;
+    plumeAge = -1;
+    for (const q of plume) q.sp.visible = false;
+    debAge = -1;
+    deb.visible = false;
+    flashAge = ballAge = spAge = -1;
+    flash.visible = ball.visible = sparks.visible = false;
     if (path) { group.remove(path); path.geometry.dispose(); path = null; }
   }
 
   // a flash and a fireball (additive sprites), and sparks, for a strike on metal or a high-explosive burst
   const glowMat = (c, map = sprite) => new THREE.SpriteMaterial({ map, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false });
-  const flash = new THREE.Sprite(glowMat(0xfff0c0)), ball = new THREE.Sprite(glowMat(0xff8a30, flicker)); ball.material.blending = THREE.NormalBlending; look(ball.material, 'ball'); own.push(flash.material, ball.material);
+  const flash = new THREE.Sprite(glowMat(0xfff0c0)), ball = new THREE.Sprite(glowMat(0xff8a30, flicker));
+  ball.material.blending = THREE.NormalBlending;
+  look(ball.material, 'ball');
+  own.push(flash.material, ball.material);
   flash.visible = ball.visible = false; group.add(flash, ball);
   let flashAge = -1, ballAge = -1, ballSize = 3, flashSize = 1, ballY0 = 0, ballDur = 0.9;
   const SP_N = Math.round(160 * FX), spPos = new Float32Array(SP_N * 3), spVel = new Float32Array(SP_N * 3), spGeo = new THREE.BufferGeometry(); own.push(spGeo);
   spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3));
-  const spMat = new THREE.PointsMaterial({ map: sparkTexture(), color: 0xffd0a0, size: 0.18, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); own.push(spMat);
+  const spMat = new THREE.PointsMaterial({ map: sparkTexture(), color: 0xffd0a0, size: 0.18, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
+    toneMapped: false });
+  own.push(spMat);
   const sparks = new THREE.Points(spGeo, spMat); sparks.frustumCulled = false; sparks.visible = false; group.add(sparks);
   let spAge = -1;
   function strike(p, n) {   // sparks fly out in a cone about the plate's normal n (up when unknown)
@@ -171,22 +230,43 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     debGeo.attributes.position.needsUpdate = true; debAge = 0; deb.visible = true;
   }
   // the dust and smoke of a strike: a pool of soft billows of different sizes, a skirt thrown out low along the ground and a column that climbs, billows and thins
-  const PL_N = Math.round(26 * Math.max(0.5, FX)), plume = Array.from({ length: PL_N }, (_0, _) => { const m = new THREE.SpriteMaterial({ map: billows[_ % 2], color: 0xb89a70, transparent: true, depthWrite: false, opacity: 0 }); look(m, 'smoke'); own.push(m); const sp = new THREE.Sprite(m); sp.visible = false; group.add(sp); return { sp, m, v: new THREE.Vector3(), s0: 1, life: 1, delay: 0, drag: 1, grow: 1, peak: 0.5, base: 0 }; });
+  const PL_N = Math.round(26 * Math.max(0.5, FX)), plume = Array.from({ length: PL_N }, (_0, _) => {
+    const m = new THREE.SpriteMaterial({ map: billows[_ % 2], color: 0xb89a70, transparent: true, depthWrite: false, opacity: 0 });
+    look(m, 'smoke');
+    own.push(m);
+    const sp = new THREE.Sprite(m);
+    sp.visible = false;
+    group.add(sp);
+    return { sp, m, v: new THREE.Vector3(), s0: 1, life: 1, delay: 0, drag: 1, grow: 1, peak: 0.5, base: 0 };
+  });
   let plumeAge = -1;
   function startPlume(p, g, base, big, col, col2) {
     plumeAge = 0;
     plume.forEach((q, i) => {
       const skirt = i < PL_N * 0.4, a = Math.random() * 6.283, r = Math.random();
-      q.sp.position.set(p.x + (skirt ? Math.cos(a) * 0.2 * base : Math.cos(a) * 0.3 * base * r), g + (skirt ? 0.15 * base : 0.3 * base), p.z + (skirt ? Math.sin(a) * 0.2 * base : Math.sin(a) * 0.3 * base * r));
+      q.sp.position.set(p.x + (skirt ? Math.cos(a) * 0.2 * base : Math.cos(a) * 0.3 * base * r), g + (skirt ? 0.15 * base : 0.3 * base),
+        p.z + (skirt ? Math.sin(a) * 0.2 * base : Math.sin(a) * 0.3 * base * r));
       const sp = skirt ? base * (2.5 + 4 * Math.random()) * (big ? 2.6 : 1) : 0, up = skirt ? base * 0.35 * Math.random() : base * (2.2 + 4.5 * Math.random()) * (big ? 2.3 : 1);
       q.v.set(Math.cos(a) * sp, up, Math.sin(a) * sp); q.drag = skirt ? 2.2 : 0.7; q.s0 = base * (skirt ? 1.0 + 1.4 * Math.random() : 0.8 + 1.8 * Math.random()) * (big ? 2.4 : 1);
-      q.life = (skirt ? 1.6 : 2.4) + 1.4 * Math.random(); q.delay = skirt ? 0 : 0.05 + 0.5 * Math.random() * (i / PL_N); q.grow = skirt ? 1.5 : 1.9 + Math.random(); q.peak = skirt ? 0.5 : 0.42 + 0.25 * Math.random(); q.base = base;
+      q.life = (skirt ? 1.6 : 2.4) + 1.4 * Math.random();
+      q.delay = skirt ? 0 : 0.05 + 0.5 * Math.random() * (i / PL_N);
+      q.grow = skirt ? 1.5 : 1.9 + Math.random();
+      q.peak = skirt ? 0.5 : 0.42 + 0.25 * Math.random();
+      q.base = base;
       q.m.color.setHex(Math.random() < 0.5 ? col : col2); q.m.rotation = Math.random() * 6.283; q.sp.visible = false; q.m.opacity = 0; q.born = false;
     });
   }
   let burst = null;   // {craterRadius} for an HE round: a bigger, darker burst and a scorched crater disc
   // craters stay: a pool of scorched discs, the oldest reused once all are in play
-  const craters = Array.from({ length: 8 }, () => { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0x1b1612, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.visible = false; group.add(m); own.push(m.geometry, m.material); return m; });
+  const craters = Array.from({ length: 8 }, () => {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ color: 0x1b1612, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true,
+      polygonOffsetFactor: -2 }));
+    m.rotation.x = -Math.PI / 2;
+    m.visible = false;
+    group.add(m);
+    own.push(m.geometry, m.material);
+    return m;
+  });
   let nextCrater = 0;
   const addCrater = (x, z, r) => { const c = craters[nextCrater++ % craters.length]; c.position.set(x, groundAt(x, z) + 0.03, z); c.scale.setScalar(r); c.visible = true; };
   function impactAt(p0) {
@@ -198,11 +278,18 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       strike(p, burst.normal || upN);
     }
     if (burst?.big) {   // a high-explosive burst: a white flash, an orange fireball, and a dark column
-      flash.position.set(p.x, p.y + 0.4, p.z); const cr = Math.max(1.5, burst.craterRadius || 0); flashSize = (5 + cr * 2) * 1.7;   /* HE bursts are big whatever they hit */ flashAge = 0; flash.visible = true;
+      flash.position.set(p.x, p.y + 0.4, p.z);
+      const cr = Math.max(1.5, burst.craterRadius || 0);
+      flashSize = (5 + cr * 2) * 1.7;   /* HE bursts are big whatever they hit */
+      flashAge = 0;
+      flash.visible = true;
       ball.position.set(p.x, p.y + 1.0, p.z); ballY0 = p.y + 1.0; ballDur = 1.9; ballSize = (6 + cr * 4) * 1.15; ballAge = 0; ball.visible = true;   // it climbs as it burns out
       strike(p, upN);
     }
-    shock.position.set(p.x, (burst?.hit ? p.y : groundAt(p.x, p.z)) + 0.08, p.z); shockR = burst?.big ? (6 + Math.max(1.5, burst.craterRadius || 1) * 5) * 1.5 : burst?.hit ? 1.2 : 3; shockAge = 0; shock.visible = true;
+    shock.position.set(p.x, (burst?.hit ? p.y : groundAt(p.x, p.z)) + 0.08, p.z);
+    shockR = burst?.big ? (6 + Math.max(1.5, burst.craterRadius || 1) * 5) * 1.5 : burst?.hit ? 1.2 : 3;
+    shockAge = 0;
+    shock.visible = true;
     puffMat.color.setHex(burst?.big ? 0x40372e : 0xb89a70);
     if (burst?.debris) throwDebris(p, burst.debris);
     if (burst && burst.craterRadius > 0) addCrater(p.x, p.z, burst.craterRadius);
@@ -224,8 +311,18 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       clear(); peel = null; muzzleAt = opts.muzzle ?? null; traj = trajectory; clock = 0; flying = true; lastCam.copy(cameraPos || at.set(0, 0, 0));
       const n = traj.t.length, line = new THREE.BufferGeometry();
       line.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(traj.pos), 3));
-      path = new THREE.Line(line, pathMat); path.frustumCulled = false; path.visible = false; group.add(path);   /* the faint path line is not drawn: only the trace ribbon, when it is switched on, shows where the shell has been */
-      tracer.visible = true; showShell(shellKind); shellObj.sabot?.forEach((m) => { m.visible = false; }); if (opts.peel && shellKind === 'apds') startPeel(opts.onSabot); recent.push({ P: traj.pos, T: traj.t, cam: lastCam.clone() }); while (recent.length > KEEP) recent.shift();
+      path = new THREE.Line(line, pathMat);
+      path.frustumCulled = false;
+      path.visible = false;
+      group.add(path);   /* the faint path line is not drawn: only the trace ribbon, when it is switched on, shows where the shell has been */
+      tracer.visible = true;
+      showShell(shellKind);
+      shellObj.sabot?.forEach((m) => {
+        m.visible = false;
+      });
+      if (opts.peel && shellKind === 'apds') startPeel(opts.onSabot);
+      recent.push({ P: traj.pos, T: traj.t, cam: lastCam.clone() });
+      while (recent.length > KEEP) recent.shift();
       if (trace) { addTrace(traj.pos, traj.t, lastCam); const h = history[history.length - 1]; if (h) h.live = true; } reveal(0, false);
     },
     clear,
@@ -279,17 +376,42 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
         const dist = Math.hypot(p.x - lastCam.x, p.y - lastCam.y, p.z - lastCam.z);
         const see = narrow ? Math.max(0.12, 1 - dist / 900) : 1;   // in the sight the tracer grows fainter as the shell flies away from the gun
         let tk = (0.04 + 0.0035 * dist) * (0.2 + 0.8 * Math.min(1, dist / 90)), fade = 1;
-        if (narrow) { const L = traj.pos.length - 3, left = Math.hypot(traj.pos[L] - p.x, traj.pos[L + 1] - p.y, traj.pos[L + 2] - p.z); fade = Math.max(0, Math.min(1, (left - 25) / 60)); tk *= 0.5 * fade; }   // in the sight the tracer is a small hot dot (it was a disc that hid the shell), then fades out over the last 85 m so it never covers the target
-        tracer.scale.setScalar(tk); halo.position.copy(tracer.position); halo.scale.setScalar(tk * (chase ? 5 : 2.6)); halo.visible = (narrow && fade > 0.02) || chase; haloMat.opacity = chase ? 0.5 : 0.35 * fade * see; tracerMat.opacity = narrow ? 0.85 * see : 1;   // near, only a small hot glow at the base
+        // in the sight the tracer is a small hot dot (it was a disc that hid the shell), then fades out over the last 85 m so it never covers the target
+        if (narrow) {
+          const L = traj.pos.length - 3, left = Math.hypot(traj.pos[L] - p.x, traj.pos[L + 1] - p.y, traj.pos[L + 2] - p.z);
+          fade = Math.max(0, Math.min(1, (left - 25) / 60));
+          tk *= 0.5 * fade;
+        }
+        // near, only a small hot glow at the base
+        tracer.scale.setScalar(tk);
+        halo.position.copy(tracer.position);
+        halo.scale.setScalar(tk * (chase ? 5 : 2.6));
+        halo.visible = (narrow && fade > 0.02) || chase;
+        haloMat.opacity = chase ? 0.5 : 0.35 * fade * see;
+        tracerMat.opacity = narrow ? 0.85 * see : 1;
         if (shellObj) {
           const q = sampleAt(Math.min(clock + 0.02, end)); _d.set(q.x - p.x, q.y - p.y, q.z - p.z); if (_d.lengthSq() < 1e-12) _d.set(0, 0, -1); const simSpeed = _d.length() / 0.02;
           shellObj.group.position.copy(p); shellObj.group.quaternion.setFromUnitVectors(_up, _d.normalize()); shellObj.group.scale.setScalar(Math.max(1, dist * 0.012) * (chase ? 2.4 : 1));
           shellObj.spinNode.rotation.y = clock * spinRate;   // the rifling spins it
           const out = muzzleAt ? (p.x - muzzleAt.x) * _d.x + (p.y - muzzleAt.y) * _d.y + (p.z - muzzleAt.z) * _d.z - 0.13 * shellObj.group.scale.x : 1e3;
           if (peel) { shellObj.group.updateMatrixWorld(true); stepPeel(out, simSpeed, _d); }
-          tracer.position.copy(p).addScaledVector(_d, -0.12 * shellObj.group.scale.x); halo.position.copy(tracer.position); tracer.visible = dist > 8 && !(narrow && fade <= 0.02); shellObj.group.visible = dist >= hideNear && out > -0.13; if (out < 0) tracer.visible = halo.visible = false;   // up close the shell's own glowing base is the tracer; seen from behind in the sight it is only a grey blob, so the flame and smoke show instead
+          // up close the shell's own glowing base is the tracer; seen from behind in the sight it is only a grey blob, so the flame and smoke show instead
+          tracer.position.copy(p).addScaledVector(_d, -0.12 * shellObj.group.scale.x);
+          halo.position.copy(tracer.position);
+          tracer.visible = dist > 8 && !(narrow && fade <= 0.02);
+          shellObj.group.visible = dist >= hideNear && out > -0.13;
+          if (out < 0) tracer.visible = halo.visible = false;
         }
-        if (clock >= end) { flying = false; chase = false; tracer.visible = false; halo.visible = false; if (shellObj) shellObj.group.visible = false; reveal(0, true); impactAt(p); onLand?.(p, dist); } else moving = true;
+        if (clock >= end) {
+          flying = false;
+          chase = false;
+          tracer.visible = false;
+          halo.visible = false;
+          if (shellObj) shellObj.group.visible = false;
+          reveal(0, true);
+          impactAt(p);
+          onLand?.(p, dist);
+        } else moving = true;
         chase = false;   // the camera sets it again each frame it is the one following
       }
       if (flashAge >= 0) {
@@ -299,7 +421,10 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
       }
       if (ballAge >= 0) {
         ballAge += dtMs / 1000; const k = ballAge / ballDur; ball.position.y = ballY0 + (ballDur > 1 ? ballSize * 0.55 * Math.sqrt(Math.min(1, k)) : 0); ball.material.rotation = k * 0.8;
-        ball.material.userData.look.uAge.value = Math.min(1, k); ball.scale.setScalar(ballSize * (0.3 + 0.9 * Math.sqrt(Math.min(1, k)))); ball.material.opacity = Math.min(1, Math.max(0, 1.8 * (1 - k))); ball.material.color.setHex(k < 0.25 ? 0xffd070 : k < 0.55 ? 0xff8a30 : 0xa8380f);
+        ball.material.userData.look.uAge.value = Math.min(1, k);
+        ball.scale.setScalar(ballSize * (0.3 + 0.9 * Math.sqrt(Math.min(1, k))));
+        ball.material.opacity = Math.min(1, Math.max(0, 1.8 * (1 - k)));
+        ball.material.color.setHex(k < 0.25 ? 0xffd070 : k < 0.55 ? 0xff8a30 : 0xa8380f);
         if (k >= 1) { ballAge = -1; ball.visible = false; } else moving = true;
       }
       if (spAge >= 0) {

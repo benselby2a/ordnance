@@ -57,13 +57,23 @@ export function createWarmup({ scene, renderer, camera, engine }) {
       }
       // 3: the pictures
       for (const m of mats) { for (const v of Object.values(m)) pic(v); for (const u of Object.values(m.uniforms ?? {})) pic(u?.value); }
-      let k = 0; for (const t of pics) { try { renderer.initTexture(t); } catch { /* sent when it is drawn instead */ } await rest(0.3 + 0.1 * ++k / pics.size, 'Sending the pictures to the graphics chip', k, pics.size); }
+      let k = 0;
+      for (const t of pics) {
+        try { renderer.initTexture(t); } catch { /* sent when it is drawn instead */ }
+        await rest(0.3 + 0.1 * ++k / pics.size, 'Sending the pictures to the graphics chip', k, pics.size);
+      }
       // 4: draw one thing for each shader, a few at a time, then all of it
       const first = new Map(); for (const m of mats) { const p = renderer.properties.get(m).currentProgram; if (p && !first.has(p)) first.set(p, m); }
       const ones = [...first.values()], shown = new Map([...mats].map((m) => [m, m.visible]));
       try {
         for (const m of mats) m.visible = false;
-        for (let i = 0; i < ones.length; i++) { ones[i].visible = shown.get(ones[i]); into(() => renderer.render(scene, camera)); ones[i].visible = false; if (i % 3 === 2) { await done(); last = 0; await rest(0.4 + 0.45 * i / ones.length, 'Test drawing', i + 1, ones.length); } }   // the chip works behind the page: wait for it, or the bar would run ahead and then stand still
+        // the chip works behind the page: wait for it, or the bar would run ahead and then stand still
+        for (let i = 0; i < ones.length; i++) {
+          ones[i].visible = shown.get(ones[i]);
+          into(() => renderer.render(scene, camera));
+          ones[i].visible = false;
+          if (i % 3 === 2) { await done(); last = 0; await rest(0.4 + 0.45 * i / ones.length, 'Test drawing', i + 1, ones.length); }
+        }
       } finally { for (const [m, v] of shown) m.visible = v; }
       last = 0; await rest(0.86, 'Drawing the shadows');
       engine.markShadows(true, true); into(() => renderer.render(scene, camera)); await done();

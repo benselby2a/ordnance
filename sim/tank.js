@@ -47,7 +47,8 @@ export function buildPanzer(data, { version: named, range, z = 0, yaw = 0, groun
   const add = (id, areaName, c0, n0, up0, width, height, e, extra = {}) => {
     const tur = id.startsWith('turret-'), c = tur ? rotP(c0) : c0, n = tur ? rotV(n0) : n0, upL = tur ? rotV(up0) : up0;
     const nb = vec(n), ub = vec(upL), t1 = cross(ub, nb);
-    plates.push({ id, area: areaName, tankId: 'pz3', c: pos(c.map((q) => q * K)), n: nb, up: ub, t1, width: width * K, height: height * K, e, faceHardened: false, slope: 0, yaw, groundY, turret: tur, hideSlab: true, ...extra });
+    plates.push({ id, area: areaName, tankId: 'pz3', c: pos(c.map((q) => q * K)), n: nb, up: ub, t1, width: width * K, height: height * K, e, faceHardened: false, slope: 0, yaw, groundY, turret: tur,
+      hideSlab: true, ...extra });
   };
   const SL = V.slopes ?? data.slopes, sNU = SL.noseUpper, sNL = SL.noseLower, sTF = SL.turretFront;   // radians from the vertical (loaded from degrees)
   add('nose-lower', 'lower nose plate', [2.45, 0.78, 0], [cos(sNL), sin(sNL), 0], [-sin(sNL), cos(sNL), 0], 2.4, 0.5 / cos(sNL), V.noseLower, { faceHardened: hardFront });
@@ -68,10 +69,20 @@ export function buildPanzer(data, { version: named, range, z = 0, yaw = 0, groun
     add('track-' + sd, 'running gear (' + sd + ')', [-0.05, 0.325, sz * 1.35], [0, 0, sz], up, 4.9, 0.35, data.trackThickness, { running: true });
     add('track-' + sd + '-high', 'running gear (' + sd + ')', [-0.05, 0.6, sz * 1.35], [0, 0, sz], up, 4.9, 0.2, data.trackThickness + V.hullSide, { running: true, overHull: true });
   }
-  return { id: 'pz3', version, label: V.label, base, fwd, right, yaw, turretYaw, turretCentre: [TC[0] * K, TC[1] * K], plates, scale: K, parts: K === 1 ? PARTS : PARTS.map((p) => ({ ...p, box: p.box.map((q) => q * K) })), localVec: (d) => [dot(d, fwd), dot(d, up), dot(d, right)], localPos: (p) => { const r = [p[0] - base[0], p[1] - base[1], p[2] - base[2]]; return [dot(r, fwd), dot(r, up), dot(r, right)]; }, worldPos: pos, worldVec: vec };
+  return { id: 'pz3', version, label: V.label, base, fwd, right, yaw, turretYaw, turretCentre: [TC[0] * K, TC[1] * K], plates, scale: K,
+    parts: K === 1 ? PARTS : PARTS.map((p) => ({ ...p, box: p.box.map((q) => q * K) })), localVec: (d) => [dot(d, fwd), dot(d, up), dot(d, right)], localPos: (p) => {
+    const r = [p[0] - base[0], p[1] - base[1], p[2] - base[2]];
+    return [dot(r, fwd), dot(r, up), dot(r, right)];
+  }, worldPos: pos, worldVec: vec };
 }
 
-function hash32(a, b) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) / 4294967296; }
+function hash32(a, b) {
+  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d);
+  h ^= h >>> 12;
+  return (h >>> 0) / 4294967296;
+}
 
 /** Distance along a ray (local frame) to a box, or null. */
 function rayBox(o, d, b) {
@@ -139,7 +150,10 @@ export function applyDamage(state, plate, armour, report, seed) {
       const roll = hash32(seed, 100 + k);
       if (h.kind === 'crew' && !s.dead.includes(h.part) && (h.by === 'shot' || (h.by === 'fragments' && roll < Math.min(0.9, 0.35 * h.n)))) { s.dead.push(h.part); effects.push(h.part + ' killed'); }
       else if (h.kind === 'gun' && !s.gunOut && (h.by === 'shot' || roll < 0.15 * h.n)) { s.gunOut = true; effects.push('gun disabled'); }
-      else if ((h.kind === 'engine' || h.kind === 'drive') && !s.engineOut && (h.by === 'shot' || roll < 0.2 * h.n)) { s.engineOut = true; effects.push(h.kind === 'engine' ? 'engine disabled' : 'transmission disabled'); }
+      else if ((h.kind === 'engine' || h.kind === 'drive') && !s.engineOut && (h.by === 'shot' || roll < 0.2 * h.n)) {
+        s.engineOut = true;
+        effects.push(h.kind === 'engine' ? 'engine disabled' : 'transmission disabled');
+      }
       else if (h.kind === 'fuel' && !s.fire && (h.by === 'shot' ? roll < 0.8 : roll < 0.12 * h.n)) { s.fire = true; effects.push('fuel fire'); }
       else if (h.kind === 'ammo' && !s.ammoBlown && (h.by === 'shot' ? roll < 0.7 : roll < 0.1 * h.n)) { s.ammoBlown = true; effects.push('ammunition explodes'); }
     }

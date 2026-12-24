@@ -17,7 +17,10 @@ export function createLifecycle({ renderer, engine, cams }) {
         try {
           engine.renderWorld();
           const px = new Uint8Array(4 * 9), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight; let lit = 0;
-          for (let j = 0; j < 9; j++) { gl.readPixels((W * (1 + (j % 3) * 2) / 6) | 0, (H * (1 + ((j / 3) | 0) * 2) / 6) | 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px.subarray(4 * j, 4 * j + 4)); lit += px[4 * j] + px[4 * j + 1] + px[4 * j + 2]; }
+          for (let j = 0; j < 9; j++) {
+            gl.readPixels((W * (1 + (j % 3) * 2) / 6) | 0, (H * (1 + ((j / 3) | 0) * 2) / 6) | 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px.subarray(4 * j, 4 * j + 4));
+            lit += px[4 * j] + px[4 * j + 1] + px[4 * j + 2];
+          }
           if (lit === 0) location.reload();   // nine points all pure black: the sky alone is never that
         } catch { /* a read that fails proves nothing */ }
       }, 250);

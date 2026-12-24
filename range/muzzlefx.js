@@ -9,7 +9,7 @@ import { sparkTexture } from './sparktex.js';
 import { FX, FXTEX } from '../render/params.js';
 
 const SMOKE_N = 26 * FX, DUST_N = 22 * FX, DENS = FX > 1 ? 1 / Math.sqrt(FX) * 1.15 : 1,   // more, smaller, thinner puffs: the same cloud, but finer
-   FLASH_S = 0.09, SMOKE_S = 5.5, DUST_S = 2.6, SHAKE_S = 0.45;
+FLASH_S = 0.09, SMOKE_S = 5.5, DUST_S = 2.6, SHAKE_S = 0.45;
 
 function softTexture() {
   const N = 48 * FXTEX, px = new Uint8Array(N * N * 4);
@@ -23,7 +23,11 @@ function softTexture() {
 function ringTexture() {
   if (typeof document === 'undefined') return null;
   const N = 128 * FXTEX, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
-  const gr = g.createRadialGradient(N / 2, N / 2, N * 0.30, N / 2, N / 2, N / 2); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.7, 'rgba(255,255,255,0.8)'); gr.addColorStop(0.85, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  const gr = g.createRadialGradient(N / 2, N / 2, N * 0.30, N / 2, N / 2, N / 2);
+  gr.addColorStop(0, 'rgba(255,255,255,0)');
+  gr.addColorStop(0.7, 'rgba(255,255,255,0.8)');
+  gr.addColorStop(0.85, 'rgba(255,255,255,0.35)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, N, N); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
@@ -37,12 +41,19 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   const puffs = [billowTexture(3), billowTexture(8), billowTexture(21)]; own.push(...puffs);
   let pi = 0;
   const sprite = (color, additive, puff) => {
-    const m = new THREE.SpriteMaterial({ map: puff ? puffs[pi++ % puffs.length] : tex, rotation: puff ? pi * 1.7 : 0, color, transparent: true, depthWrite: true, alphaTest: 0.03, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !additive, opacity: 0 });
+    const m = new THREE.SpriteMaterial({ map: puff ? puffs[pi++ % puffs.length] : tex, rotation: puff ? pi * 1.7 : 0, color, transparent: true, depthWrite: true, alphaTest: 0.03,
+      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: !additive, opacity: 0 });
     if (puff) look(m, 'smoke'); own.push(m); const s = new THREE.Sprite(m); s.visible = false; group.add(s); return s;
   };
   const flash = sprite(0xffd890, true), flash2 = sprite(0xff9a40, true);
   // the flame: a small, intense jet licking out of the muzzle along the line of fire, white-hot at the mouth and orange further out, for a tenth of a second
-  const JET = [[0.12, 0xfff6dc, 0.2], [0.32, 0xffe6b0, 0.26], [0.55, 0xffc070, 0.3], [0.8, 0xffa818, 0.3], [1.1, 0xff7a10, 0.26], [1.45, 0xf05a0a, 0.2], [1.85, 0xd0420a, 0.14]].map(([off, c, size], i) => { const sp = sprite(c, i < 3); sp.material.toneMapped = false; return { off, size, s: sp }; });   // the outer orange is ordinary blending, so it also shows against a pale sky
+  // the outer orange is ordinary blending, so it also shows against a pale sky
+  const JET = [[0.12, 0xfff6dc, 0.2], [0.32, 0xffe6b0, 0.26], [0.55, 0xffc070, 0.3], [0.8, 0xffa818, 0.3], [1.1, 0xff7a10, 0.26], [1.45, 0xf05a0a, 0.2], [1.85, 0xd0420a, 0.14]].map(
+    ([off, c, size], i) => {
+    const sp = sprite(c, i < 3);
+    sp.material.toneMapped = false;
+    return { off, size, s: sp };
+  });
   const JET_S = 0.13;
   const smoke = Array.from({ length: SMOKE_N }, () => sprite(0xb9b4a8, false, true));
   const dust = Array.from({ length: DUST_N }, () => sprite(0xcbb898, false, true));
@@ -55,7 +66,13 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   const sv = smoke.map(() => new THREE.Vector3()), dv = dust.map(() => new THREE.Vector3());
 
   // Sabot petals (APDS only, visual): three dark scraps thrown off the shot just past the muzzle that fall and tumble.
-  const petals = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.14), new THREE.MeshStandardMaterial({ color: 0x6a6d70, metalness: 0.8, roughness: 0.35 })); own.push(m.geometry, m.material); m.visible = false; group.add(m); return m; });
+  const petals = Array.from({ length: 3 }, () => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.012, 0.14), new THREE.MeshStandardMaterial({ color: 0x6a6d70, metalness: 0.8, roughness: 0.35 }));
+    own.push(m.geometry, m.material);
+    m.visible = false;
+    group.add(m);
+    return m;
+  });
   const pv = petals.map(() => new THREE.Vector3()), landed = petals.map(() => false);   // a petal that lands stays where it fell, until the next shot
 
   // Smoke curling out of the breech when it is opened on a fired case: a few wisps that drift back and rise.
@@ -65,7 +82,9 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
   // sparks: hot specks thrown from the muzzle with the shot, which fly on along the line of fire, fall and fade
   const NSP = 60 * FX, spPos = new Float32Array(NSP * 3), spVel = new Float32Array(NSP * 3), spLife = new Float32Array(NSP);
   const spGeo = new THREE.BufferGeometry(); spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3)); own.push(spGeo);
-  const spMat = new THREE.PointsMaterial({ map: sparkTexture(), color: 0xffd8a8, size: 0.1, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); own.push(spMat);
+  const spMat = new THREE.PointsMaterial({ map: sparkTexture(), color: 0xffd8a8, size: 0.1, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    toneMapped: false });
+  own.push(spMat);
   const sparks = new THREE.Points(spGeo, spMat); sparks.frustumCulled = false; sparks.visible = false; group.add(sparks);
   let emph = 1;
 
@@ -159,11 +178,36 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     }
     const fk = age / FLASH_S;
     for (const [s, sz] of [[flash, 0.9], [flash2, 0.5]]) { s.visible = fk < 1; s.material.opacity = Math.max(0, 1 - fk); s.scale.setScalar(sz * base * (0.6 + fk)); }
-    { const jk = age / JET_S; for (const [i, j] of JET.entries()) { j.s.visible = jk < 1; const fl = 0.75 + 0.25 * Math.sin(age * 140 + i * 2.3); j.s.material.opacity = Math.min(1, Math.max(0, (1 - jk * jk) * fl * 1.3)); j.s.scale.setScalar(j.size * base * (0.8 + 0.5 * jk) * (1 + 0.5 * (JET.length - i) / JET.length)); } }
+    {
+      const jk = age / JET_S;
+      for (const [i, j] of JET.entries()) {
+        j.s.visible = jk < 1;
+        const fl = 0.75 + 0.25 * Math.sin(age * 140 + i * 2.3);
+        j.s.material.opacity = Math.min(1, Math.max(0, (1 - jk * jk) * fl * 1.3));
+        j.s.scale.setScalar(j.size * base * (0.8 + 0.5 * jk) * (1 + 0.5 * (JET.length - i) / JET.length));
+      }
+    }
     light.intensity = fk < 1 ? 8 * base * (1 - fk) : 0;
     { const sk2 = age / 0.22; shock.visible = sk2 < 1; shock.material.opacity = 0.5 * (1 - sk2) * base; shock.scale.setScalar((0.5 + 7 * Math.sqrt(sk2)) * base);
       const gk = age / 0.7; gring.visible = gk < 1; gringM.opacity = 0.3 * (1 - gk) * (1 - gk) * base; gring.scale.setScalar((2 + 24 * Math.sqrt(gk)) * base); }
-    petals.forEach((m, i) => { if (!m.visible || landed[i]) return; pv[i].multiplyScalar(Math.max(0, 1 - 0.5 * dt)); pv[i].y -= 9.81 * dt; m.position.addScaledVector(pv[i], dt); m.rotation.x += 9 * dt; m.rotation.y += 6 * dt; { const gy = groundAt(m.position.x, m.position.z); if (m.position.y < gy + 0.012) { m.position.y = gy + 0.012; pv[i].set(0, 0, 0); m.rotation.x = Math.PI / 2 * Math.round(m.rotation.x / (Math.PI / 2)); m.rotation.y = Math.PI / 2 * Math.round(m.rotation.y / (Math.PI / 2)); landed[i] = true; } } });
+    petals.forEach((m, i) => {
+      if (!m.visible || landed[i]) return;
+      pv[i].multiplyScalar(Math.max(0, 1 - 0.5 * dt));
+      pv[i].y -= 9.81 * dt;
+      m.position.addScaledVector(pv[i], dt);
+      m.rotation.x += 9 * dt;
+      m.rotation.y += 6 * dt;
+      {
+        const gy = groundAt(m.position.x, m.position.z);
+        if (m.position.y < gy + 0.012) {
+          m.position.y = gy + 0.012;
+          pv[i].set(0, 0, 0);
+          m.rotation.x = Math.PI / 2 * Math.round(m.rotation.x / (Math.PI / 2));
+          m.rotation.y = Math.PI / 2 * Math.round(m.rotation.y / (Math.PI / 2));
+          landed[i] = true;
+        }
+      }
+    });
     const sk = age / SMOKE_S;
     smoke.forEach((s, i) => {
       s.position.x += windX * dt * Math.min(1, age); s.position.z += windZ * dt * Math.min(1, age);   // a head wind blows it back over the crew
@@ -183,7 +227,13 @@ export function createMuzzleFx(scene, groundAt, { shakeScale = 1 } = {}) {
     });
     const sh = Math.max(0, 1 - age / SHAKE_S), env = sh * sh * shakeScale * base;
     shake.x = Math.sin(age * 71 + shot) * 0.012 * env; shake.y = Math.sin(age * 53 + 2 * shot) * 0.01 * env; shake.rot = Math.sin(age * 63 + 3 * shot) * 0.006 * env;
-    if (age >= SMOKE_S) { age = -1; shake.x = shake.y = shake.rot = 0; group.children.forEach((c) => { if ((c.isSprite && !wisps.includes(c)) || c === gring) c.visible = false; }); light.intensity = 0; return wAge >= 0; }
+    if (age >= SMOKE_S) {
+      age = -1;
+      shake.x = shake.y = shake.rot = 0;
+      group.children.forEach((c) => { if ((c.isSprite && !wisps.includes(c)) || c === gring) c.visible = false; });
+      light.intensity = 0;
+      return wAge >= 0;
+    }
     return true;
   }
 

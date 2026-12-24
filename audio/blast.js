@@ -8,12 +8,14 @@ import { renderReport, renderTail, renderImpact, tailLevel, overDistance, roundT
 import { renderBed, renderEngine, windLevel } from './ambience.js';
 
 /** Levels by ear and by measurement (tools/checks/audio.cjs holds them to their order). */
-export const LEVEL = { report: 1.75, tail: 1.0, he: 1.6, ricochet: 0.68, explode: 1.5, wall: 0.8, pop: 0.8, near: 1.1, far: 1.5, foley: 0.52, click: 1.0, crack: 0.45, wind: 0.05, sea: 0.07, engine: 0.065, guns: 0.12 };
+export const LEVEL = { report: 1.75, tail: 1.0, he: 1.6, ricochet: 0.68, explode: 1.5, wall: 0.8, pop: 0.8, near: 1.1, far: 1.5, foley: 0.52, click: 1.0, crack: 0.45, wind: 0.05, sea: 0.07,
+  engine: 0.065, guns: 0.12 };
 const TAKES = 6, RATE_LOW = 24000;   // six different reports; echoes and beds hold nothing high, so half the sample rate is enough
 const PLATES = [15, 30, 50, 80, 120];   // plate thicknesses (mm) a hit is rendered for
 
 export function createBlast() {
-  let tickBuf = null, flight = null, flightBuf = null, crackBuf = null, ctx = null, master = null, dull = null, small = null, bus = null, wet = null, actions = 0, ears = null, noise = null, on = true, shots = 0;
+  let tickBuf = null, flight = null, flightBuf = null, crackBuf = null, ctx = null, master = null, dull = null, small = null, bus = null, wet = null, actions = 0, ears = null, noise = null,
+    on = true, shots = 0;
   let space = 'desert', lastTake = -1, life = null, wanted = null, gunsAt = 0; const made = new Map(), queue = []; let working = 0; const R = rng(20431);
   function ensure() {
     if (!on) return null;
@@ -35,25 +37,43 @@ export function createBlast() {
       noise = buf;
       // the sounds of working the gun go through a bus: dry, plus a send to a short synthetic room
       bus = ctx.createGain(); bus.gain.value = LEVEL.foley; const place = panner(0); bus.pan = place.pan; bus.connect(place); place.connect(small);
-      const room = ctx.createConvolver(), ir = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 0.45), ctx.sampleRate); ir.copyToChannel(roomImpulse(ctx.sampleRate), 0); ir.copyToChannel(roomImpulse(ctx.sampleRate, 0.45, 6), 1); room.buffer = ir;
+      const room = ctx.createConvolver(), ir = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 0.45), ctx.sampleRate);
+      ir.copyToChannel(roomImpulse(ctx.sampleRate), 0);
+      ir.copyToChannel(roomImpulse(ctx.sampleRate, 0.45, 6), 1);
+      room.buffer = ir;
       wet = ctx.createGain(); wet.gain.value = TUNING.wet; bus.connect(wet); wet.connect(room); room.connect(small);
-      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend().catch(() => {}); else if (on) ctx.resume().catch(() => {}); });   // no wind blowing from a page nobody is looking at
+      // no wind blowing from a page nobody is looking at
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
+        if (!ctx) return;
+        if (document.hidden) ctx.suspend().catch(() => {}); else if (on) ctx.resume().catch(() => {});
+      });
       prepare();
     }
     if (ctx.state !== 'running' && !(typeof document !== 'undefined' && document.hidden)) ctx.resume().catch(() => {});   // suspended, or 'interrupted' after the app was in the background
     return ctx;
   }
-  const env = (g, t0, peak, attack, decay) => { g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(peak, t0 + attack); g.gain.exponentialRampToValueAtTime(0.0001, t0 + attack + decay); };
+  const env = (g, t0, peak, attack, decay) => {
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + attack + decay);
+  };
   const panner = (p) => { if (!ctx.createStereoPanner) return ctx.createGain(); const q = ctx.createStereoPanner(); q.pan.value = Math.max(-1, Math.min(1, p || 0)); return q; };
   /** A rendered sound, made once and kept. `make` returns samples, or a list of channels. */
   function sound(key, make, rate = ctx?.sampleRate ?? 48000) {
     let b = made.get(key); if (b) return b;
-    const d = make(rate), ch = Array.isArray(d) ? d : [d]; b = ctx ? ctx.createBuffer(ch.length, ch[0].length, rate) : new AudioBuffer({ numberOfChannels: ch.length, length: ch[0].length, sampleRate: rate }); ch.forEach((x, i) => b.copyToChannel(x, i)); made.set(key, b); return b;
+    const d = make(rate), ch = Array.isArray(d) ? d : [d];
+    b = ctx ? ctx.createBuffer(ch.length, ch[0].length, rate) : new AudioBuffer({ numberOfChannels: ch.length, length: ch[0].length, sampleRate: rate });
+    ch.forEach((x, i) => b.copyToChannel(x, i));
+    made.set(key, b);
+    return b;
   }
   const report = (k) => sound('report' + k, (sr) => renderReport(sr, { seed: k + 1 }));
   const tail = (k) => { const s = space; return sound('tail' + s + k, (sr) => renderTail(sr, s, { seed: k + 1 }), RATE_LOW); };
   const plate = (mm) => PLATES.reduce((a, b) => (Math.abs(b - mm) < Math.abs(a - mm) ? b : a));
-  const arrival = (kind, { near = false, mm = 50, soft = 0.5 } = {}, k = 0) => { const p = near && !['he', 'explode', 'pop', 'ground', 'wall'].includes(kind) ? plate(mm || 50) : 0; return sound(['hit', kind, near, p, soft, k].join('|'), (sr) => renderImpact(kind, sr, { seed: k + 1, near, mm: p || 50, soft })); };
+  const arrival = (kind, { near = false, mm = 50, soft = 0.5 } = {}, k = 0) => {
+    const p = near && !['he', 'explode', 'pop', 'ground', 'wall'].includes(kind) ? plate(mm || 50) : 0;
+    return sound(['hit', kind, near, p, soft, k].join('|'), (sr) => renderImpact(kind, sr, { seed: k + 1, near, mm: p || 50, soft }));
+  };
   /** Make sounds ahead of time, one in each quiet moment, so no shot waits for its own sound. */
   function later(...jobs) { queue.push(...jobs); if (!working) work(); }
   function work() { working = queue.length ? setTimeout(() => { const j = queue.shift(); try { j?.(); } catch { /* made when it is needed instead */ } work(); }, 40) : 0; }
@@ -77,14 +97,19 @@ export function createBlast() {
       if (!on || typeof AudioBuffer === 'undefined') return [];
       const bed = (kind) => () => sound('bed' + kind, (sr) => renderBed(kind, sr), RATE_LOW);
       return [...Array.from({ length: TAKES }, (_, k) => () => report(k)), () => tail(0), () => tail(1), bed('wind'), ...(sea ? [bed('sea')] : []),
-        ...engines.map((kind) => () => sound('engine' + kind, (sr) => renderEngine(kind, sr), RATE_LOW))];
+          ...engines.map((kind) => () => sound('engine' + kind, (sr) => renderEngine(kind, sr), RATE_LOW))];
     },
     /** Which country the echoes belong to: desert, hammada, sicily, normandy or beach. */
     setSpace(s) { space = s || 'desert'; if (ctx) prepare(); },
     /** Call from a tap or click: starts or resumes the audio context where the browser requires a gesture. */
     unlock() { ensure(); },
     /** The sound of a drill step (breech, loading), lasting about `dur` seconds; pan: where the breech is, -1 left to 1 right. */
-    foley(kind, dur, o = {}) { const c = ensure(); if (!c) return; const plan = foleyPlan(kind, dur, o); if (plan.length) { wet.gain.value = TUNING.wet; if (bus.pan) bus.pan.value = Math.max(-1, Math.min(1, o.pan || 0)); playFoley(c, bus, noise, plan, c.currentTime + 0.01, ++actions); } },
+    foley(kind, dur, o = {}) {
+      const c = ensure();
+      if (!c) return;
+      const plan = foleyPlan(kind, dur, o);
+      if (plan.length) { wet.gain.value = TUNING.wet; if (bus.pan) bus.pan.value = Math.max(-1, Math.min(1, o.pan || 0)); playFoley(c, bus, noise, plan, c.currentTime + 0.01, ++actions); }
+    },
     setEnabled(v) { on = !!v; if (!on && ctx) ctx.suspend().catch(() => {}); },
     /**
      * The shell leaves: start the sound of its flight, heard from the shell camera. A supersonic shell outruns its own sound, so
@@ -113,9 +138,23 @@ export function createBlast() {
     /** The shell has landed. `crack`: the listener was near it, so it passes with a supersonic crack. */
     flightStop(crack = false) {
       if (!flight || !ctx) return; const f = flight, t = ctx.currentTime; flight = null; clearTimeout(f.timer);
-      f.g.gain.cancelScheduledValues(t); f.g.gain.setTargetAtTime(0.0001, t, 0.05); f.sg.gain.setTargetAtTime(0.0001, t, 0.05); try { f.src.stop(t + 0.4); f.spin.stop(t + 0.4); } catch { /* already stopped */ }
+      f.g.gain.cancelScheduledValues(t);
+      f.g.gain.setTargetAtTime(0.0001, t, 0.05);
+      f.sg.gain.setTargetAtTime(0.0001, t, 0.05);
+      try {
+        f.src.stop(t + 0.4);
+        f.spin.stop(t + 0.4);
+      } catch { /* already stopped */ }
       if (crack) { if (!crackBuf) { const d = renderCrack(ctx.sampleRate); crackBuf = ctx.createBuffer(1, d.length, ctx.sampleRate); crackBuf.copyToChannel(d, 0); }
-        const s = ctx.createBufferSource(); s.buffer = crackBuf; s.playbackRate.value = 0.95 + 0.1 * Math.random(); const g = ctx.createGain(); g.gain.value = LEVEL.crack; s.connect(g); g.connect(small); s.start(t); }
+        const s = ctx.createBufferSource();
+        s.buffer = crackBuf;
+        s.playbackRate.value = 0.95 + 0.1 * Math.random();
+        const g = ctx.createGain();
+        g.gain.value = LEVEL.crack;
+        s.connect(g);
+        g.connect(small);
+        s.start(t);
+      }
     },
     /** A menu button: one light, quick tick, the same every time. Waits for the audio context to be running so the first press is heard too. */
     click() {
@@ -125,7 +164,12 @@ export function createBlast() {
       if (c.state === 'running') play(); else c.resume().then(() => { if (c.state === 'running') play(); }).catch(() => {});   // iOS suspends the context (a call, the app in the background): this press wakes it, and the next ones are heard
     },
     /** A shell is on its way and this is how it will end: make that sound now, not at the moment it lands. */
-    expect(kind, o = {}) { if (!ensure()) return; wanted = { kind, k: Math.floor(R() * 3) }; const w = wanted; later(() => arrival(kind, { ...o, near: false }, w.k), () => arrival(kind, { ...o, near: true }, w.k)); },
+    expect(kind, o = {}) {
+      if (!ensure()) return;
+      wanted = { kind, k: Math.floor(R() * 3) };
+      const w = wanted;
+      later(() => arrival(kind, { ...o, near: false }, w.k), () => arrival(kind, { ...o, near: true }, w.k));
+    },
     /**
      * What a shell does when it arrives. kind: ground, wall, armour, shatter, ricochet, perforated, he, explode (a vehicle blowing apart), pop
      * (ammunition cooking off). near: heard from beside the target. dist (m), pan: where it is from the listener. delay: the sound's travel time.
@@ -146,13 +190,24 @@ export function createBlast() {
     bang({ power = 1, ears: hurt = true, delay = 0, dist = 0, pan = 0, cos = -1 } = {}) {
       const c = ensure(); if (!c) return;
       const t0 = c.currentTime + delay + 0.005, D = overDistance(dist), M = roundTheMuzzle(cos); shots++;
-      let k = Math.floor(R() * (TAKES - 1)); if (k >= lastTake && lastTake >= 0) k++; k = Math.min(TAKES - 1, k); if (!made.has('report' + k)) { for (let i = 0; i < TAKES; i++) if (made.has('report' + i) && i !== lastTake) { k = i; break; } }   // never the same report twice running, and none made on the spot if another is ready
+      // never the same report twice running, and none made on the spot if another is ready
+      let k = Math.floor(R() * (TAKES - 1));
+      if (k >= lastTake && lastTake >= 0) k++;
+      k = Math.min(TAKES - 1, k);
+      if (!made.has('report' + k)) {
+        for (let i = 0; i < TAKES; i++) if (made.has('report' + i) && i !== lastTake) { k = i; break; }
+      }
       lastTake = k;
       play(report(k), { gain: LEVEL.report * power * D.gain * M.gain, pan: pan * 0.6, cutoff: Math.min(D.cutoff, M.cutoff), at: t0, rate: 0.97 + 0.06 * R(), out: master });
       play(tail(shots % 2), { gain: LEVEL.tail * tailLevel(space) * power * Math.sqrt(D.gain), at: t0, rate: 0.96 + 0.08 * R(), out: dull });
       if (dist < 60) duck(t0, 0.12, 0.45, 0.5);
       if (hurt && delay === 0 && dist < 60) {   // the blast stuns the ears: everything after it is dull for a moment, with a faint whistle
-        const f = ears.frequency; f.cancelScheduledValues(t0); f.setValueAtTime(20000, t0); f.linearRampToValueAtTime(700, t0 + 0.02); f.setValueAtTime(700, t0 + 0.25); f.exponentialRampToValueAtTime(20000, t0 + 3.2);
+        const f = ears.frequency;
+        f.cancelScheduledValues(t0);
+        f.setValueAtTime(20000, t0);
+        f.linearRampToValueAtTime(700, t0 + 0.02);
+        f.setValueAtTime(700, t0 + 0.25);
+        f.exponentialRampToValueAtTime(20000, t0 + 3.2);
         const r = c.createOscillator(); r.type = 'sine'; r.frequency.value = 4200;
         const rg = c.createGain(); env(rg, t0 + 0.1, 0.02, 0.3, 3.5); r.connect(rg); rg.connect(c.destination); r.start(t0 + 0.1); r.stop(t0 + 4.2);
       }
@@ -167,19 +222,63 @@ export function createBlast() {
       const bed = (kind, level) => {
         let b = life.beds[kind];
         if (!b) { if (!(level > 0)) return; const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(small); b = life.beds[kind] = { g };
-          later(() => { const buf = sound('bed' + kind, (sr) => renderBed(kind, sr), RATE_LOW); for (const side of [-0.8, 0.8]) { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = side < 0 ? 1 : 0.93; const p = panner(side); s.connect(p); p.connect(g); s.start(0, side < 0 ? 0 : buf.duration * 0.45); } }); }   // the two sides drift apart, so it never sounds like a loop
+          // the two sides drift apart, so it never sounds like a loop
+          later(() => {
+            const buf = sound('bed' + kind, (sr) => renderBed(kind, sr), RATE_LOW);
+            for (const side of [-0.8, 0.8]) {
+              const s = ctx.createBufferSource();
+              s.buffer = buf;
+              s.loop = true;
+              s.playbackRate.value = side < 0 ? 1 : 0.93;
+              const p = panner(side);
+              s.connect(p);
+              p.connect(g);
+              s.start(0, side < 0 ? 0 : buf.duration * 0.45);
+            }
+          });
+        }
         b.g.gain.setTargetAtTime(Math.max(0.0001, level), t, 0.8); };
       bed('wind', live ? LEVEL.wind * windLevel(windMph) : 0); bed('sea', live && sea ? LEVEL.sea : 0);
       const here = new Set();
       for (const e of live ? engines : []) {
         here.add(e.id); let v = life.engines.get(e.id); if (v && v.kind !== e.kind) { v.src.stop(t + 0.3); v = null; }
-        if (!v) { const buf = made.get('engine' + e.kind); if (!buf) { if (!made.has('ask' + e.kind)) { made.set('ask' + e.kind, true); later(() => sound('engine' + e.kind, (sr) => renderEngine(e.kind, sr), RATE_LOW)); } continue; }
-          const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = panner(e.pan); src.buffer = buf; src.loop = true; f.type = 'lowpass'; g.gain.value = 0.0001; src.connect(f); f.connect(g); g.connect(p); p.connect(small); src.start(0, R() * buf.duration); v = { kind: e.kind, src, f, g, p }; life.engines.set(e.id, v); }
-        const D = overDistance(e.dist); v.g.gain.setTargetAtTime(LEVEL.engine * D.gain / Math.sqrt(engines.length), t, 0.25); v.f.frequency.setTargetAtTime(Math.min(D.cutoff, 6000), t, 0.25); v.src.playbackRate.setTargetAtTime(1, t, 0.3); if (v.p.pan) v.p.pan.setTargetAtTime(Math.max(-1, Math.min(1, e.pan || 0)), t, 0.15);
+        if (!v) {
+          const buf = made.get('engine' + e.kind);
+          if (!buf) { if (!made.has('ask' + e.kind)) { made.set('ask' + e.kind, true); later(() => sound('engine' + e.kind, (sr) => renderEngine(e.kind, sr), RATE_LOW)); } continue; }
+          const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = panner(e.pan);
+          src.buffer = buf;
+          src.loop = true;
+          f.type = 'lowpass';
+          g.gain.value = 0.0001;
+          src.connect(f);
+          f.connect(g);
+          g.connect(p);
+          p.connect(small);
+          src.start(0, R() * buf.duration);
+          v = { kind: e.kind, src, f, g, p };
+          life.engines.set(e.id, v);
+        }
+        const D = overDistance(e.dist);
+        v.g.gain.setTargetAtTime(LEVEL.engine * D.gain / Math.sqrt(engines.length), t, 0.25);
+        v.f.frequency.setTargetAtTime(Math.min(D.cutoff, 6000), t, 0.25);
+        v.src.playbackRate.setTargetAtTime(1, t, 0.3);
+        if (v.p.pan) v.p.pan.setTargetAtTime(Math.max(-1, Math.min(1, e.pan || 0)), t, 0.15);
       }
-      for (const [id, v] of life.engines) if (!here.has(id)) { v.g.gain.setTargetAtTime(0.0001, t, 0.35); v.src.playbackRate.setTargetAtTime(0.55, t, 0.5); v.src.stop(t + 2.5); life.engines.delete(id); }   // the engine runs down and stops
+      // the engine runs down and stops
+      for (const [id, v] of life.engines) if (!here.has(id)) {
+        v.g.gain.setTargetAtTime(0.0001, t, 0.35);
+        v.src.playbackRate.setTargetAtTime(0.55, t, 0.5);
+        v.src.stop(t + 2.5);
+        life.engines.delete(id);
+      }
       if (!(live && guns)) gunsAt = t + 6 + R() * 10;
-      else if (t > gunsAt) { gunsAt = t + 12 + R() * 30; const n = 1 + Math.floor(R() * 3), side = R() * 1.6 - 0.8; for (let i = 0; i < n; i++) play(arrival('he', {}, i % 3), { gain: LEVEL.guns * (0.6 + 0.6 * R()), pan: side + (R() - 0.5) * 0.3, cutoff: 260 + 160 * R(), at: t + i * (0.35 + R() * 0.9), rate: 0.7 + 0.2 * R(), out: small }); }   // someone else's battle, over the horizon
+      // someone else's battle, over the horizon
+      else if (t > gunsAt) {
+        gunsAt = t + 12 + R() * 30;
+        const n = 1 + Math.floor(R() * 3), side = R() * 1.6 - 0.8;
+        for (let i = 0; i < n; i++) play(arrival('he', {}, i % 3), { gain: LEVEL.guns * (0.6 + 0.6 * R()), pan: side + (R() - 0.5) * 0.3, cutoff: 260 + 160 * R(), at: t + i * (0.35 + R() * 0.9),
+          rate: 0.7 + 0.2 * R(), out: small });
+      }
     },
   };
 }

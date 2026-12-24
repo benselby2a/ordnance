@@ -31,7 +31,9 @@ export function createIntro(d) {
     const pxPerRad = innerHeight / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
     stops.forEach(({ at, R }, i) => {
       const far = at.distanceTo(camera.position), c = rings.children[i]; p.copy(at).project(camera);
-      c.setAttribute('cx', ((p.x + 1) / 2 * innerWidth).toFixed(1)); c.setAttribute('cy', ((1 - p.y) / 2 * innerHeight).toFixed(1)); c.setAttribute('r', Math.max(MIN_RING_PX, R * 1.15 * pxPerRad / far).toFixed(1));
+      c.setAttribute('cx', ((p.x + 1) / 2 * innerWidth).toFixed(1));
+      c.setAttribute('cy', ((1 - p.y) / 2 * innerHeight).toFixed(1));
+      c.setAttribute('r', Math.max(MIN_RING_PX, R * 1.15 * pxPerRad / far).toFixed(1));
     });
   }
   /** Put the camera on the gun's side of the targets, raised a little, as close as it can be with every one in the picture. */
@@ -65,7 +67,11 @@ export function createIntro(d) {
       const q = S.tankNow?.plates ?? S.platesNow, c = [0, 1, 2].map((k) => q.reduce((a, pl) => a + pl.c[k], 0) / q.length), r = toRender({ x: c[0], y: c[1], z: c[2] }, trunnion);
       return out.set(r.x + S.mover.position.x, r.y, r.z + S.mover.position.z);
     };
-    for (const st of stops) { const q = st.S.tankNow?.plates ?? st.S.platesNow; const c = [0, 1, 2].map((k) => q.reduce((a, pl) => a + pl.c[k], 0) / q.length); st.R = q.reduce((m, pl) => Math.max(m, Math.hypot(pl.c[0] - c[0], pl.c[1] - c[1], pl.c[2] - c[2]) + 0.5 * Math.hypot(pl.width ?? 1, pl.height ?? 1)), 1.5); }
+    for (const st of stops) {
+      const q = st.S.tankNow?.plates ?? st.S.platesNow;
+      const c = [0, 1, 2].map((k) => q.reduce((a, pl) => a + pl.c[k], 0) / q.length);
+      st.R = q.reduce((m, pl) => Math.max(m, Math.hypot(pl.c[0] - c[0], pl.c[1] - c[1], pl.c[2] - c[2]) + 0.5 * Math.hypot(pl.width ?? 1, pl.height ?? 1)), 1.5);
+    }
     const t0 = performance.now(), total = LEAD + HOLD;
     let framed = false;
     const step = (now) => {

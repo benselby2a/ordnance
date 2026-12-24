@@ -21,11 +21,20 @@ const STUCCO = [0.80, 0.72, 0.55], STONE = [0.56, 0.52, 0.44], TILE = [0.62, 0.3
 export function farmhouseParts(size = 1) {
   const parts = [], W = 9 * size, D = 6.5 * size, H = 4.2 * size;
   parts.push(box(W, H, D, 0, H / 2, 0, STUCCO), box(W * 0.45, H * 0.62, D * 0.7, W * 0.72, H * 0.31, D * 0.1, STUCCO));
-  const roof = new THREE.CylinderGeometry(0.2, 1, 1.8 * size, 4, 1); roof.rotateY(Math.PI / 4); roof.scale(W * 0.78, 1, D * 0.78); roof.translate(0, H + 0.9 * size, 0); parts.push(tint(roof.toNonIndexed(), TILE));
-  const lean = new THREE.CylinderGeometry(0.15, 1, 1.0 * size, 4, 1); lean.rotateY(Math.PI / 4); lean.scale(W * 0.34, 1, D * 0.5); lean.translate(W * 0.72, H * 0.62 + 0.5 * size, D * 0.1); parts.push(tint(lean.toNonIndexed(), TILE));
+  const roof = new THREE.CylinderGeometry(0.2, 1, 1.8 * size, 4, 1);
+  roof.rotateY(Math.PI / 4);
+  roof.scale(W * 0.78, 1, D * 0.78);
+  roof.translate(0, H + 0.9 * size, 0);
+  parts.push(tint(roof.toNonIndexed(), TILE));
+  const lean = new THREE.CylinderGeometry(0.15, 1, 1.0 * size, 4, 1);
+  lean.rotateY(Math.PI / 4);
+  lean.scale(W * 0.34, 1, D * 0.5);
+  lean.translate(W * 0.72, H * 0.62 + 0.5 * size, D * 0.1);
+  parts.push(tint(lean.toNonIndexed(), TILE));
   parts.push(box(0.7 * size, 1.6 * size, 0.7 * size, -W * 0.25, H + 1.5 * size, -D * 0.1, STONE));
   parts.push(box(1.1 * size, 2.0 * size, 0.1, 0, 1.0 * size, D / 2 + 0.02, WOOD));   // the door
-  for (const x of [-3, -1.6, 1.8, 3.1]) parts.push(box(0.9 * size, 1.2 * size, 0.08, x * size, 2.4 * size, D / 2 + 0.03, DARK), box(0.45 * size, 1.2 * size, 0.1, x * size - 0.5 * size, 2.4 * size, D / 2 + 0.05, WOOD));
+  for (const x of [-3, -1.6, 1.8, 3.1]) parts.push(box(0.9 * size, 1.2 * size, 0.08, x * size, 2.4 * size, D / 2 + 0.03, DARK),
+    box(0.45 * size, 1.2 * size, 0.1, x * size - 0.5 * size, 2.4 * size, D / 2 + 0.05, WOOD));
   for (const x of [-2, 2]) parts.push(box(0.8 * size, 1.1 * size, 0.08, W / 2 + 0.03, 2.4 * size, x * size * 0.8, DARK, Math.PI / 2));
   return parts;
 }
@@ -39,7 +48,12 @@ function waveTexture() {
   g.fillStyle = '#808080'; g.fillRect(0, 0, N, N);
   for (let i = 0; i < 34; i++) {   // crests: short bright dashes with a dark trough beside each, wrapped so the tile joins
     const x = r() * N, y = r() * N, len = 18 + r() * 40, w = 1 + r() * 2;
-    for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(x + dx, y + dy, len, w); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x + dx + 2, y + dy + w, len, w); }
+    for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) {
+      g.fillStyle = 'rgba(255,255,255,0.35)';
+      g.fillRect(x + dx, y + dy, len, w);
+      g.fillStyle = 'rgba(0,0,0,0.3)';
+      g.fillRect(x + dx + 2, y + dy + w, len, w);
+    }
   }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; return t;
 }
@@ -69,11 +83,16 @@ export function ruinParts(size = 1, rnd = Math.random) {
   const parts = [], W = 9 * size, D = 6 * size;
   const wall = (len, ax, x, z, hmax) => {   // a wall in short columns, each broken to its own height
     const n = Math.max(2, Math.round(len / 1.2));
-    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n - 0.5, h = hmax * (0.25 + 0.75 * rnd() * rnd() + (i === 0 || i === n - 1 ? 0.3 : 0)); parts.push(ax ? box(len / n + 0.03, h, 0.5, x + t * len, h / 2, z, NSTONE, 0, rnd, 0.35) : box(0.5, h, len / n + 0.03, x, h / 2, z + t * len, NSTONE, 0, rnd, 0.35)); }
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n - 0.5, h = hmax * (0.25 + 0.75 * rnd() * rnd() + (i === 0 || i === n - 1 ? 0.3 : 0));
+      parts.push(ax ? box(len / n + 0.03, h, 0.5, x + t * len, h / 2, z, NSTONE, 0, rnd, 0.35) : box(0.5, h, len / n + 0.03, x, h / 2, z + t * len, NSTONE, 0, rnd, 0.35));
+    }
   };
   wall(W, true, 0, D / 2, 3.4 * size); wall(W, true, 0, -D / 2, 2.2 * size); wall(D, false, -W / 2, 0, 5.0 * size); wall(D, false, W / 2, 0, 1.6 * size);
   const g = new THREE.BoxGeometry(0.4, 0.4, 0.4); g.dispose();
-  for (let i = 0; i < 18; i++) parts.push(box(0.3 + 0.5 * rnd(), 0.2 + 0.3 * rnd(), 0.3 + 0.5 * rnd(), (rnd() - 0.5) * (W + 2), 0.15, (rnd() - 0.5) * (D + 3), [0.5 + 0.1 * rnd(), 0.46, 0.4], rnd() * 3));   // rubble
+  // rubble
+  for (let i = 0; i < 18; i++) parts.push(box(0.3 + 0.5 * rnd(), 0.2 + 0.3 * rnd(), 0.3 + 0.5 * rnd(), (rnd() - 0.5) * (W + 2), 0.15, (rnd() - 0.5) * (D + 3), [0.5 + 0.1 * rnd(), 0.46, 0.4],
+    rnd() * 3));
   for (let i = 0; i < 4; i++) parts.push(box(3.5 * size, 0.18, 0.2, (rnd() - 0.5) * W * 0.6, 0.3 + 0.2 * rnd(), (rnd() - 0.5) * D * 0.5, WOOD, rnd() * 3));   // fallen beams
   return parts;
 }
@@ -82,13 +101,25 @@ export function ruinParts(size = 1, rnd = Math.random) {
 export function churchParts(size = 1) {
   const parts = [], L = 16 * size, W = 7 * size, H = 6 * size;
   parts.push(box(L, H, W, 0, H / 2, 0, NSTONE));
-  const roof = new THREE.CylinderGeometry(1, 1, L + 0.6, 3, 1); roof.rotateZ(Math.PI / 2); roof.scale(1, 1.8 * size, W / 2 + 0.4); roof.translate(0, H + 0.4 * size, 0); parts.push(tint(roof.toNonIndexed(), SLATE));
+  const roof = new THREE.CylinderGeometry(1, 1, L + 0.6, 3, 1);
+  roof.rotateZ(Math.PI / 2);
+  roof.scale(1, 1.8 * size, W / 2 + 0.4);
+  roof.translate(0, H + 0.4 * size, 0);
+  parts.push(tint(roof.toNonIndexed(), SLATE));
   parts.push(box(4.2 * size, 15 * size, 4.2 * size, -L / 2 + 1.5 * size, 7.5 * size, 0, NSTONE));
-  const spire = new THREE.CylinderGeometry(0.05, 1, 7 * size, 4, 1); spire.rotateY(Math.PI / 4); spire.scale(2.7 * size, 1, 2.7 * size); spire.translate(-L / 2 + 1.5 * size, 15 * size + 3.5 * size, 0); parts.push(tint(spire.toNonIndexed(), SLATE));
+  const spire = new THREE.CylinderGeometry(0.05, 1, 7 * size, 4, 1);
+  spire.rotateY(Math.PI / 4);
+  spire.scale(2.7 * size, 1, 2.7 * size);
+  spire.translate(-L / 2 + 1.5 * size, 15 * size + 3.5 * size, 0);
+  parts.push(tint(spire.toNonIndexed(), SLATE));
   for (const x of [-4, 0, 4]) parts.push(box(0.6 * size, 2.4 * size, 0.1, x * size, 3.2 * size, W / 2 + 0.03, DARK));
   for (const x of [-5.5, -1.8, 1.8, 5.5]) for (const sz of [-1, 1]) parts.push(box(0.7 * size, H * 0.85, 0.9 * size, x * size, H * 0.42, sz * (W / 2 + 0.3), NSTONE));   // buttresses
-  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) parts.push(box(dx ? 0.1 : 1.1 * size, 2.0 * size, dz ? 0.1 : 1.1 * size, -L / 2 + 1.5 * size + dx * 2.15 * size, 13.2 * size, dz * 2.15 * size, DARK));   // the belfry openings
-  parts.push(box(0.12, 1.4 * size, 0.12, -L / 2 + 1.5 * size, 15 * size + 7.6 * size, 0, [0.15, 0.14, 0.13]), box(0.7 * size, 0.12, 0.12, -L / 2 + 1.5 * size, 15 * size + 7.9 * size, 0, [0.15, 0.14, 0.13]));   // the cross
+  // the belfry openings
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) parts.push(box(dx ? 0.1 : 1.1 * size, 2.0 * size, dz ? 0.1 : 1.1 * size, -L / 2 + 1.5 * size + dx * 2.15 * size, 13.2 * size,
+    dz * 2.15 * size, DARK));
+  // the cross
+  parts.push(box(0.12, 1.4 * size, 0.12, -L / 2 + 1.5 * size, 15 * size + 7.6 * size, 0, [0.15, 0.14, 0.13]), box(0.7 * size, 0.12, 0.12, -L / 2 + 1.5 * size, 15 * size + 7.9 * size, 0,
+    [0.15, 0.14, 0.13]));
   parts.push(box(1.8 * size, 2.8 * size, 0.2, -L / 2 - 0.3, 1.4 * size, 0, WOOD, 0));   // west door
   return parts;
 }
@@ -100,7 +131,11 @@ export function bunkerParts(size = 1) {
   const W = 6 * size, D = 4.5 * size, H = 2.4 * size, parts = [];
   parts.push(box(W, H, D, 0, H / 2, 0, CONC), box(W + 0.4, 0.3, D + 0.4, 0, H + 0.15, 0, [0.44, 0.44, 0.41]));
   parts.push(box(W * 0.5, 0.35 * size, 0.1, 0, H * 0.62, D / 2 + 0.02, DARK));   // the firing slit
-  const bank = new THREE.CylinderGeometry(0.4, 1, 1.6 * size, 4, 1); bank.rotateY(Math.PI / 4); bank.scale(W * 0.8, 1, D * 0.7); bank.translate(0, 0.8 * size, -D * 0.55); parts.push(tint(bank.toNonIndexed(), BANK));
+  const bank = new THREE.CylinderGeometry(0.4, 1, 1.6 * size, 4, 1);
+  bank.rotateY(Math.PI / 4);
+  bank.scale(W * 0.8, 1, D * 0.7);
+  bank.translate(0, 0.8 * size, -D * 0.55);
+  parts.push(tint(bank.toNonIndexed(), BANK));
   return parts;
 }
 
@@ -109,7 +144,14 @@ export function hedgehogParts(a, b, groundAt, rnd) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 4)), parts = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n, x = a[0] + (b[0] - a[0]) * t + (rnd() - 0.5) * 1.2, z = a[1] + (b[1] - a[1]) * t + (rnd() - 0.5) * 1.2, y = groundAt(x, z), yaw = rnd() * 3;
-    for (const [rx, rz] of [[0.9, 0], [0, 0.9], [0.65, 0.65]]) { const g = new THREE.BoxGeometry(0.12, 1.5, 0.12); g.rotateZ(rx * 0.6); g.rotateX(rz * 0.6); g.rotateY(yaw); g.translate(x, y + 0.7, z); parts.push(tint(g.index ? g.toNonIndexed() : g, IRON, 0.3, rnd)); }
+    for (const [rx, rz] of [[0.9, 0], [0, 0.9], [0.65, 0.65]]) {
+      const g = new THREE.BoxGeometry(0.12, 1.5, 0.12);
+      g.rotateZ(rx * 0.6);
+      g.rotateX(rz * 0.6);
+      g.rotateY(yaw);
+      g.translate(x, y + 0.7, z);
+      parts.push(tint(g.index ? g.toNonIndexed() : g, IRON, 0.3, rnd));
+    }
   }
   return parts;
 }
@@ -172,10 +214,23 @@ export function buildScenery(scene, { groundAt, items = [], seed = 77, lumps = 4
     else if (it.kind === 'church') { const y = groundAt(it.x, it.z); parts.push(...place(churchParts(it.size ?? 1), it.x, y - 0.1, it.z, it.yaw ?? 0)); }
     else if (it.kind === 'bunker') { const y = groundAt(it.x, it.z); parts.push(...place(bunkerParts(it.size ?? 1), it.x, y - 0.1, it.z, it.yaw ?? 0)); }
     else if (it.kind === 'hedgehogs') parts.push(...hedgehogParts(it.from, it.to, groundAt, rnd));
-    else if (it.kind === 'sea') { seas.push(it); for (const [dx, w, a] of [[0.6, 2.6, 0.9], [4, 1.2, 0.6], [11, 0.8, 0.4]]) { const f = new THREE.PlaneGeometry(w, 5800); f.rotateX(-Math.PI / 2); f.translate(it.x - dx, (it.y ?? 0.05) + 0.04, -2500); parts.push(tint(f.toNonIndexed(), [0.86 * a + 0.14, 0.88 * a + 0.12, 0.88 * a + 0.1])); } }   // the sea (its own mesh) and lines of foam along the shore
+    // the sea (its own mesh) and lines of foam along the shore
+    else if (it.kind === 'sea') {
+      seas.push(it);
+      for (const [dx, w, a] of [[0.6, 2.6, 0.9], [4, 1.2, 0.6], [11, 0.8, 0.4]]) {
+        const f = new THREE.PlaneGeometry(w, 5800);
+        f.rotateX(-Math.PI / 2);
+        f.translate(it.x - dx, (it.y ?? 0.05) + 0.04, -2500);
+        parts.push(tint(f.toNonIndexed(), [0.86 * a + 0.14, 0.88 * a + 0.12, 0.88 * a + 0.1]));
+      }
+    }
     else if (it.kind === 'hedge') {
       const L = Math.hypot(it.to[0] - it.from[0], it.to[1] - it.from[1]), n = Math.max(1, Math.ceil(L / 150));
-      for (let i = 0; i < n; i++) { const a = [it.from[0] + (it.to[0] - it.from[0]) * i / n, it.from[1] + (it.to[1] - it.from[1]) * i / n], b = [it.from[0] + (it.to[0] - it.from[0]) * (i + 1) / n, it.from[1] + (it.to[1] - it.from[1]) * (i + 1) / n]; runs.push(hedgeParts(a, b, groundAt, rnd, it.gaps ?? [], lumps)); }
+      for (let i = 0; i < n; i++) {
+        const a = [it.from[0] + (it.to[0] - it.from[0]) * i / n, it.from[1] + (it.to[1] - it.from[1]) * i / n], b = [it.from[0] + (it.to[0] - it.from[0]) * (i + 1) / n,
+          it.from[1] + (it.to[1] - it.from[1]) * (i + 1) / n];
+        runs.push(hedgeParts(a, b, groundAt, rnd, it.gaps ?? [], lumps));
+      }
     }
     else if (it.kind === 'bridge') { const y = groundAt(it.x, it.z); parts.push(...place(bridgeParts(y), it.x, 0, it.z, Math.PI / 2 * 0)); }
   }
@@ -184,7 +239,17 @@ export function buildScenery(scene, { groundAt, items = [], seed = 77, lumps = 4
   let triangles = 0;
   if (geo) { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; group.add(m); triangles = geo.attributes.position.count / 3; }
   const runGeos = [];
-  for (const rp of runs) { if (!rp.length) continue; const g = mergeGeometries(rp, false); rp.forEach((q) => q.dispose()); g.computeBoundingSphere(); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; group.add(m); runGeos.push(g); triangles += g.attributes.position.count / 3; }
+  for (const rp of runs) {
+    if (!rp.length) continue;
+    const g = mergeGeometries(rp, false);
+    rp.forEach((q) => q.dispose());
+    g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, mat);
+    m.castShadow = m.receiveShadow = true;
+    group.add(m);
+    runGeos.push(g);
+    triangles += g.attributes.position.count / 3;
+  }
   for (const it of seas) {   // the sea: a plane with a tiling wave relief, lit like water (glossy), so it catches the sky
     const tex = waveTexture(); if (tex) { tex.repeat.set(4000 / 9, 6000 / 9); own.push(tex); }
     const sm = makeLitMaterial({ color: new THREE.Color(...SEA), roughness: 0.18, metalness: 0.1, ...(tex ? { bumpMap: tex, bumpScale: 3 } : {}) }); own.push(sm);

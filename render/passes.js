@@ -252,7 +252,12 @@ export class TAAPass extends Pass {
     u.uTexel.value.set(1 / readBuffer.width, 1 / readBuffer.height);
     u.uProjInv.value.copy(cam.projectionMatrixInverse); u.uCamWorld.value.copy(cam.matrixWorld);
     u.uPrevVP.value.copy(this.prevVP); u.uValid.value = this.valid ? 1 : 0;
-    if (this.ship) { u.uShipInv.value.copy(this.ship.matrixWorld).invert(); u.uShipPrev.value.copy(this.shipPrev || this.ship.matrixWorld); u.uBoxC.value.copy(this.boxC); u.uBoxH.value.copy(this.boxH); }
+    if (this.ship) {
+      u.uShipInv.value.copy(this.ship.matrixWorld).invert();
+      u.uShipPrev.value.copy(this.shipPrev || this.ship.matrixWorld);
+      u.uBoxC.value.copy(this.boxC);
+      u.uBoxH.value.copy(this.boxH);
+    }
     this.fsQuad.material = this.material; renderer.setRenderTarget(dst); this.fsQuad.render(renderer);
     this.copyMat.uniforms.t.value = dst.texture;
     this.fsQuad.material = this.copyMat; renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.fsQuad.render(renderer);

@@ -14,13 +14,18 @@ export function wearQF6Model(gun, model) {
   const mat = makeLitMaterial({ map: model.base, normalMap: model.normal, aoMap: model.orm, roughnessMap: model.orm, metalnessMap: model.orm, roughness: 1, metalness: 1, env: 0.6 });
   // take the code-drawn shapes off, except the cartridge, the dark bore, the touch zones, the shadows on the ground (direct children of the root) and the eyepiece, which marks the eye
   const drop = [];
-  root.traverse((o) => { if (!o.isMesh || o.parent === root || o.userData.hit || o === parts.bore || o === parts.eyepiece) return; for (let p = o; p; p = p.parent) if (p === parts.cartridge) return; drop.push(o); });
+  root.traverse((o) => {
+    if (!o.isMesh || o.parent === root || o.userData.hit || o === parts.bore || o === parts.eyepiece) return;
+    for (let p = o; p; p = p.parent) if (p === parts.cartridge) return;
+    drop.push(o);
+  });
   for (const o of drop) { o.parent.remove(o); o.geometry.dispose(); }
   parts.eyepiece.visible = false;
   const lever = new THREE.Group(); lever.name = 'leverUp'; lever.position.set(0.155, 0.015, 0.46); rec.add(lever);   // it pivots beside the breech ring and stands upright when the breech is shut
   const zone = parts.leverHit; lever.add(zone); zone.position.set(0.05, 0.17, 0.01); zone.scale.setScalar(1.25);
   const pose = {
-    wheel: [[parts.wheelR], [parts.wheelL, Math.PI]], lower: [[parts.lower]], trail: [[parts.lower], [parts.lower, 0, -1]], top: [[parts.top]], shield: [[parts.top]], cradle: [[parts.cradle]], recoiling: [[rec]],
+    wheel: [[parts.wheelR], [parts.wheelL, Math.PI]], lower: [[parts.lower]], trail: [[parts.lower], [parts.lower, 0, -1]], top: [[parts.top]], shield: [[parts.top]], cradle: [[parts.cradle]],
+      recoiling: [[rec]],
     block: [[parts.block]], lever: [[lever]], sight: [[parts.sight]], handwheel: [[parts.elevHandwheelSpin, Math.PI], [parts.travHandwheelSpin]],
   };
   const made = {};

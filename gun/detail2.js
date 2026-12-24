@@ -139,13 +139,19 @@ export function addDetail2(c) {
   for (let i = 0; i < 12; i++) { const x = -sw / 2 + 0.075 + i / 11 * (sw - 0.15); rv(x, 0.075, false); rv(x, 0.075, true); }
   for (let i = 0; i < 9; i++) { const y = 0.14 + i / 8 * (sh * 0.62); rv(-sw / 2 + 0.07, y, true); rv(sw / 2 - 0.07, y, true); rv(-sw / 2 + 0.07, y, false); rv(sw / 2 - 0.07, y, false); }
   const sc = H - sb - 0.03;   // the barrel's height in the shield, the slot's frame
-  for (const [x0, y0, w, h] of [[-0.14, sc, 0.03, 0.4], [0.14, sc, 0.03, 0.4], [0, sc + 0.2 + 0.015, 0.31, 0.03], [0, sc - 0.17 - 0.015, 0.31, 0.03]]) put(sg, steel, box(w, h, 0.012, 0.003), x0, y0 + (h > w ? 0.015 : 0), st + 0.006);   // frame around the barrel slot
+  // frame around the barrel slot
+  for (const [x0, y0, w, h] of [[-0.14, sc, 0.03, 0.4], [0.14, sc, 0.03, 0.4], [0, sc + 0.2 + 0.015, 0.31, 0.03], [0, sc - 0.17 - 0.015, 0.31, 0.03]]) put(sg, steel, box(w, h, 0.012, 0.003), x0,
+    y0 + (h > w ? 0.015 : 0), st + 0.006);
   for (let i = 0; i < 5; i++) { rv(-0.14, sc - 0.16 + i * 0.085, true); rv(0.14, sc - 0.16 + i * 0.085, true); }
   const wx = -0.235, wy = H + 0.13 - sb;   // the sight window: frame, and a cover flap hinged at the top and propped open
   for (const [x0, y0, w, h] of [[wx - 0.075, wy + 0.05, 0.016, 0.34], [wx + 0.075, wy + 0.05, 0.016, 0.34], [wx, wy - 0.108, 0.17, 0.016]]) put(sg, steel, box(w, h, 0.01, 0.003), x0, y0, -0.004);
   put(sg, gunmetal, cyl(0.007, 0.16, 8), wx, wy + 0.215, -0.008, 0, 0, PI / 2);   // the flap's hinge pin
   put(sg, paint, box(0.15, 0.012, 0.1, 0.003), wx, wy + 0.245, -0.045, -0.5);   // the flap lifted forward off the window
-  for (const x of [-0.4, 0, 0.4]) { put(sg, gunmetal, cyl(0.011, 0.07, 8), x, -0.002, sweep(x) + st + 0.01, 0, 0, PI / 2); put(sg, steel, box(0.07, 0.04, 0.008, 0.003), x, 0.02, sweep(x) + st + 0.012); }   // hinge knuckles for the lower flap
+  // hinge knuckles for the lower flap
+  for (const x of [-0.4, 0, 0.4]) {
+    put(sg, gunmetal, cyl(0.011, 0.07, 8), x, -0.002, sweep(x) + st + 0.01, 0, 0, PI / 2);
+    put(sg, steel, box(0.07, 0.04, 0.008, 0.003), x, 0.02, sweep(x) + st + 0.012);
+  }
   put(sg, steel, box(sw * 0.7, 0.03, 0.03, 0.004), 0, sh * 0.5, 0.034);   // a horizontal rear rail between the vertical stiffeners
   put(sg, steel, box(0.04, 0.04, 0.06, 0.004), -0.4, sh * 0.5, 0.045);
   put(sg, steel, box(0.04, 0.04, 0.06, 0.004), 0.4, sh * 0.5, 0.045);

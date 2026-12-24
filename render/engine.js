@@ -69,7 +69,8 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {}, wait
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), num('bloom', 0.5), 0.55, num('thresh', 2.4));
   {   // the bloom spreads every bright pixel over its neighbours, so it must never be handed a broken or runaway one (still frames do not pass through the smoothing)
     const m = bloom.materialHighPassFilter, was = m.fragmentShader;
-    m.fragmentShader = was.replace('void main() {', `${BROKEN_GLSL}\n void main() {`).replace('vec4 texel = texture2D( tDiffuse, vUv );', `vec4 texel = texture2D( tDiffuse, vUv ); texel = broken(texel.rgb) ? vec4(0.0, 0.0, 0.0, 1.0) : clamp(texel, 0.0, ${PEAK.toFixed(1)});`);
+    m.fragmentShader = was.replace('void main() {', `${BROKEN_GLSL}\n void main() {`).replace('vec4 texel = texture2D( tDiffuse, vUv );',
+      `vec4 texel = texture2D( tDiffuse, vUv ); texel = broken(texel.rgb) ? vec4(0.0, 0.0, 0.0, 1.0) : clamp(texel, 0.0, ${PEAK.toFixed(1)});`);
   }
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
@@ -163,17 +164,20 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {}, wait
   /** Draw one frame now (the plain frame while things move). Restarts refinement. */
   const PERF = Q.has('perf') && typeof document !== 'undefined';   // ?perf=1: a small readout of what the game costs the phone
   const perfBox = PERF ? Object.assign(document.body.appendChild(document.createElement('pre')), { id: 'perf' }) : null;
-  if (perfBox) Object.assign(perfBox.style, { position: 'fixed', left: '4px', bottom: '4px', zIndex: 99, margin: 0, padding: '3px 5px', font: '10px/1.3 monospace', color: '#cfe', background: 'rgba(0,0,0,.6)', pointerEvents: 'none', whiteSpace: 'pre' });
+  if (perfBox) Object.assign(perfBox.style, { position: 'fixed', left: '4px', bottom: '4px', zIndex: 99, margin: 0, padding: '3px 5px', font: '10px/1.3 monospace', color: '#cfe',
+    background: 'rgba(0,0,0,.6)', pointerEvents: 'none', whiteSpace: 'pre' });
   if (PERF) renderer.info.autoReset = false;   // count the whole frame's passes, not only the last
   let perfN = 0, perfMs = 0, perfWorst = 0, perfLong = 0, perfT = performance.now();
-  try { if (PERF && typeof PerformanceObserver !== 'undefined') new PerformanceObserver((l) => { perfLong += l.getEntries().length; }).observe({ entryTypes: ['longtask'] }); } catch { /* not every browser has it */ }
+  try { if (PERF && typeof PerformanceObserver !== 'undefined') new PerformanceObserver((l) => { perfLong += l.getEntries().length; }).observe(
+    { entryTypes: ['longtask'] }); } catch { /* not every browser has it */ }
   function renderWorld() {
     if (!PERF) return renderWorldInner();
     renderer.info.reset(); const t0 = performance.now(); renderWorldInner(); const d = performance.now() - t0; perfN++; perfMs += d; perfWorst = Math.max(perfWorst, d);
     const now = performance.now();
     if (now - perfT >= 1000) {
       const i = renderer.info, mem = performance.memory ? ` · heap ${(performance.memory.usedJSHeapSize / 1048576).toFixed(0)} MB` : '';
-      perfBox.textContent = `draws ${(perfN * 1000 / (now - perfT)).toFixed(1)}/s · JS ${(perfMs / perfN).toFixed(1)} ms avg, ${perfWorst.toFixed(0)} worst\ncalls ${i.render.calls} · tris ${(i.render.triangles / 1000).toFixed(0)}k · tex ${i.memory.textures} · geo ${i.memory.geometries}${mem} · long tasks ${perfLong}`;
+      perfBox.textContent = `draws ${(perfN * 1000 / (now - perfT)).toFixed(1)}/s · JS ${(perfMs / perfN).toFixed(1)} ms avg, ${perfWorst.toFixed(
+        0)} worst\ncalls ${i.render.calls} · tris ${(i.render.triangles / 1000).toFixed(0)}k · tex ${i.memory.textures} · geo ${i.memory.geometries}${mem} · long tasks ${perfLong}`;
       perfN = 0; perfMs = 0; perfWorst = 0; perfT = now;
     }
   }
@@ -308,7 +312,10 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {}, wait
     // keep going while something moves or a gesture is active; the 4 s cap on hold() is a backstop so
     // nothing can leave the page redrawing after the gesture has ended
     if (engine.moving || animating || (still < 4 && performance.now() < coastUntil)) { kick(); return; }
-    if (engine.ambient && !suspended) { if (!ambTimer) ambTimer = setTimeout(() => { ambTimer = 0; kick(); }, AMBIENT_MS); return; }   /* a timer, not a frame callback: nothing wakes the CPU in between */
+    if (engine.ambient && !suspended) {
+      if (!ambTimer) ambTimer = setTimeout(() => { ambTimer = 0; kick(); }, AMBIENT_MS);
+      return;
+    }   /* a timer, not a frame callback: nothing wakes the CPU in between */
     lastT = 0;
     if (acc.k >= 0) { accFrame(); if (acc.k >= 0) kick(); }   // settled: refine, one frame per refresh
   }

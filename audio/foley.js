@@ -11,7 +11,10 @@ const CACHE = new Map();   // rendered strikes, by part, hardness, variant and c
 export const TUNING = { pitch: 1, decay: 1, bright: 1, wet: 0.18, vary: 1, level: 1 };
 
 /** A small seeded random number generator (mulberry32), so a given action number always sounds the same. */
-export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
 
 /**
  * @param {string} kind  the drill step: openBreech, closeBreech, load, ram, unload, recock
@@ -26,7 +29,7 @@ export function foleyPlan(kind, dur, { eject = false } = {}) {
       S(0, 'latch', 0.6),                                                           // the catch lets go
       { type: 'scrape', t: 0.05, dur: d * 0.8, g: 0.3 },                            // the block drops
       S(d, 'block', 0.45 + 0.3 * speed),                                            // and stops at the bottom
-      ...(eject ? [S(d * 0.7, 'block', 0.2), ...bounces(0.8, 0.5).map((b) => S(d + 0.1 + b.t, 'brass', 0.7 * b.v))] : []),
+        ...(eject ? [S(d * 0.7, 'block', 0.2), ...bounces(0.8, 0.5).map((b) => S(d + 0.1 + b.t, 'brass', 0.7 * b.v))] : []),
     ];
     case 'closeBreech': return [
       { type: 'scrape', t: 0, dur: d * 0.8, g: 0.3 },                               // the block rises
@@ -59,7 +62,12 @@ export function playFoley(c, dest, noise, plan, t0, seed = 1, T = TUNING) {
       const v = Math.max(0.05, Math.min(1, e.v * (1 + jit * 0.12))), variant = Math.floor(rand() * 4), q = Math.round(v * 5);
       const dk = e.dk ?? 1, key = [e.part, q, variant, c.sampleRate, T.decay * dk, T.bright].join('|');
       let buf = CACHE.get(key);
-      if (!buf) { const d = renderStrike(e.part, q / 5 || 0.1, c.sampleRate, { seed: variant + 1, decay: T.decay * dk, bright: T.bright }); buf = c.createBuffer(1, d.length, c.sampleRate); buf.copyToChannel(d, 0); CACHE.set(key, buf); }
+      if (!buf) {
+        const d = renderStrike(e.part, q / 5 || 0.1, c.sampleRate, { seed: variant + 1, decay: T.decay * dk, bright: T.bright });
+        buf = c.createBuffer(1, d.length, c.sampleRate);
+        buf.copyToChannel(d, 0);
+        CACHE.set(key, buf);
+      }
       const src = c.createBufferSource(); src.buffer = buf; src.playbackRate.value = T.pitch * (1 + jit * 0.03);
       const g = c.createGain(); g.gain.value = (0.3 + 0.6 * v) * T.level; src.connect(g); g.connect(dest); src.start(t);
     } else if (e.type === 'scrape') {   // sliding metal: irregular slips ringing two resonances

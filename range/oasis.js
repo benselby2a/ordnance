@@ -17,7 +17,11 @@ export function trunkGeometry(rnd, h, lean, leanDir) {
     for (let s = 0; s < SEG; s++) { const a = s / SEG * Math.PI * 2; pos.push(c.x + Math.cos(a) * rad, c.y, c.z + Math.sin(a) * rad); col.push(0.34 * shade, 0.26 * shade, 0.17 * shade); }
   }
   for (let r = 0; r < ROWS; r++) for (let s = 0; s < SEG; s++) { const a = r * SEG + s, b = r * SEG + (s + 1) % SEG, c = a + SEG, d = b + SEG; idx.push(a, c, b, b, c, d); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
   return { geometry: g, top: curve(1) };
 }
 
@@ -37,7 +41,11 @@ export function frondGeometry(rnd, L, droop) {
       idx.push(p0, p1, p2);
     }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
   return g;
 }
 
@@ -59,7 +67,12 @@ export function oliveCrownGeometry(rnd, size, tint = [0.30, 0.38, 0.22], blobs =
     const g = new THREE.IcosahedronGeometry(1, 1), a = rnd() * Math.PI * 2, r = size * 0.55 * Math.sqrt(rnd()), s = size * (0.45 + 0.3 * rnd());
     g.scale(s * 1.25, s * 0.8, s * 1.25); g.translate(Math.cos(a) * r, (rnd() - 0.3) * size * 0.4, Math.sin(a) * r);
     const n = g.attributes.position.count, col = new Float32Array(n * 3), tone = 0.85 + 0.3 * rnd();
-    for (let k = 0; k < n; k++) { const up = Math.max(0, Math.min(1, g.attributes.position.getY(k) / size + 0.5)), v = tone * (0.8 + 0.35 * up); col[3 * k] = tint[0] * v; col[3 * k + 1] = tint[1] * v; col[3 * k + 2] = tint[2] * v; }
+    for (let k = 0; k < n; k++) {
+      const up = Math.max(0, Math.min(1, g.attributes.position.getY(k) / size + 0.5)), v = tone * (0.8 + 0.35 * up);
+      col[3 * k] = tint[0] * v;
+      col[3 * k + 1] = tint[1] * v;
+      col[3 * k + 2] = tint[2] * v;
+    }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); parts.push(g.index ? g.toNonIndexed() : g);
   }
   const m = mergeGeometries(parts); parts.forEach((g) => g.dispose()); return m;
@@ -69,9 +82,11 @@ export function oliveCrownGeometry(rnd, size, tint = [0.30, 0.38, 0.22], blobs =
 export function buildOasis(scene, { groundAt, seed = 21, count = 26, kind = 'palm', groves = [] } = {}) {
   const oak = kind === 'oak', olive = kind === 'olive' || oak;   // oaks and elms of the bocage stand like the olives, in groves, but taller and darker
   const rnd = mulberry32(seed), group = new THREE.Group(), own = [];
-  const trunkMat = makeLitMaterial({ vertexColors: true, roughness: 1 }), leafMat = makeLitMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.75, env: 0.1 }); own.push(trunkMat, leafMat);
+  const trunkMat = makeLitMaterial({ vertexColors: true, roughness: 1 }), leafMat = makeLitMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.75, env: 0.1 });
+  own.push(trunkMat, leafMat);
   const variants = [0, 1, 2].map(() => {
-    const h = oak ? 3.2 + rnd() * 1.4 : olive ? 1.6 + rnd() * 0.9 : 6 + rnd() * 5, lean = olive ? 0.12 + rnd() * 0.2 : 0.05 + rnd() * 0.12, dir = rnd() * 6.283, t = trunkGeometry(rnd, h, lean, dir), c = oak ? oliveCrownGeometry(rnd, 3.6 + rnd() * 1.2, [0.14, 0.26, 0.10], 15) : olive ? oliveCrownGeometry(rnd, 2.2 + rnd() * 0.8) : crownGeometry(rnd, 2.6 + rnd() * 0.8);
+    const h = oak ? 3.2 + rnd() * 1.4 : olive ? 1.6 + rnd() * 0.9 : 6 + rnd() * 5, lean = olive ? 0.12 + rnd() * 0.2 : 0.05 + rnd() * 0.12, dir = rnd() * 6.283, t = trunkGeometry(rnd, h, lean, dir),
+      c = oak ? oliveCrownGeometry(rnd, 3.6 + rnd() * 1.2, [0.14, 0.26, 0.10], 15) : olive ? oliveCrownGeometry(rnd, 2.2 + rnd() * 0.8) : crownGeometry(rnd, 2.6 + rnd() * 0.8);
     c.translate(t.top.x, t.top.y, t.top.z); own.push(t.geometry, c); return { t, c, h, slots: [] };
   });
   const perVar = Math.ceil(count / variants.length);

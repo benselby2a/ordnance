@@ -103,10 +103,18 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   add(top, geo(new THREE.TorusGeometry(0.03, 0.007, 6, 12)), steel, 0.2, wr + 0.115, axleZ + 0.2).rotation.x = Math.PI / 2;   // lifting ring
   // the cheeks the cradle swings between: shaped plates, tall at the back and rounded over the trunnion, with a bearing hole
   { const y0 = wr + 0.1, sh2 = new THREE.Shape();
-    sh2.moveTo(-0.3, y0); sh2.lineTo(0.3, y0); sh2.lineTo(0.3, H - 0.1); sh2.quadraticCurveTo(0.28, H + 0.14, 0.1, H + 0.14); sh2.lineTo(-0.1, H + 0.14); sh2.quadraticCurveTo(-0.27, H + 0.12, -0.3, H - 0.1); sh2.closePath();
+    sh2.moveTo(-0.3, y0);
+    sh2.lineTo(0.3, y0);
+    sh2.lineTo(0.3, H - 0.1);
+    sh2.quadraticCurveTo(0.28, H + 0.14, 0.1, H + 0.14);
+    sh2.lineTo(-0.1, H + 0.14);
+    sh2.quadraticCurveTo(-0.27, H + 0.12, -0.3, H - 0.1);
+    sh2.closePath();
     const hole = new THREE.Path(); hole.absarc(0, H, 0.045, 0, Math.PI * 2, true); sh2.holes.push(hole);
     for (const sx of [-1, 1]) {
-      const g = geo(new THREE.ExtrudeGeometry(sh2, { depth: 0.03, bevelEnabled: true, bevelSize: 0.004, bevelOffset: -0.004, bevelThickness: 0.003, bevelSegments: 1 })); g.rotateY(Math.PI / 2); g.translate(sx * 0.25 - 0.015, 0, 0);
+      const g = geo(new THREE.ExtrudeGeometry(sh2, { depth: 0.03, bevelEnabled: true, bevelSize: 0.004, bevelOffset: -0.004, bevelThickness: 0.003, bevelSegments: 1 }));
+      g.rotateY(Math.PI / 2);
+      g.translate(sx * 0.25 - 0.015, 0, 0);
       add(top, g, paint, 0, 0, 0, sx < 0 ? 'sideL' : 'sideR');
       add(top, geo(new THREE.TorusGeometry(0.06, 0.012, 8, 20)), steel, sx * 0.265, H, 0).rotation.y = Math.PI / 2;   // bearing ring around the trunnion
     } }
@@ -167,7 +175,11 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   const rl = gun.breech.ringLength, rw = gun.breech.ringWidth;
   { // the breech ring: a rounded block with the chamber bored right through it from the back, so an open breech is a hollow tunnel
     const w = rw, h = rw * 1.15, r = 0.02, sh = new THREE.Shape();
-    sh.moveTo(-w / 2 + r, -h / 2); sh.lineTo(w / 2 - r, -h / 2); sh.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); sh.lineTo(w / 2, h / 2 - r); sh.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
+    sh.moveTo(-w / 2 + r, -h / 2);
+    sh.lineTo(w / 2 - r, -h / 2);
+    sh.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r);
+    sh.lineTo(w / 2, h / 2 - r);
+    sh.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2);
     sh.lineTo(-w / 2 + r, h / 2); sh.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); sh.lineTo(-w / 2, -h / 2 + r); sh.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2);
     const hole = new THREE.Path(); hole.absarc(0, 0, 0.0346, 0, Math.PI * 2, true); sh.holes.push(hole);
     const g = new THREE.ExtrudeGeometry(sh, { depth: rl, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1, curveSegments: 20 }); g.translate(0, 0, -rl / 2);
@@ -176,7 +188,12 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
     const boreMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false });   // unlit, so the tunnel goes properly dark with depth
     const bp = [[0.0338, -0.062], [0.0338, 0.28], [0.0285, 0.33], [0.0285, 1.4], [0, 1.4]].map(([rr, y]) => new THREE.Vector2(rr, y));
     const bg = geo(new THREE.LatheGeometry(bp, 32)), bpos = bg.attributes.position, bcol = new Float32Array(bpos.count * 3);
-    for (let i = 0; i < bpos.count; i++) { const t = Math.max(0, 1 - Math.max(0, bpos.getY(i) + 0.06) / 0.45), c = 0.003 + 0.035 * t * t; bcol[3 * i] = c * 1.1; bcol[3 * i + 1] = c; bcol[3 * i + 2] = c * 0.85; }
+    for (let i = 0; i < bpos.count; i++) {
+      const t = Math.max(0, 1 - Math.max(0, bpos.getY(i) + 0.06) / 0.45), c = 0.003 + 0.035 * t * t;
+      bcol[3 * i] = c * 1.1;
+      bcol[3 * i + 1] = c;
+      bcol[3 * i + 2] = c * 0.85;
+    }
     bg.setAttribute('color', new THREE.BufferAttribute(bcol, 3));
     add(rec, bg, boreMat, 0, 0, BREECH_BACK, 'bore').rotation.x = -Math.PI / 2;
     const lip = add(rec, geo(new THREE.RingGeometry(0.0335, 0.041, 32)), gunmetal, 0, 0, BREECH_BACK + 0.0605, 'chamberLip');   // the bright bevelled mouth of the chamber
@@ -220,13 +237,19 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
   }
   const sx = (x) => (x < 0 ? -1 : 1);
   const hitMat = new THREE.MeshBasicMaterial({ visible: false }); own.push(hitMat);
-  const hit = (parent, r, name, kind, x = 0, y = 0, z = 0) => { const h = add(parent, geo(new THREE.SphereGeometry(r, 8, 6)), hitMat, x, y, z, name); h.userData.hit = kind; h.castShadow = h.receiveShadow = false; return h; };
+  const hit = (parent, r, name, kind, x = 0, y = 0, z = 0) => {
+    const h = add(parent, geo(new THREE.SphereGeometry(r, 8, 6)), hitMat, x, y, z, name);
+    h.userData.hit = kind;
+    h.castShadow = h.receiveShadow = false;
+    return h;
+  };
   const elevWheel = handwheel('elevHandwheel', -0.42, H - 0.2, 0.2, gun.handwheels.elevation.diameter);
   const travWheel = handwheel('travHandwheel', 0.42, H - 0.2, 0.1, gun.handwheels.traverse.diameter);
 
   hit(elevWheel.parent, 0.2, 'elevHit', 'elev'); hit(travWheel.parent, 0.2, 'travHit', 'trav');
   hit(lever, 0.14, 'leverHit', 'lever', 0, -0.25, 0.02);
-  const ctx = { add, geo, group, bar, lower, top, cradle, rec, blockG, parts, gun, H, wr, axleZ, Lbarrel, BREECH_BACK, trailEnd, M: { paint, sandMetal, steel, gunmetal, rubber, brass, boltSteel, boltDark } };
+  const ctx = { add, geo, group, bar, lower, top, cradle, rec, blockG, parts, gun, H, wr, axleZ, Lbarrel, BREECH_BACK, trailEnd,
+    M: { paint, sandMetal, steel, gunmetal, rubber, brass, boltSteel, boltDark } };
   addDetail(ctx); addDetail2(ctx);
   mergeStatic(root, parts, own);
   // contact shadows under the tyres and spades, so the gun sits on the ground

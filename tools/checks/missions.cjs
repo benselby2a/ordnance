@@ -17,18 +17,30 @@ module.exports = [
     if (!/Step 4 of 5/.test(await text(page))) bad.push('tutorial step 4: ' + await text(page));
     await page.evaluate(() => document.querySelector('#snap').click()); await page.waitForTimeout(800);   // the tips and the cog stay on top of the sight
     if (!(await page.isVisible('#coach')) || !(await page.isVisible('#cog'))) bad.push('the tutorial tip or the cog is hidden in the sight view');
-    if (await page.evaluate(() => { const r = document.querySelector('#coach').getBoundingClientRect(), e = document.elementFromPoint(r.left + 10, r.top + 10); return !e.closest('#coach'); })) bad.push('the tutorial tip is under the sight');
+    if (await page.evaluate(() => {
+      const r = document.querySelector('#coach').getBoundingClientRect(), e = document.elementFromPoint(r.left + 10, r.top + 10);
+      return !e.closest('#coach');
+    })) bad.push('the tutorial tip is under the sight');
     if (!(await page.$('#controls .tut-hi, #snap.tut-hi, .tut-hi'))) bad.push('the tutorial highlights nothing on step 4');
     await toView(page, 'crew');
     await page.evaluate(() => window.__ordFire(10, 226));   // the tank stands about 3.8 degrees to the right, so aim there
-    const seen = await page.waitForFunction(() => { const r = document.querySelector('#replay-exit'); return r && !r.hidden && !r.closest('[hidden]'); }, null, { timeout: 40000 }).then(() => true).catch(() => false);
+    const seen = await page.waitForFunction(() => {
+      const r = document.querySelector('#replay-exit');
+      return r && !r.hidden && !r.closest('[hidden]');
+    }, null, { timeout: 40000 }).then(() => true).catch(() => false);
     if (!seen) bad.push('the tutorial shot did not get the kill camera');
     await page.click('#replay-exit').catch(() => {});
-    await page.waitForFunction(() => /first shot/.test(document.querySelector('#coach-text').textContent) || !document.querySelector('#gameover').hidden, null, { timeout: 40000 }).catch(() => bad.push('tutorial did not finish'));
+    await page.waitForFunction(() => /first shot/.test(document.querySelector('#coach-text').textContent) || !document.querySelector('#gameover').hidden, null, { timeout: 40000 }).catch(
+      () => bad.push('tutorial did not finish'));
     await page.context().close();
     page = await B.openPage(c.browser, c.base, '/index.html?scenario=c-wall', { width: 390, height: 780, query: q, timeout: 60000 });
     if (!/Shot 1 of 2/.test(await text(page))) bad.push('challenge start: ' + await text(page));
-    for (let i = 0; i < 2; i++) { await page.evaluate(() => window.__ordFire(0, 0)); await page.waitForFunction((n) => !/on its way/.test(document.querySelector('#coach-text').textContent) && !new RegExp('Shot ' + n + ' of').test(document.querySelector('#coach-text').textContent), i + 1, { timeout: 40000 }).catch(() => {}); await page.waitForTimeout(500); }
+    for (let i = 0; i < 2; i++) {
+      await page.evaluate(() => window.__ordFire(0, 0));
+      await page.waitForFunction((n) => !/on its way/.test(document.querySelector('#coach-text').textContent) && !new RegExp('Shot ' + n + ' of').test(
+        document.querySelector('#coach-text').textContent), i + 1, { timeout: 40000 }).catch(() => {});
+      await page.waitForTimeout(500);
+    }
     await page.waitForFunction(() => /Out of shots|Done in/.test(document.querySelector('#coach-text').textContent), null, { timeout: 40000 }).catch(() => bad.push('no verdict: ' + '')); 
     const won = () => page.evaluate(() => /Done in/.test(document.querySelector('#coach-text').textContent));
     for (let i = 0; i < 80 && !(await page.isVisible('#coach-btn')) && !(await won()); i++) {   // the replay, the report and the card come first: close each as a player would
@@ -44,7 +56,7 @@ module.exports = [
     else {
       if (!(await page.isVisible('#coach-btn2')) || !/Back to campaign/.test(await page.textContent('#coach-btn2'))) bad.push('a failed mission has no Back to campaign button');
       if (await page.isVisible('#controls')) bad.push('the controls are still showing with no shots left');
-    await page.click('#coach-btn', { timeout: 5000 }).catch(() => bad.push('no Try again button'));
+      await page.click('#coach-btn', { timeout: 5000 }).catch(() => bad.push('no Try again button'));
       if (!/Shot 1 of 2/.test(await text(page))) bad.push('challenge did not restart: ' + await text(page));
       if (!(await page.isVisible('#controls'))) bad.push('the controls did not come back after Try again');
       if (await page.isVisible('#endscn')) bad.push('End Scenario still showing after Try again');
@@ -63,7 +75,10 @@ module.exports = [
     for (let i = 0; i < 600 && !order.includes('G'); i++) {
       const [r, k, g] = [await vis('#replay-exit'), await vis('#card'), await vis('#gameover')];
       for (const [on, ch] of [[r, 'R'], [k, 'K'], [g, 'G']]) if (on && !order.includes(ch)) order += ch;
-      if (await page.evaluate(() => { const v = (q) => { const e = document.querySelector(q); return !!e && !e.hidden && !e.closest('[hidden]'); }; return v('#card') && v('#coach'); })) bad.push('the coach banner overlaps the shot report');
+      if (await page.evaluate(() => {
+        const v = (q) => { const e = document.querySelector(q); return !!e && !e.hidden && !e.closest('[hidden]'); };
+        return v('#card') && v('#coach');
+      })) bad.push('the coach banner overlaps the shot report');
       await page.waitForTimeout(100);
     }
     if (order !== 'RKG') bad.push('expected replay, report, card but saw ' + order);
@@ -80,7 +95,13 @@ module.exports = [
     await page.goto(c.base + '/index.html?scenario=na1&year=1942&dpr=0.25&dust=0&showcase=0&accum=3&menu=0&sw=0');
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
     await page.waitForFunction(() => document.body.classList.contains('intro'), null, { timeout: 20000 }).catch(() => bad.push('the intro did not start'));
-    const off = await page.waitForFunction(() => { const l = [...document.querySelectorAll('#intro-rings circle')]; return l.length === 2 && 'off:' + l.filter((e) => { const [x, y, r] = ['cx', 'cy', 'r'].map((k) => +e.getAttribute(k)); return !(x - r >= 0 && x + r <= innerWidth && y - r >= 0 && y + r <= innerHeight && r >= 20); }).length; }, null, { timeout: 12000 }).then((h) => h.jsonValue(), () => 'the two targets were not circled together');
+    const off = await page.waitForFunction(() => {
+      const l = [...document.querySelectorAll('#intro-rings circle')];
+      return l.length === 2 && 'off:' + l.filter((e) => {
+        const [x, y, r] = ['cx', 'cy', 'r'].map((k) => +e.getAttribute(k));
+        return !(x - r >= 0 && x + r <= innerWidth && y - r >= 0 && y + r <= innerHeight && r >= 20);
+      }).length;
+    }, null, { timeout: 12000 }).then((h) => h.jsonValue(), () => 'the two targets were not circled together');
     if (off !== 'off:0') bad.push('intro circles: ' + off);
     await page.waitForFunction(() => !document.body.classList.contains('intro'), null, { timeout: 15000 }).catch(() => bad.push('the intro did not end'));
     if (await page.evaluate(() => window.__targets()) !== 2) bad.push('two targets should stand on the range');
@@ -118,9 +139,20 @@ module.exports = [
     { const n = await now(); if (Math.abs(n.z) > 0.01 || n.clock !== 0) bad.push('it moved before the mission started: ' + JSON.stringify(n)); }
     await page.evaluate(() => document.querySelector('#brief-x').click());
     await page.waitForFunction(() => window.__mover.position.z > 3, null, { timeout: 20000 }).catch(() => bad.push('the attack did not start after the briefing'));
-    const shown = () => page.evaluate(() => { const card = document.querySelector('#card'); card.hidden = false; const r = ['#controls', '#snap'].map((q) => getComputedStyle(document.querySelector(q)).display !== 'none').join(); card.hidden = true; return r; });
+    const shown = () => page.evaluate(() => {
+      const card = document.querySelector('#card');
+      card.hidden = false;
+      const r = ['#controls', '#snap'].map((q) => getComputedStyle(document.querySelector(q)).display !== 'none').join();
+      card.hidden = true;
+      return r;
+    });
     if ((await shown()) !== 'true,true') bad.push('the controls go under a shot report with targets left: ' + await shown());
-    if (process.env.REPORT_SHOT) { await page.evaluate(() => { const k = document.querySelector('#card'); k.hidden = false; k.classList.add('in'); }); await page.waitForTimeout(600); await page.screenshot({ path: process.env.REPORT_SHOT }); await page.evaluate(() => { document.querySelector('#card').hidden = true; }); }
+    if (process.env.REPORT_SHOT) {
+      await page.evaluate(() => { const k = document.querySelector('#card'); k.hidden = false; k.classList.add('in'); });
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: process.env.REPORT_SHOT });
+      await page.evaluate(() => { document.querySelector('#card').hidden = true; });
+    }
     await page.evaluate(() => { for (let i = 0; i < 3; i++) window.__setMet(i); });
     if ((await shown()) !== 'false,false') bad.push('the controls should go under the last report: ' + await shown());
     if (page.errors.length) bad.push(page.errors.join('; '));
@@ -167,9 +199,15 @@ module.exports = [
     await page.evaluate(() => window.__setMet(0)); await page.waitForTimeout(2500);
     const sk = await page.evaluate(() => window.__skulls());
     if (!(sk[0] && !sk[1])) bad.push('expected a skull on the first tank only: ' + JSON.stringify(sk));
-    { const ic = await page.evaluate(() => [document.querySelectorAll('#coach-tgts svg').length, document.querySelectorAll('#coach-tgts .down').length]); if (ic.join() !== '2,1') bad.push('target icons (total, crossed): ' + ic); }
+    {
+      const ic = await page.evaluate(() => [document.querySelectorAll('#coach-tgts svg').length, document.querySelectorAll('#coach-tgts .down').length]);
+      if (ic.join() !== '2,1') bad.push('target icons (total, crossed): ' + ic);
+    }
     await page.evaluate(() => window.__gameOver(1));
-    for (let i = 0; i < 100 && !(await vis('#gameover')); i++) { for (const s of ['#replay-exit', '#card-close']) if (await vis(s)) await page.click(s, { timeout: 2000 }).catch(() => {}); await page.waitForTimeout(300); }
+    for (let i = 0; i < 100 && !(await vis('#gameover')); i++) {
+      for (const s of ['#replay-exit', '#card-close']) if (await vis(s)) await page.click(s, { timeout: 2000 }).catch(() => {});
+      await page.waitForTimeout(300);
+    }
     if (await page.evaluate(() => getComputedStyle(document.querySelector('#controls')).display) !== 'none') bad.push('the gun controls stay up under the end card');
     await page.click('#go-menu').catch(() => bad.push('no End Scenario button'));
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 }).catch(() => {});
@@ -224,7 +262,8 @@ module.exports = [
     await page.click('#go-link');
     await page.evaluate(() => { window.__markDone(3); });
     await page.click('#go-replay');
-    await page.waitForFunction(() => !!document.querySelector('#replay-exit') && !document.querySelector('#replay-exit').closest('[hidden]'), null, { timeout: 15000 }).catch(() => bad.push('the replay did not start from the game over card'));
+    await page.waitForFunction(() => !!document.querySelector('#replay-exit') && !document.querySelector('#replay-exit').closest('[hidden]'), null, { timeout: 15000 }).catch(
+      () => bad.push('the replay did not start from the game over card'));
     await page.click('#replay-exit').catch(() => {});
     await page.waitForFunction(() => !document.querySelector('#gameover').hidden, null, { timeout: 20000 }).catch(() => bad.push('the card did not return after the replay'));
     await page.click('#go-continue');
@@ -254,7 +293,10 @@ module.exports = [
     await page.waitForFunction(() => document.querySelector('#ammo-btn').textContent.startsWith('HE'), null, { timeout: 5000 }).catch(() => bad.push('choosing HE did not change the ammo button'));
     if (!(await page.isVisible('.ammo-menu'))) bad.push('the round list should stay up after a choice, so the rounds can be read');
     await page.click('#ammo-btn'); if (await page.isVisible('.ammo-menu')) bad.push('the ammo button should close the round list');
-    await page.click('#ammo-btn'); await page.click('#controls [data-step="closeBreech"]'); await page.waitForTimeout(1500); if (await page.isVisible('.ammo-menu')) bad.push('using another control should close the round list');
+    await page.click('#ammo-btn');
+    await page.click('#controls [data-step="closeBreech"]');
+    await page.waitForTimeout(1500);
+    if (await page.isVisible('.ammo-menu')) bad.push('using another control should close the round list');
     await page.click('#controls [data-step="openBreech"]'); await page.waitForTimeout(1800);
     await toView(page, 'crew'); await page.waitForTimeout(400);
     if (!(await page.isVisible('#ammo-btn'))) bad.push('the ammo menu should stay outside the sight');
@@ -292,14 +334,22 @@ module.exports = [
   ['camera-button', async (c) => {
     const bad = [];
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 390, height: 780, query: B.STD_QUERY, timeout: 60000 });
-    const r = await page.evaluate(() => { const a = document.querySelector('#snap').getBoundingClientRect(), k = document.querySelector('#controls').getBoundingClientRect(); return { right: a.right > innerWidth - 20 && a.bottom <= k.top, w: a.width, h: a.height, svg: !!document.querySelector('#snap svg') }; });
+    const r = await page.evaluate(() => {
+      const a = document.querySelector('#snap').getBoundingClientRect(), k = document.querySelector('#controls').getBoundingClientRect();
+      return { right: a.right > innerWidth - 20 && a.bottom <= k.top, w: a.width, h: a.height, svg: !!document.querySelector('#snap svg') };
+    });
     if (!r.right) bad.push('the camera button is not at the bottom right, above the controls: ' + JSON.stringify(r));
     if (r.w < 44 || r.h < 44 || !r.svg) bad.push('the camera button is too small or has no icon');
     const view = () => page.evaluate(() => document.body.dataset.view);
     const seen = [await view()];
     for (let i = 0; i < 4; i++) { await page.click('#snap'); await page.waitForTimeout(500); seen.push(await view()); }
     if (seen.join('>') !== 'crew>sight>impact>crew>sight') bad.push('the camera button did not cycle crew, sight, target: ' + seen.join('>'));
-    { const lab = () => page.getAttribute('#snap', 'aria-label'), ico = () => page.$eval('#snap', (b) => b.innerHTML); const l0 = await lab(), i0 = await ico(); await page.click('#snap'); await page.waitForTimeout(400); const l1 = await lab(), i1 = await ico();
+    {
+      const lab = () => page.getAttribute('#snap', 'aria-label'), ico = () => page.$eval('#snap', (b) => b.innerHTML);
+      const l0 = await lab(), i0 = await ico();
+      await page.click('#snap');
+      await page.waitForTimeout(400);
+      const l1 = await lab(), i1 = await ico();
       if (!/Switch to/.test(l0) || l0 === l1 || i0 === i1) bad.push('the camera button does not show the next view: ' + l0 + ' / ' + l1); }
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
@@ -313,14 +363,17 @@ module.exports = [
     await page.waitForFunction((x) => Math.abs(window.__mover.position.x - x) > 1, x0, { timeout: 20000 }).catch(() => {});   // a slow machine draws fewer frames, so wait for it to move
     const x1 = await page.evaluate(() => window.__mover.position.x);
     if (!(Math.abs(x1 - x0) > 1)) bad.push('the target did not move: ' + x0 + ' to ' + x1);
-    await page.evaluate(async () => { const m = await import('/sim/route.js'), rt = window.__route(), z = m.routeZ(rt.wclock + 0.5 - rt.t0, rt.speed, rt.dir); window.__ordFire(8.5, Math.atan(z / 365.76) * 180 / Math.PI * 60); });
+    await page.evaluate(async () => {
+      const m = await import('/sim/route.js'), rt = window.__route(), z = m.routeZ(rt.wclock + 0.5 - rt.t0, rt.speed, rt.dir);
+      window.__ordFire(8.5, Math.atan(z / 365.76) * 180 / Math.PI * 60);
+    });
     await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 30000 });
     const rec = await page.evaluate(() => window.__shotLog()[0]);
     if (!rec.dz || Math.abs(rec.dz) < 0.5) bad.push('no lateral offset recorded: ' + rec.dz);
     if (rec.out.outcome === 'ground') bad.push('a shot led for the target missed it: ' + JSON.stringify(rec.out));
     await page.evaluate(() => window.__replay(window.__shotLog()[0]));
     await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('replay of a moving-target shot did not match'));
-    
+
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');

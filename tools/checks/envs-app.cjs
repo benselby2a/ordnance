@@ -75,22 +75,41 @@ module.exports = [
   }],
   // No button text is cut off or breaks mid-word (menu, drill bar, tabs, dialogs, banners) on small phones and landscape.
   ['no-truncation', async (c) => {
-    const probe = () => [...document.querySelectorAll('button, .pw-btn, summary')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1); }).map((e) => (e.id || e.dataset.step || e.className.slice(0, 24)) + ' "' + e.textContent.trim().slice(0, 24) + '"');
+    const probe = () => [...document.querySelectorAll('button, .pw-btn, summary')].filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.width && r.height && getComputedStyle(e).visibility !== 'hidden' && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1);
+    }).map((e) => (e.id || e.dataset.step || e.className.slice(0, 24)) + ' "' + e.textContent.trim().slice(0, 24) + '"');
     const bad = [], noBreak = 'button,.pw-btn,summary{overflow-wrap:normal!important;word-break:normal!important}';   // a word wider than its button now shows as overflow
     for (const [w, h] of [[320, 568], [390, 780], [780, 390]]) {
       let page = await B.openPage(c.browser, c.base, '/index.html?scenario=duel', { width: w, height: h, query: B.STD_QUERY + '&menu=1&setup=1&free=1', timeout: 60000 });
-      await page.addStyleTag({ content: noBreak }); await page.evaluate(() => { document.querySelector('#mn-pick').click(); document.querySelector('.mn-col-opt[data-year="1944"]').click(); document.querySelector('#menu [data-id="duel"]').click(); document.querySelector('#menu summary').click(); });
-      for (const k of ['Test plate', 'Tank', '3-ton truck', 'Brick wall', 'Sandbags']) { await page.evaluate((k) => [...document.querySelectorAll('.mn-setup .chip')].find((b) => b.textContent === k).click(), k); for (const x of await page.evaluate(probe)) bad.push(`${w}x${h} menu/${k}: ${x}`); }
+      await page.addStyleTag({ content: noBreak });
+      await page.evaluate(() => {
+        document.querySelector('#mn-pick').click();
+        document.querySelector('.mn-col-opt[data-year="1944"]').click();
+        document.querySelector('#menu [data-id="duel"]').click();
+        document.querySelector('#menu summary').click();
+      });
+      for (const k of ['Test plate', 'Tank', '3-ton truck', 'Brick wall', 'Sandbags']) {
+        await page.evaluate((k) => [...document.querySelectorAll('.mn-setup .chip')].find((b) => b.textContent === k).click(), k);
+        for (const x of await page.evaluate(probe)) bad.push(`${w}x${h} menu/${k}: ${x}`);
+      }
       await page.context().close();
       page = await B.openPage(c.browser, c.base, '/index.html', { width: w, height: h, query: B.STD_QUERY, timeout: 60000 });
       await page.addStyleTag({ content: noBreak });
       for (const combo of [['openBreech', 'recock', '.ctl-fire'], ['openBreech', 'load', 'unload'], ['openBreech', 'ram', 'recock', '.ctl-fire']]) {
-        await page.evaluate((combo) => { document.querySelectorAll('.ctl-bar button').forEach((e) => { e.hidden = true; }); for (const k of combo) { const e = k[0] === '.' ? document.querySelector(k) : document.querySelector(`[data-step="${k}"]`); e.hidden = false; } }, combo);
+        await page.evaluate((combo) => {
+          document.querySelectorAll('.ctl-bar button').forEach((e) => { e.hidden = true; });
+          for (const k of combo) { const e = k[0] === '.' ? document.querySelector(k) : document.querySelector(`[data-step="${k}"]`); e.hidden = false; }
+        }, combo);
         for (const x of await page.evaluate(probe)) bad.push(`${w}x${h} drill ${combo}: ${x}`);
       }
       for (const x of await page.evaluate(probe)) bad.push(`${w}x${h} panel: ${x}`);
       for (const open of ['#cog']) {
-        await page.evaluate((open) => { document.querySelectorAll('#settings,#shotlog,#help').forEach((e) => { e.hidden = true; }); if (open !== '#cog') document.querySelector('#settings').hidden = false; document.querySelector(open).click(); }, open);
+        await page.evaluate((open) => {
+          document.querySelectorAll('#settings,#shotlog,#help').forEach((e) => { e.hidden = true; });
+          if (open !== '#cog') document.querySelector('#settings').hidden = false;
+          document.querySelector(open).click();
+        }, open);
         for (const x of await page.evaluate(probe)) bad.push(`${w}x${h} ${open}: ${x}`);
       }
       await page.context().close();
@@ -120,15 +139,22 @@ module.exports = [
       const r = [];
       for (const tab of ['panel']) {
         r.push(...(await page.evaluate(() => {
-        const els = ['#card', '#controls'].map((q) => document.querySelector(q));
-        const rs = els.map((e) => e.getBoundingClientRect()), out = [];
-        for (let i = 0; i < rs.length; i++) {
-          const a = rs[i];
-          if (a.left < -0.5 || a.top < -0.5 || a.right > innerWidth + 0.5 || a.bottom > innerHeight + 0.5) out.push(els[i].id + els[i].className + ' outside');
-          for (let j = i + 1; j < rs.length; j++) { const b = rs[j]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(`${els[i].id || els[i].className}/${els[j].id || els[j].className}`); }
-        }
-        for (const b of document.querySelectorAll('#controls button, #controls input')) { if (!b.offsetParent) continue; const q = b.getBoundingClientRect(); if (q.width < 43.5 || q.height < 43.5) out.push('small ' + b.textContent + ' ' + Math.round(q.width) + 'x' + Math.round(q.height)); }
-        return out;
+          const els = ['#card', '#controls'].map((q) => document.querySelector(q));
+          const rs = els.map((e) => e.getBoundingClientRect()), out = [];
+          for (let i = 0; i < rs.length; i++) {
+            const a = rs[i];
+            if (a.left < -0.5 || a.top < -0.5 || a.right > innerWidth + 0.5 || a.bottom > innerHeight + 0.5) out.push(els[i].id + els[i].className + ' outside');
+            for (let j = i + 1; j < rs.length; j++) {
+              const b = rs[j];
+              if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(`${els[i].id || els[i].className}/${els[j].id || els[j].className}`);
+            }
+          }
+          for (const b of document.querySelectorAll('#controls button, #controls input')) {
+            if (!b.offsetParent) continue;
+            const q = b.getBoundingClientRect();
+            if (q.width < 43.5 || q.height < 43.5) out.push('small ' + b.textContent + ' ' + Math.round(q.width) + 'x' + Math.round(q.height));
+          }
+          return out;
         })));
       }
       if (r.length) bad.push(`${w}x${h}: ${[...new Set(r)].join(', ')}`);
@@ -143,13 +169,23 @@ module.exports = [
     page.on('pageerror', (e) => page.errors.push('pageerror: ' + e.message));
     await page.addInitScript(() => {
       const L = window.__L = { links: 0, bar: [] }, P = WebGL2RenderingContext.prototype, link = P.linkProgram; P.linkProgram = function (p) { L.links++; return link.call(this, p); };
-      new MutationObserver(() => { const i = document.querySelector('#loading .ld-bar i'); if (!i) return; const s = { f: parseFloat(i.style.width) || 0, t: document.querySelector('#loading .ld-txt').textContent, d: document.querySelector('#loading .ld-sub').textContent }, l = L.bar.at(-1); if (!l || l.f !== s.f || l.t !== s.t || l.d !== s.d) L.bar.push(s); if (document.querySelector('#loading.done')) L.atEnd ??= L.links; }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+      new MutationObserver(() => {
+        const i = document.querySelector('#loading .ld-bar i');
+        if (!i) return;
+        const s = { f: parseFloat(i.style.width) || 0, t: document.querySelector('#loading .ld-txt').textContent, d: document.querySelector('#loading .ld-sub').textContent }, l = L.bar.at(-1);
+        if (!l || l.f !== s.f || l.t !== s.t || l.d !== s.d) L.bar.push(s);
+        if (document.querySelector('#loading.done')) L.atEnd ??= L.links;
+      }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
     });
-    const net = await ctx.newCDPSession(page); await net.send('Network.enable'); await net.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: 4e5, uploadThroughput: 4e5 });   // a slow phone connection: on this machine the models are here before the bar has to wait for them
+    // a slow phone connection: on this machine the models are here before the bar has to wait for them
+    const net = await ctx.newCDPSession(page);
+    await net.send('Network.enable');
+    await net.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: 4e5, uploadThroughput: 4e5 });
     await page.goto(c.base + '/index.html?scenario=na1&year=1942&misfire=0&hangfire=0&menu=0&sw=0&warm=1&' + B.STD_QUERY);
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 120000 });
     const { bar, atEnd } = await page.evaluate(() => window.__L);
-    for (const [re, what] of [[/^Downloading the program/, 'the program'], [/^Downloading .*(6-pounder|M13)/, 'the models'], [/^Building the shaders/, 'the shaders'], [/^Test drawing/, 'the test drawing']]) if (!bar.some((b) => re.test(b.t))) bad.push('the bar never named ' + what);
+    for (const [re, what] of [[/^Downloading the program/, 'the program'], [/^Downloading .*(6-pounder|M13)/, 'the models'], [/^Building the shaders/, 'the shaders'],
+      [/^Test drawing/, 'the test drawing']]) if (!bar.some((b) => re.test(b.t))) bad.push('the bar never named ' + what);
     if (!bar.some((b) => /^[\d.]+ of [\d.]+ MB$/.test(b.d))) bad.push('no megabyte count while downloading');
     if (bar.some((b, i) => i && b.f < bar[i - 1].f)) bad.push('the bar went backwards');
     await page.evaluate(() => { document.querySelector('#brief-x').click(); window.__ordFire(5, 0, 'ap'); }); await page.waitForTimeout(4000);

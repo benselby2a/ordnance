@@ -20,7 +20,8 @@ export const RIGS = {
   },
   m13: {
     ring: 0.1, gun: [0.8 * k, 1.725 * k], zt: 0.965 * k, pitch: 0.104 * k, linkY: 0.02,
-    wheels: [1.355, 0.975, 0.545, 0.165, -0.235, -0.615, -1.045, -1.425].map((x) => [x * k, 0.235 * k]), wheelR: 0.21 * k, rollers: [0.95, -0.05, -1.05].map((x) => [x * k, 0.93 * k]), rollerR: 0.11 * k,
+    wheels: [1.355, 0.975, 0.545, 0.165, -0.235, -0.615, -1.045, -1.425].map((x) => [x * k, 0.235 * k]), wheelR: 0.21 * k, rollers: [0.95, -0.05, -1.05].map((x) => [x * k, 0.93 * k]),
+      rollerR: 0.11 * k,
     sprocket: [1.93 * k, 0.63 * k, 0.285 * k], idler: [-2.02 * k, 0.56 * k, 0.268 * k],
     mark: { at: [-0.02, 1.75 * k, 0.665], lean: 0.16, turn: 0.02, rear: null, size: 0.85 },
     aerial: [-0.8, 1.5 * k, -0.95],
@@ -87,29 +88,75 @@ const Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 /** The paint of one target and the ways to put parts of its model on it. */
 function kitOf(name, body) {
   const M = ready.get(name), R = RIGS[name], own = [];
-  const mat = new THREE.MeshStandardMaterial({ map: M.base, normalMap: M.normal, aoMap: M.orm, roughnessMap: M.orm, metalnessMap: M.orm, roughness: 1, metalness: 1 }); if (ENV.tex) { mat.envMap = ENV.tex; mat.envMapIntensity = 0.5; }
+  const mat = new THREE.MeshStandardMaterial({ map: M.base, normalMap: M.normal, aoMap: M.orm, roughnessMap: M.orm, metalnessMap: M.orm, roughness: 1, metalness: 1 });
+  if (ENV.tex) {
+    mat.envMap = ENV.tex;
+    mat.envMapIntensity = 0.5;
+  }
   mat.userData.textures = []; mat.userData.shared = true; own.push(mat);   // the list marks it as paint that fire blackens
-  const put = (parent, part, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(M.geo[part], mat); m.position.set(x, y, z); m.name = part; m.castShadow = m.receiveShadow = true; m.userData.keep = true; parent.add(m); return m; };
-  const many = (part, n) => { const m = new THREE.InstancedMesh(M.geo[part], mat, n); m.name = part; m.castShadow = m.receiveShadow = true; m.userData.keep = true; body.add(m); own.push(m); return m; };
+  const put = (parent, part, x = 0, y = 0, z = 0) => {
+    const m = new THREE.Mesh(M.geo[part], mat);
+    m.position.set(x, y, z);
+    m.name = part;
+    m.castShadow = m.receiveShadow = true;
+    m.userData.keep = true;
+    parent.add(m);
+    return m;
+  };
+  const many = (part, n) => {
+    const m = new THREE.InstancedMesh(M.geo[part], mat, n);
+    m.name = part;
+    m.castShadow = m.receiveShadow = true;
+    m.userData.keep = true;
+    body.add(m);
+    own.push(m);
+    return m;
+  };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-  const spots = (part, list, z = R.zt) => { if (!list.length) return; const m = many(part, list.length * 2); let i = 0; for (const s of [-1, 1]) for (const [x, y] of list) { q.setFromAxisAngle(Y, s > 0 ? 0 : PI); m.setMatrixAt(i++, m4.compose(p3.set(x, y, s * z), q, one)); } m.computeBoundingSphere(); };
+  const spots = (part, list, z = R.zt) => {
+    if (!list.length) return;
+    const m = many(part, list.length * 2);
+    let i = 0;
+    for (const s of [-1, 1]) for (const [x, y] of list) { q.setFromAxisAngle(Y, s > 0 ? 0 : PI); m.setMatrixAt(i++, m4.compose(p3.set(x, y, s * z), q, one)); }
+    m.computeBoundingSphere();
+  };
   return {
     M, R, own, put, spots,
     loose() {   // the loose fittings: anything the rig does not name, each in a group of its own
-      for (const part of Object.keys(M.geo)) { if (PARTS.includes(part)) continue; const g = new THREE.Group(), p = M.at[part] ?? [0, 0, 0]; g.name = part; g.position.fromArray(p); put(g, part); body.add(g); }
+      for (const part of Object.keys(M.geo)) {
+        if (PARTS.includes(part)) continue;
+        const g = new THREE.Group(), p = M.at[part] ?? [0, 0, 0];
+        g.name = part;
+        g.position.fromArray(p);
+        put(g, part);
+        body.add(g);
+      }
     },
     runningGear() {   // one instanced mesh for each kind of wheel, and one for each side's track
-      spots('roadWheel', R.inner ? R.wheels.filter((w, i) => i % 2 === 0) : R.wheels); if (R.inner) spots('roadWheelInner', R.wheels.filter((w, i) => i % 2)); spots('returnRoller', R.rollers); spots('sprocket', [R.sprocket]); spots('idler', [R.idler]);
-      const W = R.wheels, L = W[W.length - 1], path = trackPath([[R.sprocket[0], R.sprocket[1], R.sprocket[2] + 0.018], [R.idler[0], R.idler[1], R.idler[2] + 0.012], [W[0][0], W[0][1], R.wheelR + 0.012], [L[0], L[1], R.wheelR + 0.012], ...R.rollers.map(([x, y]) => [x, y, R.rollerR + 0.008])], R.pitch);
+      spots('roadWheel', R.inner ? R.wheels.filter((w, i) => i % 2 === 0) : R.wheels);
+      if (R.inner) spots('roadWheelInner', R.wheels.filter((w, i) => i % 2));
+      spots('returnRoller', R.rollers);
+      spots('sprocket', [R.sprocket]);
+      spots('idler', [R.idler]);
+      const W = R.wheels, L = W[W.length - 1], path = trackPath([[R.sprocket[0], R.sprocket[1], R.sprocket[2] + 0.018], [R.idler[0], R.idler[1], R.idler[2] + 0.012],
+        [W[0][0], W[0][1], R.wheelR + 0.012], [L[0], L[1], R.wheelR + 0.012], ...R.rollers.map(([x, y]) => [x, y, R.rollerR + 0.008])], R.pitch);
       const fit = new THREE.Vector3(path.length / path.points.length / R.pitch, 1, 1);
-      for (const s of [-1, 1]) { const m = many('link', path.points.length); m.name = 'track'; path.points.forEach((p, i) => { q.setFromAxisAngle(Z, p.a); m.setMatrixAt(i, m4.compose(p3.set(p.x, p.y, s * R.zt), q, fit)); }); m.computeBoundingSphere(); }
+      for (const s of [-1, 1]) {
+        const m = many('link', path.points.length);
+        m.name = 'track';
+        path.points.forEach((p, i) => { q.setFromAxisAngle(Z, p.a); m.setMatrixAt(i, m4.compose(p3.set(p.x, p.y, s * R.zt), q, fit)); });
+        m.computeBoundingSphere();
+      }
     },
     aerial() {
-      const rod = new THREE.CylinderGeometry(0.004, 0.011, 1.7, 5), rodMat = new THREE.MeshStandardMaterial({ color: 0x24221d, roughness: 0.6, metalness: 0.5 }), ae = new THREE.Mesh(rod, rodMat); own.push(rod, rodMat);
+      const rod = new THREE.CylinderGeometry(0.004, 0.011, 1.7, 5), rodMat = new THREE.MeshStandardMaterial({ color: 0x24221d, roughness: 0.6, metalness: 0.5 }), ae = new THREE.Mesh(rod, rodMat);
+      own.push(rod, rodMat);
       ae.position.set(R.aerial[0], R.aerial[1] + 0.85, R.aerial[2]); ae.castShadow = true; ae.name = 'aerial'; body.add(ae);
     },
     number(parent, text, w, h) {   // painted on both sides (and behind, where there is room); parent sits R.ring forward of the body
-      const tex = numberTexture(text, bandFor(text)), pl = new THREE.PlaneGeometry(w * R.mark.size, h * R.mark.size), nm = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); own.push(tex, pl, nm);
+      const tex = numberTexture(text, bandFor(text)), pl = new THREE.PlaneGeometry(w * R.mark.size, h * R.mark.size), nm = new THREE.MeshStandardMaterial(
+        { map: tex, transparent: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+      own.push(tex, pl, nm);
       const stick = (x, y, z, rx, ry) => { const m = new THREE.Mesh(pl, nm); m.position.set(x - (R.ring ?? 0), y, z); m.rotation.set(rx, ry, 0, 'YXZ'); m.userData.decal = true; parent.add(m); };
       for (const s of [-1, 1]) stick(R.mark.at[0], R.mark.at[1], s * (R.mark.at[2] + 0.01), -R.mark.lean, s > 0 ? R.mark.turn : PI - R.mark.turn);
       if (R.mark.rear) stick(R.mark.rear[0], R.mark.rear[1], 0, 0, -PI / 2);

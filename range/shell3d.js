@@ -9,7 +9,8 @@ const R = 0.0285;   // calibre radius, 57 mm
 /** Profiles as [radius, height] lists, base first. Pure data, exported for tests. */
 export const PROFILES = {
   ap: {
-    body: [[0, 0], [0.019, 0], [0.0255, 0.004], [R * 0.97, 0.012], [R, 0.02], [R, 0.115], [R * 0.99, 0.13], [R * 0.93, 0.15], [R * 0.82, 0.172], [R * 0.64, 0.195], [R * 0.42, 0.214], [R * 0.2, 0.225], [R * 0.06, 0.229], [0, 0.23]],
+    body: [[0, 0], [0.019, 0], [0.0255, 0.004], [R * 0.97, 0.012], [R, 0.02], [R, 0.115], [R * 0.99, 0.13], [R * 0.93, 0.15], [R * 0.82, 0.172], [R * 0.64, 0.195], [R * 0.42, 0.214],
+      [R * 0.2, 0.225], [R * 0.06, 0.229], [0, 0.23]],
     band: [[R * 1.02, 0.028], [R * 1.07, 0.031], [R * 1.07, 0.052], [R * 1.02, 0.056]],
   },
   apcbc: {
@@ -38,7 +39,9 @@ export function shellVertexCount(kind) { return PROFILES[kind] ? Object.values(P
 export function buildShell(kind = 'ap') {
   const prof = PROFILES[kind] ?? PROFILES.ap, own = [], group = new THREE.Group();
   const mat = (c, metal, rough, extra = {}) => { const m = new THREE.MeshStandardMaterial({ color: c, metalness: metal, roughness: rough, ...extra }); own.push(m); return m; };
-  const steel = mat(0x8a8d90, 0.9, 0.28), dark = mat(0x1f2022, 0.7, 0.4), brass = mat(0xb5792f, 0.85, 0.32), copper = mat(0xb4693b, 0.9, 0.3), black = mat(0x141415, 0.15, 0.55), white = mat(0xeceae4, 0.05, 0.5, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), red = mat(0xd4301a, 0.05, 0.5, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), cap = mat(0xbfc2c4, 0.9, 0.22), paintHE = mat(0x6b6a2c, 0.3, 0.6), yellow = mat(0xd9b73a, 0.2, 0.6);
+  const steel = mat(0x8a8d90, 0.9, 0.28), dark = mat(0x1f2022, 0.7, 0.4), brass = mat(0xb5792f, 0.85, 0.32), copper = mat(0xb4693b, 0.9, 0.3), black = mat(0x141415, 0.15, 0.55), white = mat(0xeceae4,
+    0.05, 0.5, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), red = mat(0xd4301a, 0.05, 0.5, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+    cap = mat(0xbfc2c4, 0.9, 0.22), paintHE = mat(0x6b6a2c, 0.3, 0.6), yellow = mat(0xd9b73a, 0.2, 0.6);
   const lathe = (pts, material, seg = 36, phi0 = 0, phiLen = Math.PI * 2) => {
     const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg, phi0, phiLen); own.push(g);
     const m = new THREE.Mesh(g, material); group.add(m); return m;
@@ -51,7 +54,10 @@ export function buildShell(kind = 'ap') {
   if (prof.wind && !paintedAP) lathe(prof.wind, steel, 24);   /* the painted round is blunt: a white cap and no spike */
   if (prof.fuze) lathe(prof.fuze, steel, 24);
   { /* paint over the nose: white from the ogive up, then a red band across it */
-    const rAt = (pts, y) => { for (let i = 1; i < pts.length; i++) if (pts[i][1] >= y && pts[i][1] > pts[i - 1][1]) { const a = pts[i - 1], b = pts[i], k = (y - a[1]) / (b[1] - a[1]); return a[0] + (b[0] - a[0]) * k; } return 0; };
+    const rAt = (pts, y) => {
+      for (let i = 1; i < pts.length; i++) if (pts[i][1] >= y && pts[i][1] > pts[i - 1][1]) { const a = pts[i - 1], b = pts[i], k = (y - a[1]) / (b[1] - a[1]); return a[0] + (b[0] - a[0]) * k; }
+      return 0;
+    };
     const slice = (pts, y0, y1, sc, n = 8) => Array.from({ length: n + 1 }, (_, i) => { const y = y0 + (y1 - y0) * i / n; return [rAt(pts, y) * sc, y]; });
     if (kind === 'ap') { lathe(slice(prof.body, 0.138, 0.2295, 1.012, 14), white, 40); lathe(slice(prof.body, 0.168, 0.186, 1.02, 4), red, 40); }
     if (kind === 'apcbc') { lathe(slice(prof.cap, 0.18, 0.235, 1.012, 10), white, 40); lathe(slice(prof.cap, 0.195, 0.208, 1.02, 4), red, 40); }
@@ -65,18 +71,41 @@ export function buildShell(kind = 'ap') {
   // a ring of knurled grooves in the driving band: thin dark rings
   const grooveG = new THREE.TorusGeometry(R * 1.07, 0.0009, 5, 36); own.push(grooveG);
   const gm = mat(0x3d2a12, 0.4, 0.6);
-  for (let i = 0; i < 4; i++) { const t = new THREE.Mesh(grooveG, gm); t.rotation.x = Math.PI / 2; t.position.y = (prof.band ? prof.band[1][1] : 0.03) + 0.004 + i * 0.0045; group.add(t); if (prof.sabot) sabot.push(t); }
+  for (let i = 0; i < 4; i++) {
+    const t = new THREE.Mesh(grooveG, gm);
+    t.rotation.x = Math.PI / 2;
+    t.position.y = (prof.band ? prof.band[1][1] : 0.03) + 0.004 + i * 0.0045;
+    group.add(t);
+    if (prof.sabot) sabot.push(t);
+  }
   // the base: a recessed steel base plate with a dark rim and a tracer cup, its compound glowing white-hot at the centre and orange at the edge
   const nParts = group.children.length;
   { const rimG = new THREE.TorusGeometry(0.0158, 0.0016, 8, 28); own.push(rimG); const rim = new THREE.Mesh(rimG, dark); rim.rotation.x = Math.PI / 2; rim.position.y = 0.0006; group.add(rim);
-    const plateG = new THREE.CircleGeometry(0.0158, 28); own.push(plateG); const plate = new THREE.Mesh(plateG, mat(0x55585b, 0.85, 0.35)); plate.rotation.x = Math.PI / 2; plate.position.y = -0.0004; group.add(plate);
+    const plateG = new THREE.CircleGeometry(0.0158, 28);
+    own.push(plateG);
+    const plate = new THREE.Mesh(plateG, mat(0x55585b, 0.85, 0.35));
+    plate.rotation.x = Math.PI / 2;
+    plate.position.y = -0.0004;
+    group.add(plate);
     const N = 32, px = new Uint8Array(N * N * 4);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const r = Math.hypot((x + 0.5) / N - 0.5, (y + 0.5) / N - 0.5) * 2, k = Math.min(1, r), i = 4 * (y * N + x); px[i] = 255; px[i + 1] = Math.round(235 - 120 * k); px[i + 2] = Math.round(200 - 190 * k); px[i + 3] = r > 1 ? 0 : 255; }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const r = Math.hypot((x + 0.5) / N - 0.5, (y + 0.5) / N - 0.5) * 2, k = Math.min(1, r), i = 4 * (y * N + x);
+      px[i] = 255;
+      px[i + 1] = Math.round(235 - 120 * k);
+      px[i + 2] = Math.round(200 - 190 * k);
+      px[i + 3] = r > 1 ? 0 : 255;
+    }
     const tt = new THREE.DataTexture(px, N, N); tt.minFilter = tt.magFilter = THREE.LinearFilter; tt.generateMipmaps = false; tt.needsUpdate = true; own.push(tt);
     const tr = new THREE.MeshBasicMaterial({ map: tt, transparent: true, toneMapped: false }); own.push(tr);
     const trG = new THREE.CircleGeometry(0.0085, 20); own.push(trG);
     const disc = new THREE.Mesh(trG, tr); disc.rotation.x = Math.PI / 2; disc.position.y = -0.0007; group.add(disc);
-    const ringG = new THREE.TorusGeometry(0.0105, 0.0008, 6, 24); own.push(ringG); const ring = new THREE.Mesh(ringG, brass); ring.rotation.x = Math.PI / 2; ring.position.y = -0.0002; group.add(ring); }
+    const ringG = new THREE.TorusGeometry(0.0105, 0.0008, 6, 24);
+    own.push(ringG);
+    const ring = new THREE.Mesh(ringG, brass);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = -0.0002;
+    group.add(ring);
+  }
   if (prof.core) for (const o of group.children.slice(nParts)) o.scale.multiplyScalar(0.0125 / 0.0175);   // the dart's base is slimmer than a full-bore shell's
   group.position.y = -centre;   // pivot about the middle so it tumbles around its centre of mass
   const holder = new THREE.Group(); holder.add(group);

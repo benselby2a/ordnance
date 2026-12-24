@@ -39,14 +39,21 @@ function loftPlan(lo, hi, y0, y1) {
     const j = (i + 1) % n, A = [lo[i][0], y0, lo[i][1]], Bp = [lo[j][0], y0, lo[j][1]], C = [hi[j][0], y1, hi[j][1]], D = [hi[i][0], y1, hi[i][1]];
     const len = Math.hypot(lo[j][0] - lo[i][0], lo[j][1] - lo[i][1]), u0 = run, u1 = run + len; run = u1;
     const UA = [u0, y0], UB = [u1, y0], UC = [u1, y1], UD = [u0, y1];
-    for (const t of ccw ? [[A, C, Bp, UA, UC, UB], [A, D, C, UA, UD, UC]] : [[A, Bp, C, UA, UB, UC], [A, C, D, UA, UC, UD]]) { pos.push(...t[0], ...t[1], ...t[2]); uv.push(...t[3], ...t[4], ...t[5]); }
+    for (const t of ccw ? [[A, C, Bp, UA, UC, UB], [A, D, C, UA, UD, UC]] : [[A, Bp, C, UA, UB, UC], [A, C, D, UA, UC, UD]]) {
+      pos.push(...t[0], ...t[1], ...t[2]);
+      uv.push(...t[3], ...t[4], ...t[5]);
+    }
   }
   const tri = THREE.ShapeUtils.triangulateShape(hi.map(([x, z]) => new THREE.Vector2(x, z)), []);
   for (const [a, b, c] of tri) {
     const P = [hi[a], hi[b], hi[c]], cy = (P[1][1] - P[0][1]) * (P[2][0] - P[0][0]) - (P[1][0] - P[0][0]) * (P[2][1] - P[0][1]);   // y component of the normal
     for (const q of cy > 0 ? P : [P[0], P[2], P[1]]) { pos.push(q[0], y1, q[1]); uv.push(q[0], q[1]); }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
 }
 
 /** A white hull or turret number with a dark outline on a transparent canvas. */
@@ -72,7 +79,8 @@ export function buildPanzerModel(body, tur, tank) {
     : V4 === 2 ? { base: 0x948a4c, camo: { colour: 0x3a4a26, bands: 13, blobs: 14 }, dustColour: 0x6a5a3a }
     : V4 === 3 ? { base: 0x8c844c, camo: { colour: 0x33441f, bands: 15, blobs: 16 }, dustColour: 0x54442c }
     : { base: 0xb8995a, camo: { colour: 0x646a38 } };
-  const hull = paintedMaterial({ ...sand, seed: 11, dust: 0.3, rust: 0.1, chips: 0.3, streaks: 0.6, panels: true }), turretMat = paintedMaterial({ ...sand, seed: 12, dust: 0.25, rust: 0.08, chips: 0.35, streaks: 0.5 });
+  const hull = paintedMaterial({ ...sand, seed: 11, dust: 0.3, rust: 0.1, chips: 0.3, streaks: 0.6, panels: true }), turretMat = paintedMaterial(
+    { ...sand, seed: 12, dust: 0.25, rust: 0.08, chips: 0.35, streaks: 0.5 });
   const fenderMat = paintedMaterial({ ...sand, seed: 18, dust: 0.45, rust: 0.12, chips: 0.4, streaks: 0.4 });
   const dark = paintedMaterial({ base: 0x2e2d29, seed: 13, dust: 0.2, rust: 0.2, chips: 0.5, streaks: 0.2 }, { metalness: 0.75, roughness: 0.38 });
   const steel = paintedMaterial({ base: 0x5a5953, seed: 19, dust: 0.25, rust: 0.2, chips: 0.6, streaks: 0.2 }, { metalness: 0.85, roughness: 0.32 });
@@ -99,18 +107,28 @@ export function buildPanzerModel(body, tur, tank) {
   const hput = (mat, g, x, y, z, ...r) => HB.put(mat, g, x, y, z, ...r);                 // hull: tank-frame coordinates
   const tput = (mat, g, x, y, z, ...r) => TB.put(mat, g, x - TC[0], y, z - TC[1], ...r);   // turret: tank-frame coordinates, made relative to the ring
   /** A loose fitting: its own group in the body (so an explosion can fling it), baked into a few meshes. */
-  const fitting = (name, x, y, z, ry = 0) => { const g = new THREE.Group(); g.name = name; g.position.set(x, y, z); g.rotation.y = ry; body.add(g); const b = makeBaker(g, name); bakers.push(b); return b; };
+  const fitting = (name, x, y, z, ry = 0) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.position.set(x, y, z);
+    g.rotation.y = ry;
+    body.add(g);
+    const b = makeBaker(g, name);
+    bakers.push(b);
+    return b;
+  };
   /** A hex bolt head on a face whose outward normal is `dir` along `axis`. */
-  const bolt = (bk, mat, x, y, z, axis, dir = 1, r = 0.01, h = 0.008, n = 6) => bk.put(mat, C(r, h, n), x, y, z, ...(axis === 'x' ? [0, 0, -dir * PI / 2] : axis === 'z' ? [dir * PI / 2, 0, 0] : [dir > 0 ? 0 : PI, 0, 0]));
+  const bolt = (bk, mat, x, y, z, axis, dir = 1, r = 0.01, h = 0.008, n = 6) => bk.put(mat, C(r, h, n), x, y, z,
+    ...(axis === 'x' ? [0, 0, -dir * PI / 2] : axis === 'z' ? [dir * PI / 2, 0, 0] : [dir > 0 ? 0 : PI, 0, 0]));
 
   // ================================================================ hull
   const PA = tank.version === 'P';   // the Panther: a long sloped glacis running up into a full-width superstructure, big interleaved road wheels, a very long gun
   const Zs = PA ? 1.16 : 0.96, ZL = PA ? 1.16 : 1.12;   // half widths: superstructure and nose box; lower hull behind the tracks
   if (PA) HB.raw(hull, extrudeXY([[-2.7, 0.48], [2.3, 0.48], [2.55, 0.8], [1.43, 1.58], [-0.76, 1.58], [-1.62, 1.55], [-2.5, 1.30], [-2.7, 1.25]], ZL * 2, 0.012));   // one hull: the sloped glacis rises straight into the roof
   else {
-  HB.raw(hull, extrudeXY([[-2.7, 0.48], [2.3, 0.48], [2.47, 0.98], [2.47, 1.25], [-2.7, 1.25]], ZL * 2, 0.012));   // the lower hull and the sloped nose plate
-  HB.raw(hull, extrudeXY([[1.43, 0.98], [2.53, 0.98], [2.53, 1.38], [1.43, 1.38]], Zs * 2, 0.012));                  // the nose box: the vertical front plate and the front deck
-  HB.raw(hull, extrudeXY([[1.43, 1.2], [1.40, 1.58], [-0.76, 1.58], [-0.76, 1.55], [-1.62, 1.55], [-2.5, 1.30], [-2.58, 1.30], [-2.58, 1.2]], Zs * 2, 0.01));   // superstructure and engine deck
+    HB.raw(hull, extrudeXY([[-2.7, 0.48], [2.3, 0.48], [2.47, 0.98], [2.47, 1.25], [-2.7, 1.25]], ZL * 2, 0.012));   // the lower hull and the sloped nose plate
+    HB.raw(hull, extrudeXY([[1.43, 0.98], [2.53, 0.98], [2.53, 1.38], [1.43, 1.38]], Zs * 2, 0.012));                  // the nose box: the vertical front plate and the front deck
+    HB.raw(hull, extrudeXY([[1.43, 1.2], [1.40, 1.58], [-0.76, 1.58], [-0.76, 1.55], [-1.62, 1.55], [-2.5, 1.30], [-2.58, 1.30], [-2.58, 1.2]], Zs * 2, 0.01));   // superstructure and engine deck
   }
   for (const sz of [-1, 1]) hput(hull, B(3.9, 0.05, 0.08), -0.22, 1.585, sz * (Zs - 0.03));
   // fenders and their edge angles, stays, front mudguards and rear skirts
@@ -147,7 +165,8 @@ export function buildPanzerModel(body, tur, tank) {
     for (const sz of [-1, 1]) {
       HB.put(hull, B(w, 0.03, d), x, yy, sz * 0.5, 0, 0, tilt); HB.put(dark, B(w * 0.8, 0.012, d * 0.82), x, yy + 0.018, sz * 0.5, 0, 0, tilt);
       if (x === -1.58) for (let i = 0; i < 8; i++) HB.put(dark, B(w * 0.72, 0.01, 0.02), x, yy + 0.026, sz * 0.5 - d * 0.4 + i * 0.07);
-      for (const dz of [-d / 2 + 0.03, d / 2 - 0.03]) for (let b = 0; b < nb / 2; b++) bolt(HB, steel, x - w / 2 + 0.03 + b * (w - 0.06) / Math.max(1, nb / 2 - 1), yy + 0.02, sz * 0.5 + dz, 'y', 1, 0.009, 0.01);
+      for (const dz of [-d / 2 + 0.03, d / 2 - 0.03]) for (let b = 0; b < nb / 2; b++) bolt(HB, steel, x - w / 2 + 0.03 + b * (w - 0.06) / Math.max(1, nb / 2 - 1), yy + 0.02, sz * 0.5 + dz, 'y', 1,
+        0.009, 0.01);
       HB.put(dark, B(0.07, 0.04, 0.025), x + w / 2 + 0.02, yy + 0.02, sz * 0.5);
     }
   }
@@ -170,19 +189,25 @@ export function buildPanzerModel(body, tur, tank) {
     hput(dark, C(0.08, 0.07, 16), 1.9, 1.15, 0.5, 0, 0, PI / 2 - 0.61); hput(dark, C(0.02, 0.4, 8), 2.08, 1.07, 0.5, 0, 0, PI / 2 - 0.61);
     for (const sz of [-1, 1]) hput(dark, TOR(0.05, 0.012, 6, 14), 2.62, 0.7, sz * 0.7, 0, PI / 2, 0);
   } else {
-  // front: the driver's visor, the hull machine gun and its ball mount, the ventilator hood, tow shackles, eyes
-  hput(hull, B(0.36, 0.26, 0.06), 2.55, 1.2, -0.5); hput(glass, B(0.2, 0.05, 0.02), 2.585, 1.24, -0.5); hput(dark, B(0.3, 0.02, 0.06), 2.56, 1.31, -0.5);
-  for (const dx of [-0.14, 0.14]) for (const dy of [-0.09, 0.09]) bolt(HB, steel, 2.585, 1.2 + dy, -0.5 + dx, 'x', 1, 0.011, 0.01);
-  hput(dark, B(0.4, 0.18, 0.25), 2.46, 1.31, 0.45); hput(dark, B(0.4, 0.02, 0.25), 2.46, 1.405, 0.45);   // the ventilator hood
-  hput(hull, B(0.1, 0.4, 0.05), 1.45, 1.38, 0.31); hput(dark, C(0.085, 0.07, 16), 1.5, 1.4, 0.31, 0, 0, PI / 2); hput(dark, C(0.02, 0.5, 8), 1.78, 1.4, 0.31, 0, 0, PI / 2);   // the MG ball and barrel
-  hput(dark, C(0.035, 0.12, 8, 0.028), 2.04, 1.4, 0.31, 0, 0, PI / 2);
-  for (const sz of [-1, 1]) { hput(dark, B(0.1, 0.1, 0.14), 2.5, 0.67, sz * 0.62); hput(dark, TOR(0.045, 0.012, 6, 14), 2.56, 0.67, sz * 0.62, 0, PI / 2, 0); hput(dark, C(0.04, 0.02, 12), 2.5, 1.0, sz * 0.9, 0, 0, PI / 2); }
+    // front: the driver's visor, the hull machine gun and its ball mount, the ventilator hood, tow shackles, eyes
+    hput(hull, B(0.36, 0.26, 0.06), 2.55, 1.2, -0.5); hput(glass, B(0.2, 0.05, 0.02), 2.585, 1.24, -0.5); hput(dark, B(0.3, 0.02, 0.06), 2.56, 1.31, -0.5);
+    for (const dx of [-0.14, 0.14]) for (const dy of [-0.09, 0.09]) bolt(HB, steel, 2.585, 1.2 + dy, -0.5 + dx, 'x', 1, 0.011, 0.01);
+    hput(dark, B(0.4, 0.18, 0.25), 2.46, 1.31, 0.45); hput(dark, B(0.4, 0.02, 0.25), 2.46, 1.405, 0.45);   // the ventilator hood
+    hput(hull, B(0.1, 0.4, 0.05), 1.45, 1.38, 0.31); hput(dark, C(0.085, 0.07, 16), 1.5, 1.4, 0.31, 0, 0, PI / 2); hput(dark, C(0.02, 0.5, 8), 1.78, 1.4, 0.31, 0, 0, PI / 2);   // the MG ball and barrel
+    hput(dark, C(0.035, 0.12, 8, 0.028), 2.04, 1.4, 0.31, 0, 0, PI / 2);
+    for (const sz of [-1, 1]) {
+      hput(dark, B(0.1, 0.1, 0.14), 2.5, 0.67, sz * 0.62);
+      hput(dark, TOR(0.045, 0.012, 6, 14), 2.56, 0.67, sz * 0.62, 0, PI / 2, 0);
+      hput(dark, C(0.04, 0.02, 12), 2.5, 1.0, sz * 0.9, 0, 0, PI / 2);
+    }
   }
 
   // ================================================================ running gear: each side
   const M13 = tank.version === 'M', IV = tank.version === 'IV' || PA || M13;   // the M13/40 shares the eight small wheels and four rollers   // the Panzer IV: eight small road wheels, four return rollers, a longer gun, and skirts on the later marks
-  const ZT = 1.30, wheelX = PA ? [1.9, 1.32, 0.74, 0.16, -0.42, -1.0, -1.58, -2.16] : IV ? [1.30, 0.84, 0.38, -0.08, -0.54, -1.0, -1.46, -1.92] : [1.255, 0.702, 0.143, -0.432, -0.991, -1.55], wheelY = PA ? 0.37 : IV ? 0.30 : 0.333, wheelR = PA ? 0.37 : IV ? 0.235 : 0.275, dk = wheelR / 0.275;
-  const sprocket = PA ? [2.5, 0.78, 0.33] : [2.007, 0.713, 0.33], idler = PA ? [-2.5, 0.72, 0.35] : [-2.25, 0.808, 0.37], rollers = PA ? [] : IV ? [[1.2, 0.99], [0.3, 0.99], [-0.6, 0.99], [-1.5, 0.99]] : [[1.146, 0.99], [-0.12, 0.99], [-1.13, 0.99]];
+  const ZT = 1.30, wheelX = PA ? [1.9, 1.32, 0.74, 0.16, -0.42, -1.0, -1.58, -2.16] : IV ? [1.30, 0.84, 0.38, -0.08, -0.54, -1.0, -1.46, -1.92] : [1.255, 0.702, 0.143, -0.432, -0.991, -1.55],
+    wheelY = PA ? 0.37 : IV ? 0.30 : 0.333, wheelR = PA ? 0.37 : IV ? 0.235 : 0.275, dk = wheelR / 0.275;
+  const sprocket = PA ? [2.5, 0.78, 0.33] : [2.007, 0.713, 0.33], idler = PA ? [-2.5, 0.72, 0.35] : [-2.25, 0.808, 0.37], rollers = PA ? [] : IV ? [[1.2, 0.99], [0.3, 0.99], [-0.6, 0.99],
+    [-1.5, 0.99]] : [[1.146, 0.99], [-0.12, 0.99], [-1.13, 0.99]];
   const circles = [[sprocket[0], sprocket[1], sprocket[2] + 0.045], [idler[0], idler[1], idler[2] + 0.045], [wheelX[0], wheelY, wheelR + 0.025], [wheelX[wheelX.length - 1], wheelY, wheelR + 0.025]];
   for (const r of rollers) circles.push([r[0], r[1], 0.12 + 0.015]);
   const path = trackPath(circles, 0.105);
@@ -258,24 +283,72 @@ export function buildPanzerModel(body, tur, tank) {
     }
     f.put(dark, C(0.02, 0.1, 8), 0, 0.3, 0);
   }
-  { const f = fitting('towCable', -1.0, 1.33, 1.33); f.put(steel, C(0.012, 3.2, 8), 0, 0, 0, 0, 0, PI / 2); for (let i = 0; i < 8; i++) f.put(dark, B(0.04, 0.035, 0.05), -1.4 + i * 0.4, -0.005, 0); f.put(dark, TOR(0.05, 0.012, 6, 14), 1.65, 0, 0, PI / 2, 0, 0); }
-  { const f = fitting('towBar', -1.73, 1.31, 1.2); f.put(steel, C(0.025, 1.9, 8), 0, 0, 0, 0, 0, PI / 2); f.put(dark, B(0.08, 0.06, 0.1), 0.95, 0, 0); f.put(dark, B(0.08, 0.06, 0.1), -0.95, 0, 0); for (const x of [-0.7, 0, 0.7]) f.put(dark, B(0.05, 0.05, 0.1), x, -0.03, 0); }
-  { const f = fitting('toolBox', 1.3, 1.37, 1.2); f.put(hull, B(0.45, 0.16, 0.28), 0, 0.08, 0); f.put(dark, B(0.47, 0.02, 0.3), 0, 0.17, 0); f.put(dark, B(0.1, 0.03, 0.03), 0, 0.1, 0.15); for (const sx of [-1, 1]) f.put(dark, B(0.03, 0.04, 0.03), sx * 0.22, 0.14, 0.15); }
-  { const f = fitting('jack', -0.45, 1.33, 1.22); f.put(wood, B(0.28, 0.14, 0.14), 0, 0.07, 0); f.put(dark, B(0.3, 0.02, 0.16), 0, 0.15, 0); f.put(steel, C(0.012, 0.3, 8), -0.02, 0.28, 0); f.put(dark, B(0.2, 0.025, 0.025), -0.02, 0.43, 0); }
-  { const f = fitting('extinguisher', 0.7, 1.34, 1.33); f.put(red, C(0.045, 0.32, 14), 0, 0.045, 0, 0, 0, PI / 2); f.put(dark, C(0.015, 0.06, 8), 0.17, 0.045, 0, 0, 0, PI / 2); f.put(dark, B(0.03, 0.02, 0.1), 0.05, 0, 0); f.put(dark, B(0.03, 0.02, 0.1), -0.05, 0, 0); }
-  { const f = fitting('shovel', 0.85, 1.4, -1.35, -0.05); f.put(steel, B(0.25, 0.01, 0.2), 0.35, 0, 0); f.put(wood, C(0.016, 0.5, 8), 0, 0, 0, 0, 0, PI / 2); f.put(dark, B(0.03, 0.03, 0.04), 0.12, 0.014, 0); f.put(dark, B(0.03, 0.03, 0.04), -0.2, 0.014, 0); }
+  {
+    const f = fitting('towCable', -1.0, 1.33, 1.33);
+    f.put(steel, C(0.012, 3.2, 8), 0, 0, 0, 0, 0, PI / 2);
+    for (let i = 0; i < 8; i++) f.put(dark, B(0.04, 0.035, 0.05), -1.4 + i * 0.4, -0.005, 0);
+    f.put(dark, TOR(0.05, 0.012, 6, 14), 1.65, 0, 0, PI / 2, 0, 0);
+  }
+  {
+    const f = fitting('towBar', -1.73, 1.31, 1.2);
+    f.put(steel, C(0.025, 1.9, 8), 0, 0, 0, 0, 0, PI / 2);
+    f.put(dark, B(0.08, 0.06, 0.1), 0.95, 0, 0);
+    f.put(dark, B(0.08, 0.06, 0.1), -0.95, 0, 0);
+    for (const x of [-0.7, 0, 0.7]) f.put(dark, B(0.05, 0.05, 0.1), x, -0.03, 0);
+  }
+  {
+    const f = fitting('toolBox', 1.3, 1.37, 1.2);
+    f.put(hull, B(0.45, 0.16, 0.28), 0, 0.08, 0);
+    f.put(dark, B(0.47, 0.02, 0.3), 0, 0.17, 0);
+    f.put(dark, B(0.1, 0.03, 0.03), 0, 0.1, 0.15);
+    for (const sx of [-1, 1]) f.put(dark, B(0.03, 0.04, 0.03), sx * 0.22, 0.14, 0.15);
+  }
+  {
+    const f = fitting('jack', -0.45, 1.33, 1.22);
+    f.put(wood, B(0.28, 0.14, 0.14), 0, 0.07, 0);
+    f.put(dark, B(0.3, 0.02, 0.16), 0, 0.15, 0);
+    f.put(steel, C(0.012, 0.3, 8), -0.02, 0.28, 0);
+    f.put(dark, B(0.2, 0.025, 0.025), -0.02, 0.43, 0);
+  }
+  {
+    const f = fitting('extinguisher', 0.7, 1.34, 1.33);
+    f.put(red, C(0.045, 0.32, 14), 0, 0.045, 0, 0, 0, PI / 2);
+    f.put(dark, C(0.015, 0.06, 8), 0.17, 0.045, 0, 0, 0, PI / 2);
+    f.put(dark, B(0.03, 0.02, 0.1), 0.05, 0, 0);
+    f.put(dark, B(0.03, 0.02, 0.1), -0.05, 0, 0);
+  }
+  {
+    const f = fitting('shovel', 0.85, 1.4, -1.35, -0.05);
+    f.put(steel, B(0.25, 0.01, 0.2), 0.35, 0, 0);
+    f.put(wood, C(0.016, 0.5, 8), 0, 0, 0, 0, 0, PI / 2);
+    f.put(dark, B(0.03, 0.03, 0.04), 0.12, 0.014, 0);
+    f.put(dark, B(0.03, 0.03, 0.04), -0.2, 0.014, 0);
+  }
   { const f = fitting('axe', 0.4, 1.4, -0.98); f.put(wood, C(0.014, 0.5, 8), 0, 0, 0, 0, 0, PI / 2); f.put(steel, B(0.1, 0.012, 0.15), 0.22, 0, 0.06); }
-  { const f = fitting('wireCutters', -0.9, 1.32, -1.3); f.put(steel, B(0.4, 0.02, 0.03), 0, 0, 0.06, 0, 0.1, 0); f.put(steel, B(0.4, 0.02, 0.03), 0, 0, -0.06, 0, -0.1, 0); f.put(dark, TOR(0.05, 0.01, 6, 14), 0.22, 0, 0, PI / 2, 0, 0); }
+  {
+    const f = fitting('wireCutters', -0.9, 1.32, -1.3);
+    f.put(steel, B(0.4, 0.02, 0.03), 0, 0, 0.06, 0, 0.1, 0);
+    f.put(steel, B(0.4, 0.02, 0.03), 0, 0, -0.06, 0, -0.1, 0);
+    f.put(dark, TOR(0.05, 0.01, 6, 14), 0.22, 0, 0, PI / 2, 0, 0);
+  }
   for (const sz of [-1, 1]) {
     const f = fitting('headlamp', 1.9, 1.3, sz * 1.18);
-    f.put(dark, C(0.06, 0.09, 14, 0.075), 0.04, 0.12, 0, 0, 0, PI / 2); f.put(glass, C(0.056, 0.012, 14), 0.095, 0.12, 0, 0, 0, PI / 2); f.put(dark, B(0.1, 0.1, 0.06), -0.02, 0.05, 0); f.put(steel, B(0.1, 0.01, 0.1), -0.02, 0, 0);
+    f.put(dark, C(0.06, 0.09, 14, 0.075), 0.04, 0.12, 0, 0, 0, PI / 2);
+    f.put(glass, C(0.056, 0.012, 14), 0.095, 0.12, 0, 0, 0, PI / 2);
+    f.put(dark, B(0.1, 0.1, 0.06), -0.02, 0.05, 0);
+    f.put(steel, B(0.1, 0.01, 0.1), -0.02, 0, 0);
     const m = fitting('muffler', -2.88, 0.7, sz * 0.4);
     m.put(dark, B(0.3, 0.2, 0.6), 0, 0, 0); m.put(steel, B(0.31, 0.02, 0.62), 0, 0.11, 0); m.put(dark, C(0.04, 0.35, 12), 0.1, 0.18, sz * 0.16, 0, 0, PI / 2);
     for (const dz of [-0.24, 0.24]) bolt(m, steel, -0.155, 0, dz, 'x', -1, 0.012, 0.012);
     const t = fitting('tailLamp', -2.78, 1.22, sz * 0.9); t.put(dark, B(0.04, 0.06, 0.08), 0, 0, 0); t.put(red, B(0.01, 0.035, 0.05), -0.025, 0, 0);
   }
   { const f = fitting('spareTrack', 2.4, 0.74, 0);   // a bundle of spare track links hung on the sloped lower nose plate
-    for (let i = 0; i < 11; i++) { const z = -0.62 + i * 0.124; f.put(track, B(0.1, 0.02, 0.1), 0, 0, z, 0, 0, -0.36); f.put(track, B(0.03, 0.05, 0.03), 0.04, 0.03, z, 0, 0, -0.36); f.put(dark, B(0.02, 0.02, 0.04), 0.07, 0, z); }
+    for (let i = 0; i < 11; i++) {
+      const z = -0.62 + i * 0.124;
+      f.put(track, B(0.1, 0.02, 0.1), 0, 0, z, 0, 0, -0.36);
+      f.put(track, B(0.03, 0.05, 0.03), 0.04, 0.03, z, 0, 0, -0.36);
+      f.put(dark, B(0.02, 0.02, 0.04), 0.07, 0, z);
+    }
     f.put(dark, B(0.03, 0.04, 1.4), -0.02, 0.2, 0); f.put(dark, B(0.03, 0.04, 1.4), 0.03, -0.18, 0); }
 
   // ================================================================ turret
@@ -297,13 +370,13 @@ export function buildPanzerModel(body, tur, tank) {
     tput(dark, C(0.032, 0.06, 12), 1.43, 1.9, 0.19, 0, 0, PI / 2); tput(dark, B(0.04, 0.05, 0.1), 1.4, 2.08, -0.25);   // the coaxial MG port, the sight opening
     for (const sz of [-1, 1]) tput(steel, B(0.05, 0.16, 0.025), 1.0, 1.92, sz * 0.5, 0, 0, 0);   // hinge plates where the shield meets the front
   } else {
-  TB.raw(turretMat, extrudePlan(plan(1), 0.55, 1.58, 0.014));
-  TB.raw(turretMat, extrudePlan(plan(0.98, -0.01), 0.04, 2.13, 0.01));   // the roof plate overhangs a little
-  tput(turretMat, B(0.05, 0.56, 1.3), 1.07, 1.86, 0);   // front plate
-  // the mantlet: a box round the gun, its cheeks and the gun's collar
-  tput(dark, B(0.34, 0.34, 0.5), 1.2, 1.88, 0); tput(turretMat, B(0.16, 0.38, 0.44), 1.12, 1.87, 0);
-  for (const sz of [-1, 1]) { tput(dark, B(0.28, 0.3, 0.05), 1.18, 1.88, sz * 0.26); for (const dy of [-0.1, 0.1]) bolt(TB, steel, 1.15 - TC[0], 1.88 + dy, sz * 0.29, 'z', sz, 0.01, 0.01); }
-  tput(steel, C(0.12, 0.05, 20), 1.4, 1.88, 0, 0, 0, PI / 2);
+    TB.raw(turretMat, extrudePlan(plan(1), 0.55, 1.58, 0.014));
+    TB.raw(turretMat, extrudePlan(plan(0.98, -0.01), 0.04, 2.13, 0.01));   // the roof plate overhangs a little
+    tput(turretMat, B(0.05, 0.56, 1.3), 1.07, 1.86, 0);   // front plate
+    // the mantlet: a box round the gun, its cheeks and the gun's collar
+    tput(dark, B(0.34, 0.34, 0.5), 1.2, 1.88, 0); tput(turretMat, B(0.16, 0.38, 0.44), 1.12, 1.87, 0);
+    for (const sz of [-1, 1]) { tput(dark, B(0.28, 0.3, 0.05), 1.18, 1.88, sz * 0.26); for (const dy of [-0.1, 0.1]) bolt(TB, steel, 1.15 - TC[0], 1.88 + dy, sz * 0.29, 'z', sz, 0.01, 0.01); }
+    tput(steel, C(0.12, 0.05, 20), 1.4, 1.88, 0, 0, 0, PI / 2);
   }
   if (IV && !M13) {   // the spaced side skirts (Schürzen) of the Panzer IV and the Panther: drawn, not counted as armour
     for (const sz of [-1, 1]) {
@@ -315,7 +388,11 @@ export function buildPanzerModel(body, tur, tank) {
   // the gun group pivots about the mantlet so a hit can bend it down
   const gun = new THREE.Group(); gun.name = 'gun'; gun.position.set(1.25 - TC[0], 1.88, 0); tur.add(gun); tur.userData.gun = gun;
   const GB = makeBaker(gun, 'gunDetail'); bakers.push(GB);
-  const barrel = new THREE.LatheGeometry(V2(PA ? [[0.1, 0.0], [0.105, 0.04], [0.098, 0.2], [0.075, 0.42], [0.052, 0.46], [0.05, 0.8], [0.047, 2.5], [0.044, 4.0], [0.044, 4.1], [0.075, 4.14], [0.075, 4.2], [0.055, 4.24], [0.075, 4.28], [0.075, 4.34], [0.05, 4.38], [0.04, 4.4]] : M13 ? [[0.1, 0.0], [0.105, 0.04], [0.098, 0.2], [0.07, 0.42], [0.045, 0.46], [0.042, 0.8], [0.04, 1.3], [0.038, 1.55]] : IV ? [[0.1, 0.0], [0.105, 0.04], [0.098, 0.2], [0.075, 0.42], [0.05, 0.46], [0.047, 0.8], [0.045, 2.0], [0.043, 3.0], [0.062, 3.04], [0.062, 3.12], [0.05, 3.16], [0.062, 3.2], [0.062, 3.28], [0.04, 3.3]] : [[0.1, 0.0], [0.105, 0.04], [0.098, 0.2], [0.075, 0.42], [0.05, 0.46], [0.046, 0.8], [0.044, 1.6], [0.042, 2.0], [0.05, 2.04], [0.05, 2.12], [0.038, 2.14]]), 32); barrel.rotateZ(-PI / 2);
+  const barrel = new THREE.LatheGeometry(V2(PA ? [[0.1, 0.0], [0.105, 0.04], [0.098, 0.2], [0.075, 0.42], [0.052, 0.46], [0.05, 0.8], [0.047, 2.5], [0.044, 4.0], [0.044, 4.1], [0.075, 4.14],
+    [0.075, 4.2], [0.055, 4.24], [0.075, 4.28], [0.075, 4.34], [0.05, 4.38], [0.04, 4.4]] : M13 ? [[0.1, 0.0], [0.105, 0.04], [0.098, 0.2], [0.07, 0.42], [0.045, 0.46], [0.042, 0.8], [0.04, 1.3],
+    [0.038, 1.55]] : IV ? [[0.1, 0.0], [0.105, 0.04], [0.098, 0.2], [0.075, 0.42], [0.05, 0.46], [0.047, 0.8], [0.045, 2.0], [0.043, 3.0], [0.062, 3.04], [0.062, 3.12], [0.05, 3.16], [0.062, 3.2],
+    [0.062, 3.28], [0.04, 3.3]] : [[0.1, 0.0], [0.105, 0.04], [0.098, 0.2], [0.075, 0.42], [0.05, 0.46], [0.046, 0.8], [0.044, 1.6], [0.042, 2.0], [0.05, 2.04], [0.05, 2.12], [0.038, 2.14]]), 32);
+  barrel.rotateZ(-PI / 2);
   geos.push(barrel); GB.put(dark, barrel, 0.15, 0, 0);
   GB.put(steel, TOR(0.052, 0.008, 6, 24), PA ? 4.0 : M13 ? 1.2 : IV ? 3.0 : 2.17, 0, 0, 0, PI / 2, 0); GB.put(steel, TOR(0.05, 0.006, 6, 24), 1.25, 0, 0, 0, PI / 2, 0);
   GB.put(dark, C(0.0155, 0.45, 8), 0.45, 0.02, 0.17, 0, 0, PI / 2); GB.put(dark, C(0.02, 0.06, 8), 0.2, 0.02, 0.17, 0, 0, PI / 2);   // the co-axial machine gun
@@ -323,16 +400,23 @@ export function buildPanzerModel(body, tur, tank) {
   if (PA) {
     // the commander's cupola at the left rear: a low drum with seven vision slits, a ring, and a hatch ring with a ring-mounted MG post; a thin armoured rim
     const CX = -0.62, CZ = -0.4;
-    tput(turretMat, C(0.3, 0.05, 28), CX, 2.15, CZ); tput(turretMat, C(0.275, 0.14, 28), CX, 2.24, CZ); tput(dark, TOR(0.275, 0.012, 6, 28), CX, 2.31, CZ, PI / 2); tput(turretMat, C(0.25, 0.04, 28), CX, 2.33, CZ);
+    tput(turretMat, C(0.3, 0.05, 28), CX, 2.15, CZ);
+    tput(turretMat, C(0.275, 0.14, 28), CX, 2.24, CZ);
+    tput(dark, TOR(0.275, 0.012, 6, 28), CX, 2.31, CZ, PI / 2);
+    tput(turretMat, C(0.25, 0.04, 28), CX, 2.33, CZ);
     for (let i = 0; i < 7; i++) {
       const a = -1.2 + i * 0.4 + PI;
-      tput(dark, B(0.1, 0.05, 0.03), CX + Math.cos(a) * 0.28, 2.255, CZ + Math.sin(a) * 0.28, 0, -a + PI / 2, 0); tput(glass, B(0.07, 0.02, 0.012), CX + Math.cos(a) * 0.296, 2.258, CZ + Math.sin(a) * 0.296, 0, -a + PI / 2, 0);
+      tput(dark, B(0.1, 0.05, 0.03), CX + Math.cos(a) * 0.28, 2.255, CZ + Math.sin(a) * 0.28, 0, -a + PI / 2, 0);
+      tput(glass, B(0.07, 0.02, 0.012), CX + Math.cos(a) * 0.296, 2.258, CZ + Math.sin(a) * 0.296, 0, -a + PI / 2, 0);
     }
     tput(steel, C(0.2, 0.025, 24), CX, 2.365, CZ); tput(dark, B(0.4, 0.02, 0.012), CX, 2.38, CZ); tput(dark, B(0.04, 0.02, 0.4), CX, 2.38, CZ);
     tput(dark, TOR(0.2, 0.01, 5, 24), CX, 2.325, CZ, PI / 2); tput(dark, C(0.014, 0.18, 8), CX - 0.18, 2.43, CZ + 0.05); tput(dark, B(0.1, 0.03, 0.03), CX - 0.18, 2.52, CZ + 0.05);   // the MG post
     // the loader's round hatch at the right with its periscope and a lifting handle, the gunner's periscope blocks on the roof, the fan cover at the rear
     const LX = -0.25, LZ = 0.5;
-    tput(turretMat, C(0.19, 0.035, 24), LX, 2.14, LZ); tput(dark, C(0.165, 0.025, 22), LX, 2.16, LZ); tput(steel, B(0.08, 0.02, 0.02), LX, 2.18, LZ); tput(dark, TOR(0.18, 0.009, 5, 24), LX, 2.155, LZ, PI / 2);
+    tput(turretMat, C(0.19, 0.035, 24), LX, 2.14, LZ);
+    tput(dark, C(0.165, 0.025, 22), LX, 2.16, LZ);
+    tput(steel, B(0.08, 0.02, 0.02), LX, 2.18, LZ);
+    tput(dark, TOR(0.18, 0.009, 5, 24), LX, 2.155, LZ, PI / 2);
     tput(dark, B(0.1, 0.07, 0.06), LX + 0.3, 2.16, LZ - 0.06); tput(glass, B(0.07, 0.025, 0.01), LX + 0.33, 2.165, LZ - 0.06);
     tput(dark, B(0.1, 0.06, 0.07), 0.3, 2.15, 0.18); tput(glass, B(0.07, 0.02, 0.012), 0.35, 2.155, 0.18);
     tput(dark, C(0.12, 0.05, 18), -0.95, 2.14, 0.38); tput(steel, C(0.14, 0.015, 18), -0.95, 2.18, 0.38);
@@ -349,47 +433,59 @@ export function buildPanzerModel(body, tur, tank) {
     tput(dark, C(0.17, 0.03, 24), -1.32, 1.86, 0.0, 0, 0, PI / 2); tput(turretMat, C(0.15, 0.03, 24), -1.335, 1.86, 0.0, 0, 0, PI / 2); tput(steel, B(0.02, 0.06, 0.12), -1.35, 1.86, 0.0);
     tput(dark, B(0.03, 0.4, 0.04), -1.31, 1.86, 0.22); tput(dark, B(0.03, 0.4, 0.04), -1.31, 1.86, -0.22);
   } else {
-  // the cupola on the centre line at the rear: a stepped base, a drum with five vision blocks, a hatch ring and a two-leaf cover
-  const CX = -0.43;
-  tput(turretMat, C(0.4, 0.05, 28), CX, 2.19, 0); tput(turretMat, C(0.35, 0.1, 28), CX, 2.26, 0);
-  tput(turretMat, C(0.32, 0.2, 28), CX, 2.38, 0); tput(dark, TOR(0.32, 0.012, 6, 28), CX, 2.48, 0, PI / 2); tput(turretMat, C(0.3, 0.04, 28), CX, 2.5, 0);
-  for (let i = 0; i < 5; i++) {
-    const a = -0.9 + i * 0.45 + PI;   // five blocks round the front and sides
-    tput(dark, B(0.14, 0.09, 0.03), CX + Math.cos(a) * 0.325, 2.4, Math.sin(a) * 0.325, 0, -a + PI / 2, 0); tput(glass, B(0.1, 0.035, 0.012), CX + Math.cos(a) * 0.342, 2.405, Math.sin(a) * 0.342, 0, -a + PI / 2, 0);
-  }
-  tput(steel, C(0.265, 0.03, 24), CX, 2.535, 0); tput(dark, B(0.5, 0.025, 0.012), CX, 2.555, 0); tput(dark, B(0.05, 0.03, 0.5), CX, 2.555, 0);
-  for (const sz of [-1, 1]) { tput(dark, B(0.12, 0.03, 0.06), CX, 2.57, sz * 0.2); tput(steel, B(0.18, 0.02, 0.03), CX - 0.25, 2.5, sz * 0.1); }
-  for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; tput(steel, C(0.011, 0.01, 6), CX + Math.cos(a) * 0.37, 2.22, Math.sin(a) * 0.37); }
-  // roof: two round hatches, the ventilator cap and a fitting
-  for (const [x, z] of [[0.04, 0.42], [0.04, -0.42]]) { tput(turretMat, C(0.14, 0.03, 20), x, 2.165, z); tput(dark, C(0.12, 0.02, 20), x, 2.185, z); tput(steel, B(0.06, 0.02, 0.02), x, 2.2, z); tput(dark, B(0.04, 0.05, 0.02), x - 0.14, 2.17, z); }
-  tput(dark, C(0.13, 0.08, 18), 0.3, 2.17, 0.25); tput(steel, C(0.15, 0.02, 18), 0.3, 2.22, 0.25);
-  tput(dark, B(0.05, 0.05, 0.05), -0.8, 2.17, -0.45); tput(steel, C(0.03, 0.015, 10), -0.8, 2.2, -0.45);
-  // side detail: the front vision ports, the big side doors with hinges and ports, handles and rivet rows
-  for (const sz of [-1, 1]) {
-    tput(dark, B(0.3, 0.18, 0.025), 0.55, 1.93, sz * 0.9); tput(turretMat, B(0.24, 0.12, 0.02), 0.55, 1.93, sz * 0.915);
-    for (const dx of [-0.12, 0.12]) for (const dy of [-0.07, 0.07]) bolt(TB, steel, 0.55 + dx - TC[0], 1.93 + dy, sz * 0.93, 'z', sz, 0.007, 0.009);
-    const ang = -sz * 0.3, cx = -0.33, cz = sz * 0.83;   // the door sits on the angled rear side plate
-    tput(dark, B(0.5, 0.46, 0.03), cx, 1.85, cz, 0, ang, 0); tput(turretMat, B(0.46, 0.42, 0.02), cx, 1.85, cz + sz * 0.015, 0, ang, 0);
-    tput(glass, B(0.1, 0.045, 0.012), cx - 0.04, 1.97, cz + sz * 0.035, 0, ang, 0); tput(dark, B(0.1, 0.02, 0.03), cx + 0.1, 1.82, cz + sz * 0.035, 0, ang, 0);
-    for (const dy of [-0.12, 0.12]) tput(dark, C(0.014, 0.1, 8), cx - 0.26, 1.85 + dy, cz, 0, ang, 0);
-    for (const x of [-0.12, 0.12, 0.34, 0.62, 0.8]) bolt(TB, steel, x - TC[0], 2.1, sz * 0.925, 'z', sz, 0.009, 0.008);
-    for (const x of [0.1, 0.5, 0.85]) bolt(TB, steel, x - TC[0], 1.65, sz * 0.925, 'z', sz, 0.009, 0.008);
-    tput(dark, B(0.4, 0.03, 0.03), 0.1, 1.74, sz * 0.93);   // a grab rail
-    tput(glass, B(0.07, 0.04, 0.02), 0.82, 1.98, sz * 0.745, 0, sz * 0.7, 0);   // a vision slit near the front corner
-  }
-  // the stowage bin on the turret's rear: a framed box and a rolled tarpaulin on its lid
-  tput(canvas, B(0.5, 0.36, 1.0), -1.62, 1.87, 0); tput(dark, B(0.04, 0.4, 1.02), -1.88, 1.87, 0); tput(dark, B(0.52, 0.03, 1.02), -1.62, 2.07, 0);
-  for (const sz of [-1, 1]) for (const dy of [-0.1, 0.1]) tput(wood, B(0.52, 0.03, 0.03), -1.62, 1.87 + dy, sz * 0.5);
-  tput(canvas, C(0.07, 0.9, 10), -1.62, 2.16, 0, PI / 2, 0, 0);
+    // the cupola on the centre line at the rear: a stepped base, a drum with five vision blocks, a hatch ring and a two-leaf cover
+    const CX = -0.43;
+    tput(turretMat, C(0.4, 0.05, 28), CX, 2.19, 0); tput(turretMat, C(0.35, 0.1, 28), CX, 2.26, 0);
+    tput(turretMat, C(0.32, 0.2, 28), CX, 2.38, 0); tput(dark, TOR(0.32, 0.012, 6, 28), CX, 2.48, 0, PI / 2); tput(turretMat, C(0.3, 0.04, 28), CX, 2.5, 0);
+    for (let i = 0; i < 5; i++) {
+      const a = -0.9 + i * 0.45 + PI;   // five blocks round the front and sides
+      tput(dark, B(0.14, 0.09, 0.03), CX + Math.cos(a) * 0.325, 2.4, Math.sin(a) * 0.325, 0, -a + PI / 2, 0);
+      tput(glass, B(0.1, 0.035, 0.012), CX + Math.cos(a) * 0.342, 2.405, Math.sin(a) * 0.342, 0, -a + PI / 2, 0);
+    }
+    tput(steel, C(0.265, 0.03, 24), CX, 2.535, 0); tput(dark, B(0.5, 0.025, 0.012), CX, 2.555, 0); tput(dark, B(0.05, 0.03, 0.5), CX, 2.555, 0);
+    for (const sz of [-1, 1]) { tput(dark, B(0.12, 0.03, 0.06), CX, 2.57, sz * 0.2); tput(steel, B(0.18, 0.02, 0.03), CX - 0.25, 2.5, sz * 0.1); }
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; tput(steel, C(0.011, 0.01, 6), CX + Math.cos(a) * 0.37, 2.22, Math.sin(a) * 0.37); }
+    // roof: two round hatches, the ventilator cap and a fitting
+    for (const [x, z] of [[0.04, 0.42], [0.04, -0.42]]) {
+      tput(turretMat, C(0.14, 0.03, 20), x, 2.165, z);
+      tput(dark, C(0.12, 0.02, 20), x, 2.185, z);
+      tput(steel, B(0.06, 0.02, 0.02), x, 2.2, z);
+      tput(dark, B(0.04, 0.05, 0.02), x - 0.14, 2.17, z);
+    }
+    tput(dark, C(0.13, 0.08, 18), 0.3, 2.17, 0.25); tput(steel, C(0.15, 0.02, 18), 0.3, 2.22, 0.25);
+    tput(dark, B(0.05, 0.05, 0.05), -0.8, 2.17, -0.45); tput(steel, C(0.03, 0.015, 10), -0.8, 2.2, -0.45);
+    // side detail: the front vision ports, the big side doors with hinges and ports, handles and rivet rows
+    for (const sz of [-1, 1]) {
+      tput(dark, B(0.3, 0.18, 0.025), 0.55, 1.93, sz * 0.9); tput(turretMat, B(0.24, 0.12, 0.02), 0.55, 1.93, sz * 0.915);
+      for (const dx of [-0.12, 0.12]) for (const dy of [-0.07, 0.07]) bolt(TB, steel, 0.55 + dx - TC[0], 1.93 + dy, sz * 0.93, 'z', sz, 0.007, 0.009);
+      const ang = -sz * 0.3, cx = -0.33, cz = sz * 0.83;   // the door sits on the angled rear side plate
+      tput(dark, B(0.5, 0.46, 0.03), cx, 1.85, cz, 0, ang, 0); tput(turretMat, B(0.46, 0.42, 0.02), cx, 1.85, cz + sz * 0.015, 0, ang, 0);
+      tput(glass, B(0.1, 0.045, 0.012), cx - 0.04, 1.97, cz + sz * 0.035, 0, ang, 0); tput(dark, B(0.1, 0.02, 0.03), cx + 0.1, 1.82, cz + sz * 0.035, 0, ang, 0);
+      for (const dy of [-0.12, 0.12]) tput(dark, C(0.014, 0.1, 8), cx - 0.26, 1.85 + dy, cz, 0, ang, 0);
+      for (const x of [-0.12, 0.12, 0.34, 0.62, 0.8]) bolt(TB, steel, x - TC[0], 2.1, sz * 0.925, 'z', sz, 0.009, 0.008);
+      for (const x of [0.1, 0.5, 0.85]) bolt(TB, steel, x - TC[0], 1.65, sz * 0.925, 'z', sz, 0.009, 0.008);
+      tput(dark, B(0.4, 0.03, 0.03), 0.1, 1.74, sz * 0.93);   // a grab rail
+      tput(glass, B(0.07, 0.04, 0.02), 0.82, 1.98, sz * 0.745, 0, sz * 0.7, 0);   // a vision slit near the front corner
+    }
+    // the stowage bin on the turret's rear: a framed box and a rolled tarpaulin on its lid
+    tput(canvas, B(0.5, 0.36, 1.0), -1.62, 1.87, 0); tput(dark, B(0.04, 0.4, 1.02), -1.88, 1.87, 0); tput(dark, B(0.52, 0.03, 1.02), -1.62, 2.07, 0);
+    for (const sz of [-1, 1]) for (const dy of [-0.1, 0.1]) tput(wood, B(0.52, 0.03, 0.03), -1.62, 1.87 + dy, sz * 0.5);
+    tput(canvas, C(0.07, 0.9, 10), -1.62, 2.16, 0, PI / 2, 0, 0);
   }
   tput(steel, C(0.012, 1.7, 6, 0.007), -1.2, 2.95, 0.6);   // the aerial
 
   // the 133 on each side of the turret and on its bin
   const numTex = tank.mark ? markTexture(tank.mark, bandFor(tank.mark)) : numberTexture('133'); own.push(numTex);
-  const numMat = new THREE.MeshStandardMaterial({ map: numTex, transparent: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); own.push(numMat);   // pulled well forward in depth, or the number flickers out against the turret side at some angles and distances
+  // pulled well forward in depth, or the number flickers out against the turret side at some angles and distances
+  const numMat = new THREE.MeshStandardMaterial({ map: numTex, transparent: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+  own.push(numMat);
   const plane = tank.mark ? new THREE.PlaneGeometry(0.85, 0.42) : new THREE.PlaneGeometry(0.42, 0.21); geos.push(plane);   // a numbered target's marking is larger
   const decal = (x, y, z, ry) => { const m = new THREE.Mesh(plane, numMat); m.position.set(x - TC[0], y, z); m.rotation.y = ry; tur.add(m); };
-  if (PA) { const lean = 0.34; for (const sz of [-1, 1]) { const m = new THREE.Mesh(plane, numMat); m.position.set(0.15 - TC[0], 1.86, sz * 0.865); m.rotation.set(-sz * lean, sz > 0 ? 0 : PI, 0); tur.add(m); } decal(-1.345, 1.86, 0, -PI / 2); }
+  if (PA) {
+    const lean = 0.34;
+    for (const sz of [-1, 1]) { const m = new THREE.Mesh(plane, numMat); m.position.set(0.15 - TC[0], 1.86, sz * 0.865); m.rotation.set(-sz * lean, sz > 0 ? 0 : PI, 0); tur.add(m); }
+    decal(-1.345, 1.86, 0, -PI / 2);
+  }
   else { decal(0.3, 2.0, 0.94, 0); decal(0.3, 2.0, -0.94, PI); decal(-1.9, 1.87, 0, -PI / 2); }
 
   for (const b of bakers) { const r = b.flush(); for (const g of r.geometries) geos.push(g); }

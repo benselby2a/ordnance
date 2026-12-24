@@ -21,7 +21,12 @@ function mass(rnd, w, h, peaked) {
   }
   for (let r = 0; r < ROWS; r++) for (let s = 0; s < SEG; s++) { const a = r * SEG + s, b = r * SEG + (s + 1) % SEG, c = a + SEG, d = b + SEG; idx.push(a, c, b, b, c, d); }
   const top = pos.length / 3; pos.push(0, h, 0); col.push(0.7, 0.5, 0.33); for (let s = 0; s < SEG; s++) idx.push(top, ROWS * SEG + (s + 1) % SEG, ROWS * SEG + s);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
 }
 
 /** A distant dune ridge: a long, low, rounded swell with a sharper lee crest, in pale gold with a darker lee face. */
@@ -39,7 +44,12 @@ function duneRidge(rnd, len, h, tintc = [0.78, 0.62, 0.38]) {
   }
   const W = SEG + 1;
   for (let r = 0; r < ROWS; r++) for (let s = 0; s < SEG; s++) { const a = r * W + s, b = a + 1, c = a + W, d = c + 1; idx.push(a, c, b, b, c, d); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
 }
 
 /** A volcano: a concave cone with a crater lip, dark rock below a snowy top. height and width in metres. Returns a BufferGeometry with vertex colours. */
@@ -56,7 +66,12 @@ export function volcanoGeometry(rnd, height, width) {
     }
   }
   for (let r = 0; r < ROWS; r++) for (let s = 0; s < SEG; s++) { const a = r * SEG + s, b = r * SEG + (s + 1) % SEG, c = a + SEG, d = b + SEG; idx.push(a, c, b, b, c, d); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
 }
 
 export function buildBackdrop(scene, { seed = 5, style = 'dunes', volcano = null } = {}) {
@@ -81,7 +96,14 @@ export function buildBackdrop(scene, { seed = 5, style = 'dunes', volcano = null
     const vg = volcanoGeometry(rnd, volcano.height, volcano.width); own.push(vg);
     const vm = new THREE.Mesh(vg, mat); vm.position.set(volcano.x, -20, volcano.z); group.add(vm);
     const smokeMat = makeLitMaterial({ color: new THREE.Color(0.82, 0.8, 0.78), roughness: 1, transparent: true, opacity: 0.55 }); own.push(smokeMat);
-    for (let i = 0; i < 6; i++) { const sg = new THREE.SphereGeometry(1, 10, 6); own.push(sg); const sm = new THREE.Mesh(sg, smokeMat), k = 140 + i * 90; sm.scale.set(k * 1.4, k * 0.6, k); sm.position.set(volcano.x + 180 + i * 420, volcano.height + 60 + i * 120, volcano.z); group.add(sm); }
+    for (let i = 0; i < 6; i++) {
+      const sg = new THREE.SphereGeometry(1, 10, 6);
+      own.push(sg);
+      const sm = new THREE.Mesh(sg, smokeMat), k = 140 + i * 90;
+      sm.scale.set(k * 1.4, k * 0.6, k);
+      sm.position.set(volcano.x + 180 + i * 420, volcano.height + 60 + i * 120, volcano.z);
+      group.add(sm);
+    }
   }
   scene.add(group);
   return { group, dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } };

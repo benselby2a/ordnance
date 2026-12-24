@@ -19,7 +19,8 @@ export function wearPit(pit, model) {
     const src = model.scene.getObjectByName(name); if (!src) throw new Error('the sandbag model has no part ' + name);
     src.updateWorldMatrix(true, true); const m = src.isMesh ? src : src.getObjectByProperty('isMesh', true); return { geometry: m.geometry, at: m.matrixWorld };   // `at` undoes the packing of the vertex positions
   };
-  const parts = BAGS.map(part), shut = part('crate'), open = part('crateOpen'), old = pit.bags, n = old.count, m4 = new THREE.Matrix4(), turn = new THREE.Matrix4().makeRotationY(Math.PI), col = new THREE.Color();
+  const parts = BAGS.map(part), shut = part('crate'), open = part('crateOpen'), old = pit.bags, n = old.count, m4 = new THREE.Matrix4(), turn = new THREE.Matrix4().makeRotationY(Math.PI),
+    col = new THREE.Color();
   parts.forEach(({ geometry, at }, k) => {   // the three shapes are dealt out in turn, every other one facing the other way
     const mine = []; for (let i = 0; i < n; i++) if ((i * 7 + (i >> 2)) % 3 === k) mine.push(i);
     const mesh = new THREE.InstancedMesh(geometry, mat, mine.length); mesh.name = 'model_' + BAGS[k];
@@ -29,7 +30,11 @@ export function wearPit(pit, model) {
   pit.group.remove(old); for (const o of pit.plain) pit.group.remove(o);
   for (const c of pit.crates) {
     for (const o of [...c.group.children]) if (!o.userData.contact) c.group.remove(o);
-    const src = c.open ? open : shut, m = new THREE.Mesh(src.geometry, mat); m.applyMatrix4(src.at); m.name = c.open ? 'model_crateOpen' : 'model_crate'; m.castShadow = m.receiveShadow = true; c.group.add(m);
+    const src = c.open ? open : shut, m = new THREE.Mesh(src.geometry, mat);
+    m.applyMatrix4(src.at);
+    m.name = c.open ? 'model_crateOpen' : 'model_crate';
+    m.castShadow = m.receiveShadow = true;
+    c.group.add(m);
   }
   return mat;
 }

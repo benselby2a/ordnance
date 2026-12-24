@@ -16,13 +16,34 @@ function grassTexture(seed) {
   const rnd = mulberry32(seed ^ 0x51ed270b);
   g.fillStyle = '#d6d6d6'; g.fillRect(0, 0, N, N);
   const wrap = (fn) => { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { g.save(); g.translate(dx, dy); fn(); g.restore(); } };
-  for (let i = 0; i < 70; i++) { const x = rnd() * N, y = rnd() * N, r = 10 + rnd() * 28, v = 150 + rnd() * 40; wrap(() => { g.fillStyle = `rgba(${v},${v},${v},0.32)`; g.beginPath(); g.ellipse(x, y, r, r * 0.7, rnd() * 3, 0, 7); g.fill(); }); }   // bare and wet patches
+  // bare and wet patches
+  for (let i = 0; i < 70; i++) {
+    const x = rnd() * N, y = rnd() * N, r = 10 + rnd() * 28, v = 150 + rnd() * 40;
+    wrap(() => { g.fillStyle = `rgba(${v},${v},${v},0.32)`; g.beginPath(); g.ellipse(x, y, r, r * 0.7, rnd() * 3, 0, 7); g.fill(); });
+  }
   for (let i = 0; i < 9000; i++) {   // blades: short slightly leaning strokes, darker at the root
     const x = rnd() * N, y = rnd() * N, l = 3 + rnd() * 7, lean = (rnd() - 0.5) * 4, v = 120 + rnd() * 135;
     wrap(() => { g.strokeStyle = `rgba(${v},${v},${v},0.55)`; g.lineWidth = 1 + rnd(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + lean, y - l); g.stroke(); });
   }
-  for (let i = 0; i < 260; i++) { const x = rnd() * N, y = rnd() * N, r = 1 + rnd() * 2.2, t = 200 + rnd() * 55; wrap(() => { g.fillStyle = `rgb(${t},${t},${t})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }); }   // clover and daisy flecks
-  for (let i = 0; i < 40; i++) { const x = rnd() * N, y = rnd() * N, r = 1.5 + rnd() * 3.5; wrap(() => { g.fillStyle = 'rgba(70,70,70,0.5)'; g.beginPath(); g.ellipse(x + r * 0.3, y + r * 0.3, r * 1.1, r * 0.9, 0, 0, 7); g.fill(); g.fillStyle = 'rgb(190,190,186)'; g.beginPath(); g.ellipse(x, y, r, r * 0.8, 0, 0, 7); g.fill(); }); }   // stones
+  // clover and daisy flecks
+  for (let i = 0; i < 260; i++) {
+    const x = rnd() * N, y = rnd() * N, r = 1 + rnd() * 2.2, t = 200 + rnd() * 55;
+    wrap(() => { g.fillStyle = `rgb(${t},${t},${t})`; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
+  }
+  // stones
+  for (let i = 0; i < 40; i++) {
+    const x = rnd() * N, y = rnd() * N, r = 1.5 + rnd() * 3.5;
+    wrap(() => {
+      g.fillStyle = 'rgba(70,70,70,0.5)';
+      g.beginPath();
+      g.ellipse(x + r * 0.3, y + r * 0.3, r * 1.1, r * 0.9, 0, 0, 7);
+      g.fill();
+      g.fillStyle = 'rgb(190,190,186)';
+      g.beginPath();
+      g.ellipse(x, y, r, r * 0.8, 0, 0, 7);
+      g.fill();
+    });
+  }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
 }
 
@@ -35,15 +56,46 @@ function groundTexture(seed, kind = 'sand') {
   g.fillStyle = '#efefef'; g.fillRect(0, 0, N, N);
   const wrap = (fn) => { for (const dx of [-N, 0, N]) for (const dy of [-N, 0, N]) { g.save(); g.translate(dx, dy); fn(); g.restore(); } };
   for (let i = 0; i < 9000; i++) { const v = 185 + rnd() * 70; g.fillStyle = `rgba(${v},${v},${v},0.35)`; g.fillRect(rnd() * N, rnd() * N, 1 + rnd() * 2, 1 + rnd() * 2); }   // grain
-  for (let i = 0; i < 26; i++) { const y = rnd() * N, a = 3 + rnd() * 5; g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 2 + rnd() * 3; g.beginPath(); for (let x = 0; x <= N; x += 16) g.lineTo(x, y + Math.sin(x * 0.03 + i) * a); g.stroke(); }   // wind ripples
+  // wind ripples
+  for (let i = 0; i < 26; i++) {
+    const y = rnd() * N, a = 3 + rnd() * 5;
+    g.strokeStyle = 'rgba(255,255,255,0.10)';
+    g.lineWidth = 2 + rnd() * 3;
+    g.beginPath();
+    for (let x = 0; x <= N; x += 16) g.lineTo(x, y + Math.sin(x * 0.03 + i) * a);
+    g.stroke();
+  }
   for (let i = 0; i < 230; i++) {   // pebbles: shadow, body, highlight
     const x = rnd() * N, y = rnd() * N, r = 0.9 + rnd() * rnd() * 2.4, t = 150 + rnd() * 90;
-    wrap(() => { g.fillStyle = 'rgba(90,90,90,0.5)'; g.beginPath(); g.ellipse(x + r * 0.35, y + r * 0.35, r * 1.1, r * 0.9, 0, 0, 7); g.fill(); g.fillStyle = `rgb(${t},${t - 6},${t - 14})`; g.beginPath(); g.ellipse(x, y, r, r * 0.85, rnd() * 3, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.ellipse(x - r * 0.3, y - r * 0.3, r * 0.4, r * 0.3, 0, 0, 7); g.fill(); });
+    wrap(() => {
+      g.fillStyle = 'rgba(90,90,90,0.5)';
+      g.beginPath();
+      g.ellipse(x + r * 0.35, y + r * 0.35, r * 1.1, r * 0.9, 0, 0, 7);
+      g.fill();
+      g.fillStyle = `rgb(${t},${t - 6},${t - 14})`;
+      g.beginPath();
+      g.ellipse(x, y, r, r * 0.85, rnd() * 3, 0, 7);
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.25)';
+      g.beginPath();
+      g.ellipse(x - r * 0.3, y - r * 0.3, r * 0.4, r * 0.3, 0, 0, 7);
+      g.fill();
+    });
   }
   g.strokeStyle = 'rgba(110,100,90,0.3)'; g.lineCap = 'round';   // dry cracks: a few jointed polylines with branches
   for (let i = 0; i < 7; i++) {
     let x = rnd() * N, y = rnd() * N, a = rnd() * 6.28; g.lineWidth = 1.2;
-    for (let s = 0; s < 22; s++) { const nx = x + Math.cos(a) * 14, ny = y + Math.sin(a) * 14; wrap(() => { g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); }); x = nx; y = ny; a += (rnd() - 0.5) * 1.1; if (rnd() < 0.12) { const bx = x + Math.cos(a + 1.2) * 20, by = y + Math.sin(a + 1.2) * 20; wrap(() => { g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(bx, by); g.stroke(); g.lineWidth = 1.2; }); } }
+    for (let s = 0; s < 22; s++) {
+      const nx = x + Math.cos(a) * 14, ny = y + Math.sin(a) * 14;
+      wrap(() => { g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); });
+      x = nx;
+      y = ny;
+      a += (rnd() - 0.5) * 1.1;
+      if (rnd() < 0.12) {
+        const bx = x + Math.cos(a + 1.2) * 20, by = y + Math.sin(a + 1.2) * 20;
+        wrap(() => { g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(bx, by); g.stroke(); g.lineWidth = 1.2; });
+      }
+    }
   }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
 }
@@ -74,11 +126,15 @@ export function buildTerrain(scene, { seed = 1, style = 'dunes', sunDir = null, 
       const speck = rnd() < gnd.speck ? 0.8 : 1;
       let v = patch * speck * cv, tone = null;
       if (gnd.fields) {   // fields: each rectangle of pasture, crop or stubble has its own tone, with crisp edges, so the ground reads as farmland
-        const fw = gnd.fields.w ?? 110, fh = gnd.fields.h ?? 140, ci = Math.floor(wx / fw), cj = Math.floor(wz / fh), hsh = (a, b) => { const t = Math.sin(a * 127.1 + b * 311.7 + seed) * 43758.5453; return t - Math.floor(t); };
+        const fw = gnd.fields.w ?? 110, fh = gnd.fields.h ?? 140, ci = Math.floor(wx / fw), cj = Math.floor(wz / fh), hsh = (a, b) => {
+          const t = Math.sin(a * 127.1 + b * 311.7 + seed) * 43758.5453;
+          return t - Math.floor(t);
+        };
         tone = gnd.fields.alt[Math.floor(hsh(ci, cj) * gnd.fields.alt.length)]; v *= 0.9 + 0.2 * hsh(cj, ci);
       }
       // pale Saharan gold; round the oasis the sand darkens and greens with damp and scrub
-      const od = style === 'dunes' ? Math.hypot(xs[i] - OASIS.x, zs[j] - OASIS.z) : 1e9, t = Math.min(1, Math.max(0, (OASIS.hollow * 1.3 - od) / (OASIS.hollow * 1.3 - OASIS.pond))), gr = t * t * (3 - 2 * t);
+      const od = style === 'dunes' ? Math.hypot(xs[i] - OASIS.x, zs[j] - OASIS.z) : 1e9, t = Math.min(1, Math.max(0, (OASIS.hollow * 1.3 - od) / (OASIS.hollow * 1.3 - OASIS.pond))),
+        gr = t * t * (3 - 2 * t);
       const bs = tone ?? gnd.base;
       col[3 * k] = (bs[0] * (1 - gr) + 0.28 * gr) * v; col[3 * k + 1] = (bs[1] * (1 - gr) + 0.33 * gr) * v; col[3 * k + 2] = (bs[2] * (1 - gr) + 0.14 * gr) * v;
     }
@@ -108,7 +164,12 @@ export function buildTerrain(scene, { seed = 1, style = 'dunes', sunDir = null, 
   }
   if (sunDir) {   // dunes read from their light and shade: slopes facing the sun glow, the lee sides darken (more than plain lighting shows at this low relief)
     const nrm = geo.attributes.normal, sl = sunDir.clone().normalize();
-    for (let k = 0; k < W * H; k++) { const f = Math.min(1.4, Math.max(0.5, 1 + 7 * (nrm.getX(k) * sl.x + nrm.getY(k) * sl.y + nrm.getZ(k) * sl.z - sl.y))); col[3 * k] *= f; col[3 * k + 1] *= f; col[3 * k + 2] *= f; }
+    for (let k = 0; k < W * H; k++) {
+      const f = Math.min(1.4, Math.max(0.5, 1 + 7 * (nrm.getX(k) * sl.x + nrm.getY(k) * sl.y + nrm.getZ(k) * sl.z - sl.y)));
+      col[3 * k] *= f;
+      col[3 * k + 1] *= f;
+      col[3 * k + 2] *= f;
+    }
   }
   geo.computeBoundingSphere();
 
@@ -139,7 +200,11 @@ export function buildTerrain(scene, { seed = 1, style = 'dunes', sunDir = null, 
   const skirtMat = makeLitMaterial({ color: style === 'dunes' ? new THREE.Color(0.64, 0.47, 0.27) : new THREE.Color(gnd.base[0] * 1.1, gnd.base[1] * 1.1, gnd.base[2] * 1.1), roughness: 0.96 });
   // The plain to the horizon, cut into cells: as two 40 km triangles its depth was rounded so coarsely that it drew over wheels close to the eye.
   const cuts = [-20000, -8000, -3000, ...Array.from({ length: 21 }, (_, i) => (i - 10) * 100), 3000, 8000, 20000], plain = new THREE.PlaneGeometry(40000, 40000, cuts.length - 1, cuts.length - 1);
-  { const P = plain.attributes.position, U = plain.attributes.uv, n = cuts.length; for (let i = 0; i < P.count; i++) { const x = cuts[i % n], y = -cuts[Math.floor(i / n)]; P.setXY(i, x, y); U.setXY(i, x / 40000 + 0.5, y / 40000 + 0.5); } plain.computeBoundingSphere(); }
+  {
+    const P = plain.attributes.position, U = plain.attributes.uv, n = cuts.length;
+    for (let i = 0; i < P.count; i++) { const x = cuts[i % n], y = -cuts[Math.floor(i / n)]; P.setXY(i, x, y); U.setXY(i, x / 40000 + 0.5, y / 40000 + 0.5); }
+    plain.computeBoundingSphere();
+  }
   const skirt = new THREE.Mesh(plain, skirtMat);
   skirt.rotation.x = -Math.PI / 2; skirt.position.y = -0.02; skirt.receiveShadow = true;
 

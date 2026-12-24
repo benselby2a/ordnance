@@ -25,7 +25,8 @@ function labelTexture(text) {
 
 /** Spilled sand: a low heap that runs out to nothing at an uneven rim, one unit in radius and height, its rim just under the ground. */
 function heapGeometry() {
-  const g = new THREE.LatheGeometry([[0.001, 0.75], [0.16, 0.69], [0.34, 0.47], [0.55, 0.17], [0.78, -0.08], [1.05, -0.3]].reverse().map(([r, y]) => new THREE.Vector2(r, y)), 14), P = g.attributes.position;
+  const g = new THREE.LatheGeometry([[0.001, 0.75], [0.16, 0.69], [0.34, 0.47], [0.55, 0.17], [0.78, -0.08], [1.05, -0.3]].reverse().map(([r, y]) => new THREE.Vector2(r, y)), 14),
+    P = g.attributes.position;
   for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), a = Math.atan2(z, x), k = 1 + 0.12 * Math.sin(a * 3 + 1) + 0.08 * Math.sin(a * 5); P.setX(i, x * k); P.setZ(i, z * k); }
   g.computeVertexNormals(); return g;
 }
@@ -74,7 +75,10 @@ export function buildProps(scene, { range, groundAt, boards: showBoards = true }
     }
     g.computeVertexNormals();
     const N = g.attributes.normal;   // faces were separate: blend each normal toward the one from a rounded body so the bag reads as a soft pillow, not a block
-    for (let i = 0; i < P.count; i++) { const rx = P.getX(i) / 0.0625, ry = P.getY(i) / 0.02, rz = P.getZ(i) / 0.02 * 0.25, l = Math.hypot(rx, ry, rz) || 1; N.setXYZ(i, N.getX(i) * 0.4 + rx / l, N.getY(i) * 0.4 + ry / l, N.getZ(i) * 0.4 + rz / l); }
+    for (let i = 0; i < P.count; i++) {
+      const rx = P.getX(i) / 0.0625, ry = P.getY(i) / 0.02, rz = P.getZ(i) / 0.02 * 0.25, l = Math.hypot(rx, ry, rz) || 1;
+      N.setXYZ(i, N.getX(i) * 0.4 + rx / l, N.getY(i) * 0.4 + ry / l, N.getZ(i) * 0.4 + rz / l);
+    }
     for (let i = 0; i < N.count; i++) { const l = Math.hypot(N.getX(i), N.getY(i), N.getZ(i)) || 1; N.setXYZ(i, N.getX(i) / l, N.getY(i) / l, N.getZ(i) / l); }
     return g;
   })());
@@ -83,12 +87,40 @@ export function buildProps(scene, { range, groundAt, boards: showBoards = true }
     const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
     let sd = 77; const r = () => (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296;
     g.fillStyle = 'rgb(205,190,160)'; g.fillRect(0, 0, S, S);
-    for (let y = 0; y < S; y += 6) for (let x = 0; x < S; x += 6) { const sh = 140 + r() * 90, odd = ((x + y) / 6) & 1; g.fillStyle = `rgb(${sh},${sh * 0.93},${sh * 0.76})`; g.fillRect(x, y, odd ? 6 : 4, odd ? 4 : 6); g.fillStyle = 'rgba(40,30,18,0.35)'; g.fillRect(x, y + (odd ? 4 : 0), odd ? 6 : 4, 1); }
+    for (let y = 0; y < S; y += 6) for (let x = 0; x < S; x += 6) {
+      const sh = 140 + r() * 90, odd = ((x + y) / 6) & 1;
+      g.fillStyle = `rgb(${sh},${sh * 0.93},${sh * 0.76})`;
+      g.fillRect(x, y, odd ? 6 : 4, odd ? 4 : 6);
+      g.fillStyle = 'rgba(40,30,18,0.35)';
+      g.fillRect(x, y + (odd ? 4 : 0), odd ? 6 : 4, 1);
+    }
     for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(70,55,35,${0.04 + r() * 0.1})`; g.beginPath(); g.ellipse(r() * S, r() * S, 6 + r() * 26, 4 + r() * 14, r() * 3, 0, 7); g.fill(); }
-    for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(250,240,210,${0.15 + r() * 0.2})`; g.lineWidth = 1; g.beginPath(); const x = r() * S, y = r() * S; g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 22, y + (r() - 0.5) * 22); g.stroke(); }   // loose fibres
+    // loose fibres
+    for (let i = 0; i < 40; i++) {
+      g.strokeStyle = `rgba(250,240,210,${0.15 + r() * 0.2})`;
+      g.lineWidth = 1;
+      g.beginPath();
+      const x = r() * S, y = r() * S;
+      g.moveTo(x, y);
+      g.lineTo(x + (r() - 0.5) * 22, y + (r() - 0.5) * 22);
+      g.stroke();
+    }
     for (const ex of [14, 242]) {   // stitching: a zigzag of dark thread with pale lengths between, and a puckered ridge
       g.fillStyle = 'rgba(50,38,24,0.3)'; g.fillRect(ex - 5, 0, 10, S);
-      for (let y = 2; y < S; y += 9) { g.strokeStyle = 'rgba(40,30,20,0.9)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(ex - 4 + r() * 2, y); g.lineTo(ex + 4 - r() * 2, y + 6); g.stroke(); g.strokeStyle = 'rgba(235,222,190,0.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(ex + 4, y + 6); g.lineTo(ex - 4, y + 9); g.stroke(); }
+      for (let y = 2; y < S; y += 9) {
+        g.strokeStyle = 'rgba(40,30,20,0.9)';
+        g.lineWidth = 2.2;
+        g.beginPath();
+        g.moveTo(ex - 4 + r() * 2, y);
+        g.lineTo(ex + 4 - r() * 2, y + 6);
+        g.stroke();
+        g.strokeStyle = 'rgba(235,222,190,0.55)';
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(ex + 4, y + 6);
+        g.lineTo(ex - 4, y + 9);
+        g.stroke();
+      }
     }
     burlap = new THREE.CanvasTexture(c); burlap.colorSpace = THREE.SRGBColorSpace; burlap.anisotropy = 16; disposables.push(burlap);
   }
@@ -99,7 +131,15 @@ export function buildProps(scene, { range, groundAt, boards: showBoards = true }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), col = new THREE.Color();
   let rs = 91; const rnd = () => (rs = (Math.imul(rs, 1664525) + 1013904223) >>> 0) / 4294967296, jit = (k) => (rnd() - 0.5) * 2 * k;
   let n = 0, ns = 0;
-  const heap = (x, z, rx, ry, rz) => { if (ns >= MAXS) return; e.set(0, rnd() * 6.28, 0); q.setFromEuler(e); s.set(rx, ry, rz); v.set(x, groundAt(x, z) + ry * 0.25, z); m4.compose(v, q, s); sand.setMatrixAt(ns++, m4); };
+  const heap = (x, z, rx, ry, rz) => {
+    if (ns >= MAXS) return;
+    e.set(0, rnd() * 6.28, 0);
+    q.setFromEuler(e);
+    s.set(rx, ry, rz);
+    v.set(x, groundAt(x, z) + ry * 0.25, z);
+    m4.compose(v, q, s);
+    sand.setMatrixAt(ns++, m4);
+  };
   const bag = (x, z, yaw, lift, tilt = 0, roll = 0, sc = 0.78 + 0.55 * rnd() * (rnd() < 0.2 ? 0.8 : 1)) => {   // sizes run from small half-filled bags to fat ones
     if (n >= MAXB) return;
     e.set(tilt, yaw, roll, 'YXZ'); q.setFromEuler(e); const lenK = 0.85 + 0.35 * rnd(); s.set(sc * lenK, sc * (0.85 + 0.3 * rnd()), sc * (0.9 + 0.2 * rnd()));
@@ -118,7 +158,11 @@ export function buildProps(scene, { range, groundAt, boards: showBoards = true }
     bag(x, z, -a + Math.PI / 2 + jit(0.3), (row === 2 ? 0.2 : row ? 0.01 : 0) - slump, jit(0.12), jit(0.14));
     if (row === 0 && rnd() < 0.6) group.add(contactBlob(0.9, 0.55, x, groundAt(x, z), z, 0, 0.4));
   }
-  for (let i = 0; i < 9; i++) { const a = Math.PI * (0.05 + 0.9 * rnd()), r = 3.2 + rnd() * 4.5; bag(Math.cos(a) * r, tr.z + Math.sin(a) * r * 0.7 + 0.6, rnd() * 6.28, 0, jit(0.1), rnd() < 0.3 ? 1.4 : jit(0.1)); }   // strays, a few knocked on their sides
+  // strays, a few knocked on their sides
+  for (let i = 0; i < 9; i++) {
+    const a = Math.PI * (0.05 + 0.9 * rnd()), r = 3.2 + rnd() * 4.5;
+    bag(Math.cos(a) * r, tr.z + Math.sin(a) * r * 0.7 + 0.6, rnd() * 6.28, 0, jit(0.1), rnd() < 0.3 ? 1.4 : jit(0.1));
+  }
   for (let i = 0; i < 4; i++) { const x = 4.1 + jit(0.4), z = tr.z + 1.6 + i * 0.5 + jit(0.3); bag(x, z, 0.4 + jit(0.5), i % 2 ? 0.2 : 0, jit(0.1), jit(0.1)); }   // a lopsided little stack
   bags.count = n; bags.instanceMatrix.needsUpdate = true; bags.instanceColor.needsUpdate = true;
   sand.count = ns; sand.instanceMatrix.needsUpdate = true; sand.castShadow = false; sand.receiveShadow = true; group.add(sand);
@@ -136,14 +180,22 @@ export function buildProps(scene, { range, groundAt, boards: showBoards = true }
       const gr = g.createRadialGradient(128, 128, 10, 128, 128, 126); gr.addColorStop(0, 'rgba(30,26,20,0.55)'); gr.addColorStop(0.6, 'rgba(60,50,38,0.3)'); gr.addColorStop(1, 'rgba(60,50,38,0)');
       g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
       let seed = 11; const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-      for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(${40 + rnd() * 40},${34 + rnd() * 30},26,${0.05 + rnd() * 0.12})`; g.beginPath(); g.ellipse(128 + (rnd() - 0.5) * 220, 128 + (rnd() - 0.5) * 220, 3 + rnd() * 14, 2 + rnd() * 6, rnd() * 3, 0, 7); g.fill(); }
+      for (let i = 0; i < 160; i++) {
+        g.fillStyle = `rgba(${40 + rnd() * 40},${34 + rnd() * 30},26,${0.05 + rnd() * 0.12})`;
+        g.beginPath();
+        g.ellipse(128 + (rnd() - 0.5) * 220, 128 + (rnd() - 0.5) * 220, 3 + rnd() * 14, 2 + rnd() * 6, rnd() * 3, 0, 7);
+        g.fill();
+      }
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; disposables.push(t);
-      const pad = new THREE.Mesh(geo(new THREE.PlaneGeometry(6.5, 6.5)), mat({ map: t, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      const pad = new THREE.Mesh(geo(new THREE.PlaneGeometry(6.5, 6.5)), mat({ map: t, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2 }));
       pad.rotation.x = -Math.PI / 2; pad.position.set(gx, gy(gx, gz + 1.5) + 0.012, gz + 1.5); pad.receiveShadow = true; group.add(pad);
     }
     const brassM = mat({ color: new THREE.Color(0.62, 0.45, 0.18), roughness: 0.4, metalness: 0.85 });
     const steelM = mat({ color: new THREE.Color(0.36, 0.36, 0.37), roughness: 0.4, metalness: 0.85 });
-    const caseG = geo(new THREE.CylinderGeometry(0.031, 0.026, 0.3, 14)), shotG = geo(staticShot('ap')).translate(0, 0.04, 0), shotM = mat({ color: new THREE.Color(1, 1, 1), vertexColors: true, roughness: 0.5, metalness: 0.4 });   // the shot is painted like the one that is fired
+    // the shot is painted like the one that is fired
+    const caseG = geo(new THREE.CylinderGeometry(0.031, 0.026, 0.3, 14)), shotG = geo(staticShot('ap')).translate(0, 0.04, 0), shotM = mat(
+      { color: new THREE.Color(1, 1, 1), vertexColors: true, roughness: 0.5, metalness: 0.4 });
     const woodM = mat({ color: new THREE.Color(0.32, 0.25, 0.15), roughness: 0.9 }), olive = mat({ color: new THREE.Color(0.22, 0.26, 0.16), roughness: 0.75, metalness: 0.1 });
     const place = (o, x, z, ry = 0, lift = 0) => { o.position.set(x, gy(x, z) + lift, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; group.add(o); return o; };
     const round = (live) => { const r = new THREE.Group(); const c = new THREE.Mesh(caseG, brassM); r.add(c); if (live) r.add(new THREE.Mesh(shotG, shotM)); return r; };
@@ -154,26 +206,62 @@ export function buildProps(scene, { range, groundAt, boards: showBoards = true }
         for (let i = 0; i < 4; i++) { const r = round(true); r.position.set(-0.3 + i * 0.2, 0.45, 0); g.add(r); } }
       else { const lid = new THREE.Mesh(geo(rbox(0.92, 0.03, 0.42, 0.008)), olive); lid.position.y = 0.315; g.add(lid); }
       for (const hx of [-0.43, 0.43]) { const h = new THREE.Mesh(geo(new THREE.TorusGeometry(0.04, 0.005, 5, 10)), steelM); h.position.set(hx, 0.2, 0); h.rotation.y = Math.PI / 2; g.add(h); }
-      g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); const cb = contactBlob(1.3, 0.8, 0, 0, 0, 0, 0.5); if (!ry && !open) cb.visible = true; cb.userData.contact = true; g.add(cb); crates.push({ group: g, open: !!open }); return place(g, x, z, ry);
+      g.traverse((o) => {
+        o.castShadow = o.receiveShadow = true;
+      });
+      const cb = contactBlob(1.3, 0.8, 0, 0, 0, 0, 0.5);
+      if (!ry && !open) cb.visible = true;
+      cb.userData.contact = true;
+      g.add(cb);
+      crates.push({ group: g, open: !!open });
+      return place(g, x, z, ry);
     };
     crate(2.2, gz + 1.5, 0.35, true); crate(2.6, gz + 2.5, 0.1, false); { const c = crate(2.5, gz + 2.35, 0.42, false); c.position.y += 0.31; c.rotation.z = 0.05; }
     crate(-2.4, gz + 2.0, -0.4, false); { const c = crate(-3.4, gz + 0.9, 1.1, true); c.rotation.x = 0.12; c.rotation.z = -0.1; c.position.y -= 0.03; }
     { const c = crate(-1.6, gz + 3.1, 2.2, false); c.rotation.z = Math.PI / 2; c.position.y += 0.2; }   // one knocked on its end
     // spent cases on the ground beside the breech, lying at random angles
     let sd = 5; const rr = () => (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296;
-    for (let i = 0; i < 14; i++) { const c = round(false); const x = -2.2 + rr() * 2.6, z = gz + 0.4 + rr() * 2.2; c.rotation.set(Math.PI / 2, 0, rr() * 6.28); c.position.set(x, gy(x, z) + 0.03, z); c.castShadow = true; group.add(c); }
+    for (let i = 0; i < 14; i++) {
+      const c = round(false);
+      const x = -2.2 + rr() * 2.6, z = gz + 0.4 + rr() * 2.2;
+      c.rotation.set(Math.PI / 2, 0, rr() * 6.28);
+      c.position.set(x, gy(x, z) + 0.03, z);
+      c.castShadow = true;
+      group.add(c);
+    }
     // rammer / cleaning staff and a jerrycan
-    const staff = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.014, 0.014, 2.2, 8)), woodM); staff.rotation.set(Math.PI / 2, 0, 0.2); staff.position.set(-2.0, gy(-2.0, gz + 1.4) + 0.03, gz + 1.4); staff.castShadow = true; group.add(staff);
-    const can = new THREE.Mesh(geo(rbox(0.34, 0.45, 0.16, 0.02)), olive); place(can, -2.9, gz + 1.2, 0.6, 0.225); can.rotation.z = 0.15; { const c2 = can.clone(); c2.position.set(-3.3, gy(-3.3, gz + 1.7) + 0.08, gz + 1.7); c2.rotation.set(Math.PI / 2 - 0.1, 0.3, 1.2); group.add(c2); }
+    const staff = new THREE.Mesh(geo(new THREE.CylinderGeometry(0.014, 0.014, 2.2, 8)), woodM);
+    staff.rotation.set(Math.PI / 2, 0, 0.2);
+    staff.position.set(-2.0, gy(-2.0, gz + 1.4) + 0.03, gz + 1.4);
+    staff.castShadow = true;
+    group.add(staff);
+    const can = new THREE.Mesh(geo(rbox(0.34, 0.45, 0.16, 0.02)), olive);
+    place(can, -2.9, gz + 1.2, 0.6, 0.225);
+    can.rotation.z = 0.15;
+    {
+      const c2 = can.clone();
+      c2.position.set(-3.3, gy(-3.3, gz + 1.7) + 0.08, gz + 1.7);
+      c2.rotation.set(Math.PI / 2 - 0.1, 0.3, 1.2);
+      group.add(c2);
+    }
     // a tarpaulin folded over the rear sandbags
-    const tarp = new THREE.Mesh(geo(new THREE.BoxGeometry(1.4, 0.04, 1.0)), mat({ color: new THREE.Color(0.20, 0.23, 0.16), roughness: 1 })); place(tarp, 3.1, gz + 3.2, 0.5, 0.02); tarp.rotation.x = 0.06; tarp.rotation.z = -0.08; tarp.scale.set(1.1, 1.8, 0.9);
+    const tarp = new THREE.Mesh(geo(new THREE.BoxGeometry(1.4, 0.04, 1.0)), mat({ color: new THREE.Color(0.20, 0.23, 0.16), roughness: 1 }));
+    place(tarp, 3.1, gz + 3.2, 0.5, 0.02);
+    tarp.rotation.x = 0.06;
+    tarp.rotation.z = -0.08;
+    tarp.scale.set(1.1, 1.8, 0.9);
   }
 
   scene.add(group);
   /** Knock down boards within r metres of (x, z) on the ground. Returns [{x, y, z, colour}] for the debris. */
   function destroyNear(x, z, r) {
     const out = [];
-    for (const b of breakables) { if (b.gone || Math.hypot(b.x - x, b.z - z) > r + b.r) continue; b.gone = true; b.nodes.forEach((n) => { n.visible = false; }); out.push({ x: b.x, y: groundAt(b.x, b.z) + b.h * 0.4, z: b.z, colour: b.colour }); }
+    for (const b of breakables) {
+      if (b.gone || Math.hypot(b.x - x, b.z - z) > r + b.r) continue;
+      b.gone = true;
+      b.nodes.forEach((n) => { n.visible = false; });
+      out.push({ x: b.x, y: groundAt(b.x, b.z) + b.h * 0.4, z: b.z, colour: b.colour });
+    }
     return out;
   }
   return { boards, group, destroyNear, pit: { group, bags, crates, plain: [box] }, dispose() { scene.remove(group); disposables.forEach((d) => d.dispose()); } };

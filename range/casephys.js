@@ -38,9 +38,20 @@ export function flyCase(start, groundAt, others = []) {
     let contact = false;
     if (pos.y - reach < gy) {
       contact = true; pos.y = gy + reach;
-      if (vel.y < 0) { const vn = -vel.y; vel.y = vn > 0.5 ? vn * E_SAND : 0; const slow = Math.min(1, MU_SLIDE * (1 + E_SAND) * vn / Math.max(1e-6, Math.hypot(vel.x, vel.z))); vel.x *= 1 - slow; vel.z *= 1 - slow; w.multiplyScalar(vn > 1 ? 0.55 : 0.9); }
+      if (vel.y < 0) {
+        const vn = -vel.y;
+        vel.y = vn > 0.5 ? vn * E_SAND : 0;
+        const slow = Math.min(1, MU_SLIDE * (1 + E_SAND) * vn / Math.max(1e-6, Math.hypot(vel.x, vel.z)));
+        vel.x *= 1 - slow;
+        vel.z *= 1 - slow;
+        w.multiplyScalar(vn > 1 ? 0.55 : 0.9);
+      }
       // a tilted case falls over onto its side: turn the axis toward the horizontal
-      if (tiltCos > 0.03) { const side = _b.crossVectors(axis, _u); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); { side.normalize(); const ang = Math.asin(Math.min(1, tiltCos)) * Math.min(1, 9 * DT); _q.setFromAxisAngle(side, axis.y > 0 ? -ang : ang); q.premultiply(_q).normalize(); } }
+      if (tiltCos > 0.03) {
+        const side = _b.crossVectors(axis, _u);
+        if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
+        { side.normalize(); const ang = Math.asin(Math.min(1, tiltCos)) * Math.min(1, 9 * DT); _q.setFromAxisAngle(side, axis.y > 0 ? -ang : ang); q.premultiply(_q).normalize(); }
+      }
       // on its side it rolls across the axis and slides along it; sand takes the energy
       const ax = _a.set(axis.x, 0, axis.z); const al = ax.length();
       if (al > 1e-6) {
@@ -76,7 +87,8 @@ export function poseAt(flight, t, outPos, outQuat) {
   const T = flight.t, n = T.length; let i = 0;
   if (t >= T[n - 1]) i = n - 2; else { let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (T[m] <= t) lo = m; else hi = m; } i = lo; }
   const f = Math.max(0, Math.min(1, (t - T[i]) / ((T[i + 1] - T[i]) || 1)));
-  outPos.set(flight.p[3 * i] + f * (flight.p[3 * i + 3] - flight.p[3 * i]), flight.p[3 * i + 1] + f * (flight.p[3 * i + 4] - flight.p[3 * i + 1]), flight.p[3 * i + 2] + f * (flight.p[3 * i + 5] - flight.p[3 * i + 2]));
+  outPos.set(flight.p[3 * i] + f * (flight.p[3 * i + 3] - flight.p[3 * i]), flight.p[3 * i + 1] + f * (flight.p[3 * i + 4] - flight.p[3 * i + 1]),
+    flight.p[3 * i + 2] + f * (flight.p[3 * i + 5] - flight.p[3 * i + 2]));
   _q.fromArray(flight.q, 4 * i); outQuat.fromArray(flight.q, 4 * i + 4); outQuat.copy(_q.slerp(outQuat, f)); return outQuat;
 }
 export const duration = (flight) => flight.t[flight.t.length - 1];

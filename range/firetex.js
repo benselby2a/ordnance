@@ -22,7 +22,11 @@ export function turbulence(seed) {
 
 function make(N, fn) {
   const px = new Uint8Array(N * N * 4);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = fn((x + 0.5) / N, (y + 0.5) / N), i = 4 * (y * N + x); px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = Math.round(255 * Math.min(1, Math.max(0, a))); }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const a = fn((x + 0.5) / N, (y + 0.5) / N), i = 4 * (y * N + x);
+    px[i] = px[i + 1] = px[i + 2] = 255;
+    px[i + 3] = Math.round(255 * Math.min(1, Math.max(0, a)));
+  }
   const t = new THREE.DataTexture(px, N, N); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 

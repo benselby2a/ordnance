@@ -41,12 +41,20 @@ export function routeOffset(t, r, half = ROUTE_HALF) {
   const at = (tt) => {
     let lat, off, tl, to;
     if (r.kind === 'fro' && r.speed > 0) { const k = trackAt(r.speed * tt + half, half, TURN_R); lat = sg * k.lat; off = k.off; tl = sg * k.tl; to = k.to; }
-    else { lat = routeZ(tt, r.speed, r.dir, half, oneWay); off = r.kind === 'weave' ? 8 * Math.sin(lat / half * Math.PI * 1.5) : r.kind === 'advance' ? weaveAt(Math.max(0, r.speed * tt), r.sway) : 0; tl = sg; to = 0; }
+    else {
+      lat = routeZ(tt, r.speed, r.dir, half, oneWay);
+      off = r.kind === 'weave' ? 8 * Math.sin(lat / half * Math.PI * 1.5) : r.kind === 'advance' ? weaveAt(Math.max(0, r.speed * tt), r.sway) : 0;
+      tl = sg;
+      to = 0;
+    }
     return along ? { dx: lat + 0, dz: off, ux: tl, uz: to } : { dx: off, dz: lat, ux: to, uz: tl };
   };
   const p = at(t);
   let ux = p.ux, uz = p.uz;
-  if ((r.kind === 'weave' || r.kind === 'advance') && r.speed > 0) { const a = at(t + 0.05), b = at(t - 0.05), n = Math.hypot(a.dx - b.dx, a.dz - b.dz); if (n > 1e-9) { ux = (a.dx - b.dx) / n; uz = (a.dz - b.dz) / n; } }
+  if ((r.kind === 'weave' || r.kind === 'advance') && r.speed > 0) {
+    const a = at(t + 0.05), b = at(t - 0.05), n = Math.hypot(a.dx - b.dx, a.dz - b.dz);
+    if (n > 1e-9) { ux = (a.dx - b.dx) / n; uz = (a.dz - b.dz) / n; }
+  }
   return { dx: p.dx, dz: p.dz, yaw: Math.atan2(-uz, -ux) * 180 / Math.PI };
 }
 

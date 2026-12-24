@@ -80,7 +80,12 @@ test('failure: a hangfire fires late; opening the breech before then is reported
 
 test('the same seed gives the same failures', () => {
   const run = (seed) => { const d = mk({ misfireProbability: 0.3, hangfireProbability: 0.3 }, seed); const out = [];
-    for (let i = 0; i < 20; i++) { d.do('openBreech', {}, i * 100); d.do('chooseRound', { round: 'ap' }, i * 100 + 1); d.do('load', {}, i * 100 + 2); out.push(types(d.do('fire', {}, i * 100 + 3))[0]); }
+    for (let i = 0; i < 20; i++) {
+      d.do('openBreech', {}, i * 100);
+      d.do('chooseRound', { round: 'ap' }, i * 100 + 1);
+      d.do('load', {}, i * 100 + 2);
+      out.push(types(d.do('fire', {}, i * 100 + 3))[0]);
+    }
     return out.join(); };
   assert.equal(run(5), run(5)); assert.notEqual(run(5), run(6));
 });

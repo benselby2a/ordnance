@@ -13,12 +13,21 @@ export const SUN = { dir: { value: new THREE.Vector3(0.4, 0.7, 0.3).normalize() 
 export function setSmokeSun(dir, colour, strength = 1) { SUN.dir.value.copy(dir).normalize(); SUN.col.value.set(colour).multiplyScalar(strength); }
 
 const sm = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
-const texture = (N, px, repeat = false) => { const t = new THREE.DataTexture(px, N, N); t.minFilter = t.magFilter = THREE.LinearFilter; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
+const texture = (N, px, repeat = false) => {
+  const t = new THREE.DataTexture(px, N, N);
+  t.minFilter = t.magFilter = THREE.LinearFilter;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.needsUpdate = true;
+  return t;
+};
 
 /** A puff's shape: a heap of round billows. Red and green: the slope of its surface; blue: how thick it is; alpha: how much of the view it hides. */
 export function billowTexture(seed = 7, N = 64 * FXTEX) {
   const r = mulberry32(seed), f = turbulence(seed + 90), B = [[0.5, 0.5, 0.27]], H = new Float32Array(N * N), px = new Uint8Array(N * N * 4);
-  for (let i = 0; i < 26; i++) { const a = i * 2.399963 + r() * 0.7, d = 0.08 + 0.24 * Math.sqrt((i + 0.5) / 26), s = 0.08 + 0.1 * r(); B.push([0.5 + Math.cos(a) * d, 0.5 + Math.sin(a) * d, Math.min(s, 0.47 - d)]); }
+  for (let i = 0; i < 26; i++) {
+    const a = i * 2.399963 + r() * 0.7, d = 0.08 + 0.24 * Math.sqrt((i + 0.5) / 26), s = 0.08 + 0.1 * r();
+    B.push([0.5 + Math.cos(a) * d, 0.5 + Math.sin(a) * d, Math.min(s, 0.47 - d)]);
+  }
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const u = (x + 0.5) / N, v = (y + 0.5) / N; let h = 0;
     for (const [cx, cy, s] of B) { const q = 1 - ((u - cx) ** 2 + (v - cy) ** 2) / (s * s); if (q > 0) h = Math.max(h, Math.sqrt(q) * s + (0.5 - Math.hypot(cx - 0.5, cy - 0.5)) * 0.34 * sm(q * 2)); }
@@ -26,15 +35,25 @@ export function billowTexture(seed = 7, N = 64 * FXTEX) {
   }
   const at = (x, y) => H[Math.min(N - 1, Math.max(0, y)) * N + Math.min(N - 1, Math.max(0, x))];
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const i = 4 * (y * N + x), h = at(x, y), gx = (at(x + 1, y) - at(x - 1, y)) * N / 2, gy = (at(x, y + 1) - at(x, y - 1)) * N / 2, l = Math.hypot(gx, gy, 1), e = Math.hypot((x + 0.5) / N - 0.5, (y + 0.5) / N - 0.5) * 2;
-    px[i] = Math.round(127.5 - 127 * gx / l); px[i + 1] = Math.round(127.5 - 127 * gy / l); px[i + 2] = Math.round(255 * Math.min(1, h * 2.4)); px[i + 3] = Math.round(255 * sm(h * 3.1 - 0.12) * (0.35 + 0.65 * sm((f((x + 0.5) / N, (y + 0.5) / N) - 0.15) * 1.9)) * sm((1 - e) * 2.6));
+    const i = 4 * (y * N + x), h = at(x, y), gx = (at(x + 1, y) - at(x - 1, y)) * N / 2, gy = (at(x, y + 1) - at(x, y - 1)) * N / 2, l = Math.hypot(gx, gy, 1), e = Math.hypot((x + 0.5) / N - 0.5,
+      (y + 0.5) / N - 0.5) * 2;
+    px[i] = Math.round(127.5 - 127 * gx / l);
+    px[i + 1] = Math.round(127.5 - 127 * gy / l);
+    px[i + 2] = Math.round(255 * Math.min(1, h * 2.4));
+    px[i + 3] = Math.round(255 * sm(h * 3.1 - 0.12) * (0.35 + 0.65 * sm((f((x + 0.5) / N, (y + 0.5) / N) - 0.15) * 1.9)) * sm((1 - e) * 2.6));
   }
   return texture(N, px);
 }
 /** Noise that tiles, for the flames to run through. */
 export function flickerTexture(seed = 5, N = 64 * FXTEX) {
   const f = turbulence(seed), g = turbulence(seed + 40), px = new Uint8Array(N * N * 4);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = 4 * (y * N + x), u = x / N, v = y / N; px[i] = Math.round(255 * sm((f(u, v) - 0.2) / 0.6)); px[i + 1] = Math.round(255 * sm((g(u, v) - 0.2) / 0.6)); px[i + 2] = 0; px[i + 3] = 255; }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = 4 * (y * N + x), u = x / N, v = y / N;
+    px[i] = Math.round(255 * sm((f(u, v) - 0.2) / 0.6));
+    px[i + 1] = Math.round(255 * sm((g(u, v) - 0.2) / 0.6));
+    px[i + 2] = 0;
+    px[i + 3] = 255;
+  }
   return texture(N, px, true);
 }
 

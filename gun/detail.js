@@ -65,7 +65,8 @@ export function addDetail(c) {
 
   // ---- cradle: rings on the recoil cylinders, gland nuts, a range drum on the sight
   for (const sx of [-1, 1]) for (let i = 0; i < 8; i++) {
-    const ring = add(cradle, geo(new T.TorusGeometry(0.037, 0.005, 6, 16)), steel, sx * 0.11, -0.065, -0.1 + 0.05 - gun.cradle.length * 0.38 + i * gun.cradle.length * 0.1); ring.rotation.y = Math.PI / 2;
+    const ring = add(cradle, geo(new T.TorusGeometry(0.037, 0.005, 6, 16)), steel, sx * 0.11, -0.065, -0.1 + 0.05 - gun.cradle.length * 0.38 + i * gun.cradle.length * 0.1);
+    ring.rotation.y = Math.PI / 2;
   }
   const sight = parts.sight;
   const drum = add(sight, geo(new T.CylinderGeometry(0.04, 0.04, 0.045, 20)), gunmetal, -0.05, 0, 0.02, 'rangeDrum'); drum.rotation.z = Math.PI / 2;
@@ -84,7 +85,13 @@ export function addDetail(c) {
     add(rec, geo(new T.LatheGeometry(prof, 24)), gunmetal, 0, 0, BREECH_BACK - Lbarrel, 'muzzleCollar').rotation.x = Math.PI / 2; }
   // a dark bore at the muzzle with a rifling hint: a ring of small lands
   const lands = new T.InstancedMesh(geo(rbox(0.003, 0.003, 0.025)), gunmetal, 24);
-  for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; q.setFromAxisAngle(new T.Vector3(0, 0, 1), a + 0.3); v.set(Math.cos(a) * (gun.calibre / 2 - 0.0015), Math.sin(a) * (gun.calibre / 2 - 0.0015), BREECH_BACK - Lbarrel + 0.0125); m4.compose(v, q, one); lands.setMatrixAt(i, m4); }
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    q.setFromAxisAngle(new T.Vector3(0, 0, 1), a + 0.3);
+    v.set(Math.cos(a) * (gun.calibre / 2 - 0.0015), Math.sin(a) * (gun.calibre / 2 - 0.0015), BREECH_BACK - Lbarrel + 0.0125);
+    m4.compose(v, q, one);
+    lands.setMatrixAt(i, m4);
+  }
   rec.add(lands);
   // breech ring ears and the firing mechanism: a lanyard hanging from the firing lever
   add(rec, geo(rbox(0.03, 0.03, 0.06)), gunmetal, 0.07, 0.08, BREECH_BACK - 0.03);

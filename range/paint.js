@@ -3,9 +3,15 @@
 import * as THREE from 'three';
 import { ENV } from '../render/env.js';
 
-function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
-const mix = (a, b, k) => { const r = (a >> 16) & 255, g = (a >> 8) & 255, bl = a & 255, r2 = (b >> 16) & 255, g2 = (b >> 8) & 255, b2 = b & 255; return (Math.round(r + (r2 - r) * k) << 16) | (Math.round(g + (g2 - g) * k) << 8) | Math.round(bl + (b2 - bl) * k); };
+const mix = (a, b, k) => {
+  const r = (a >> 16) & 255, g = (a >> 8) & 255, bl = a & 255, r2 = (b >> 16) & 255, g2 = (b >> 8) & 255, b2 = b & 255;
+  return (Math.round(r + (r2 - r) * k) << 16) | (Math.round(g + (g2 - g) * k) << 8) | Math.round(bl + (b2 - bl) * k);
+};
 
 /**
  * @param {{base:number, seed?:number, size?:number, dust?:number, dustColour?:number, rust?:number, chips?:number, streaks?:number, panels?:boolean}} o
@@ -16,7 +22,14 @@ export function paintTextures({ base, seed = 1, size = 256, dust = 0.35, dustCol
   const col = mk(), bmp = mk(), g = col.getContext('2d'), b = bmp.getContext('2d');
   g.fillStyle = hex(base); g.fillRect(0, 0, size, size); b.fillStyle = '#808080'; b.fillRect(0, 0, size, size);
   // mottled paint: soft blotches a little lighter and darker
-  for (let i = 0; i < 90; i++) { const x = r() * size, y = r() * size, rad = 8 + r() * 30, k = (r() - 0.5) * 0.18; g.fillStyle = hex(mix(base, k > 0 ? 0xffffff : 0x000000, Math.abs(k))); g.globalAlpha = 0.25; g.beginPath(); g.arc(x, y, rad, 0, 6.2832); g.fill(); }
+  for (let i = 0; i < 90; i++) {
+    const x = r() * size, y = r() * size, rad = 8 + r() * 30, k = (r() - 0.5) * 0.18;
+    g.fillStyle = hex(mix(base, k > 0 ? 0xffffff : 0x000000, Math.abs(k)));
+    g.globalAlpha = 0.25;
+    g.beginPath();
+    g.arc(x, y, rad, 0, 6.2832);
+    g.fill();
+  }
   g.globalAlpha = 1;
   // camouflage: wavy bands and blotches of a second colour over the base (a DAK sand-and-green scheme), with soft edges
   if (camo) {
@@ -24,29 +37,90 @@ export function paintTextures({ base, seed = 1, size = 256, dust = 0.35, dustCol
     for (let i = 0; i < (camo.bands ?? 11); i++) {
       const x0 = r() * size, y0 = r() * size, len = size * (0.25 + r() * 0.35), a = r() * 6.2832, w = size * (0.05 + r() * 0.07), ph = r() * 6.28;
       g.strokeStyle = hex(mix(camo.colour, base, r() * 0.25)); g.lineWidth = w; g.globalAlpha = 0.95; g.beginPath();
-      for (let t = 0; t <= 1.001; t += 0.1) { const wob = Math.sin(t * 5 + ph) * w * 0.9, px = x0 + Math.cos(a) * len * t - Math.sin(a) * wob, py = y0 + Math.sin(a) * len * t + Math.cos(a) * wob; t === 0 ? g.moveTo(px, py) : g.lineTo(px, py); }
+      for (let t = 0; t <= 1.001; t += 0.1) {
+        const wob = Math.sin(t * 5 + ph) * w * 0.9, px = x0 + Math.cos(a) * len * t - Math.sin(a) * wob, py = y0 + Math.sin(a) * len * t + Math.cos(a) * wob;
+        t === 0 ? g.moveTo(px, py) : g.lineTo(px, py);
+      }
       g.stroke();
     }
-    g.globalAlpha = 0.9; for (let i = 0; i < (camo.blobs ?? 10); i++) { g.fillStyle = hex(camo.colour); g.beginPath(); g.ellipse(r() * size, r() * size, size * (0.03 + r() * 0.05), size * (0.02 + r() * 0.04), r() * 3, 0, 6.2832); g.fill(); }
+    g.globalAlpha = 0.9;
+    for (let i = 0; i < (camo.blobs ?? 10); i++) {
+      g.fillStyle = hex(camo.colour);
+      g.beginPath();
+      g.ellipse(r() * size, r() * size, size * (0.03 + r() * 0.05), size * (0.02 + r() * 0.04), r() * 3, 0, 6.2832);
+      g.fill();
+    }
     g.globalAlpha = 1;
   }
-  if (panels) { g.strokeStyle = 'rgba(0,0,0,0.35)'; b.strokeStyle = '#404040'; g.lineWidth = b.lineWidth = 1; for (const t of [0.0, 0.5]) { g.strokeRect(t * size + 1, 1, size / 2 - 2, size - 2); b.strokeRect(t * size + 1, 1, size / 2 - 2, size - 2); } }
+  if (panels) {
+    g.strokeStyle = 'rgba(0,0,0,0.35)';
+    b.strokeStyle = '#404040';
+    g.lineWidth = b.lineWidth = 1;
+    for (const t of [0.0, 0.5]) { g.strokeRect(t * size + 1, 1, size / 2 - 2, size - 2); b.strokeRect(t * size + 1, 1, size / 2 - 2, size - 2); }
+  }
   // streaks: thin vertical runs of dark or pale
-  for (let i = 0; i < streaks * 60; i++) { const x = r() * size, y = r() * size * 0.7, len = 20 + r() * 90, dark = r() < 0.6; g.strokeStyle = dark ? 'rgba(20,16,10,0.16)' : 'rgba(210,200,170,0.14)'; g.lineWidth = 1 + r() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 4, y + len); g.stroke(); }
+  for (let i = 0; i < streaks * 60; i++) {
+    const x = r() * size, y = r() * size * 0.7, len = 20 + r() * 90, dark = r() < 0.6;
+    g.strokeStyle = dark ? 'rgba(20,16,10,0.16)' : 'rgba(210,200,170,0.14)';
+    g.lineWidth = 1 + r() * 2;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + (r() - 0.5) * 4, y + len);
+    g.stroke();
+  }
   // dust: settles low (large v is the bottom of a face drawn upright) and in speckles everywhere
   const dg = g.createLinearGradient(0, 0, 0, size); dg.addColorStop(0, 'rgba(0,0,0,0)'); dg.addColorStop(0.55, 'rgba(0,0,0,0)'); dg.addColorStop(1, hex(dustColour));
   g.globalAlpha = Math.min(1, dust * 1.4); g.fillStyle = dg; g.fillRect(0, 0, size, size); g.globalAlpha = 1;
   for (let i = 0; i < dust * 900; i++) { g.fillStyle = hex(mix(dustColour, base, r() * 0.5)); g.globalAlpha = 0.25 + r() * 0.3; g.fillRect(r() * size, r() * size, 1 + r() * 1.5, 1 + r() * 1.5); }
   g.globalAlpha = 1;
   // rust patches
-  for (let i = 0; i < rust * 40; i++) { const x = r() * size, y = r() * size, rad = 2 + r() * 9; g.fillStyle = hex(mix(0x6b3a1c, 0x8a4a22, r())); g.globalAlpha = 0.35 + r() * 0.3; g.beginPath(); g.arc(x, y, rad, 0, 6.2832); g.fill(); b.fillStyle = '#9a9a9a'; b.beginPath(); b.arc(x, y, rad * 0.8, 0, 6.2832); b.fill(); }
+  for (let i = 0; i < rust * 40; i++) {
+    const x = r() * size, y = r() * size, rad = 2 + r() * 9;
+    g.fillStyle = hex(mix(0x6b3a1c, 0x8a4a22, r()));
+    g.globalAlpha = 0.35 + r() * 0.3;
+    g.beginPath();
+    g.arc(x, y, rad, 0, 6.2832);
+    g.fill();
+    b.fillStyle = '#9a9a9a';
+    b.beginPath();
+    b.arc(x, y, rad * 0.8, 0, 6.2832);
+    b.fill();
+  }
   g.globalAlpha = 1;
   // chips and scratches: bare metal, bright, and a little recessed in the bump map
-  for (let i = 0; i < chips * 120; i++) { const x = r() * size, y = r() * size, w = 1 + r() * 4, h = 1 + r() * 3; g.fillStyle = hex(mix(0x6f6e68, 0xb8b6ac, r())); g.fillRect(x, y, w, h); b.fillStyle = '#555555'; b.fillRect(x, y, w, h); }
-  for (let i = 0; i < chips * 30; i++) { const x = r() * size, y = r() * size, len = 6 + r() * 30, a = r() * 6.28; g.strokeStyle = 'rgba(190,188,176,0.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke(); b.strokeStyle = '#606060'; b.beginPath(); b.moveTo(x, y); b.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); b.stroke(); }
+  for (let i = 0; i < chips * 120; i++) {
+    const x = r() * size, y = r() * size, w = 1 + r() * 4, h = 1 + r() * 3;
+    g.fillStyle = hex(mix(0x6f6e68, 0xb8b6ac, r()));
+    g.fillRect(x, y, w, h);
+    b.fillStyle = '#555555';
+    b.fillRect(x, y, w, h);
+  }
+  for (let i = 0; i < chips * 30; i++) {
+    const x = r() * size, y = r() * size, len = 6 + r() * 30, a = r() * 6.28;
+    g.strokeStyle = 'rgba(190,188,176,0.55)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    g.stroke();
+    b.strokeStyle = '#606060';
+    b.beginPath();
+    b.moveTo(x, y);
+    b.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    b.stroke();
+  }
   // grain noise over both
   const gd = g.getImageData(0, 0, size, size), bd = b.getImageData(0, 0, size, size);
-  for (let i = 0; i < size * size; i++) { const n = (r() - 0.5) * 16; gd.data[4 * i] += n; gd.data[4 * i + 1] += n; gd.data[4 * i + 2] += n; const m = (r() - 0.5) * 18; bd.data[4 * i] += m; bd.data[4 * i + 1] += m; bd.data[4 * i + 2] += m; }
+  for (let i = 0; i < size * size; i++) {
+    const n = (r() - 0.5) * 16;
+    gd.data[4 * i] += n;
+    gd.data[4 * i + 1] += n;
+    gd.data[4 * i + 2] += n;
+    const m = (r() - 0.5) * 18;
+    bd.data[4 * i] += m;
+    bd.data[4 * i + 1] += m;
+    bd.data[4 * i + 2] += m;
+  }
   g.putImageData(gd, 0, 0); b.putImageData(bd, 0, 0);
   const map = new THREE.CanvasTexture(col), bump = new THREE.CanvasTexture(bmp);
   for (const t of [map, bump]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16; }

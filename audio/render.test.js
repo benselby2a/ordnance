@@ -5,7 +5,11 @@ import { PARTS } from './modal.js';
 
 const sane = (a) => { let pk = 0; for (const x of a) { assert.ok(Number.isFinite(x)); pk = Math.max(pk, Math.abs(x)); } return pk; };
 test('every part renders a finite strike of sensible length and peak', () => {
-  for (const p of Object.keys(PARTS)) for (const v of [0.1, 0.6, 1]) { const a = renderStrike(p, v, 44100, { seed: 3 }); assert.ok(a.length > 1000 && a.length < 60000, p + ' length ' + a.length); assert.ok(Math.abs(sane(a) - 1) < 1e-6); }
+  for (const p of Object.keys(PARTS)) for (const v of [0.1, 0.6, 1]) {
+    const a = renderStrike(p, v, 44100, { seed: 3 });
+    assert.ok(a.length > 1000 && a.length < 60000, p + ' length ' + a.length);
+    assert.ok(Math.abs(sane(a) - 1) < 1e-6);
+  }
 });
 test('a strike is the same for the same seed and different for another', () => {
   const a = renderStrike('block', 0.7, 44100, { seed: 1 }), b = renderStrike('block', 0.7, 44100, { seed: 1 }), c = renderStrike('block', 0.7, 44100, { seed: 2 });

@@ -5,7 +5,10 @@
 // steady hiss. Each sound is rendered once into a buffer, in a few variants, and cached; playing it is then cheap.
 import { PARTS } from './modal.js';
 
-function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
 
 /** Add a damped sinusoid to `out` (a two-pole resonator run on its own, which is cheap): frequency f Hz, time constant tau s, amplitude a. */
 function addMode(out, sr, f, tau, a, phase = 0) {
@@ -39,7 +42,14 @@ export function renderStrike(part, v, sr, { seed = 1, decay = 1, bright = 1, pit
     for (let i = 0, ph = 0; i < n && i < tau * sr * 7; i++) { const t = i / sr; ph += 2 * Math.PI * f0 * (1 + 0.25 * Math.exp(-t / 0.012)) / sr; out[i] += a * Math.exp(-t / tau) * Math.sin(ph); } }
   // the contact itself: a click of noise, then one to three tiny rebounds a few ms apart, each different
   const click = (at, lvl, len) => { const f = PARTS[part].noise * bright * (0.5 + 0.9 * hard) * (0.7 + 0.6 * R()), k = 1 - Math.exp(-2 * Math.PI * f / sr); let lo = 0, hp = 0;
-    for (let i = 0, s = Math.floor(at * sr); i < len * sr && s + i < n; i++) { const x = R() * 2 - 1; lo += (x - lo) * k; const bp = lo - hp; hp += (lo - hp) * k * 0.5; out[s + i] += lvl * bp * 2.2 * Math.exp(-i / (len * sr * 0.3)); } };
+    for (let i = 0, s = Math.floor(at * sr); i < len * sr && s + i < n; i++) {
+      const x = R() * 2 - 1;
+      lo += (x - lo) * k;
+      const bp = lo - hp;
+      hp += (lo - hp) * k * 0.5;
+      out[s + i] += lvl * bp * 2.2 * Math.exp(-i / (len * sr * 0.3));
+    }
+  };
   click(0, 0.55 * hard, 0.012 + 0.02 * hard);
   const rebounds = 1 + Math.floor(R() * 2.5) + (hard > 0.6 ? 1 : 0);
   for (let k = 1; k <= rebounds; k++) click(k * (0.004 + 0.012 * R()), 0.25 * hard / k, 0.006 + 0.01 * R());
@@ -52,14 +62,25 @@ export function renderScrape(dur, g, sr, { seed = 1, pitch = 1 } = {}) {
   // two band-pass resonators (RBJ biquads), their centre frequencies drifting as the speed falls
   const res = [{ f0: 1900 * pitch, f1: 950 * pitch, q: 3.5, y1: 0, y2: 0, x1: 0, x2: 0 }, { f0: 3900 * pitch, f1: 2300 * pitch, q: 2.2, y1: 0, y2: 0, x1: 0, x2: 0 }];
   const body = { f: 140 * pitch, q: 6, x1: 0, x2: 0, y1: 0, y2: 0 };
-  const coefs = (f, q) => { const w = 2 * Math.PI * Math.min(f, sr * 0.45) / sr, al = Math.sin(w) / (2 * q), a0 = 1 + al; return { b0: al / a0, b2: -al / a0, a1: -2 * Math.cos(w) / a0, a2: (1 - al) / a0 }; };
+  const coefs = (f, q) => {
+    const w = 2 * Math.PI * Math.min(f, sr * 0.45) / sr, al = Math.sin(w) / (2 * q), a0 = 1 + al;
+    return { b0: al / a0, b2: -al / a0, a1: -2 * Math.cos(w) / a0, a2: (1 - al) / a0 };
+  };
   let nextSlip = 0, slipAmp = 0, lp = 0;
   for (let i = 0; i < n; i++) {
     const t = i / sr, u = t / Math.max(0.05, dur), env = Math.min(1, t / 0.05) * (u > 0.8 ? Math.max(0, (1 - u) / 0.2) : 1) * (0.75 + 0.25 * Math.sin(t * 9 + R() * 0.1));
     if (i >= nextSlip) { slipAmp = (0.25 + 0.75 * R()) * (R() < 0.08 ? 2.4 : 1); nextSlip = i + sr / (70 + 120 * R()) * (0.4 + 1.2 * R()); }
     const exc = (i === Math.floor(nextSlip - sr / 120) || R() < 0.004 ? slipAmp : 0) + (R() * 2 - 1) * 0.12;   // slips plus a noise floor
     let y = 0;
-    for (const r of res) { if ((i & 63) === 0) Object.assign(r, coefs(r.f0 + (r.f1 - r.f0) * u, r.q)); const o = r.b0 * exc + r.b2 * r.x2 - r.a1 * r.y1 - r.a2 * r.y2; r.x2 = r.x1; r.x1 = exc; r.y2 = r.y1; r.y1 = o; y += o; }
+    for (const r of res) {
+      if ((i & 63) === 0) Object.assign(r, coefs(r.f0 + (r.f1 - r.f0) * u, r.q));
+      const o = r.b0 * exc + r.b2 * r.x2 - r.a1 * r.y1 - r.a2 * r.y2;
+      r.x2 = r.x1;
+      r.x1 = exc;
+      r.y2 = r.y1;
+      r.y1 = o;
+      y += o;
+    }
     if (i === 0) Object.assign(body, coefs(body.f, body.q));
     { const o = body.b0 * exc + body.b2 * body.x2 - body.a1 * body.y1 - body.a2 * body.y2; body.x2 = body.x1; body.x1 = exc; body.y2 = body.y1; body.y1 = o; y += o * 0.8; }
     lp += ((R() * 2 - 1) - lp) * 0.5; y += (R() * 2 - 1 - lp) * 0.06;   // a high, gritty floor
@@ -82,12 +103,20 @@ function finish(out, peak = 1) {
 export function renderFlight(sr, seconds = 2.4, { seed = 1 } = {}) {
   const R = rng(seed * 7717 + 3), fade = Math.floor(sr * 0.12), n = Math.floor(sr * seconds) + fade, raw = new Float32Array(n);
   let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, lo = 0, lo2 = 0, hp = 0, buf1 = 0, buf2 = 0, ph = 0, ph2 = 0, fm = 0, am = 0, amT = 0;
-  const bp = (f, q) => { const w = 2 * Math.PI * f / sr, al = Math.sin(w) / (2 * q), a0 = 1 + al; return { b0: al / a0, b2: -al / a0, a1: -2 * Math.cos(w) / a0, a2: (1 - al) / a0, x1: 0, x2: 0, y1: 0, y2: 0 }; };
+  const bp = (f, q) => {
+    const w = 2 * Math.PI * f / sr, al = Math.sin(w) / (2 * q), a0 = 1 + al;
+    return { b0: al / a0, b2: -al / a0, a1: -2 * Math.cos(w) / a0, a2: (1 - al) / a0, x1: 0, x2: 0, y1: 0, y2: 0 };
+  };
   const run = (f, x) => { const o = f.b0 * x + f.b2 * f.x2 - f.a1 * f.y1 - f.a2 * f.y2; f.x2 = f.x1; f.x1 = x; f.y2 = f.y1; f.y1 = o; return o; };
   const h1 = bp(650, 0.7), h2 = bp(2600, 0.9);
   for (let i = 0; i < n; i++) {
     const w = R() * 2 - 1;   // pink noise (Kellet's filter)
-    b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852; b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
+    b0 = 0.99886 * b0 + w * 0.0555179;
+    b1 = 0.99332 * b1 + w * 0.0750759;
+    b2 = 0.969 * b2 + w * 0.153852;
+    b3 = 0.8665 * b3 + w * 0.3104856;
+    b4 = 0.55 * b4 + w * 0.5329522;
+    b5 = -0.7616 * b5 - w * 0.016898;
     const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926;
     if (i % 512 === 0) amT = R();   // buffeting: a smoothed random gain that wanders
     am += (amT - am) * 0.004;
@@ -108,7 +137,12 @@ export function renderCrack(sr, { seed = 1 } = {}) {
   const R = rng(seed * 991 + 5), n = Math.floor(sr * 0.5), out = new Float32Array(n), a = Math.floor(sr * 0.0004), b = Math.floor(sr * 0.0011), c = Math.floor(sr * 0.0018);
   for (let i = 0; i < c; i++) out[i] = i < a ? i / a : i < b ? 1 - 1.8 * (i - a) / (b - a) : -0.8 * (1 - (i - b) / (c - b));
   let l1 = 0, l2 = 0;
-  for (let i = 0; i < n; i++) { const t = i / sr, w = R() * 2 - 1; l1 += (w - l1) * 0.55; l2 += (l1 - l2) * 0.2; out[i] += (l1 - l2) * 0.9 * Math.exp(-t / 0.012) + 0.5 * Math.sin(2 * Math.PI * 135 * t * (1 - 0.3 * t)) * Math.exp(-t / 0.035); }
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, w = R() * 2 - 1;
+    l1 += (w - l1) * 0.55;
+    l2 += (l1 - l2) * 0.2;
+    out[i] += (l1 - l2) * 0.9 * Math.exp(-t / 0.012) + 0.5 * Math.sin(2 * Math.PI * 135 * t * (1 - 0.3 * t)) * Math.exp(-t / 0.035);
+  }
   return finish(out);
 }
 

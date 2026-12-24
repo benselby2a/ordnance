@@ -22,7 +22,10 @@ export function setupUpdates({ onReady, loaded = Promise.resolve() }) {
       (reg?.waiting || waiting || w).postMessage('skip');   // the worker that is waiting now (a newer build may have replaced the one first announced)
       // if the switch does not happen (the worker was dropped, or the message was lost) do not leave the button dead: clear the old copy and load fresh
       setTimeout(async () => {
-        try { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) if (k.startsWith('ordnance-b')) await caches.delete(k); } catch { /* ignore */ }
+        try {
+          for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+          for (const k of await caches.keys()) if (k.startsWith('ordnance-b')) await caches.delete(k);
+        } catch { /* ignore */ }
         location.reload();
       }, 2500);
     });

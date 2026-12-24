@@ -58,10 +58,22 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     }
     for (let i = 0; i < 14; i++) {   // chips in the coating, crowded toward the rim: tiny ragged dark flecks with a pale edge
       const [x, y] = pt(R * (0.55 + 0.45 * Math.sqrt(rnd())), rnd() * 6.283), r = 0.8 + 2.4 * rnd() * rnd();
-      g.beginPath(); for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283, rr = r * (0.6 + 0.8 * rnd()); k ? g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath();
+      g.beginPath();
+      for (let k = 0; k < 7; k++) {
+        const a = k / 7 * 6.283, rr = r * (0.6 + 0.8 * rnd());
+        k ? g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : g.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+      }
+      g.closePath();
       g.fillStyle = 'rgba(12,11,8,0.42)'; g.fill(); g.strokeStyle = 'rgba(240,235,220,0.18)'; g.lineWidth = 0.6; g.stroke();
     }
-    for (let i = 0; i < 40; i++) { const [x, y] = pt(R * Math.sqrt(rnd()), rnd() * 6.283); g.fillStyle = `rgba(230,225,210,${0.06 + 0.1 * rnd()})`; g.beginPath(); g.arc(x, y, 0.5 + rnd() * 0.9, 0, 6.283); g.fill(); }   // dust
+    // dust
+    for (let i = 0; i < 40; i++) {
+      const [x, y] = pt(R * Math.sqrt(rnd()), rnd() * 6.283);
+      g.fillStyle = `rgba(230,225,210,${0.06 + 0.1 * rnd()})`;
+      g.beginPath();
+      g.arc(x, y, 0.5 + rnd() * 0.9, 0, 6.283);
+      g.fill();
+    }
     g.restore();
   }
   function drawReticle() {
@@ -149,7 +161,18 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     set onChange(fn) { onChange = fn; },
     /** Where the camera stands in the crew view (null in the others), to be remembered. */
     getPose() { return view === 'crew' ? { view, pos: s.pos.toArray(), yaw: s.yaw, pitch: s.pitch, fov: userFov } : null; },
-    setPose(p) { if (!p || p.view !== view || !Array.isArray(p.pos) || !p.pos.every(Number.isFinite) || !Number.isFinite(p.yaw) || !Number.isFinite(p.pitch)) return; tween = null; s.pos.fromArray(p.pos); s.yaw = p.yaw; s.pitch = p.pitch; if (Number.isFinite(p.fov)) { userFov = p.fov; s.fov = p.fov; } want = null; holdNow(); apply(); engine.invalidate(); },
+    setPose(p) {
+      if (!p || p.view !== view || !Array.isArray(p.pos) || !p.pos.every(Number.isFinite) || !Number.isFinite(p.yaw) || !Number.isFinite(p.pitch)) return;
+      tween = null;
+      s.pos.fromArray(p.pos);
+      s.yaw = p.yaw;
+      s.pitch = p.pitch;
+      if (Number.isFinite(p.fov)) { userFov = p.fov; s.fov = p.fov; }
+      want = null;
+      holdNow();
+      apply();
+      engine.invalidate();
+    },
     resize(W, H) { size = [W, H]; apply(); if (view === 'sight') drawReticle(); },
     /** A fixed shot from `pos` looking at `at` (a cut to a camera angle, e.g. on the gun as it fires). */
     lookFrom(pos, at, fov = 45, name = 'fire') {
@@ -213,7 +236,8 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
       if (api.locked || view === 'menu') return;
       if (view === 'sight') return api.setSightZoom(sightK / factor);
       if (view === 'crew' || (view === 'impact' && impactPose)) {   // orbit views: zooming moves the camera in and out
-        const C = orbitCentre(), off = s.pos.clone().sub(C), r = view === 'crew' ? (want = hold(off.clone().normalize(), Math.min(25, off.length() * factor))) : Math.max(impactPose.fit * 0.55, Math.min(impactPose.fit * 1.6, off.length() * factor));
+        const C = orbitCentre(), off = s.pos.clone().sub(C), r = view === 'crew' ? (want = hold(off.clone().normalize(), Math.min(25, off.length() * factor))) : Math.max(impactPose.fit * 0.55,
+          Math.min(impactPose.fit * 1.6, off.length() * factor));
         s.pos.copy(C).addScaledVector(off.normalize(), r); apply(); engine.invalidate(); changed(); return;
       } userFov = Math.max(8, Math.min(60, camera.fov * factor)); s.fov = userFov; apply(); engine.invalidate(); changed(); },
     /** In the sight the camera sits at the eyepiece and looks along the telescope. */
@@ -231,7 +255,11 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
         camera.fov = lerp(from.fov, to.fov, e); camera.updateProjectionMatrix(); apply();
         if (k >= 1) tween = null; else moving = true;
       }
-      if (auto && !tween && (view === 'impact' || view === 'crew')) { const now = performance.now(), dt = Math.min(0.1, (now - autoT) / 1000); autoT = now; if (now - autoT0 > 45000) auto = false;   /* it circles for 45 s, then holds still */ else { orbit(-0.22 * dt, 0, true); moving = true; } }
+      if (auto && !tween && (view === 'impact' || view === 'crew')) {
+        const now = performance.now(), dt = Math.min(0.1, (now - autoT) / 1000);
+        autoT = now;
+        if (now - autoT0 > 45000) auto = false;   /* it circles for 45 s, then holds still */ else { orbit(-0.22 * dt, 0, true); moving = true; }
+      }
       if (view === 'crew' && !tween && holdNow()) { apply(); moving = true; }   // the barrel swung toward the camera
       if (view === 'sight') { api.followSight(); moving = moving || false; }
       else if (view === 'shell' && shellPose(shellP, shellT)) {   // ride behind the shell while it flies
