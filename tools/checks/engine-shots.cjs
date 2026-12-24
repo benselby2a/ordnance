@@ -352,6 +352,8 @@ module.exports = [
     const txt = await page.textContent('#numbers');
     if (!/Tank/.test(txt) || !/Effect/.test(txt)) bad.push('no tank rows: ' + txt.slice(0, 200));
     if ((await page.evaluate(() => window.__plates().length)) < 12) bad.push('the tank has too few plates');
+    // the marks lie on the tank's own parts (range/wrap.js), not on flat cards that stick out beside it
+    if (!(await page.evaluate(() => { const w = window.__plates3d.worn; return w.length > 0 && w.every((q) => { for (let o = q; o; o = o.parent) if (o === window.__panzer3d.group) return true; return false; }); }))) bad.push('the hit left no marks on the tank itself');
     await toView(page, 'impact'); await page.waitForTimeout(1200);
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();

@@ -1,5 +1,5 @@
 {
- "build": 402,
+ "build": 404,
  "files": [
   "./",
   "app.js",
@@ -83,6 +83,7 @@
   "range/trackpath.js",
   "range/trail.js",
   "range/vehicle-models.js",
+  "range/wrap.js",
   "range/wreckfx.js",
   "render/air.js",
   "render/assets.js",
@@ -203,9 +204,9 @@
   "models/truck.glb": "f230bfe3ea4a"
  },
  "sizes": {
-  "app.js": 88421,
+  "app.js": 88201,
   "audio/ambience.js": 3393,
-  "audio/blast.js": 20581,
+  "audio/blast.js": 20750,
   "audio/foley.js": 5813,
   "audio/modal.js": 2962,
   "audio/render.js": 10791,
@@ -260,9 +261,9 @@
   "range/pacer.js": 1968,
   "range/paint.js": 10586,
   "range/panzer-model.js": 41319,
-  "range/panzer3d.js": 46466,
+  "range/panzer3d.js": 46484,
   "range/pit-model.js": 2849,
-  "range/plates3d.js": 15673,
+  "range/plates3d.js": 17226,
   "range/props.js": 17732,
   "range/scatter.js": 8380,
   "range/scenery.js": 17704,
@@ -274,6 +275,7 @@
   "range/trackpath.js": 1681,
   "range/trail.js": 2366,
   "range/vehicle-models.js": 26884,
+  "range/wrap.js": 5743,
   "range/wreckfx.js": 8232,
   "render/air.js": 6276,
   "render/assets.js": 4376,

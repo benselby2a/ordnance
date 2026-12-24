@@ -2,6 +2,7 @@
 // a dent with a scorch ring, or a bright skid) drawn where the shot arrived. Marks are procedural textures.
 import * as THREE from 'three';
 import { masonryTextures } from './paint.js';
+import { gatherSkin, cutMark } from './wrap.js';
 import { toRender } from '../sim/frames.js';
 import { brushedTexture } from '../gun/wear.js';
 
@@ -93,9 +94,10 @@ export function createPlates(scene, origin) {
     for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * dims[f][0] / tile[0], uv.getY(i) * dims[f][1] / tile[1]); }
     uv.needsUpdate = true; return geo;
   };
-  const byId = new Map(); let items = [];
+  const byId = new Map(); let items = [], worn = [];   // worn: the marks that lie on a vehicle's model
 
   function clear() {
+    takeOff();
     for (const it of items) { group.remove(it.node); it.node.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.userData.mat) o.userData.mat.dispose(); }); }
     items = [];
     byId.clear();
@@ -149,12 +151,14 @@ export function createPlates(scene, origin) {
   }
 
   /** A mark where the shot arrived: `armour` is the shotResult.armour object (u, w across and up the plate). */
-  function mark(armour, snap = null) {   // snap: {point, normal} in the world frame: where the model's own skin is, if it is not where the plate is
+  function mark(armour, snap = null, body = null) {   // body: the vehicle's model, whose skin the mark is cut from; snap: {point, normal} in the world frame: where the model's own skin is, if it is not where the plate is
     const it = byId.get(armour.plateId); if (!it) return;
     const kind = armour.outcome === 'perforated' ? 'hole' : armour.outcome === 'ricochet' ? 'skid' : 'dent';
     const size = kind === 'skid' ? 0.36 : 0.16 + 0.07 * Math.min(2, armour.energyFraction);
     const hv = (k) => hash(armour.u * 37.1 + armour.w * 91.7 + k), tank = !!it.plate.tankId, z0 = it.plate.e / 2 + (it.plate.hideSlab ? 0.03 : 0.002);
+    let skin = null;
     const lay = (kindTex, w, h, off, order, roll = 0) => {   // one decal layer; later layers sit a hair closer to the viewer
+      if (body) { wear(skin, kindTex, w, h, 0.004 + 4 * off, order, roll); return; }
       const m = new THREE.MeshBasicMaterial({ map: tex[kindTex], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -order, polygonOffsetUnits: -order });
       const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); plane.userData.mat = m; plane.rotation.z = roll;
       if (snap) {   // lie on the model's skin: the normal, turned into the plate's frame, and a hair off the surface
@@ -167,6 +171,10 @@ export function createPlates(scene, origin) {
     };
     if (tank) {   // on a vehicle a hit leaves a scorched patch, a scatter of chipped paint and a dished mark, each turned a different way
       const big = Math.min(1.6, 0.8 + 0.4 * armour.energyFraction);
+      if (body) {
+        const at = snap?.point ?? it.node.localToWorld(new THREE.Vector3(armour.u, armour.w, z0)), out = snap?.normal ?? new THREE.Vector3(0, 0, 1).transformDirection(it.node.matrixWorld);
+        skin = gatherSkin(body, at, out, size * 5.2 * big * 0.75);   // as far as the largest layer's corners
+      }
       if (kind !== 'skid') { lay('burn', size * 5.2 * big, size * 5.2 * big, 0.0004, 2, hv(1) * 6.28); lay('chips', size * 3.6 * big, size * 3.6 * big, 0.0008, 3, hv(2) * 6.28); }
       else { lay('burn', size * 2.4, size * 0.9, 0.0004, 2); lay('chips', size * 1.6, size * 1.1, 0.0008, 3); }
       lay(kind, size * (kind === 'skid' ? 1.5 : 1.7), size * (kind === 'skid' ? 0.45 : 1.7), 0.0012, 4, kind === 'hole' ? hv(3) * 6.28 : 0);
@@ -207,9 +215,21 @@ export function createPlates(scene, origin) {
     }
     const pt = new THREE.Vector3(u, vv, 0); it.node.localToWorld(pt); return pt;
   }
-  function clearMarks() { for (const it of items) for (const ch of [...it.node.children]) if (ch.userData.mat) { it.node.remove(ch); ch.geometry.dispose(); ch.userData.mat.dispose(); } }
+  /** Put one layer of a mark on every part of the vehicle it touches. */
+  function wear(skin, kindTex, w, h, lift, order, roll) {
+    const m = new THREE.MeshBasicMaterial({ map: tex[kindTex], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -order, polygonOffsetUnits: -order });
+    for (const part of skin.parts) {
+      const cut = cutMark(skin, part, { w, h, lift, roll }); if (!cut) continue;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(cut.position, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(cut.uv, 2));
+      const q = new THREE.Mesh(g, m); q.userData.decal = true; q.renderOrder = order; part.obj.add(q); worn.push(q);
+    }
+  }
+  function takeOff() { for (const q of worn) { q.removeFromParent(); q.geometry.dispose(); q.material.dispose(); } worn = []; }
+  function clearMarks() { takeOff(); for (const it of items) for (const ch of [...it.node.children]) if (ch.userData.mat) { it.node.remove(ch); ch.geometry.dispose(); ch.userData.mat.dispose(); } }
 
-  return { group, set, mark, damage, clearMarks, clear, get count() {
+  return { group, set, mark, damage, clearMarks, clear, get worn() {
+    return worn;
+  }, get count() {
     return items.length;
   }, get fallen() {
     return items.reduce((n, i) => n + i.cols.filter((c) => c.userData.down).length, 0);

@@ -182,6 +182,7 @@ export function createBlast() {
     impact(kind = 'ground', { power = 1, delay = 0, near = false, dist = 0, pan = 0, mm = 50, soft = 0.5 } = {}) {
       const c = ensure(); if (!c) return;
       const t0 = c.currentTime + delay + 0.005, big = kind === 'he' || kind === 'explode'; shots++;
+      if (kind === 'explode') gunsAt = Math.max(gunsAt, t0 + 20);   // no distant guns for a while: their dull thuds would seem to come from the wreck
       const k = wanted?.kind === kind ? wanted.k : Math.floor(R() * 3), D = near ? { gain: 1, cutoff: 20000 } : overDistance(dist);
       const lv = (LEVEL[kind] ?? (near ? LEVEL.near : LEVEL.far)) * (near && big ? 0.5 : 1) * power * D.gain;
       play(arrival(kind, { near, mm, soft }, k), { gain: lv, pan, cutoff: D.cutoff, at: t0, rate: 0.96 + 0.08 * R() });
@@ -275,7 +276,7 @@ export function createBlast() {
         v.src.stop(t + 2.5);
         life.engines.delete(id);
       }
-      if (!(live && guns)) gunsAt = t + 6 + R() * 10;
+      if (!(live && guns)) gunsAt = Math.max(gunsAt, t + 6 + R() * 10);
       // someone else's battle, over the horizon
       else if (t > gunsAt) {
         gunsAt = t + 12 + R() * 30;

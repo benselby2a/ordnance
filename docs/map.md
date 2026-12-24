@@ -9,6 +9,7 @@ Find the code with `grep -n "<function name>" app.js`, then `Read` with `offset`
 | targets on the range (slots) | `useSlot`, `placePlates`, `addTarget`, `placeTargets`, `buildVehicle` |
 | moving targets | `routeAt`, `offAt` (maths in `sim/route.js`) |
 | high ground (a mission's `perch`), the road below it | `perch`, `plainY`, `onRoad` (shape in `range/heightfield.js`: `SPUR`, `ROAD`; missions in `data/campaigns.js`: `column`) |
+| marks that follow a vehicle's skin | `gatherSkin`, `cutMark` in `range/wrap.js`; laid by `wear` in `range/plates3d.js` |
 | hit marks, knock-downs | `skinHit`, `hitNormal`, `knockDown` |
 | drill, animations, breech | `// ---- the drill`, `moveBreech`, `cartAnim`, `recoilAnim` |
 | replay | `replayShot`, `endReplay`, `replayImpact` |

@@ -370,12 +370,9 @@ function placePlates(spec) {
     : spec.layout === 'ladder' ? [mk(1, -2.4, spec.slopeDeg, e * 0.6), mk(2, 0, spec.slopeDeg, e), mk(3, 2.4, spec.slopeDeg, e * 1.5)] : [];
   plates3d.set(platesNow); aimAtTarget(null); if (tankNow && !inReplay) warmSoon(); engine.invalidate();
 }
-/** A wreck's rounds cook off with a pop, but not after a high-explosive hit, where the pops read as tapping. The same for every target. */
-const popSound = (p3d) => { p3d.onPop = () => { if (!lastHe) blast.impact('pop', heard(p3d.center)); }; };
 /** Stand another target on the range beside the first. */
 function addTarget(spec) {
   saveSlot(); const keep = cur, parts = pool.pop() ?? newParts(); parts.mover.visible = true; parts.mover.position.set(0, 0, 0); parts.mover.rotation.y = 0;
-  popSound(parts.panzer3d);
   slots.push({ ...parts, route: noRoute(), tankNow: null, tankState: null, platesNow: [], targetSpec: null, damageLog: [], lastHit: null, met: false });
   loadSlot(slots.length - 1); placePlates(spec); saveSlot(); loadSlot(keep);
 }
@@ -456,7 +453,7 @@ display.on(EVENTS.shotResult, (r) => {
       : `The target moved ${far} along the range while the shell flew: allow for it in elevation.`);
   }
   if (r.armour) {
-    const skin = r.armour.tank && r.armour.outcome !== 'burst' ? skinHit(r.armour) : null; if (r.armour.outcome !== 'burst') plates3d.mark(r.armour, skin);
+    const skin = r.armour.tank && r.armour.outcome !== 'burst' ? skinHit(r.armour) : null; if (r.armour.outcome !== 'burst') plates3d.mark(r.armour, skin, r.armour.tank ? panzer3d.body : null);
     // a wall comes down where it is hit
     {
       const dr = r.he ? Math.min(3, Math.max(0.8, r.he.blastRadius * 0.3)) : 0.35;
@@ -645,7 +642,7 @@ function endReplay() {
     Object.assign(weather, b.weather); placePlates(b.target ?? { kind: 'none' }); if (b.route) route = b.route;
     damageLog = b.damageLog; lastHit = b.lastHit; plates3d.clearMarks(); lurchReset();
     for (const [id, u, r, w] of damageLog) plates3d.damage(id, u, r, w);
-    if (lastHit && lastHit.outcome !== 'burst') plates3d.mark(lastHit, skinHit(lastHit));
+    if (lastHit && lastHit.outcome !== 'burst') plates3d.mark(lastHit, skinHit(lastHit), lastHit.tank ? panzer3d.body : null);
     if (b.tank && tankNow) {
       tankState = b.tank;
       const tr = tankState.tracks.map((id) => platesNow.find((q) => q.id.startsWith(id))).filter(Boolean).map((q) => {
@@ -957,7 +954,6 @@ const panel = buildPanel($('controls'), {
   },
   onFire: () => runStep('fire'),
 });
-popSound(panzer3d);
 cams.onSightZoom = (k) => panel.setSightZoom(k); panel.setSightZoom(cams.sightZoom);
 
 panel.setView('crew');

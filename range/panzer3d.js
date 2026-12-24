@@ -49,7 +49,7 @@ export function createPanzer3d(scene, origin) {
   }, shock: (...a) => {
     if (!mute) wfx0.shock(...a);
   }, update: (dt) => wfx0.update(dt), clear: () => wfx0.clear(), dispose: () => wfx0.dispose() };
-  let later = [], hitLight = null, hitT = 0, flashT = 0, emberT = 0, wispT = 0, engineSmoke = false, knockedOut = false, flames = [], onPop = null, wisps = [];
+  let later = [], hitLight = null, hitT = 0, flashT = 0, emberT = 0, wispT = 0, engineSmoke = false, knockedOut = false, flames = [], wisps = [];
   let chipGeo = null, chipMats = null, pieces = [], blast = null, blastAge = -1, exploded = false, turretNode = null, groundY = 0, disposeModel = null, body = null, fireLight = null, scorch = null,
     ruts = null, smoke = [], flame = null, burn = 0, tankPos = new THREE.Vector3();
 
@@ -236,7 +236,6 @@ export function createPanzer3d(scene, origin) {
       wfx.puff(q, 2.2, 2.4, { rise: 6, vx: 1, grow: 3.5, opacity: 0.6 });
       wfx.spray(q, 34, 11, null, groundY);
       flashT = Math.max(flashT, 0.45);
-      if (!mute) onPop?.();
     } });
     for (let i = 0; i < 9; i++) {   // loose rounds and shards thrown out of the hull
       const m = new THREE.Mesh(assets().roundGeo, assets().roundMat);
@@ -249,7 +248,7 @@ export function createPanzer3d(scene, origin) {
   function charAround(P, radius, k) {
     if (!body) return; const box = new THREE.Box3(), c = new THREE.Vector3(), dk = new THREE.Color(0x0b0a09);
     body.traverse((o) => {
-      if (!o.isMesh || (o.isInstancedMesh && radius < 5) || !o.material?.color) return;   // wheels and tracks blacken only with the whole tank
+      if (!o.isMesh || o.userData.decal || (o.isInstancedMesh && radius < 5) || !o.material?.color) return;   // wheels and tracks blacken only with the whole tank
       // a modelled plate is one big mesh: only the paint round the hit is burnt
       box.setFromObject(o);
       box.getCenter(c);
@@ -269,7 +268,7 @@ export function createPanzer3d(scene, origin) {
   function crumple(P, N, power) {
     if (!body) return; const box = new THREE.Box3(), c = new THREE.Vector3(); let best = null, bd = 1e9;
     body.traverse((o) => {
-      if (!o.isMesh || o.isInstancedMesh || o === turretNode || o.userData.crumpled) return;
+      if (!o.isMesh || o.isInstancedMesh || o === turretNode || o.userData.crumpled || o.userData.decal) return;
       box.setFromObject(o);
       if (o.userData.keep && box.getSize(new THREE.Vector3()).length() > 1.4) return;   /* not the whole hull or turret */
       box.getCenter(c);
@@ -351,7 +350,7 @@ export function createPanzer3d(scene, origin) {
   function armHoles() {
     if (!body) return; const box = new THREE.Box3(), sz = new THREE.Vector3(); body.updateMatrixWorld(true);
     body.traverse((o) => {
-      if (!o.isMesh || o.isInstancedMesh || !o.material?.color || o.userData.holed) return; box.setFromObject(o); box.getSize(sz); if (sz.length() < 0.7) return;
+      if (!o.isMesh || o.userData.decal || o.isInstancedMesh || !o.material?.color || o.userData.holed) return; box.setFromObject(o); box.getSize(sz); if (sz.length() < 0.7) return;
       const m = o.material = o.material.clone(); own.push(m); o.userData.holed = true; o.userData.charMat = true; m.side = THREE.DoubleSide;
       const u = m.userData.uHole = { value: new THREE.Vector4(0, 0, 0, 0) }, un = m.userData.uNrm = { value: new THREE.Vector3(0, 1, 0) }, uc = m.userData.uChar = {
         value: new THREE.Vector4(0, 0, 0, 0) };
@@ -606,13 +605,13 @@ export function createPanzer3d(scene, origin) {
     return live || moving;
   }
 
-  return { group, footprint, get center() {
+  return { group, footprint, get body() {
+    return body;
+  }, get center() {
     return tankPos.clone();
   }, get groundY() {
     return groundY;
-  }, set, clear, setFire, explode, react, surfaceAt, restore, standIns, ricochet, set onPop(f) {
-    onPop = f;
-  }, set onDressed(f) {
+  }, set, clear, setFire, explode, react, surfaceAt, restore, standIns, ricochet, set onDressed(f) {
     onDressed = f;
   }, get exploded() {
     return exploded;
