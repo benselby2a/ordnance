@@ -75,6 +75,7 @@ import { achieved, status as chStatus, starText, parseBest } from './ui/challeng
 import { tutorialStep } from './ui/tutorial.js';
 import { createPointers } from './ui/pointers.js';
 import { createIntro } from './ui/intro.js';
+import { clock, now, later, cancel } from './ui/clock.js';
 import { createLifecycle } from './ui/lifecycle.js';
 import { createWarmup, breathe } from './ui/warmup.js';
 import { downloads } from './render/assets.js';
@@ -90,9 +91,9 @@ const gunYear = new URLSearchParams(location.search).get('year') ? Number(new UR
 let sayTimer = 0;
 const quietMsgs = !!(scn.mission || scn.tutorial);   // in a mission or the tutorial the coach banner and the report are enough: only warnings and refusals show as toasts
 const say = (t, force = false) => {   // a small toast at the top right; it fades after a few seconds
-  const m = $('msg'); clearTimeout(sayTimer);
+  const m = $('msg'); cancel(sayTimer);
   if (!t || (quietMsgs && !force)) { m.classList.remove('show'); return; }
-  m.textContent = t; m.classList.add('show'); sayTimer = setTimeout(() => m.classList.remove('show'), 5000);
+  m.textContent = t; m.classList.add('show'); sayTimer = later(() => m.classList.remove('show'), 5000);
 };
 const canvas = $('gl');
 let renderer;
@@ -124,16 +125,18 @@ const dome = addClouds(scene, sunDir, env.clouds);
 const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400, light: env.light });
 await ldStage(0.27, 'Laying the ground');
 setSmokeSun(sunDir, env.light?.sunColour ?? 0xffd9b0, (env.light?.sun ?? 3.4) / 3.4 * (scn.look === 'overcast' ? 0.45 : 1));   // smoke is lit by the same sun
-const terrain = buildTerrain(scene, { seed: env.seed, style: env.terrain, ground: env.ground, sunDir, detail: !['low', 'saver'].includes(qualityName()) });
+const perch = scn.perch ? { drop: scn.perch.dropM, roadM: scn.perch.roadYd ? scn.perch.roadYd * 0.9144 : 0 } : null, plainY = perch ? -perch.drop : 0;   // the gun on high ground: the targets stand on the plain below it
+const onRoad = (x, z) => !!perch?.roadM && Math.abs(z + perch.roadM) < 9, hidesRoad = (x, z) => onRoad(x, z) || !!perch?.roadM && Math.abs(x) < 260 && z > -perch.roadM && z < -perch.roadM * 0.7;   // nothing stands on the road, and no trees close in front of it
+const terrain = buildTerrain(scene, { perch, seed: env.seed, style: env.terrain, ground: env.ground, sunDir, detail: !['low', 'saver'].includes(qualityName()) });
 await ldStage(0.32, 'Setting out the range', 'Boards, flags and stones');
 const props = buildProps(scene, { range, groundAt: terrain.groundAt, boards: !scn.mission });
-const scatters = env.scatter.map((o) => buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), ...o })); window.__rocks = () => scatters.flatMap((sc) => sc.bigRocks());
+const scatters = env.scatter.map((o) => buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), clear: onRoad, ...o })); window.__rocks = () => scatters.flatMap((sc) => sc.bigRocks());
 await ldStage(0.335, 'Setting out the range', 'Trees and plants');
-const oasis = buildOasis(scene, { groundAt: terrain.groundAt, ...env.trees }); window.__oasis = oasis; window.__look = (p, t, fov = 50) => { cams.lookFrom(new THREE.Vector3(...p), new THREE.Vector3(...t), fov); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.invalidate(); };   // test hook: a free camera
+const oasis = buildOasis(scene, { groundAt: terrain.groundAt, clear: hidesRoad, ...env.trees, ...(perch && !env.trees.groves ? { count: 0, kind: 'oak', groves: [{ x: 0, z: 0, r: 1 }] } : {}) }); window.__oasis = oasis; window.__look = (p, t, fov = 50) => { cams.lookFrom(new THREE.Vector3(...p), new THREE.Vector3(...t), fov); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.invalidate(); };   // test hook: a free camera
 window.__targets = () => slots.length; window.__skulls = () => slots.map((S) => S.mover.userData.skull.visible); window.__setMet = (i) => { slots[i].met = true; coach(); engine.invalidate(); }; window.__boardsVisible = () => props.boards.some((b) => b.object.visible);
 await ldStage(0.35, 'Setting out the range', 'The country beyond');
-buildBackdrop(scene, env.backdrop);
-const scenery = env.scenery ? buildScenery(scene, { groundAt: terrain.groundAt, items: env.scenery, lumps: ['low', 'saver'].includes(qualityName()) ? 2 : qualityName() === 'medium' ? 3 : 4 }) : null; window.__scenery = scenery;
+buildBackdrop(scene, { ...env.backdrop, base: plainY });
+const scenery = env.scenery ? buildScenery(scene, { groundAt: terrain.groundAt, items: env.scenery, clear: onRoad, lumps: ['low', 'saver'].includes(qualityName()) ? 2 : qualityName() === 'medium' ? 3 : 4 }) : null; window.__scenery = scenery;
 
 await ldStage(0.36, 'Reading the gun data');
 const gunSI = load(gunData, 'gun');
@@ -187,8 +190,8 @@ const fx = createShotFx(scene, terrain.groundAt, { onLand(p, dist) { const near 
     shellUp = false; blast.flightStop(cams.view === 'shell' || cams.view === 'impact'); knockDown(p); if (cams.view === 'shell' && !inReplay && !(goPending && killRec)) applyView(viewBeforeShell);   /* a killing shot goes straight to its replay: no flick back to the old view between */ { blast.impact(lastKind, { power: lastHe ? 1.1 : 1, delay: Math.min(1.2, dist / 343), near: near && h.dist < 120, dist: h.dist, pan: h.pan, mm: hitMm, soft: GROUND_SOFT });
     const g = gunAt; if (near && (cams.view === 'impact' || cams.view === 'shell') && g.dist > 150 && !gunHeardAt && !lastHe) { gunHeardAt = 1; blast.bang({ power: 0.8, ears: false, dist: g.dist, pan: g.pan, cos: 1, delay: Math.max(0.15, Math.min(1.8, g.dist / 343 - fx.duration)) }); } }   // the shell outruns its own gun: at the target the crack and the hit come first, then the report
     if (inReplay && impactStage === 0) heldAgain = held.slice(); for (const [n, e] of held) display.emit(n, e); held = []; if (inReplay) replayImpact();   // after the shell lands a replay shows the impact again, from other angles and speeds
- if (goReplay) { clearTimeout(goTimer); goTimer = setTimeout(() => { if (goReplay) endReplay(); }, 20000); }   /* a safety net: the replay's own last stage ends it sooner */
- clearTimeout(reportTimer); reportDue = reportWanted && reportShown && !deadBefore; reportTimer = setTimeout(() => { reportDue = false; if (inReplay) return; if (reportWanted && reportShown && !deadBefore) { if (goPending && killRec && !replayRec) { goReplay = reportAfter = true; numSnap = $('numbers').innerHTML; replayShot(killRec); return; } showReport(); } else if (!reportWanted) say(missText); if (!(reportWanted && reportShown && !deadBefore)) setTimeout(tryGameOver, 700); }, 2000); engine.invalidate(); } });
+ if (goReplay) { cancel(goTimer); goTimer = later(() => { if (goReplay) endReplay(); }, 20000); }   /* a safety net: the replay's own last stage ends it sooner */
+ cancel(reportTimer); reportDue = reportWanted && reportShown && !deadBefore; reportTimer = later(() => { reportDue = false; if (inReplay) return; if (reportWanted && reportShown && !deadBefore) { if (goPending && killRec && !replayRec) { goReplay = reportAfter = true; numSnap = $('numbers').innerHTML; replayShot(killRec); return; } showReport(); } else if (!reportWanted) say(missText); if (!(reportWanted && reportShown && !deadBefore)) later(tryGameOver, 700); }, 2000); engine.invalidate(); } });
 const trail = createTrail(scene, terrain.groundAt); const _trailV = new THREE.Vector3();   // dust behind moving vehicles
 // ---- armour plates
 const armourSI = load(armourData, 'armour');
@@ -224,7 +227,7 @@ const offAtR = (r, t) => {
 };
 const offAt = (t) => offAtR(route, t);
 function buildVehicle(spec, off) {
-  const D = spec.rangeYd * 0.9144 + off.dx, z = off.dz + (spec.zM || 0), groundY = -trunnion.y, yaw = Number.isFinite(off.yaw) ? off.yaw : spec.yawDeg;   // a moving vehicle is pointed along its path
+  const D = spec.rangeYd * 0.9144 + off.dx, z = off.dz + (spec.zM || 0), groundY = plainY - trunnion.y, yaw = Number.isFinite(off.yaw) ? off.yaw : spec.yawDeg;   // a moving vehicle is pointed along its path
   let tk = null;
   if (spec.layout === 'panzer') tk = buildPanzer(panzerSI, { version: spec.version, range: D, z, yaw, turretYaw: spec.turretDeg || 0, groundY });
   else if (spec.layout === 'truck' || spec.layout === 'halftrack') tk = buildSoft(spec.layout, softSI, { range: D, z, yaw, groundY });
@@ -257,11 +260,11 @@ function aimAtTarget(hit) {
 }
 let warmTimer = 0; const standIns = () => [...new Set([panzer3d, ...slots.map((S) => S.panzer3d)])].map((p) => p.standIns);
 /** A target placed during the game: build and draw the explosion's parts and everything else that is hidden now, not at impact. While loading, the staged warm-up at the end does it. */
-function warmSoon() { if (!booted) return; clearTimeout(warmTimer); warmTimer = setTimeout(() => warmup.now(standIns()), 0); }
+function warmSoon() { if (!booted) return; cancel(warmTimer); warmTimer = later(() => warmup.now(standIns()), 0); }
 function placePlates(spec) {
   targetSpec = spec; slots[cur].met = false;
   route = { speed: MOVERS.includes(spec.layout) ? (spec.speedMph || 0) * MPH : 0, dir: spec.dir === -1 ? -1 : 1, t0: wclock, frozen: null, course: spec.course === 'along' ? 'along' : 'across', kind: ['once', 'weave', 'advance'].includes(spec.route) ? spec.route : 'fro', sway: spec.sway === -1 ? -1 : 1, coast: null }; mover.position.set(0, 0, 0); mover.rotation.y = 0; slots[cur]._lx = slots[cur]._lz = 0;
-  const D = spec.rangeYd * 0.9144, e = spec.thicknessMm / 1000, ground = () => -trunnion.y;   // plates stand on a levelled pad at the firing point's ground level (the posts reach down to the dunes)
+  const D = spec.rangeYd * 0.9144, e = spec.thicknessMm / 1000, ground = () => plainY - trunnion.y;   // plates stand on a levelled pad at the firing point's ground level (or on the plain below it) (the posts reach down to the dunes)
   const mk = (i, z, slope, thick) => makePlate({ id: 'p' + i, range: D, z, width: 2.0, height: 1.5, e: thick, slope, faceHardened: spec.faceHardened }, ground(D, z));
   tankNow = null; tankState = null; panzer3d.set(null); damageLog = []; lastHit = null; lurchReset();
   if (spec.layout === 'panzer') {
@@ -356,7 +359,7 @@ const drill = createDrill(gunSI, { seed: shotSeed, rounds: Object.keys(ROUNDS), 
 const fixedSetup = !!(scn.challenge || scn.tutorial), remembered = !fixedSetup && prefs.setup && prefs.setup.scenario === scn.id ? prefs.setup : {};
 let weather = weatherFor(scn, remembered.weather), busyUntil = 0, breechK = 0;
 const anims = [];
-const tween = (dur, fn, done) => { anims.push({ t0: performance.now(), dur, fn, done }); engine.kick(); };
+const tween = (dur, fn, done) => { anims.push({ t0: now(), dur, fn, done }); engine.kick(); };
 const ease = (k) => k * k * (3 - 2 * k);
 function setBreech(k) { breechK = k; gun.setBreech(k); }
 let cartBusy = 0;   // while the round or case is being animated, refresh() leaves the cartridge alone
@@ -370,14 +373,14 @@ function throwCase() {
   const spin = new THREE.Vector3(7 + j(4) * 6, j(5) * 6, 2 + j(6) * 4);
   const flight = flyCase({ pos: p.pos, quat: p.quat, vel, spin }, terrain.groundAt, caseRest); caseRest.push(flight.rest);
   const m = new THREE.Mesh(caseGeo, caseMat); m.castShadow = true; caseGroup.add(m); poseAt(flight, 0, m.position, m.quaternion);
-  const dur = duration(flight) * 1000; anims.push({ t0: performance.now(), dur: dur / slowK(), fn(k) { poseAt(flight, k * duration(flight), m.position, m.quaternion); engine.invalidate(); }, done() { poseAt(flight, duration(flight), m.position, m.quaternion); engine.invalidate(); } });
+  const dur = duration(flight) * 1000; anims.push({ t0: now(), dur: dur / slowK(), fn(k) { poseAt(flight, k * duration(flight), m.position, m.quaternion); engine.invalidate(); }, done() { poseAt(flight, duration(flight), m.position, m.quaternion); engine.invalidate(); } });
   engine.kick();
 }
-function ejectCase(delay) { cartBusy++; setTimeout(() => tween(120 / slowK(), (k) => { gun.animateCartridge('eject', k, { live: false }); engine.invalidate(); }, () => { throwCase(); cartBusy--; refresh(); }), delay); }
+function ejectCase(delay) { cartBusy++; later(() => tween(120 / slowK(), (k) => { gun.animateCartridge('eject', k, { live: false }); engine.invalidate(); }, () => { throwCase(); cartBusy--; refresh(); }), delay); }
 function cartAnim(kind, dur, opts, delay = 0, onDone = null) {
   cartBusy++; gun.animateCartridge(kind, 0, opts);
   const go = () => tween(Math.max(80, dur * 1000) / slowK(), (k) => { gun.animateCartridge(kind, k, opts); engine.invalidate(); }, () => { cartBusy--; if (onDone) onDone(); refresh(); });
-  if (delay) setTimeout(go, delay); else go();
+  if (delay) later(go, delay); else go();
 }
 function moveBreech(to, dur) { const from = breechK; tween(dur * 1000, (k) => setBreech(from + (to - from) * ease(k))); }
 // Recoil plays back the physics history (core/recoil.js): the gun goes out, is caught by the buffer, and runs out.
@@ -391,7 +394,7 @@ let pacer = null, pacerTof = 0, flightK = 1;   // the shell in a replay is paced
 const slowK = () => (inReplay ? (replayPhase === 'real' ? 1 : replayPhase === 'final' ? 0.05 : 0.06) : 1);
 function recoilAnim(rc) {
   const T = rc.t, X = rc.x, normal = gunSI.recoil.normalLength;
-  anims.push({ t0: performance.now(), dur: Math.max(60, 1000 * T[T.length - 1]) / slowK(), fn(k) {
+  anims.push({ t0: now(), dur: Math.max(60, 1000 * T[T.length - 1]) / slowK(), fn(k) {
     const t = k * T[T.length - 1]; let i = 1; while (i < T.length - 1 && T[i] < t) i++;
     const f = (t - T[i - 1]) / ((T[i] - T[i - 1]) || 1), x = X[i - 1] + f * (X[i] - X[i - 1]);
     gun.setRecoil(Math.min(1.2, x / normal)); engine.invalidate();
@@ -423,7 +426,7 @@ const ch = scn.challenge ?? null;
 let chUsed = 0, chMet = false, chBusy = false, tutorDone = false, tutorSawReport = false, coachNote = '';
 // a mission can have several targets on the range at once (scn.targets): the shot budget is shared and the mission is won when every one is down (or just the named one);
 // a 'hold' mission also fails if one reaches the gun
-const missionSpecs = scn.targets?.length > 1 ? scn.targets.map(targetSpecOf) : null; let breached = false;
+const missionSpecs = scn.targets?.length > 1 ? scn.targets.map(targetSpecOf) : null; let breached = false, escaped = false;   // lost: one reached the gun, or one drove out of sight
 const namedIx = scn.objective === 'named' && missionSpecs ? Math.min(missionSpecs.length - 1, scn.named ?? missionSpecs.length - 1) : -1;
 const missionMet = () => (namedIx >= 0 ? !!slots[namedIx]?.met : slots.every((S) => S.met));
 const goalFor = (spec) => (scn.mission && spec?.kind !== 'wall' ? 'knockout' : ch.goal);   // in a mission a vehicle counts only when it is out of action, not merely pierced
@@ -433,14 +436,14 @@ const tutorTrav = () => (targetSpec?.zM ? Math.atan2(targetSpec.zM, targetSpec.r
 let lastTutorStep = 0;
 // ---- game over: when the target is destroyed the result is stored, the stars are locked for the rest of the visit, and a card offers the menu or carrying on
 let finished = false, goPending = false, shellUp = false, sessionShots = 0, sessionHits = 0, results = (() => { try { return parseResults(localStorage.getItem('ord-results') || '[]'); } catch { return []; } })();
-let goStars = 0, killRec = null;
+let goStars = 0, killRec = null, goShown = false;   // goShown: the "complete" card has been up, so End Scenario may show once it is closed
 function flagOver(stars) {
   if (finished) return;
   if (scn.tutorial) markDone();   // the tutorial's shot counts as done before the kill cam locks the stars
   finished = true; goPending = true; goStars = stars; killRec = lastRec; killShown = false;
   results = addResult(results, { scn: scn.id, title: scn.title.replace(/\s+[★☆]+$/, ''), t: Date.now(), shots: sessionShots, hits: sessionHits, stars: ch ? stars : 0, year: gunYear });
   if (!scn.tutorial) try { localStorage.setItem('ord-results', JSON.stringify(results)); } catch { /* storage full or off */ }
-  if (card.hidden) setTimeout(tryGameOver, 700);   // otherwise the report's closing starts it
+  if (card.hidden) later(tryGameOver, 700);   // otherwise the report's closing starts it
 }
 let goReplay = false, goTimer = 0, reportAfter = false, killShown = false, numSnap = '';   // reportAfter: the killing shot's replay comes first, then its report, then the card
 function tryGameOver() {
@@ -459,7 +462,7 @@ function showGameOver() {
   const body = $('go-body'); body.textContent = '';
   for (const [k, v] of summarise(r, !!ch, goStars)) { const row = body.insertRow(); row.insertCell().textContent = k; row.insertCell().textContent = v; }
   $('go-report').hidden = true; $('go-show').setAttribute('aria-expanded', 'false'); $('go-show').hidden = !killRec; $('go-replay').hidden = $('go-link').hidden = !killRec;
-  box.hidden = false; engine.invalidate();
+  box.hidden = false; goShown = true; coach(); engine.invalidate();
 }
 // the killing shot's report, replay and link, from the game over card
 const OUTCOME_TEXT = { perforation: 'Went through', ricochet: 'Ricochet', shatter: 'Shattered', failure: 'Failed', embedded: 'Stuck in the plate', ground: 'Hit the ground', burst: 'Burst' };
@@ -473,7 +476,7 @@ function killReport() {
 }
 $('go-show').addEventListener('click', () => { const rp = $('go-report'); if (rp.hidden) killReport(); rp.hidden = !rp.hidden; $('go-show').setAttribute('aria-expanded', String(!rp.hidden)); });
 $('go-replay').addEventListener('click', () => { if (!killRec) return; $('gameover').hidden = true; goReplay = true; replayShot(killRec); });
-$('go-link').addEventListener('click', () => { if (!killRec) return; const url = location.origin + location.pathname + '#s=' + encodeLink(killRec); (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => { $('go-link').textContent = 'Link copied'; setTimeout(() => { $('go-link').textContent = 'Copy replay link'; }, 2500); }, () => { prompt('Copy this link', url); }); });
+$('go-link').addEventListener('click', () => { if (!killRec) return; const url = location.origin + location.pathname + '#s=' + encodeLink(killRec); (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => { $('go-link').textContent = 'Link copied'; later(() => { $('go-link').textContent = 'Copy replay link'; }, 2500); }, () => { prompt('Copy this link', url); }); });
 $('go-continue').addEventListener('click', () => { $('gameover').hidden = true; engine.invalidate(); });
 const campaignOfScn = () => CAMPAIGNS.find((k) => k.missions.some((m) => m.id === scn.id));
 { const sub = $('card-sub'); if (sub) sub.textContent = scn.title.replace(/\s+[★☆]+$/, ''); }   // the shot report is headed with the scenario, not always the proving ground
@@ -510,7 +513,7 @@ function coach() {
     if (step.done) { markDone(); if (tutorSawReport) { tutorDone = true; highlight(''); box.hidden = true; return; } action = ['Got it', () => { tutorDone = true; coach(); }]; }   // the report has been read and closed: the last tip goes with it
   } else if (ch) {
     const st = chStatus(ch, chUsed, chMet && !breached);
-    if (breached) { text = 'It reached the gun. Hold the position, then try again.'; action = ['Try again', challengeReset]; action2 = ['Back to campaign', leaveToMenu]; }
+    if (breached) { text = escaped ? 'It got away. Stop every vehicle before it leaves the road, then try again.' : 'It reached the gun. Hold the position, then try again.'; action = ['Try again', challengeReset]; action2 = ['Back to campaign', leaveToMenu]; }
     else if (chBusy) text = `Shot ${chUsed} of ${ch.shots} is on its way.`;
     else if (st.state === 'won') { text = `Done in ${chUsed} shot${chUsed > 1 ? 's' : ''}: ${starText(st.stars)}${best[scn.id] ? `  Best ${starText(best[scn.id])}` : ''}`; }
     else if (st.state === 'lost') { text = `Out of shots. ${coachNote}`; action = ['Try again', challengeReset]; action2 = ['Back to campaign', leaveToMenu]; }
@@ -518,21 +521,21 @@ function coach() {
   }
   if (!(scn.tutorial && !tutorDone)) highlight('');
   document.body.dataset.spent = ch && !chBusy && (breached || chStatus(ch, chUsed, chMet && !breached).state === 'lost') ? '1' : '';   // out of shots (or overrun): the controls go until Try again
-  { const over = finished || (!!ch && !chBusy && (breached || chStatus(ch, chUsed, chMet && !breached).state !== 'playing')), b = $('endscn'); if (b) b.hidden = !over || scn.tutorial && !finished; }   // the scenario is won or lost: it can be ended
+  { const over = goShown || (!!ch && !finished && !chBusy && (breached || chStatus(ch, chUsed, chMet && !breached).state === 'lost')), b = $('endscn'); if (b) b.hidden = !over || scn.tutorial && !finished; }   // won: only after the "complete" card has been up; lost: with the verdict
   tgtIcons();
   box.hidden = !text;
   // a mission's status slides down for three seconds when it changes, then slides away; a verdict with a button, and the tutorial, stay up
   const auto = !!ch && !scn.tutorial && !action && !!text, key = text + '|' + (action ? action[0] : '');
   if (ch && chBusy && !breached) { /* a shot in the air: leave the banner as it is */ }
-  else if (!auto) { clearTimeout(coachTimer); box.classList.remove('away'); lastCoachKey = ''; }
+  else if (!auto) { cancel(coachTimer); box.classList.remove('away'); lastCoachKey = ''; }
   else if (key !== lastCoachKey) {
-    lastCoachKey = key; clearTimeout(coachTimer); box.classList.remove('away', 'drop'); void box.offsetWidth; box.classList.add('drop');
-    coachTimer = setTimeout(() => { box.classList.remove('drop'); box.classList.add('away'); }, 3000);
+    lastCoachKey = key; cancel(coachTimer); box.classList.remove('away', 'drop'); void box.offsetWidth; box.classList.add('drop');
+    coachTimer = later(() => { box.classList.remove('drop'); box.classList.add('away'); }, 3000);
   } txt.textContent = text; btn.hidden = !action;
   if (action) { btn.textContent = action[0]; btn.onclick = action[1]; }
   btn2.hidden = !action2; if (action2) { btn2.textContent = action2[0]; btn2.onclick = action2[1]; }
 }
-function challengeReset() { chUsed = 0; chMet = false; chBusy = false; coachNote = ''; breached = false; if (missionSpecs) placeTargets(missionSpecs); else if (targetSpec) placePlates(targetSpec); coach(); }
+function challengeReset() { chUsed = 0; chMet = false; chBusy = false; coachNote = ''; breached = escaped = false; if (missionSpecs) placeTargets(missionSpecs); else if (targetSpec) placePlates(targetSpec); coach(); }
 function challengeShot(rec, tof, tankAfter) {
   chUsed++; const S = slots[cur]; saveSlot();
   if (achieved(goalFor(S.targetSpec), rec.out.outcome, tankAfter)) S.met = true;   // this target is down for good
@@ -543,7 +546,7 @@ function challengeShot(rec, tof, tankAfter) {
     if (st.state === 'won') flagOver(st.stars);
   };
   win();   // a winning shot is known the moment it is fired: flag it now so its replay comes before the shot report
-  setTimeout(() => {   // the rest of the verdict waits for the shell to land
+  later(() => {   // the rest of the verdict waits for the shell to land
     chBusy = false; win();
     coach();
   }, 3500 + tof * 1000);
@@ -574,12 +577,12 @@ let logChanged = () => {};
 /** Fire a logged shot again: the same round, aim, weather, target and seed, so the result must come out the same. */
 let beforeReplay = null, replayCuts = null, cutTimers = [];
 let traceWas = false, replayCam = null;   // the side-on camera of a replay's opening: it eases in so the barrel and the breech stay in shot as the gun fires
-const stopCuts = () => { cutTimers.forEach(clearTimeout); cutTimers = []; replayCuts = null; replayCam = null; };
+const stopCuts = () => { cutTimers.forEach(cancel); cutTimers = []; replayCuts = null; replayCam = null; };
 /** Leave a replay inside a game: the aim, weather, target and its damage, the camera and the panel go back as they were. */
 function endReplay() {
-  if (goReplay) { goReplay = false; clearTimeout(goTimer); if (reportAfter) { reportAfter = false; killShown = true; setTimeout(() => { $('numbers').innerHTML = numSnap; showReport(); }, 400);   /* the replay cleared the figures: put back the ones of the real shot */ } else setTimeout(showGameOver, 300); }
+  if (goReplay) { goReplay = false; cancel(goTimer); if (reportAfter) { reportAfter = false; killShown = true; later(() => { $('numbers').innerHTML = numSnap; showReport(); }, 400);   /* the replay cleared the figures: put back the ones of the real shot */ } else later(showGameOver, 300); }
   slots.forEach((S) => { S.mover.visible = true; });
-  const b = beforeReplay; beforeReplay = null; inReplay = false; if (traceWas) { fx.setTrace(true); traceWas = false; } stopCuts(); clearTimeout(reportTimer); reportDue = false; hideReport(); fx.clear(); numbers.clear();
+  const b = beforeReplay; beforeReplay = null; inReplay = false; if (traceWas) { fx.setTrace(true); traceWas = false; } stopCuts(); cancel(reportTimer); reportDue = false; hideReport(); fx.clear(); shellUp = false; blast.flightStop(); numbers.clear();   // a replay left with its shell still flying: that shell will never land
   cams.autoOrbit(false); cams.locked = false; panel.setReplay(false); window.__replayMatch = undefined;
   if (b) {
     Object.assign(weather, b.weather); placePlates(b.target ?? { kind: 'none' }); if (b.route) route = b.route;
@@ -596,18 +599,18 @@ function replayImpact() {
   if (impactStage === 0) {   // 1: the shell camera stays with the hit, in slow motion; a pause; then the real-time hit
     impactStage = 1; replayPhase = 'final';
     const go = () => {
-      cutTimers.push(setTimeout(() => {   /* the close view of the hit has had its moment: cut out to take in the whole target */
+      cutTimers.push(later(() => {   /* the close view of the hit has had its moment: cut out to take in the whole target */
         if (!inReplay || impactStage !== 1 || !lastTraj) return;
         const n = lastTraj.t.length, P = lastTraj.pos, L = new THREE.Vector3(P[3 * (n - 1)], P[3 * (n - 1) + 1], P[3 * (n - 1) + 2]), i0 = Math.max(0, n - 6);
         const d = new THREE.Vector3(L.x - P[3 * i0], 0, L.z - P[3 * i0 + 2]).normalize(), side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize();
         const C = panzer3d.center.y > 0 && panzer3d.center.distanceTo(L) < 15 ? panzer3d.center : L, c = C.clone().addScaledVector(d, -9).addScaledVector(side, 11); c.y = Math.max(C.y + 3.2, terrain.groundAt(c.x, c.z) + 2.5);
         cams.lookFrom(c, new THREE.Vector3(C.x, C.y, C.z), 40); document.body.dataset.view = 'fire'; engine.invalidate();
       }, 1300));
-      cutTimers.push(setTimeout(realTimeImpact, 3800));
+      cutTimers.push(later(realTimeImpact, 3800));
     };
     if (replayCuts) replayCuts.after = go; else go();
   } else if (impactStage === 2) {   // 3: the real-time hit has landed: the static camera stays on it a few seconds, then circles the target
-    cutTimers.push(setTimeout(() => { if (inReplay) { replayPhase = 'final'; impactStage = 3; orbit(); if (goReplay) { clearTimeout(goTimer); goTimer = setTimeout(() => { if (goReplay) endReplay(); }, 5000); } } }, 5000));
+    cutTimers.push(later(() => { if (inReplay) { replayPhase = 'final'; impactStage = 3; orbit(); if (goReplay) { cancel(goTimer); goTimer = later(() => { if (goReplay) endReplay(); }, 5000); } } }, 5000));
   }
 }
 function realTimeImpact() {   // 2: the last half second of the flight again, at full speed, from a camera at the side
@@ -623,10 +626,10 @@ function realTimeImpact() {   // 2: the last half second of the flight again, at
     held = heldAgain.slice(); numbers.clear(); engine.invalidate();
   }
   cams.lookFrom(c, L, 42); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick();
-  cutTimers.push(setTimeout(() => { if (inReplay) { blast.flightStart(); fx.launch({ t, pos }, camera.position); } }, 1200));   // the static camera waits on the target a moment before the shell comes in
+  cutTimers.push(later(() => { if (inReplay) { blast.flightStart(); fx.launch({ t, pos }, camera.position); } }, 1200));   // the static camera waits on the target a moment before the shell comes in
 }
 function replayShot(rec, { wait = false, fromMenu = false } = {}, tries = 0) {
-  if (!inReplay && !slots.every((S) => (S === slots[cur] ? panzer3d : S.panzer3d).settled) && tries < 40) { engine.kick(); setTimeout(() => replayShot(rec, { wait, fromMenu }, tries + 1), 400); return; }   // a wreck's turret and parts come down first
+  if (!inReplay && !slots.every((S) => (S === slots[cur] ? panzer3d : S.panzer3d).settled) && tries < 40) { engine.kick(); later(() => replayShot(rec, { wait, fromMenu }, tries + 1), 400); return; }   // a wreck's turret and parts come down first
   if (!ROUNDS[rec.round]) { say('This gun does not have that round.', true); return false; }
   if (rec.year !== gunYear && !new URLSearchParams(location.search).get('year')) { savePref('year', rec.year); location.hash = '#s=' + encodeLink(rec); location.reload(); return true; }   // a shot from the other gun: switch gun, then replay
   if (!inReplay) beforeReplay = { weather: { ...weather }, target: targetSpec ? { ...targetSpec } : null, route: { ...route }, tank: tankState ? JSON.parse(JSON.stringify(tankState)) : null, aim: { ...aimNow }, view: cams.view === 'shell' ? viewBeforeShell : cams.view, pose: cams.getPose(), damageLog: [...damageLog], lastHit };
@@ -647,7 +650,7 @@ function replayShot(rec, { wait = false, fromMenu = false } = {}, tries = 0) {
     replayCam = { right: dir, mid: mid.clone(), dist, y: p.y, fov, t0: 0 };
     cams.lookFrom(p, mid, fov); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick();
   }
-  if (!wait) { say('Replay'); cutTimers.push(setTimeout(() => { say(''); shoot(rec.round, rec); }, 2200)); } else {   // a couple of seconds of the gun standing ready before it fires
+  if (!wait) { say('Replay'); cutTimers.push(later(() => { say(''); shoot(rec.round, rec); }, 2200)); } else {   // a couple of seconds of the gun standing ready before it fires
      numbers.clear(); say('Press Play to fire the shot again.', true); engine.invalidate(); }
   return true;
 }
@@ -658,7 +661,7 @@ function shoot(roundId, replay = null) {
   let trajectory, shotRound, fired, seedUsed, tankBefore, offUsed = { dx: 0, dz: 0 };
   try {
     // the powder: a cold charge burns slower and the shot leaves slower (core/interior.js)
-    if (!replay) bore.advance(performance.now() / 1000);   // a replay leaves the barrel alone
+    if (!replay) bore.advance(now() / 1000);   // a replay leaves the barrel alone
     shotRound = { ...round, muzzleVelocity: replay ? replay.mv : muzzleVelocity(gunSI, round.mass, round.muzzleVelocity, { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() }) };
     // every target as it will stand when the shell arrives: a moving one is led by solving for the shell's flight time against its own route
     saveSlot();
@@ -686,12 +689,12 @@ function shoot(roundId, replay = null) {
     reportWanted = !!fired.result.armour; { const r = fired.result.rangeFlat; missText = `No hit: the shell landed ${metric ? Math.round(r) + ' m' : Math.round(r / 0.9144) + ' yd'} from the gun.`; }
     trajectory = cutAtHit(fired.trajectory, fired.result.armour); lastTraj = trajectory; lastBurst = fired.result.he ?? null;
   } catch (err) { say(err.message, true); return; }
-  say(''); clearTimeout(reportTimer); hideReport(); shellUp = true; blast.flightStart(); fx.setShell(roundId); fx.launch(trajectory, camera.position, inReplay && roundId === 'apds' ? { muzzle: gun.muzzle().clone(), peel: true, onSabot: (list) => muzzleFx.release(list.map((it) => ({ pos: it.pos, quat: it.quat, scale: it.scale, vel: it.fwd.clone().multiplyScalar(it.speed * flightK * 0.8).addScaledVector(it.out, 1.2).add(new THREE.Vector3(0, 0.4, 0)) }))) } : { muzzle: gun.muzzle().clone() });
+  say(''); cancel(reportTimer); hideReport(); shellUp = true; blast.flightStart(); fx.setShell(roundId); fx.launch(trajectory, camera.position, inReplay && roundId === 'apds' ? { muzzle: gun.muzzle().clone(), peel: true, onSabot: (list) => muzzleFx.release(list.map((it) => ({ pos: it.pos, quat: it.quat, scale: it.scale, vel: it.fwd.clone().multiplyScalar(it.speed * flightK * 0.8).addScaledVector(it.out, 1.2).add(new THREE.Vector3(0, 0.4, 0)) }))) } : { muzzle: gun.muzzle().clone() });
   const repFig = replay?.rep;   // the gun's figures: recorded with the shot, so a replay shows them as they were and does not heat the barrel or count a round
   const rc = shotRecoil(gunSI, { mass: round.mass, muzzleVelocity: shotRound.muzzleVelocity, charge: gunSI.interior.chargeMass, elevation: toRad(aimNow.elev) });
   let inside;
   if (repFig) inside = { pMax: repFig.pMax, tBarrel: repFig.tBarrel };
-  else { inside = interiorShot(gunSI, round.mass, { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() }); bore.shot(performance.now() / 1000, 1); }   // heat and wear for the next shot
+  else { inside = interiorShot(gunSI, round.mass, { chargeTempC: weather.tempC + bore.chargeExcess(), extraVc: bore.extraVc() }); bore.shot(now() / 1000, 1); }   // heat and wear for the next shot
   const fig = repFig ?? { pMax: inside.pMax, tBarrel: inside.tBarrel, recoil: rc.maxRecoil, heat: bore.heat, efc: Math.round(bore.efc) };
   report.set({ muzzleVelocity: shotRound.muzzleVelocity, peakPressure: fig.pMax, barrelTime: fig.tBarrel, recoil: fig.recoil, heat: fig.heat, efc: fig.efc });
   { const rec = makeRecord({ scn: scn.id, t: Date.now(), year: gunYear, round: roundId, muzzleVelocity: shotRound.muzzleVelocity, elev: aimNow.elev, trav: aimNow.trav, weather, seed: seedUsed, target: targetSpec, tank: tankBefore, dx: offUsed.dx, dz: offUsed.dz, yw: offUsed.yaw, rep: repFig ?? fig, result: fired.result });
@@ -717,9 +720,9 @@ function shoot(roundId, replay = null) {
     const M = gun.muzzle().clone(), Bk = gun.breechFace().clone(), fwd = M.clone().sub(Bk).normalize(), right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3(0, 1, 0);
     const at = (v, ...k) => { const o = v.clone(); for (const [d, m] of k) o.addScaledVector(d, m); o.y = Math.max(0.4, o.y); return o; };
     const cut = (p, a, f) => { cams.lookFrom(p, a, f); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick(); };
-    if (replayCam) replayCam.t0 = performance.now();
+    if (replayCam) replayCam.t0 = now();
     const d = roundId === 'apds' ? 3400 : 2600;   /* the sabot petals peel away over the first few metres: stay on the gun for them */ // the whole gun fires in slow motion from the side-on view the replay opened on; then the camera follows the shell
-    cutTimers = [setTimeout(() => {
+    cutTimers = [later(() => {
       if (!inReplay) return; const after = replayCuts?.after; replayCuts = null;
       replayPhase = 'flight'; if (fx.flying) applyView('shell'); else after?.();
     }, d)];
@@ -746,14 +749,14 @@ const STEP_SAYS = {
   recock: () => 'Gun recocked.',
 };
 function runStep(id, args = {}) {
-  const now = performance.now() / 1000;
-  if (now < busyUntil) { say('Wait: the gun is still moving.', true); return false; }
+  const clockT = now() / 1000;
+  if (clockT < busyUntil) { say('Wait: the gun is still moving.', true); return false; }
   const hadCase = drill.state.chamber?.kind === 'case', before = drill.state.chamber;
   if (id === 'load') args = { ...args, stickScale: LEVELS[level].failScale };   // a round can stick short: more often at the harder levels
-  const res = drill.do(id, args, now);
+  const res = drill.do(id, args, clockT);
   if (!res.ok) { for (const ev of res.events) handle(ev); say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1) + '.', true); if (res.events.length) refresh(); return false; }
   if (id === 'chooseRound') { tutorCtx.chosen = true; coach(); }
-  say(STEP_SAYS[id]?.(st0()) ?? ''); if (id !== 'chooseRound') { busyUntil = now + res.duration; panel.setBusy(true); clearTimeout(busyTimer); busyTimer = setTimeout(() => panel.setBusy(false), res.duration * 1000 + 30); }   // choosing a round does not tie up the gun
+  say(STEP_SAYS[id]?.(st0()) ?? ''); if (id !== 'chooseRound') { busyUntil = clockT + res.duration; panel.setBusy(true); cancel(busyTimer); busyTimer = later(() => panel.setBusy(false), res.duration * 1000 + 30); }   // choosing a round does not tie up the gun
   blast.foley(id, res.duration, { pan: 0.6 * heard(gun.breechFace()).pan, eject: id === 'openBreech' && (hadCase || res.events.some((e) => e.type === 'caseEjected')) });
   const st = drill.state;
   if (id === 'openBreech') {
@@ -768,7 +771,7 @@ function runStep(id, args = {}) {
   else if (id === 'ram') { moveBreech(0, res.duration); cartAnim('ram', res.duration * 0.6, { live: true, home: false }); }
   else if (id === 'load') {
     cartAnim('load', res.duration * (st.chamber?.home ? 0.6 : 1), { live: true, home: !!st.chamber?.home });
-    if (st.breech === 'closed') { const to = setTimeout(() => moveBreech(0, res.duration * 0.4), res.duration * 600); void to; }   // a round fully home: the block rises once it is in
+    if (st.breech === 'closed') { const to = later(() => moveBreech(0, res.duration * 0.4), res.duration * 600); void to; }   // a round fully home: the block rises once it is in
   }
   else if (id === 'unload') cartAnim('unload', res.duration, { live: before?.kind !== 'case', home: !!before?.home });
   for (const ev of res.events) handle(ev);
@@ -838,7 +841,7 @@ panel.setView('crew');
 let lastShake = 0;
 const focus = new THREE.Vector3(0, 1, -40), fwd = new THREE.Vector3(), toGun = new THREE.Vector3();
 // the start menu's still shot, held exactly: whatever else touches the camera while the menu is up is undone just before each draw
-let menuPose = null; window.__menuFixes = 0;
+let menuPose = null, menuDrift = null; window.__menuFixes = 0;   // menuDrift(ms): moves the menu's camera on for this frame, while the menu is up
 const holdMenuPose = () => {
   if (!menuPose || !cams.menuLock) return;
   if (camera.position.distanceToSquared(menuPose.p) > 1e-3 || camera.quaternion.angleTo(menuPose.q) > 1e-3 || camera.fov !== menuPose.fov) {
@@ -852,14 +855,15 @@ const hooks = {
     const nn = ['impact', 'shell', 'menu'].includes(cams.view) || cams.closeToGun ? 0.3 : 1; if (camera.near !== nn) { camera.near = nn; camera.updateProjectionMatrix(); }
   },
   update(dtMs) {
-    const now = performance.now();
+    const clockT = now();
     for (let i = anims.length - 1; i >= 0; i--) {
-      const a = anims[i], k = Math.min(1, (now - a.t0) / a.dur);
+      const a = anims[i], k = Math.min(1, (clockT - a.t0) / a.dur);
       a.fn(k);
       if (k >= 1) { anims.splice(i, 1); a.done?.(); }
     }
-    const late = drill.tick(now / 1000);
+    const late = drill.tick(clockT / 1000);
     if (late.length) { late.forEach(handle); refresh(); }
+    menuDrift?.(engine.frameTime - clock.lost);
     const camMoving = cams.update();
     // depth of field: keep the gun sharp when it is in front of the camera, the far range in the sight, else 60 m ahead
     camera.updateMatrixWorld();
@@ -872,7 +876,7 @@ const hooks = {
     if (replayCam && replayCam.t0) {   // the opening side view eases in on the barrel and the breech
       if (!inReplay || replayPhase !== 'fire' || cams.view !== 'fire') replayCam = null;
       else {
-        const k0 = Math.min(1, (performance.now() - replayCam.t0) / 2600), c = replayCam, M = gun.muzzle(), Bk = gun.breechFace();
+        const k0 = Math.min(1, (now() - replayCam.t0) / 2600), c = replayCam, M = gun.muzzle(), Bk = gun.breechFace();
         const aim = new THREE.Vector3().lerpVectors(c.mid, M.clone().add(Bk).multiplyScalar(0.5), k0), d = c.dist * (1 - 0.1 * k0);   // follows the gun as it recoils, easing slowly in
         cams.lookFrom(aim.clone().addScaledVector(c.right, d).setY(c.y), aim, c.fov);
       }
@@ -894,6 +898,7 @@ const hooks = {
         sk.scale.set(sz, sz, 1); } }   // above the hull, sized with its distance, so it never covers the vehicle   // a downed vehicle among others is marked with a skull, seen through the sight too
       const R = S.route; S.panzer3d.debrisRate = inReplay && replayPhase === 'final' ? 6 : 1;
       if (ch && scn.hold && R.speed > 0 && !S.met && !breached && !finished && !R.coast && !R.frozen && S.targetSpec && (S.targetSpec.rangeYd * 0.9144 + offAtR(R, wclock).dx) < HOLD_LINE_M) { breached = true; coach(); }
+      if (ch && S.targetSpec?.exitM && R.speed > 0 && !S.met && !breached && !finished && !shellUp && !R.coast && !R.frozen && ((S.targetSpec.zM || 0) + offAtR(R, wclock).dz) * R.dir > S.targetSpec.exitM) { breached = escaped = true; coach(); }
       if (!held && R.speed > 0 && R.frozen == null && !(R.coast && wclock > R.coast.t0 + R.coast.T)) moving = true;
       if (R.speed > 0) { const o = offAtR(R, wclock), px = S._lx ?? 0, pz = S._lz ?? 0; { const sp = S.targetSpec, dl = Number.isFinite(o.yaw) && sp ? -(o.yaw - (sp.yawDeg || 0)) * Math.PI / 180 : 0, cs = Math.cos(dl), sn = Math.sin(dl), Px = sp?.zM || 0, Pz = sp ? -sp.rangeYd * 0.9144 : 0;   /* it steers: the model turns about its own middle, and the armour is rebuilt at that heading for each shot */
           S.mover.rotation.y = dl; S.mover.position.set(o.dz + Px - (Px * cs + Pz * sn), 0, -o.dx + Pz - (-Px * sn + Pz * cs)); } const ddx = o.dz - px, ddz = -o.dx - pz; S._lx = o.dz; S._lz = -o.dx;   /* the cameras follow the vehicle itself, not the pivot of its turn */ if (i === cur && (ddx || ddz) && Math.hypot(ddx, ddz) < 2.5) cams.followTarget(new THREE.Vector3(ddx, 0, ddz)); { const sp = Math.hypot(ddx, ddz); if (sp > 1e-4 && sp < 2.5 && dtMs > 0 && !(R.coast && wclock > R.coast.t0 + R.coast.T) && !R.frozen) { _trailV.copy(S.panzer3d.center); S.panzer3d.group.localToWorld(_trailV); trail.emit(_trailV.x - ddx / sp * 3.4, _trailV.z - ddz / sp * 3.4, sp / (dtMs / 1000), dtMs / 1000); } } }   /* dust behind a moving vehicle; the cameras that show the target move with it */   // render x is across (ballistic z), render -z is downrange (ballistic x)
@@ -906,7 +911,7 @@ const hooks = {
     const shellDt = inReplay && (replayPhase === 'fire' || replayPhase === 'flight') && fx.flying ? dtMs * flightK : sdt, flying = fx.update(shellDt, camera.position) | slots.reduce((f, S) => f | S.panzer3d.update(sdt) | (S.lurch.active ? (S.lurch.update(sdt), lurchApplyTo(S), 1) : 0), 0);   // all always update: no short-circuit
     if (inReplay && cams.view === 'shell') cams.update();   // the close shell camera must be placed after the shell has moved this frame, or it trails behind
     engine.ambient = SAND_BLOWS && !reduceMotion && !menuUp() && GROUND.str.value > 0;   // the sand keeps moving when nothing else does: drawn at a slower pace, and not at all on the two lightest settings
-    return moving || blast || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
+    return !!menuDrift || moving || blast || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
   },
   focusPoint: focus,
   layoutCamera(W, H) { camera.aspect = W / H; cams.resize(W, H); },
@@ -933,7 +938,7 @@ function shimmerUpdate() {
   const u = engine.lens.uniforms, s = qualityName() === 'saver' || reduceMotion || menuUp() || cams.view === 'menu' ? 0 : Math.max(0, Math.min(1, (weather.tempC - 24) / 14)) * (cams.view === 'sight' ? 1.4 : 1);
   u.uShim.value = s; if (!s) return;
   camera.getWorldDirection(horizonV); horizonV.y = 0; if (horizonV.lengthSq() < 1e-6) horizonV.set(0, 0, -1); horizonV.normalize().multiplyScalar(4000).add(camera.position).setY(0);
-  u.uHorizon.value = horizonV.project(camera).y * 0.5 + 0.5; u.uTime.value = performance.now() / 1000;
+  u.uHorizon.value = horizonV.project(camera).y * 0.5 + 0.5; u.uTime.value = now() / 1000;
 }
 let engine;
 engine = createEngine({ renderer, scene, camera, lights, hooks, wait: true });   // it starts when everything is ready, at the end of this file
@@ -953,13 +958,13 @@ const fitReport = () => {
   for (const tr of all) tr.hidden = !more && !keep.includes(name(tr));
 };
 new MutationObserver(fitReport).observe($('numbers'), { childList: true });
-const setMore = (on) => { card.classList.toggle('more', on); if (on) clearTimeout(toastTimer); else toastStart(); $('card-more').textContent = on ? 'Less' : 'More'; $('card-more').setAttribute('aria-expanded', String(on)); fitReport(); engine.invalidate(); };
+const setMore = (on) => { card.classList.toggle('more', on); if (on) cancel(toastTimer); else toastStart(); $('card-more').textContent = on ? 'Less' : 'More'; $('card-more').setAttribute('aria-expanded', String(on)); fitReport(); engine.invalidate(); };
 $('card-more').addEventListener('click', () => setMore(!card.classList.contains('more')));
 // the report is a toast: it slides down from the top after a shot, waits 2 seconds (touching or hovering over it, or opening More, keeps it), then slides back up
 let toastTimer = 0, toastHeld = false, toastHide = 0;
-const toastStart = () => { clearTimeout(toastTimer); if (!card.hidden && !toastHeld && !card.classList.contains('more')) toastTimer = setTimeout(hideReport, 2000); };
-card.addEventListener('pointerenter', () => { toastHeld = true; clearTimeout(toastTimer); }); card.addEventListener('pointerleave', () => { toastHeld = false; toastStart(); });
-card.addEventListener('pointerdown', () => { toastHeld = true; clearTimeout(toastTimer); });
+const toastStart = () => { cancel(toastTimer); if (!card.hidden && !toastHeld && !card.classList.contains('more')) toastTimer = later(hideReport, 2000); };
+card.addEventListener('pointerenter', () => { toastHeld = true; cancel(toastTimer); }); card.addEventListener('pointerleave', () => { toastHeld = false; toastStart(); });
+card.addEventListener('pointerdown', () => { toastHeld = true; cancel(toastTimer); });
 // a picture of the target as it stands now (damage, fire and its number), taken from a three-quarter view with the camera moved for one draw and put back
 const thumbSize = new THREE.Vector3(), thumbC = new THREE.Vector3(), thumbSave = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
 function targetThumb() {
@@ -981,8 +986,8 @@ function targetThumb() {
   } catch (err) { cv.hidden = true; window.__thumbErr = String(err); }
 }
 window.__thumb = () => { targetThumb(); const cv = $('tgt-thumb'); return cv.hidden ? '' : cv.toDataURL('image/png'); };
-const showReport = () => { targetThumb(); $('card-tip').hidden = true; document.querySelectorAll('#card .tut-hi').forEach((e) => e.classList.remove('tut-hi')); clearTimeout(toastHide); setMore(false); $('card-replay').hidden = inReplay || !lastRec; toastHeld = false; card.classList.remove('in'); card.hidden = false; coach(); void card.offsetWidth; card.classList.add('in'); toastStart(); engine.invalidate(); };
-function hideReport() { clearTimeout(toastTimer); if (card.hidden) return; card.classList.remove('in'); clearTimeout(toastHide); toastHide = setTimeout(() => { card.hidden = true; coach(); engine.invalidate(); setTimeout(tryGameOver, 400); }, reduceMotion ? 0 : 350); engine.invalidate(); }
+const showReport = () => { targetThumb(); $('card-tip').hidden = true; document.querySelectorAll('#card .tut-hi').forEach((e) => e.classList.remove('tut-hi')); cancel(toastHide); setMore(false); $('card-replay').hidden = inReplay || !lastRec; toastHeld = false; card.classList.remove('in'); card.hidden = false; coach(); void card.offsetWidth; card.classList.add('in'); toastStart(); engine.invalidate(); };
+function hideReport() { cancel(toastTimer); if (card.hidden) return; card.classList.remove('in'); cancel(toastHide); toastHide = later(() => { card.hidden = true; coach(); engine.invalidate(); later(tryGameOver, 400); }, reduceMotion ? 0 : 350); engine.invalidate(); }
 $('card-replay').addEventListener('click', () => { if (lastRec) { hideReport(); replayShot(lastRec); } });
 $('card-close').addEventListener('click', hideReport);
 addEventListener('keydown', (e) => { if (e.key === 'Escape') hideReport(); });
@@ -991,7 +996,7 @@ function placeCard() {
 }
 
 // the camera and ammo buttons sit at the bottom right, just above the control bar wherever its top edge is
-{ const ctl = $('controls'), setH = () => document.documentElement.style.setProperty('--ctl-h', Math.max(0, Math.round(innerHeight - ctl.getBoundingClientRect().top)) + 'px'); new ResizeObserver(setH).observe(ctl); addEventListener('resize', setH); setH(); setTimeout(setH, 0); }
+{ const ctl = $('controls'), setH = () => document.documentElement.style.setProperty('--ctl-h', Math.max(0, Math.round(innerHeight - ctl.getBoundingClientRect().top)) + 'px'); new ResizeObserver(setH).observe(ctl); addEventListener('resize', setH); setH(); later(setH, 0); }
 
 const { screenOf } = createPointers({ canvas, camera, cams, engine, gun, gunSI, drill, layGun, moveBreech, setBreech, runStep, placeCard, get aimNow() { return aimNow; }, get inReplay() { return inReplay; } });   // ui/pointers.js
 // ---- test hooks
@@ -1029,7 +1034,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
       missions: k.missions.map((m, i) => ({ id: m.id, n: i + 1, title: m.title, place: m.place, brief: m.brief, open: missionOpen(k, i, best), star: starText(best[m.id] || 0) })) })),
     scenarios: SCENARIOS.map((s) => ({ ...s, star: s.challenge ? starText(best[s.id] || 0) : (best[s.id] ? '★' : '☆') })), guns: GUNS, levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
     onLog: () => openShotLog(), onHelp: () => { $('help').hidden = false; engine.invalidate(); },
-    onExport: () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportData(localStorage)], { type: 'application/json' })); a.download = 'ordnance-save.json'; a.style.display = 'none'; document.body.append(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 2000); return 'Saved data exported.'; } catch { return 'Could not export the saved data.'; } },
+    onExport: () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportData(localStorage)], { type: 'application/json' })); a.download = 'ordnance-save.json'; a.style.display = 'none'; document.body.append(a); a.click(); later(() => { a.remove(); URL.revokeObjectURL(a.href); }, 2000); return 'Saved data exported.'; } catch { return 'Could not export the saved data.'; } },
     onReset: async () => {   // everything the game keeps here: saved data, the stored copy of the game and its service worker
       try { localStorage.clear(); sessionStorage.clear(); } catch { /* ignore */ }
       try { if (self.caches) for (const k of await caches.keys()) await caches.delete(k); } catch { /* ignore */ }
@@ -1045,7 +1050,7 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
       savePref('view', 'crew');   /* every new scenario opens on the crew view */
       try { sessionStorage.setItem('ord-started', '1'); sessionStorage.setItem('ord-intro', '1'); } catch { /* ignore */ }
       if (qChanged || c.year !== gunYear || c.scenario !== scn.id) { const u = new URL(location.href); u.searchParams.delete('year'); u.searchParams.delete('scenario'); location.replace(u); }
-      else { setLevel(c.level); applyView('crew', true); if (!fixed) { weather = { ...c.weather }; placePlates({ ...c.target, layout: layoutOf(c.target) }); } refresh(); menu.hidden = true; setTimeout(runIntro, 300); }
+      else { setLevel(c.level); applyView('crew', true); if (!fixed) { weather = { ...c.weather }; placePlates({ ...c.target, layout: layoutOf(c.target) }); } refresh(); menu.hidden = true; later(runIntro, 300); }
     },
   });
   menu.hidden = false;
@@ -1055,10 +1060,10 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
     // a slow orbit round the gun: one turn in about two minutes, high enough to look down on it and aimed at its middle
     const at = V(0, 0.1, -0.9), R = 7, H = 0.9, FOV = 34, TURN = 120000;
     setGunMover(false);   // the gun never recoils on the menu: with the camera circling, the smoothing pass would treat the breech and barrel as a moving part and shimmer there
-    let live = true, timer = 0, ang0 = 0.35, t0 = performance.now(), last = 0; cams.menuLock = true;
+    let live = true; const ang0 = 0.35, t0 = now(); cams.menuLock = true;
     const tmp = new THREE.Vector3(), aim = new THREE.Vector3();
-    const place = () => {   // put the camera on the orbit for the screen as it is now
-      const ang = ang0 + (performance.now() - t0) / TURN * Math.PI * 2, fov = FOV;
+    const place = (ms) => {   // put the camera on the orbit for the screen as it is now
+      const ang = ang0 + (ms - t0) / TURN * Math.PI * 2, fov = FOV;
       tmp.set(at.x + R * Math.cos(ang), at.y + H, at.z + R * Math.sin(ang)); aim.copy(at);
       { const asp = innerWidth / innerHeight; if (asp < 1.1) tmp.sub(at).multiplyScalar(Math.min(2.4, 0.95 / asp)).add(at); }   // a narrow screen: stand back so the whole gun fits
       if (innerHeight > innerWidth * 0.8) {   // the menu card fills the lower part of the screen: frame the gun in the strip above it, centred, and far enough back to fit in it
@@ -1068,17 +1073,15 @@ if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.
       }
       cams.lookFrom(tmp, aim, fov, 'menu'); camera.updateMatrixWorld(); menuPose = { p: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov };
     };
-    const frame = (now) => {   // about 30 moves a second is smooth at this speed and half the drawing of 60
-      timer = 0; if (!live) return;
-      if (!document.hidden && now - last > 32) { last = now; place(); engine.invalidate(); }
-      timer = requestAnimationFrame(frame);
-    };
-    place(); timer = requestAnimationFrame(frame);
-    new MutationObserver(() => { if (menu.hidden && live) { live = false; cams.menuLock = false; cancelAnimationFrame(timer); setGunMover(true); applyView('crew', true); } }).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
+    // The engine's own loop moves the camera, once for each frame drawn. (On a timer of its own the scene counted as still between moves, so the engine
+    // drew refining frames, shadow maps and all, in the gaps: three times the drawing, and a picture that juddered.) A phone draws 30 a second to save its battery; a big screen shows the steps at that pace, so it gets 60.
+    engine.frameMs = matchMedia('(pointer: coarse)').matches ? 1000 / 30 : 1000 / 60;
+    place(t0); menuDrift = place; engine.invalidate();
+    new MutationObserver(() => { if (menu.hidden && live) { live = false; menuDrift = null; engine.frameMs = 0; cams.menuLock = false; setGunMover(true); applyView('crew', true); } }).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
   }
-  try { if (sessionStorage.getItem('ord-openlog')) { sessionStorage.removeItem('ord-openlog'); setTimeout(() => openShotLog(), 0); } } catch { /* ignore */ }
+  try { if (sessionStorage.getItem('ord-openlog')) { sessionStorage.removeItem('ord-openlog'); later(() => openShotLog(), 0); } } catch { /* ignore */ }
 }
-// ---- the scenario intro: the camera turns round the gun for 1 s, then shows every target at once with a yellow circle round each for 4 s, then pans back to the crew view. No controls show; a tap skips it.
+// ---- the scenario intro: the camera turns round the gun, pans over to show every target at once with a yellow circle round each, then pans back to the crew view. No controls show; a tap skips it.
 new MutationObserver(() => coach()).observe($('briefing'), { attributes: true, attributeFilter: ['hidden'] });   // the tutorial's steps wait for the welcome message to close
 const { runIntro } = createIntro({ $, scn, slots, cams, panel, engine, terrain, trunnion, camera, applyView, reduceMotion, sharedShot, get metric() { return metric; }, get targetSpec() { return targetSpec; }, afterIntro: () => { lastCoachKey = ''; coach(); } });   // ui/intro.js
 {
@@ -1101,15 +1104,15 @@ window.__cases = caseGroup; window.__engine = engine; window.__breakAll = () => 
 await ldDownloads(0.6, 0.62, loadTankModels((missionSpecs ?? [targetFor(scn, remembered.target)]).map(typeOf)));   // the Blender tanks and vehicles this range needs; ?codetank shows the ones drawn in code
 await ldStage(0.62, 'Placing the targets');
 if (missionSpecs) placeTargets(missionSpecs); else { const t = targetFor(scn, remembered.target); placePlates({ ...t, layout: layoutOf(t) }); }
-try { if (sessionStorage.getItem('ord-intro') && !sharedShot && $('menu').hidden) { sessionStorage.removeItem('ord-intro'); startIntro = () => setTimeout(() => { introDue = false; runIntro(); }, 600); } else introDue = false; } catch { introDue = false; }   // once the loading screen has gone
+try { if (sessionStorage.getItem('ord-intro') && !sharedShot && $('menu').hidden) { sessionStorage.removeItem('ord-intro'); startIntro = () => later(() => { introDue = false; runIntro(); }, 600); } else introDue = false; } catch { introDue = false; }   // once the loading screen has gone
 // test hooks: set the target or weather without the start menu
 window.__setTarget = (o) => { const t = { ...targetFor(scn), ...(targetSpec || {}), ...o }; placePlates({ ...t, layout: layoutOf(t) }); };
 window.__setWeather = (o) => { Object.assign(weather, o); };
 window.__gameOver = (stars = 1) => flagOver(stars); window.__markDone = markDone;   // test hooks for the game over card and the star lock
 window.__camView = () => cams.view; window.__cam = camera; window.__mover = mover; window.__route = () => ({ ...route, wclock });
 if (prefs.trace === true) fx.setTrace(true);
-{ let t = 0; const keep = () => { clearTimeout(t); t = 0; const p = cams.getPose(); if (p) savePref('pose', p); };   // where you left the camera is remembered too
-  cams.onChange = () => { clearTimeout(t); t = setTimeout(keep, 250); }; addEventListener('pagehide', () => { if (t) keep(); }); }   // a quick reload or close must not lose it
+{ let t = 0; const keep = () => { cancel(t); t = 0; const p = cams.getPose(); if (p) savePref('pose', p); };   // where you left the camera is remembered too
+  cams.onChange = () => { cancel(t); t = later(keep, 250); }; addEventListener('pagehide', () => { if (t) keep(); }); }   // a quick reload or close must not lose it
 
 if (!sharedShot) applyView('crew');   /* the game always opens on the crew view */
 if (!sharedShot && prefs.pose) cams.setPose(prefs.pose);   // the camera view and the switches (slow-mo, follow, trace) are remembered
@@ -1119,7 +1122,7 @@ if (qualityName() !== 'saver') setInterval(() => {
   if (!menuUp() && !worldHeld()) slots.forEach((S, i) => { const r = S.route, k = S.targetSpec?.kind; if (['panzer', 'truck', 'halftrack'].includes(k) && r?.speed > 0 && r.frozen == null && !r.coast && !S.met && S.mover.visible) { const c = S.panzer3d.center; engines.push({ id: i, kind: k, ...heard({ x: c.x + S.mover.position.x, y: c.y, z: c.z + S.mover.position.z }) }); } });
   blast.ambience({ windMph: weather.windMph, sea: env.id === 'beach', guns: !!scn.mission && !menuUp() && !inReplay, engines });
 }, 250);
-window.__blast = blast;
+window.__blast = blast; window.__clock = clock;
 if (sharedShot) {   // a shared shot: a pop-up with the shot report and a Start replay button first, then the replay (Exit goes to the main menu)
   history.replaceState(null, '', location.pathname + location.search);
   const r = sharedShot, OUT = { perforation: 'Through the armour', ricochet: 'Ricochet', shatter: 'The shell shattered', failure: 'The shell failed', embedded: 'Stuck in the armour', ground: 'Hit the ground', burst: 'Burst' };
@@ -1127,7 +1130,7 @@ if (sharedShot) {   // a shared shot: a pop-up with the shot report and a Start 
   $('br-title').textContent = 'Shot report'; const body = $('br-body'); body.textContent = '';
   for (const l of [`${r.round.toUpperCase()} from the ${r.year} gun: ${(r.elev / 60).toFixed(2)}° up, ${vel} at the muzzle.`, `Range ${rng}, flight ${r.out.tof.toFixed(2)} s.`, `Result: ${OUT[r.out.outcome] ?? r.out.outcome}.`]) { const p = document.createElement('p'); p.textContent = l; body.appendChild(p); }
   $('brief-x').textContent = 'Start replay'; $('briefing').hidden = false; engine.invalidate();
-  $('brief-x').addEventListener('click', () => setTimeout(() => replayShot(sharedShot), 200), { once: true });
+  $('brief-x').addEventListener('click', () => later(() => replayShot(sharedShot), 200), { once: true });
 }
 window.__replay = replayShot; window.__shotLog = () => shotLog;
 

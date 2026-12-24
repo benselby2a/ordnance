@@ -85,6 +85,8 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {}, wait
     moving: false,          // set by the app while a gesture is held
     renders: 0, taaFrame: 0, nearKey: '',
     focusPoint: new THREE.Vector3(0, 1.5, -20),
+    frameMs: 0,             // while something moves, draw no more often than this (0 = every screen refresh)
+    frameTime: 0,           // the screen's own time for the frame being made (ms, the performance.now() clock): motion placed by it is even, where the time the code happened to run is not
     ambient: false,         // only slow ambient motion (dust) is going on: drawn at AMBIENT_MS intervals
   };
   let rafId = 0, still = 0, coastUntil = 0, lastT = 0, animating = false, ambTimer = 0;
@@ -267,13 +269,13 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {}, wait
 
   // ---------------------------------------------- quality governor: a phone that cannot hold the pace draws fewer pixels (less heat, less battery)
   const GOV = !Q.has('dpr') && !Q.has('nogov');
-  let govN = 0, govSum = 0, govScale = 1, lastW = 0, lastH = 0;
+  let lastDue = 0, govN = 0, govSum = 0, govScale = 1, lastW = 0, lastH = 0;
   function govern(ms) {
     if (!GOV || ms > 120) { govN = govSum = 0; return; }   /* a stall (tab switch, shader build) says nothing about steady cost */
     govSum += ms; govN++;
     if (govN < 48) return;
     const avg = govSum / govN; govN = govSum = 0;
-    if (avg > 22 && govScale > 0.55 && lastW) {
+    if (avg > Math.max(22, engine.frameMs * 1.3) && govScale > 0.55 && lastW) {
       govScale = Math.max(0.55, govScale - 0.15);
       renderer.setPixelRatio(DPR * govScale);
       engine.resize(lastW, lastH);
@@ -293,9 +295,13 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {}, wait
     if (!rafId && !ambTimer) { engine.onLoad(null); ldStart = ldBusy = ldFrames = 0; return; }   // asleep: nothing is running
     if (now - ldStart >= 1000) { engine.onLoad({ pct: Math.min(100, 100 * ldBusy / (now - ldStart)), fps: 1000 * ldFrames / (now - ldStart) }); ldStart = now; ldBusy = ldFrames = 0; }
   }
-  function tick() { const t0 = performance.now(); tickBody(); noteLoad(t0); }
-  function tickBody() {
+  function tick(ts) {
     rafId = 0;
+    if (engine.frameMs && animating && ts - lastDue < engine.frameMs - 4) { kick(); return; }   // too soon for the pace asked for (4 ms of slack: refresh times are not exact)
+    lastDue = engine.frameTime = ts;
+    const t0 = performance.now(); tickBody(); noteLoad(t0);
+  }
+  function tickBody() {
     const now = performance.now();
     // ease by elapsed time, not per frame, so motion keeps an even pace when frames take longer
     const rawMs = lastT ? now - lastT : 0;

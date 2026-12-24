@@ -66,7 +66,7 @@ export function oliveCrownGeometry(rnd, size, tint = [0.30, 0.38, 0.22], blobs =
 }
 
 /** The ring of palms (and the water). Returns {destroyNear, palms, stats, dispose}. */
-export function buildOasis(scene, { groundAt, seed = 21, count = 26, kind = 'palm', groves = [] } = {}) {
+export function buildOasis(scene, { groundAt, seed = 21, count = 26, kind = 'palm', groves = [], clear = () => false } = {}) {
   const oak = kind === 'oak', olive = kind === 'olive' || oak;   // oaks and elms of the bocage stand like the olives, in groves, but taller and darker
   const rnd = mulberry32(seed), group = new THREE.Group(), own = [];
   const trunkMat = makeLitMaterial({ vertexColors: true, roughness: 1 }), leafMat = makeLitMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.75, env: 0.1 }); own.push(trunkMat, leafMat);
@@ -87,7 +87,7 @@ export function buildOasis(scene, { groundAt, seed = 21, count = 26, kind = 'pal
     let x = OASIS.x + Math.cos(a) * r, z = OASIS.z + Math.sin(a) * r;
     if (olive) { const g = groves[i % groves.length], rr = g.r * Math.sqrt(rnd()); x = g.x + Math.cos(a) * rr; z = g.z + Math.sin(a) * rr; }   // olives stand in groves, not round water
     const v = variants[i % variants.length], s = 0.75 + rnd() * 0.5, k = v.slots.length;
-    if (k >= perVar) continue;
+    if (k >= perVar || clear(x, z)) continue;
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.283); sc.set(s, s, s); p.set(x, groundAt(x, z) - 0.05, z); m4.compose(p, q, sc);
     v.trunks.setMatrixAt(k, m4); v.crowns.setMatrixAt(k, m4); v.slots.push(k); v.trunks.count = v.crowns.count = k + 1;
     palms.push({ x, z, v, k, h: v.h * s, r: olive ? (oak ? 1.6 : 1.2) : 0.4, colour: oak ? 0x3a5a2a : olive ? 0x6a7a4a : 0x5a7a3a, gone: false, y: groundAt(x, z) });

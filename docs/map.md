@@ -8,6 +8,7 @@ Find the code with `grep -n "<function name>" app.js`, then `Read` with `offset`
 | prefs, toasts, loading bar | `const prefs`, `const say`, `ldStage`, `ldDownloads`; the bar itself is `__ld` in `index.html`; the end of loading is the last lines of `app.js` |
 | targets on the range (slots) | `useSlot`, `placePlates`, `addTarget`, `placeTargets`, `buildVehicle` |
 | moving targets | `routeAt`, `offAt` (maths in `sim/route.js`) |
+| high ground (a mission's `perch`), the road below it | `perch`, `plainY`, `onRoad` (shape in `range/heightfield.js`: `SPUR`, `ROAD`; missions in `data/campaigns.js`: `column`) |
 | hit marks, knock-downs | `skinHit`, `hitNormal`, `knockDown` |
 | drill, animations, breech | `// ---- the drill`, `moveBreech`, `cartAnim`, `recoilAnim` |
 | coach banner, game over, End Scenario | `function coach`, `tryGameOver`, `showGameOver`, `#endscn` |
@@ -18,6 +19,7 @@ Find the code with `grep -n "<function name>" app.js`, then `Read` with `offset`
 | debug hooks | `// ---- test hooks` (`__ordFire`, `__look`, `__setTarget`, `__camView`) |
 | intro, briefing | `ui/intro.js` (`createIntro`) |
 | shader warm-up | `ui/warmup.js` (`staged` behind the loading bar, `now` for a target placed later) |
+| pausing while hidden: the game's clock and timers | `ui/clock.js` |
 | lost graphics context, return from the background | `ui/lifecycle.js` (`createLifecycle`) |
 | update restart | `applyUpdate` |
 | distant bursts (atmosphere) | `range/battle.js`, scheduled by `fireBurst` in `app.js`; off in test browsers unless `?battle=1` |

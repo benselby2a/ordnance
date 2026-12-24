@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeHeight, makeGrid, meshHeight, EXTENT } from './heightfield.js';
+import { allMissions } from '../data/campaigns.js';
+import { environmentById } from '../data/environments/index.js';
 import { mulberry32 } from '../render/params.js';
 
 const grid = makeGrid(1);
@@ -46,4 +48,22 @@ test('the grid is fine near the gun and cheap far away', () => {
   const k = grid.zs.findIndex((z) => z < -2500), near = grid.zs[0] - grid.zs[1], far = grid.zs[k - 1] - grid.zs[k];
   assert.ok(near <= 2.5 && far >= 7, `near ${near} far ${far}`);
   assert.ok(grid.xs.length * grid.zs.length < 150000, `${grid.xs.length * grid.zs.length} vertices`);
+});
+
+test('on high ground the gun keeps its level pad, the road below is level, and the gun sees all of it', () => {
+  const H = 0.9;
+  for (const m of allMissions().filter((q) => q.perch)) {
+    const env = environmentById(m.env), D = m.perch.dropM, R = (m.perch.roadYd ?? 0) * 0.9144, f = makeHeight(env.seed, env.terrain, { drop: D, roadM: R });
+    for (let a = 0; a < 6.3; a += 0.3) assert.ok(Math.abs(f(6 * Math.cos(a), 6 * Math.sin(a))) < 1e-9, m.id + ' pad');
+    assert.equal(f(-499.9, -900) < -D + 1, true); assert.ok(Math.abs(f(900, -900) + D) < 1e-9, m.id + ' beyond the edge');
+    const see = (x, z, y) => { for (let k = 0.01; k < 0.98; k += 0.005) if (f(x * k, z * k) > H + (y - H) * k) return false; return true; };
+    for (const t of m.targets ?? [m.target]) {
+      const z = -t.rangeYd * 0.9144, ends = t.exitM ? [t.zM, t.exitM * t.dir] : [-10, 10];
+      assert.ok(Math.atan2(D + H, -z) < 4.8 * Math.PI / 180, m.id + ': the gun can point down that far');
+      for (let x = Math.min(...ends); x <= Math.max(...ends); x += 5) {
+        if (t.exitM) assert.ok(Math.abs(f(x, z) + D) < 1e-9, `${m.id}: the road is not level at ${x}`);
+        assert.ok(see(x, z, -D + 1), `${m.id}: ground hides the target at ${x}, ${z.toFixed(0)}`);
+      }
+    }
+  }
 });

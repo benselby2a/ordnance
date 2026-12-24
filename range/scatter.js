@@ -40,13 +40,13 @@ function tuftTexture() {
 }
 
 /** @returns {{ dispose: () => void }} */
-export function buildScatter(scene, { groundAt, centre, seed = 3, pebbles = 700, scrub = 110, radius = 70, rocks = 46 }) {
+export function buildScatter(scene, { groundAt, centre, seed = 3, pebbles = 700, scrub = 110, radius = 70, rocks = 46, clear = () => false }) {
   const group = new THREE.Group(), own = [], rnd = mulberry32(seed), items = [], zero = new THREE.Matrix4().makeScale(0, 0, 0);   // items: everything that can be shot away
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), e = new THREE.Euler();
   const pos = () => {
     for (let k = 0; k < 20; k++) {
       const a = rnd() * 6.2832, r = 1.5 + Math.sqrt(rnd()) * radius, x = centre.x + Math.cos(a) * r, z = centre.z + Math.sin(a) * r;
-      if (!(Math.abs(x - centre.x) < 4 && z < centre.z) && !(Math.abs(x - centre.x) < 7 && z > centre.z - 4 && z < centre.z + 8)) return [x, z];   // not in the lane ahead of the gun, nor on the gun pad (crates, sandbags, rounds)
+      if (!(Math.abs(x - centre.x) < 4 && z < centre.z) && !(Math.abs(x - centre.x) < 7 && z > centre.z - 4 && z < centre.z + 8) && !clear(x, z)) return [x, z];   // not in the lane ahead of the gun, nor on the gun pad (crates, sandbags, rounds)
     }
     return [centre.x + 12, centre.z + 12];
   };

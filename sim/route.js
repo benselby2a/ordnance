@@ -32,7 +32,7 @@ const weaveAt = (d, side = 1) => { const k = Math.min(1, d / 40); return (side <
  * gun while it crosses (up to 8 m each way), so the range keeps changing. An 'advance' drives one way, as 'once' does, snaking from side to side as it comes:
  * it sets off straight and the weave grows over the first stretch. `sway` is the side it swings to first.
  */
-export const ADVANCE = { sway: 8, wave: 90 };   // m: how far an advancing vehicle swings each side of its line, and the length of one full weave (a heading of up to about 30 degrees)
+export const ADVANCE = { sway: 7.2, wave: 115 };   // m: how far an advancing vehicle swings each side of its line, and the length of one full weave (a heading of up to about 21 degrees: gentle enough to lead)
 export const ONCE_HALF = 1000;   // m: a one-way run (an advance on the gun) keeps going this far from where it started, past the hold line from the longest mission range
 export function routeOffset(t, r, half = ROUTE_HALF) {
   const oneWay = r.kind === 'once' || r.kind === 'advance';

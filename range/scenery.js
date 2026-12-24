@@ -115,11 +115,11 @@ export function hedgehogParts(a, b, groundAt, rnd) {
 }
 
 /** A hedgerow from a to b: an earth bank about a metre high topped by a dense hedge, in short lumpy blocks that follow the ground. */
-export function hedgeParts(a, b, groundAt, rnd, gaps = [], lumps = 4) {
+export function hedgeParts(a, b, groundAt, rnd, gaps = [], lumps = 4, clear = () => false) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / (lumps >= 4 ? 3 : 4.5))), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), parts = [];
   for (let i = 0; i < n; i++) {
     const t = (i + 0.5) / n, cx = a[0] + (b[0] - a[0]) * t, cz = a[1] + (b[1] - a[1]) * t;
-    if (gaps.some((g) => Math.hypot(cx - g[0], cz - g[1]) < g[2])) continue;   // a gateway
+    if (gaps.some((g) => Math.hypot(cx - g[0], cz - g[1]) < g[2]) || clear(cx, cz)) continue;   // a gateway, or a road through
     const y = groundAt(cx, cz), h = 2.0 + 1.3 * rnd(), seg = L / n + 0.2;
     parts.push(box(seg, 0.9, 2.0, cx, y + 0.35, cz, BANK, -ang, rnd, 0.25));
     parts.push(box(seg, h * 0.8, 1.3, cx, y + 0.8 + h * 0.4, cz, HEDGE, -ang, rnd, 0.4));   // the dense core
@@ -135,11 +135,11 @@ export function hedgeParts(a, b, groundAt, rnd, gaps = [], lumps = 4) {
 }
 
 /** A dry stone wall from a to b: blocks about 3.5 m long following the ground, each a little different in height and shade. */
-export function wallParts(a, b, groundAt, rnd) {
+export function wallParts(a, b, groundAt, rnd, clear = () => false) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 3.5)), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), parts = [];
   for (let i = 0; i < n; i++) {
     const t0 = i / n, t1 = (i + 1) / n, x0 = a[0] + (b[0] - a[0]) * t0, z0 = a[1] + (b[1] - a[1]) * t0, x1 = a[0] + (b[0] - a[0]) * t1, z1 = a[1] + (b[1] - a[1]) * t1;
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, y = Math.min(groundAt(x0, z0), groundAt(x1, z1)), h = 0.95 + 0.3 * rnd();
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; if (clear(cx, cz)) continue; const y = Math.min(groundAt(x0, z0), groundAt(x1, z1)), h = 0.95 + 0.3 * rnd();
     parts.push(box(L / n + 0.05, h + 0.3, 0.55, cx, y + h / 2 - 0.15, cz, STONE, -ang, rnd, 0.3));
     parts.push(box(L / n * 0.9, 0.12, 0.62, cx, y + h + 0.1, cz, [0.50, 0.46, 0.38], -ang, rnd, 0.2));   // the capping stones
   }
@@ -162,11 +162,11 @@ export function bridgeParts(deckY, half = 6, span = 13) {
  * @param {{groundAt:(x:number,z:number)=>number, items:object[], seed?:number}} o
  * @returns {{group:THREE.Group, triangles:number, dispose:()=>void}}
  */
-export function buildScenery(scene, { groundAt, items = [], seed = 77, lumps = 4 } = {}) {
+export function buildScenery(scene, { groundAt, items = [], seed = 77, lumps = 4, clear = () => false } = {}) {
   const rnd = mulberry32(seed), group = new THREE.Group(), parts = [], seas = [], own = [], runs = [];   // runs: each hedge in 150 m lengths, each its own mesh so the ones out of view are not drawn
   for (const it of items) {
     if (it.kind === 'farmhouse') { const y = groundAt(it.x, it.z); parts.push(...place(farmhouseParts(it.size ?? 1), it.x, y - 0.1, it.z, it.yaw ?? 0)); }
-    else if (it.kind === 'wall') parts.push(...wallParts(it.from, it.to, groundAt, rnd));
+    else if (it.kind === 'wall') parts.push(...wallParts(it.from, it.to, groundAt, rnd, clear));
     else if (it.kind === 'cottage') { const y = groundAt(it.x, it.z); parts.push(...place(cottageParts(it.size ?? 1, it.long ?? 1), it.x, y - 0.1, it.z, it.yaw ?? 0)); }
     else if (it.kind === 'ruin') { const y = groundAt(it.x, it.z); parts.push(...place(ruinParts(it.size ?? 1, rnd), it.x, y - 0.1, it.z, it.yaw ?? 0)); }
     else if (it.kind === 'church') { const y = groundAt(it.x, it.z); parts.push(...place(churchParts(it.size ?? 1), it.x, y - 0.1, it.z, it.yaw ?? 0)); }
@@ -175,7 +175,7 @@ export function buildScenery(scene, { groundAt, items = [], seed = 77, lumps = 4
     else if (it.kind === 'sea') { seas.push(it); for (const [dx, w, a] of [[0.6, 2.6, 0.9], [4, 1.2, 0.6], [11, 0.8, 0.4]]) { const f = new THREE.PlaneGeometry(w, 5800); f.rotateX(-Math.PI / 2); f.translate(it.x - dx, (it.y ?? 0.05) + 0.04, -2500); parts.push(tint(f.toNonIndexed(), [0.86 * a + 0.14, 0.88 * a + 0.12, 0.88 * a + 0.1])); } }   // the sea (its own mesh) and lines of foam along the shore
     else if (it.kind === 'hedge') {
       const L = Math.hypot(it.to[0] - it.from[0], it.to[1] - it.from[1]), n = Math.max(1, Math.ceil(L / 150));
-      for (let i = 0; i < n; i++) { const a = [it.from[0] + (it.to[0] - it.from[0]) * i / n, it.from[1] + (it.to[1] - it.from[1]) * i / n], b = [it.from[0] + (it.to[0] - it.from[0]) * (i + 1) / n, it.from[1] + (it.to[1] - it.from[1]) * (i + 1) / n]; runs.push(hedgeParts(a, b, groundAt, rnd, it.gaps ?? [], lumps)); }
+      for (let i = 0; i < n; i++) { const a = [it.from[0] + (it.to[0] - it.from[0]) * i / n, it.from[1] + (it.to[1] - it.from[1]) * i / n], b = [it.from[0] + (it.to[0] - it.from[0]) * (i + 1) / n, it.from[1] + (it.to[1] - it.from[1]) * (i + 1) / n]; runs.push(hedgeParts(a, b, groundAt, rnd, it.gaps ?? [], lumps, clear)); }
     }
     else if (it.kind === 'bridge') { const y = groundAt(it.x, it.z); parts.push(...place(bridgeParts(y), it.x, 0, it.z, Math.PI / 2 * 0)); }
   }

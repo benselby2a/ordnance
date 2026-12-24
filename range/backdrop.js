@@ -59,7 +59,7 @@ export function volcanoGeometry(rnd, height, width) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
-export function buildBackdrop(scene, { seed = 5, style = 'dunes', volcano = null } = {}) {
+export function buildBackdrop(scene, { seed = 5, style = 'dunes', volcano = null, base = 0 } = {}) {
   const rnd = mulberry32(seed), group = new THREE.Group(), own = [];
   const mat = makeLitMaterial({ vertexColors: true, roughness: 1 }); own.push(mat);
   const sand = makeLitMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }); own.push(sand);
@@ -83,6 +83,6 @@ export function buildBackdrop(scene, { seed = 5, style = 'dunes', volcano = null
     const smokeMat = makeLitMaterial({ color: new THREE.Color(0.82, 0.8, 0.78), roughness: 1, transparent: true, opacity: 0.55 }); own.push(smokeMat);
     for (let i = 0; i < 6; i++) { const sg = new THREE.SphereGeometry(1, 10, 6); own.push(sg); const sm = new THREE.Mesh(sg, smokeMat), k = 140 + i * 90; sm.scale.set(k * 1.4, k * 0.6, k); sm.position.set(volcano.x + 180 + i * 420, volcano.height + 60 + i * 120, volcano.z); group.add(sm); }
   }
-  scene.add(group);
+  group.position.y = base; scene.add(group);
   return { group, dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } };
 }

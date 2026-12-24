@@ -1,6 +1,7 @@
 // Camera views (task 2.L6): crew, target close-up and the gun's sight, with a short move between them,
 // free look around the crew view, and the sight's graticule drawn over the picture.
 // Render frame: x right, y up, -z downrange.
+import { now } from '../ui/clock.js';
 import * as THREE from 'three';
 import { nearestAllowed, gunOutline } from './keepout.js';
 import { graticule, markPixels, leadMarks } from '../gun/sight.js';
@@ -99,7 +100,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
   function apply() {
     keepAbove();
     camera.position.set(s.pos.x + shake.x, s.pos.y + shake.y, s.pos.z); camera.rotation.order = 'YXZ'; camera.rotation.set(s.pitch + shake.y * 0.3, s.yaw + shake.x * 0.3, shake.rot);
-    const f = s.fov ?? userFov ?? baseFov(size[0], size[1]);
+    const f = tween?.fov ?? tween?.from.fov ?? s.fov ?? userFov ?? baseFov(size[0], size[1]);
     if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); }
   }
 
@@ -130,12 +131,14 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
   function orbit(dyaw, dpitch, quiet = false) {
     const C = orbitCentre(), off = s.pos.clone().sub(C); let r = off.length() || 1;
     let az = Math.atan2(off.x, off.z) - dyaw * 1.5, el = Math.asin(Math.max(-1, Math.min(1, off.y / r))) + dpitch * 1.5;
-    const minY = 0.35, elMin = Math.asin(Math.max(-1, Math.min(1, (minY - C.y) / r)));
+    const minY = groundAt(C.x, C.z) + 0.35, elMin = Math.asin(Math.max(-1, Math.min(1, (minY - C.y) / r)));
     el = Math.max(Math.min(elMin, 0), Math.min(1.45, el)); if (C.y + r * Math.sin(el) < minY) el = elMin;   // never under the ground
     if (view === 'crew') { want ??= r; r = hold(new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)), want); }
     s.pos.set(C.x + r * Math.sin(az) * Math.cos(el), C.y + r * Math.sin(el), C.z + r * Math.cos(az) * Math.cos(el));
     keepAbove(); const a = lookAngles(s.pos, C); s.yaw = a.yaw; s.pitch = a.pitch; tween = null; apply(); engine.invalidate(); if (!quiet) changed();
   }
+
+  const panLift = (a, b) => Math.min(40, 0.04 * a.distanceTo(b));   // a long pan rises over the ground between, rather than cutting through a rise
 
   const api = {
     get view() { return view; },
@@ -144,7 +147,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     get closeToGun() { return view === 'crew' && room < 1.2; },
     locked: false, menuLock: false,
     /** Circle slowly round the crew or target view, or stop. */
-    autoOrbit(on) { auto = !!on; autoT = autoT0 = performance.now(); if (on) engine.invalidate(); },
+    autoOrbit(on) { auto = !!on; autoT = autoT0 = now(); if (on) engine.invalidate(); },
     /** Called after the person moves the camera (drag, wheel, pinch, keys): to remember where it is. */
     set onChange(fn) { onChange = fn; },
     /** Where the camera stands in the crew view (null in the others), to be remembered. */
@@ -156,6 +159,14 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
       if (view === 'sight') { gun.setSightView?.(false); if (overlay) overlay.style.display = 'none'; }
       view = name; auto = false; tween = null; s.pos.copy(pos); const a = lookAngles(pos, at); s.yaw = a.yaw; s.pitch = a.pitch; s.fov = fov; userFov = null; apply(); engine.invalidate();
     },
+    /** Pan smoothly to a fixed shot (lookFrom, but travelling there), over `dur` ms. */
+    panTo(pos, at, fov, dur, name = 'fire') {
+      const from = { pos: s.pos.clone(), yaw: s.yaw, pitch: s.pitch, fov: camera.fov };
+      view = name; auto = false; s.fov = fov; userFov = null;
+      tween = { from, to: { pos: pos.clone(), ...lookAngles(pos, at), fov }, t0: now(), dur, lift: panLift(from.pos, pos) }; engine.invalidate();
+    },
+    /** True while the camera is travelling between views. */
+    get panning() { return !!tween; },
     /** Move to a view. */
     setView(name, instant = false, force = false, dur = 0) {
       if (api.menuLock) return;   // the start menu's fixed background shot: nothing else may move the camera while it is up
@@ -173,7 +184,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
         if (!impactPose) { view = was; return; }
         refit();
         s.fov = 40; userFov = null; const from = { pos: s.pos.clone(), yaw: s.yaw, pitch: s.pitch, fov: camera.fov };
-        tween = { from, to: { pos: impactPose.pos.clone(), yaw: impactPose.yaw, pitch: impactPose.pitch, fov: 40 }, t0: performance.now(), dur: dur || 900 };
+        tween = { from, to: { pos: impactPose.pos.clone(), yaw: impactPose.yaw, pitch: impactPose.pitch, fov: 40 }, t0: now(), dur: dur || 900 };
         if (instant) { Object.assign(s, { pos: impactPose.pos.clone(), yaw: impactPose.yaw, pitch: impactPose.pitch }); tween = null; apply(); }
         engine.invalidate(); return;
       }
@@ -182,7 +193,7 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
       s.fov = null; userFov = null;
       const target = { pos: p.pos.clone(), yaw: p.yaw, pitch: p.pitch, fov: baseFov(size[0], size[1]) };
       if (instant || was === 'sight') { Object.assign(s, { pos: target.pos, yaw: target.yaw, pitch: target.pitch }); apply(); }
-      else tween = { from, to: target, t0: performance.now(), dur: dur || 650 };
+      else tween = { from, to: target, t0: now(), dur: dur || 650, lift: dur ? panLift(from.pos, target.pos) : 0 };
       engine.invalidate();
     },
     /** Where the close-up camera stands after an armour hit: `at` the hit point, `along` the plate normal (render frame). */
@@ -226,12 +237,12 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     update() {
       let moving = false;
       if (tween) {
-        const k = Math.min(1, (performance.now() - tween.t0) / tween.dur), e = ease(k), { from, to } = tween;
+        const k = Math.min(1, (now() - tween.t0) / tween.dur), e = ease(k), { from, to } = tween;
         s.pos.lerpVectors(from.pos, to.pos, e); s.yaw = from.yaw + wrap(to.yaw - from.yaw) * e; s.pitch = lerp(from.pitch, to.pitch, e);
-        camera.fov = lerp(from.fov, to.fov, e); camera.updateProjectionMatrix(); apply();
+        s.pos.y += (tween.lift || 0) * Math.sin(Math.PI * e); tween.fov = lerp(from.fov, to.fov, e); apply();   // apply() sets the lens
         if (k >= 1) tween = null; else moving = true;
       }
-      if (auto && !tween && (view === 'impact' || view === 'crew')) { const now = performance.now(), dt = Math.min(0.1, (now - autoT) / 1000); autoT = now; if (now - autoT0 > 45000) auto = false;   /* it circles for 45 s, then holds still */ else { orbit(-0.22 * dt, 0, true); moving = true; } }
+      if (auto && !tween && (view === 'impact' || view === 'crew')) { const t = now(), dt = Math.min(0.1, (t - autoT) / 1000); autoT = t; if (t - autoT0 > 45000) auto = false;   /* it circles for 45 s, then holds still */ else { orbit(-0.22 * dt, 0, true); moving = true; } }
       if (view === 'crew' && !tween && holdNow()) { apply(); moving = true; }   // the barrel swung toward the camera
       if (view === 'sight') { api.followSight(); moving = moving || false; }
       else if (view === 'shell' && shellPose(shellP, shellT)) {   // ride behind the shell while it flies

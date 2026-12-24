@@ -63,3 +63,14 @@ test('about half the missions are attacks on the gun: each attacker starts well 
   }
   assert.ok(attacks.filter((m) => attackers(m).some((t) => t.route === 'advance')).length >= 8);
 });
+
+test('nothing drives up and down for the sake of it: a moving vehicle attacks the gun, or crosses below it on a road, one way, with time to stop it', () => {
+  const all = allMissions(); assert.ok(all.filter((m) => m.perch).length >= 5);
+  for (const m of all) for (const t of m.targets ?? [m.target]) {
+    if (!t.speedMph) continue;
+    if (t.course === 'along') { assert.equal(t.dir, -1, m.id); assert.ok(!m.perch, m.id + ': an attack is on the level'); continue; }
+    assert.ok(t.route === 'once' && t.exitM > 0 && m.perch?.roadYd, m.id);
+    assert.ok(Math.abs(t.rangeYd - m.perch.roadYd) < 8, m.id + ': on the road');
+    assert.ok((t.exitM - t.zM * t.dir) / (t.speedMph * 0.44704) > 70, `${m.id}: too little time`);
+  }
+});
