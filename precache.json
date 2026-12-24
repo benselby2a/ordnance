@@ -1,5 +1,5 @@
 {
- "build": 397,
+ "build": 399,
  "files": [
   "./",
   "app.js",
@@ -202,7 +202,7 @@
   "models/truck.glb": "f230bfe3ea4a"
  },
  "sizes": {
-  "app.js": 87583,
+  "app.js": 87415,
   "audio/ambience.js": 3393,
   "audio/blast.js": 20136,
   "audio/foley.js": 5813,
