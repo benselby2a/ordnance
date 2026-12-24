@@ -45,8 +45,8 @@ export function createReportCard(d) {
       const size = thumbSize.set(S.targetSpec.kind === 'panzer' ? 7.2 : 6.4, 3, 7.2);   // the vehicle's own length and height: the mover's box takes in the ruts and scorch marks too
       const fov0 = camera.fov, near0 = camera.near, far0 = camera.far; thumbSave.p.copy(camera.position); thumbSave.q.copy(camera.quaternion);
       camera.fov = 28; camera.updateProjectionMatrix();
-      const hfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(28) / 2) * camera.aspect), d = Math.max(size.x, size.z) * 0.58 / Math.tan(hfov / 2) + size.y * 0.5;
-      camera.position.set(thumbC.x + d * 0.5, thumbC.y + d * 0.18 + 0.3, thumbC.z + d * 0.82); camera.lookAt(thumbC.x, thumbC.y - size.y * 0.3, thumbC.z); camera.updateMatrixWorld();
+      const hfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(28) / 2) * camera.aspect), dist = Math.max(size.x, size.z) * 0.58 / Math.tan(hfov / 2) + size.y * 0.5;
+      camera.position.set(thumbC.x + dist * 0.5, thumbC.y + dist * 0.18 + 0.3, thumbC.z + dist * 0.82); camera.lookAt(thumbC.x, thumbC.y - size.y * 0.3, thumbC.z); camera.updateMatrixWorld();
       engine.renderWorld();
       const src = renderer.domElement, sw = src.width, sh = Math.min(src.height, Math.round(sw * 9 / 16)), sy = Math.round((src.height - sh) / 2);
       cv.getContext('2d').drawImage(src, 0, sy, sw, sh, 0, 0, cv.width, cv.height); cv.hidden = false;
