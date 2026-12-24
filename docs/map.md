@@ -1,8 +1,8 @@
 # Where things live (read this instead of searching)
 
-Find the code with `grep -n "<function name>" app.js`, then `Read` with `offset`/`limit`. `app.js` is ~1200 lines of long lines: never read it whole.
+Find the code with `grep -n "<function name>" app.js`, then `Read` with `offset`/`limit`. `app.js` is ~1200 lines: never read it whole.
 
-## app.js (the glue), by section comment
+## app.js (the glue)
 | Looking for | Search for |
 |---|---|
 | prefs, toasts, loading bar | `const prefs`, `const say`, `ldStage`, `ldDownloads`; the bar itself is `__ld` in `index.html`; the end of loading is the last lines of `app.js` |
@@ -10,17 +10,26 @@ Find the code with `grep -n "<function name>" app.js`, then `Read` with `offset`
 | moving targets | `routeAt`, `offAt` (maths in `sim/route.js`) |
 | hit marks, knock-downs | `skinHit`, `hitNormal`, `knockDown` |
 | drill, animations, breech | `// ---- the drill`, `moveBreech`, `cartAnim`, `recoilAnim` |
-| coach banner, game over, End Scenario | `function coach`, `tryGameOver`, `showGameOver`, `#endscn` |
 | replay | `replayShot`, `endReplay`, `replayImpact` |
 | firing a shot | `function shoot`, `runStep` |
-| shot report card | `showReport`, `hideReport`, `placeCard` |
-| pointers (drag/pinch) | `ui/pointers.js` (`createPointers`) |
+| the frame loop | `const hooks` |
 | debug hooks | `// ---- test hooks` (`__ordFire`, `__look`, `__setTarget`, `__camView`) |
-| intro, briefing | `ui/intro.js` (`createIntro`) |
+
+## Parts of the app in their own modules
+Each is a `createX(deps)` that `app.js` calls once; `deps` getters read what changes during play.
+
+| Looking for | File |
+|---|---|
+| coach banner, challenge shots and stars, game over, kill camera, End Scenario | `ui/mission.js` |
+| shot report card and target picture | `ui/reportcard.js` |
+| start menu and the camera circling behind it | `ui/startmenu.js` |
+| shot log, settings dialog, shared-shot pop-up | `ui/dialogs.js` |
+| camera response to a shot, heat shimmer | `views/camfx.js` |
+| restart for a new version | `ui/restart.js` |
+| pointers (drag/pinch) | `ui/pointers.js` |
+| intro, briefing | `ui/intro.js` |
 | shader warm-up | `ui/warmup.js` (`staged` behind the loading bar, `now` for a target placed later) |
-| lost graphics context, return from the background | `ui/lifecycle.js` (`createLifecycle`) |
-| update restart | `applyUpdate` |
-| distant bursts (atmosphere) | `range/battle.js`, scheduled by `fireBurst` in `app.js`; off in test browsers unless `?battle=1` |
+| lost graphics context, return from the background | `ui/lifecycle.js` |
 
 ## Folders
 - `core/` pure physics (no DOM, three.js, Date or Math.random). `sim/` glue from physics to game: shots, plates, tanks, routes, shot log. `data/` numbers with sources, campaigns (`campaigns.js`), looks, environments.
@@ -34,4 +43,4 @@ Find the code with `grep -n "<function name>" app.js`, then `Read` with `offset`
 - Haze: `render/passes.js` defaults, `data/looks.js`. Grain/vignette: `render/lens.js`.
 
 ## Checks
-- `npm test` (~4 s). Browser checks: `node tools/check.cjs --only a,b` (checks live in `tools/checks/{engine-shots,ui-dialogs,missions,envs-app}.cjs`; `grep -n "\['name'" tools/checks/*.cjs` finds one; comma-separated names). Full run ~8 min in the background, output to a file, then grep `^FAIL|all passed`. Run `node tools/stamp.mjs` first.
+- `npm test` (~6 s). Browser checks: `node tools/check.cjs --only a,b` (checks live in `tools/checks/{engine-shots,ui-dialogs,missions,envs-app}.cjs`; `grep -n "\['name'" tools/checks/*.cjs` finds one; comma-separated names). Full run 10-20 min in the background, output to a file, then grep `^FAIL|all passed`. Run `node tools/stamp.mjs` first.
