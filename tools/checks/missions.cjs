@@ -171,7 +171,11 @@ module.exports = [
       for (const e of [2, 3, 4, 5, 1, 6, 7, 0]) {
         const before = await coach();
         await page.evaluate(([m, t]) => window.__ordFire(m, t), [e, trav]);
-        await page.waitForTimeout(9000);
+        // until the shell has landed: a card or replay is up, or the banner has moved on from the shot in the air
+        await page.waitForFunction((b) => {
+          const up = (q) => { const n = document.querySelector(q); return !!n && !n.hidden && !n.closest('[hidden]'); }, now = document.querySelector('#coach-text').textContent;
+          return up('#card') || up('#replay-exit') || up('#gameover') || (now !== b && !/on its way/.test(now));
+        }, before, { timeout: 9000 }).catch(() => {});
         for (const sel of ['#replay-exit', '#card-close', '#go-continue']) if (await page.isVisible(sel)) await page.click(sel, { timeout: 2000 }).catch(() => {});
         await page.waitForTimeout(1200);
         const now = await coach();
@@ -190,8 +194,7 @@ module.exports = [
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=na1', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1942', timeout: 60000 });
     const vis = (sel) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && !e.hidden && !e.closest('[hidden]'); }, sel);
     if (!/build \d+/.test(await page.textContent('#version'))) bad.push('no build number');
-    await page.waitForTimeout(4200);
-    if (!(await page.evaluate(() => document.querySelector('#coach').classList.contains('away')))) bad.push('the mission banner did not slide away after three seconds');
+    await page.waitForFunction(() => document.querySelector('#coach').classList.contains('away'), null, { timeout: 4200 }).catch(() => bad.push('the mission banner did not slide away after three seconds'));
     await page.evaluate(() => window.__ordFire(3, -88));
     await page.waitForFunction(() => /CPU/.test(document.querySelector('#version').textContent), null, { timeout: 20000 }).catch(() => bad.push('the build line shows no CPU: ' + '' ));
     await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 40000 }).catch(() => bad.push('no shot to report'));
@@ -213,7 +216,8 @@ module.exports = [
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 }).catch(() => {});
     await page.waitForTimeout(1500);
     if (!(await page.evaluate(() => sessionStorage.getItem('ord-opencamp')))) bad.push('the mission end did not note its campaign');
-    await page.goto(`${c.base}/index.html?scenario=na1&menu=1&sw=0&${B.STD_QUERY}`); await page.waitForTimeout(3000);   // the menu now opens (the test pages normally skip it)
+    await page.goto(`${c.base}/index.html?scenario=na1&menu=1&sw=0&${B.STD_QUERY}`);   // the menu now opens (the test pages normally skip it)
+    await page.waitForSelector('#menu [data-view="camp"]', { state: 'visible', timeout: 60000 }).catch(() => {});
     if (!(await vis('#menu [data-view="camp"]'))) bad.push('did not land on the campaign mission list');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();

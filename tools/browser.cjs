@@ -70,7 +70,7 @@ function serve(root = ROOT) {
     fs.createReadStream(p).pipe(res);
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({
-    server, base: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((r) => server.close(r)),
+    server, base: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((r) => { server.close(r); server.closeAllConnections(); }),   // Chromium may hold a spare connection open, which close() alone waits minutes for
   })));
 }
 
