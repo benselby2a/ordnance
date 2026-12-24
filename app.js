@@ -837,9 +837,6 @@ function shoot(roundId, replay = null) {
     })() });
   }
   camFx.start(inReplay, gun.muzzle(), new THREE.Vector3(Math.sin(toRad(aimNow.trav)), Math.sin(toRad(aimNow.elev)), -Math.cos(toRad(aimNow.trav))));
-  camFx.k = inReplay ? 2.2 : 1;
-  camFx.p.copy(gun.muzzle());
-  camFx.d.set(Math.sin(toRad(aimNow.trav)), Math.sin(toRad(aimNow.elev)), -Math.cos(toRad(aimNow.trav)));
   engine.kick();
 }
 // what the gun crew reports for each step of the drill that goes well (a problem is reported by its own event, after this)
