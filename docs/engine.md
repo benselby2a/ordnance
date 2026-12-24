@@ -143,3 +143,7 @@ Add short notes here when a session learns something the next one needs.
 - Adding a draw from the main random stream changes everything generated after it. Give each new feature its own stream (`mulberry32(SEED ^ CONST)`).
 - `three.js` shadow layers: see Shadows above.
 - A frozen picture after a change usually means a missing `kick()`. A page that never stops drawing means something keeps kicking.
+- A shader depends on what it is drawn into: `renderer.compile()` with no render target set builds the variants for the screen, which the game never uses, and the real ones are then built in mid-game. Warm up through `ui/warmup.js`, which sets a target like the composer's own.
+- three.js throws a shader away with the last material that uses it, so the next target built it again. `ui/warmup.js` pins every shader once loading is over.
+- Graphics work is queued: a draw call returns at once and the stall lands on a later one. To show honest progress, wait on a fence (`done()` in `ui/warmup.js`).
+- `window.__ready` is set when the loading screen goes, and the engine draws nothing before that (`createEngine({ wait: true })`, then `start()`). The browser check `loading-complete` fails if shaders are built after it.

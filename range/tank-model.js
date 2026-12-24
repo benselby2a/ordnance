@@ -3,13 +3,12 @@
 // a gun that can droop, each fitting is its own mesh that can be flung, and each side's track is one instanced mesh that can be thrown.
 // Frame: the tank's own (x forward, y up, z right, ground at y = 0); the places below match the scripts.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { loadModelFiles } from '../render/assets.js';
 import { ENV } from '../render/env.js';
 import { trackPath } from './trackpath.js';
 import { numberTexture, bandFor } from './marks.js';
 
-const DIR = new URL('../models/', import.meta.url).href, k = 1 / 0.9, g = 0.8, K4 = 1.07, PI = Math.PI;
+const k = 1 / 0.9, g = 0.8, K4 = 1.07, PI = Math.PI;
 export const RIGS = {
   pz3: {
     ring: 0.1, gun: [1.12, 1.85], zt: 1.235, pitch: 0.12, linkY: 0.02,
@@ -57,18 +56,17 @@ const cache = new Map();   // name -> promise of the model; ready -> the model i
 const ready = new Map(); let on = false;
 /** Turn the modelled tanks and vehicles on (medium and high quality). Until then nothing is loaded and code-drawn tanks are used. */
 export function useTankModels(yes) { on = yes; }
-/** Fetch the models these versions need. Resolves when all are there, have failed, or `patience` ms have passed. */
-export function loadTankModels(versions, patience = 20000) {
+const LABELS = { pz3: 'the Panzer III', pz4: 'the Panzer IV', panther: 'the Panther', m13: 'the M13/40', truck: 'the truck', halftrack: 'the halftrack' };
+/** Fetch the models these versions need. Resolves when all are there or have failed. */
+export function loadTankModels(versions) {
   if (!on) return Promise.resolve();
-  const names = [...new Set(versions.map(modelFor).filter(Boolean))];
-  return Promise.race([Promise.all(names.map(fetchModel)), new Promise((r) => { setTimeout(r, patience); })]);
+  return Promise.all([...new Set(versions.map(modelFor).filter(Boolean))].map(fetchModel));
 }
 function fetchModel(name) {
   if (cache.has(name)) return cache.get(name);
-  const tex = new THREE.TextureLoader(), pic = async (kind, srgb) => { const t = await tex.loadAsync(`${DIR}${name}-${kind}.webp`); t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const p = Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}${name}.glb`), pic('base', true), pic('normal'), pic('orm')]).then(([g, base, normal, orm]) => {
-    g.scene.updateMatrixWorld(true); const geo = {}, at = {};
-    for (const o of g.scene.children) { const m = o.isMesh ? o : o.getObjectByProperty('isMesh', true); if (!m) continue; geo[o.name] = settle(m); at[o.name] = o.userData.at; }
+  const p = loadModelFiles(name, LABELS[name]).then(({ scene, base, normal, orm }) => {
+    scene.updateMatrixWorld(true); const geo = {}, at = {};
+    for (const o of scene.children) { const m = o.isMesh ? o : o.getObjectByProperty('isMesh', true); if (!m) continue; geo[o.name] = settle(m); at[o.name] = o.userData.at; }
     ready.set(name, { geo, at, base, normal, orm });
   }).catch((e) => { cache.delete(name); console.warn('tank model not loaded, using the built-in one', e); });
   cache.set(name, p); return p;

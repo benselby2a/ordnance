@@ -25,6 +25,10 @@ html, body { background: #2c2c24; margin: 0; }
 #loading .ld-bar { height: 8px; border: 1px solid #e8dcae; overflow: hidden; position: relative; }
 #loading .ld-bar i { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: #e8dcae; transition: width .25s ease-out; }
 #loading .ld-txt { margin-top: 12px; font-size: 12px; opacity: .8; }
+#loading .ld-sub { margin-top: 4px; min-height: 1.3em; font-size: 11px; opacity: .6; font-variant-numeric: tabular-nums; }
+#loading .ld-bar::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); transform: translateX(-100%); animation: ld-sweep 1.4s linear infinite; }
+@keyframes ld-sweep { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { #loading .ld-bar::after { animation: none; } }
 </style>
 <link rel="stylesheet" href="ui/paperwork.css">
 <link rel="stylesheet" href="ui/app.css">
@@ -36,19 +40,28 @@ html, body { background: #2c2c24; margin: 0; }
 </script>
 </head>
 <body class="paperwork app">
-<div id="loading" role="status" aria-live="polite"><div class="ld-box"><div class="ld-title">ORDNANCE</div><div class="ld-bar"><i></i></div><div class="ld-txt">Loading the gun and the range…</div></div></div>
+<div id="loading" role="status" aria-live="polite"><div class="ld-box"><div class="ld-title">ORDNANCE</div><div class="ld-bar"><i></i></div><div class="ld-txt">Loading the program…</div><div class="ld-sub"></div></div></div>
 <script>
-/* the loading bar: the first 40% follows the script files arriving (counted against the precache list), then app.js reports each stage it builds */
+/* the loading bar: the first quarter follows the script files arriving (counted in bytes against precache.json), then app.js reports each stage, with a line of detail under it */
 (function () {
-  var bar = document.querySelector('#loading .ld-bar i'), txt = document.querySelector('#loading .ld-txt'), top = 0, upd = false;
+  var q = function (c) { return document.querySelector('#loading .' + c); }, bar = q('ld-bar i'), txt = q('ld-txt'), sub = q('ld-sub'), top = 0, upd = false, app = false;
   try { upd = !!sessionStorage.getItem('ord-updating'); } catch (e) { /* ignore */ }
-  window.__ld = function (f, t) { if (!bar) return; if (f > top) { top = f; bar.style.width = Math.min(100, f * 100).toFixed(1) + '%'; } if (t && !upd && txt) txt.textContent = t + '…'; };
-  var expect = 100, seen = 0;
-  try {
-    if (navigator.onLine) fetch('precache.json').then(function (r) { return r.json(); }).then(function (j) { var n = (j.files || []).filter(function (f) { return /\.js$/.test(f) && !/^(tools|audio\/lab)/.test(f); }).length; if (n > 10) expect = n; }).catch(function () {});
-    new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { if (/\.js(\?|$)/.test(e.name)) seen++; }); window.__ld(0.04 + 0.36 * Math.min(1, seen / expect), 'Loading the program'); }).observe({ type: 'resource', buffered: true });
-  } catch (e) { /* older browsers: the later stages still move the bar */ }
-  window.__ld(0.04);
+  function show(f, t, d) { if (f > top) { top = f; bar.style.width = Math.min(100, f * 100).toFixed(1) + '%'; } if (t && !upd) txt.textContent = t + '…'; sub.textContent = d || ''; }
+  window.__ld = function (f, t, d) { app = true; show(f, t, d); };   /* once app.js is running, late script files no longer speak for the bar */
+  var sizes = null, seen = {}, root = new URL('./', location.href).href;
+  function count() {
+    if (app || !sizes) return; var got = 0, all = 0, n = 0, m = 0, f;
+    for (f in sizes) { all += sizes[f]; m++; if (seen[f]) { got += sizes[f]; n++; } }
+    show(0.02 + 0.23 * got / all, 'Downloading the program', n + ' of ' + m + ' files' + (seen['vendor/three/three.module.min.js'] ? '' : ', waiting for the 3D engine'));
+  }
+  try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { seen[e.name.split(/[?#]/)[0].slice(root.length)] = 1; }); count(); }).observe({ type: 'resource', buffered: true }); } catch (e) { /* older browsers: the later stages still move the bar */ }
+  window.__precache = fetch('precache.json').then(function (r) { return r.json(); }).catch(function () { return null; });   /* render/assets.js reads the models' sizes from it too */
+  window.__precache.then(function (j) {
+    if (!j || !j.sizes) return; var s = {};
+    Object.keys(j.sizes).forEach(function (f) { if (/\.js$/.test(f)) { s[f] = j.sizes[f]; var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = f; document.head.appendChild(l); } });   /* ask for every script at once: found one import at a time, each layer costs another round trip */
+    sizes = s; count();
+  });
+  show(0.02);
 })();
 </script>
 <script>try { if (sessionStorage.getItem('ord-updating')) document.querySelector('#loading .ld-txt').textContent = 'Restarting to Pick up App Update…'; } catch (e) { /* ignore */ }</script>

@@ -137,6 +137,28 @@ module.exports = [
     return bad.length === 0 || bad.join('; ');
   }],
   // The app shell (index.html): loads, settles, draws while dragging, settles again.
+  // Everything is made ready behind the loading bar: it names what it is doing and moves in small steps, and once it has gone the intro, a shot and an explosion build (next to) no shaders.
+  ['loading-complete', async (c) => {
+    const bad = [], ctx = await c.browser.newContext({ viewport: { width: 480, height: 270 } }), page = await ctx.newPage(); page.errors = [];
+    page.on('pageerror', (e) => page.errors.push('pageerror: ' + e.message));
+    await page.addInitScript(() => {
+      const L = window.__L = { links: 0, bar: [] }, P = WebGL2RenderingContext.prototype, link = P.linkProgram; P.linkProgram = function (p) { L.links++; return link.call(this, p); };
+      new MutationObserver(() => { const i = document.querySelector('#loading .ld-bar i'); if (!i) return; const s = { f: parseFloat(i.style.width) || 0, t: document.querySelector('#loading .ld-txt').textContent, d: document.querySelector('#loading .ld-sub').textContent }, l = L.bar.at(-1); if (!l || l.f !== s.f || l.t !== s.t || l.d !== s.d) L.bar.push(s); if (document.querySelector('#loading.done')) L.atEnd ??= L.links; }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+    });
+    const net = await ctx.newCDPSession(page); await net.send('Network.enable'); await net.send('Network.emulateNetworkConditions', { offline: false, latency: 20, downloadThroughput: 4e5, uploadThroughput: 4e5 });   // a slow phone connection: on this machine the models are here before the bar has to wait for them
+    await page.goto(c.base + '/index.html?scenario=na1&year=1942&misfire=0&hangfire=0&menu=0&sw=0&warm=1&' + B.STD_QUERY);
+    await page.waitForFunction(() => window.__ready === true, null, { timeout: 120000 });
+    const { bar, atEnd } = await page.evaluate(() => window.__L);
+    for (const [re, what] of [[/^Downloading the program/, 'the program'], [/^Downloading .*(6-pounder|M13)/, 'the models'], [/^Building the shaders/, 'the shaders'], [/^Test drawing/, 'the test drawing']]) if (!bar.some((b) => re.test(b.t))) bad.push('the bar never named ' + what);
+    if (!bar.some((b) => /^[\d.]+ of [\d.]+ MB$/.test(b.d))) bad.push('no megabyte count while downloading');
+    if (bar.some((b, i) => i && b.f < bar[i - 1].f)) bad.push('the bar went backwards');
+    await page.evaluate(() => { document.querySelector('#brief-x').click(); window.__ordFire(5, 0, 'ap'); }); await page.waitForTimeout(4000);
+    await page.evaluate(() => { window.__panzer3d.explode(); window.__panzer3d.setFire(true); window.__engine.kick(); }); await page.waitForTimeout(3000);
+    const late = await page.evaluate(() => window.__L.links) - atEnd; if (!(late <= 3)) bad.push(late + ' shaders were built after the loading screen had gone');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await ctx.close();
+    return bad.length === 0 || bad.join('; ');
+  }],
   ['app-loads', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { timeout: 60000 });
     const bad = [];

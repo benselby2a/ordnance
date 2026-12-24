@@ -7,9 +7,10 @@ const CHECK_MS = 30 * 60 * 1000;
 
 /**
  * @param {{onReady:(restart:()=>void)=>void}} cb  called once when a downloaded update is waiting; restart() applies it and reloads
+ * loaded: on a first visit, storing the game for offline play waits for this, so it does not compete with the loading itself
  * @returns {{check:()=>Promise<'unsupported'|'offline'|'ready'|'current'|'error'>, supported:boolean}}
  */
-export function setupUpdates({ onReady }) {
+export function setupUpdates({ onReady, loaded = Promise.resolve() }) {
   const off = new URLSearchParams(location.search).get('sw') === '0';
   if (off || !('serviceWorker' in navigator)) return { supported: false, check: async () => 'unsupported' };
   let reg = null, restarting = false, announced = false, waiting = null;
@@ -32,7 +33,7 @@ export function setupUpdates({ onReady }) {
     const keep = () => { for (const e of performance.getEntriesByType('resource')) if (e.name.includes('/models/')) fetch(e.name).catch(() => {}); };
     navigator.serviceWorker.addEventListener('controllerchange', () => { keep(); setTimeout(keep, 15000); }, { once: true });
   }
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => {
+  (navigator.serviceWorker.controller ? Promise.resolve() : loaded).then(() => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })).then((r) => {
     reg = r;
     if (r.waiting) announce(r.waiting);
     r.addEventListener('updatefound', () => { if (r.installing) watch(r.installing); });

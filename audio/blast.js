@@ -46,9 +46,9 @@ export function createBlast() {
   const env = (g, t0, peak, attack, decay) => { g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(peak, t0 + attack); g.gain.exponentialRampToValueAtTime(0.0001, t0 + attack + decay); };
   const panner = (p) => { if (!ctx.createStereoPanner) return ctx.createGain(); const q = ctx.createStereoPanner(); q.pan.value = Math.max(-1, Math.min(1, p || 0)); return q; };
   /** A rendered sound, made once and kept. `make` returns samples, or a list of channels. */
-  function sound(key, make, rate = ctx.sampleRate) {
+  function sound(key, make, rate = ctx?.sampleRate ?? 48000) {
     let b = made.get(key); if (b) return b;
-    const d = make(rate), ch = Array.isArray(d) ? d : [d]; b = ctx.createBuffer(ch.length, ch[0].length, rate); ch.forEach((x, i) => b.copyToChannel(x, i)); made.set(key, b); return b;
+    const d = make(rate), ch = Array.isArray(d) ? d : [d]; b = ctx ? ctx.createBuffer(ch.length, ch[0].length, rate) : new AudioBuffer({ numberOfChannels: ch.length, length: ch[0].length, sampleRate: rate }); ch.forEach((x, i) => b.copyToChannel(x, i)); made.set(key, b); return b;
   }
   const report = (k) => sound('report' + k, (sr) => renderReport(sr, { seed: k + 1 }));
   const tail = (k) => { const s = space; return sound('tail' + s + k, (sr) => renderTail(sr, s, { seed: k + 1 }), RATE_LOW); };
@@ -69,6 +69,16 @@ export function createBlast() {
 
   return {
     get enabled() { return on; },
+    /**
+     * The sounds a mission is sure to need, as jobs to run while it loads, before the browser allows an audio context: made later they would each
+     * hold up a frame. A device that plays at another rate converts them. engines: the kinds of vehicle that will be moving.
+     */
+    ahead({ sea = false, engines = [] } = {}) {
+      if (!on || typeof AudioBuffer === 'undefined') return [];
+      const bed = (kind) => () => sound('bed' + kind, (sr) => renderBed(kind, sr), RATE_LOW);
+      return [...Array.from({ length: TAKES }, (_, k) => () => report(k)), () => tail(0), () => tail(1), bed('wind'), ...(sea ? [bed('sea')] : []),
+        ...engines.map((kind) => () => sound('engine' + kind, (sr) => renderEngine(kind, sr), RATE_LOW))];
+    },
     /** Which country the echoes belong to: desert, hammada, sicily, normandy or beach. */
     setSpace(s) { space = s || 'desert'; if (ctx) prepare(); },
     /** Call from a tap or click: starts or resumes the audio context where the browser requires a gesture. */

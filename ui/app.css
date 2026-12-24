@@ -55,6 +55,10 @@ body[data-mode="landscape-phone"] .app-controls .wreset { margin-top: 4px; }
 #loading .ld-bar { height: 8px; border: 1px solid #e8dcae; overflow: hidden; position: relative; }
 #loading .ld-bar i { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: #e8dcae; transition: width .25s ease-out; }
 #loading .ld-txt { margin-top: 12px; font-size: 12px; opacity: .8; }
+#loading .ld-sub { margin-top: 4px; min-height: 1.3em; font-size: 11px; opacity: .6; font-variant-numeric: tabular-nums; }
+#loading .ld-bar::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); transform: translateX(-100%); animation: ld-sweep 1.4s linear infinite; }
+@keyframes ld-sweep { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { #loading .ld-bar::after { animation: none; } }
 
 /* buttons that cannot be used now */
 #controls button:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }

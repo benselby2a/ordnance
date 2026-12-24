@@ -75,7 +75,9 @@ import { achieved, status as chStatus, starText, parseBest } from './ui/challeng
 import { tutorialStep } from './ui/tutorial.js';
 import { createPointers } from './ui/pointers.js';
 import { createIntro } from './ui/intro.js';
-import { createLifecycle, warmNow } from './ui/lifecycle.js';
+import { createLifecycle } from './ui/lifecycle.js';
+import { createWarmup, breathe } from './ui/warmup.js';
+import { downloads } from './render/assets.js';
 import { createTrail } from './range/trail.js';
 
 const $ = (id) => document.getElementById(id);
@@ -97,8 +99,17 @@ let renderer;
 try { renderer = createRenderer(canvas); } catch (e) { say('This browser could not start WebGL.', true); throw e; }
 
 // the loading bar: each stage sets it and lets the page paint before the next heavy piece of work (a long run of synchronous building would otherwise freeze it)
-const ldStage = (f, t) => { window.__ld?.(f, t); return new Promise((r) => { let d = false; const go = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 60); }); };
-await ldStage(0.42, 'Setting the scene');
+const ldStage = (f, t, detail = '') => { window.__ld?.(f, t, detail); return breathe(); };
+/** Wait for the models on their way, telling the bar what is still coming and how much of it has arrived. */
+async function ldDownloads(from, to, all) {
+  let over = false; all = Promise.resolve(all).finally(() => { over = true; });
+  while (!over) { const d = downloads(); if (d.busy) window.__ld?.(from + (to - from) * d.share, d.share >= 0.99 ? 'Unpacking ' + d.what : 'Downloading ' + d.what, d.count); await Promise.race([all, new Promise((r) => { setTimeout(r, 100); })]); }
+  return all;
+}
+let booted = false, tellLoaded, startIntro = null; const loaded = new Promise((r) => { tellLoaded = r; });   // booted: the loading screen has gone
+await ldStage(0.25, 'Setting the scene', 'The sky');
+useTankModels(DETAIL > 1 && !Q.has('codetank')); loadTankModels([...(scn.targets ?? []), scn.target].map(typeOf));   // the downloads start now and run while the range is built
+const gunFiles = DETAIL > 1 && !Q.has('codegun') ? Promise.all([loadQF6Model(), loadPitModel()]) : null;   // ?codegun shows the gun drawn in code
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 30000);
 const TOD = { morning: [17, 118], midday: [64, 200], afternoon: [38, 200], evening: [9, 252] };   // sun elevation and azimuth by time of day
@@ -111,18 +122,20 @@ setEnv(addSky(scene, renderer, sunDir).envTex);
 const env = environmentById(new URLSearchParams(location.search).get('env') || scn.env);   // the scene's numbers (data/environments)
 const dome = addClouds(scene, sunDir, env.clouds);
 const lights = addSun(scene, sunDir, new THREE.Vector3(0, 0, -40), { half: 120, farDist: 400, light: env.light });
-await ldStage(0.5, 'Laying the ground');
+await ldStage(0.27, 'Laying the ground');
 setSmokeSun(sunDir, env.light?.sunColour ?? 0xffd9b0, (env.light?.sun ?? 3.4) / 3.4 * (scn.look === 'overcast' ? 0.45 : 1));   // smoke is lit by the same sun
 const terrain = buildTerrain(scene, { seed: env.seed, style: env.terrain, ground: env.ground, sunDir, detail: !['low', 'saver'].includes(qualityName()) });
-await ldStage(0.62, 'Setting out the range');
+await ldStage(0.32, 'Setting out the range', 'Boards, flags and stones');
 const props = buildProps(scene, { range, groundAt: terrain.groundAt, boards: !scn.mission });
 const scatters = env.scatter.map((o) => buildScatter(scene, { groundAt: terrain.groundAt, centre: trunnionRender(range), ...o })); window.__rocks = () => scatters.flatMap((sc) => sc.bigRocks());
+await ldStage(0.335, 'Setting out the range', 'Trees and plants');
 const oasis = buildOasis(scene, { groundAt: terrain.groundAt, ...env.trees }); window.__oasis = oasis; window.__look = (p, t, fov = 50) => { cams.lookFrom(new THREE.Vector3(...p), new THREE.Vector3(...t), fov); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.invalidate(); };   // test hook: a free camera
 window.__targets = () => slots.length; window.__skulls = () => slots.map((S) => S.mover.userData.skull.visible); window.__setMet = (i) => { slots[i].met = true; coach(); engine.invalidate(); }; window.__boardsVisible = () => props.boards.some((b) => b.object.visible);
+await ldStage(0.35, 'Setting out the range', 'The country beyond');
 buildBackdrop(scene, env.backdrop);
 const scenery = env.scenery ? buildScenery(scene, { groundAt: terrain.groundAt, items: env.scenery, lumps: ['low', 'saver'].includes(qualityName()) ? 2 : qualityName() === 'medium' ? 3 : 4 }) : null; window.__scenery = scenery;
 
-await ldStage(0.74, 'Loading the gun data');
+await ldStage(0.36, 'Reading the gun data');
 const gunSI = load(gunData, 'gun');
 gunSI.firing.misfireProbability = num('misfire', gunSI.firing.misfireProbability);   // ?misfire=0 and ?hangfire=0 for tests
 gunSI.firing.hangfireProbability = num('hangfire', gunSI.firing.hangfireProbability);
@@ -151,10 +164,11 @@ let gunHeardAt = 0, hitMm = 50;   // when the report reached the listener (0: no
 for (const ev of ['pointerup', 'touchend', 'click']) addEventListener(ev, () => blast.unlock(), { passive: true, capture: true });   // iOS only lets audio start from the end of a touch (or a click), not its start: unlock again there, or the first presses after a pause are silent
 addEventListener('pointerdown', (e) => { blast.unlock(); const b = e.target.closest?.('button, [role=button], .chip'); if (b && !b.disabled && b.closest('#menu')) blast.click(); }, { passive: true, capture: true });   // a click sound on the main menus only, not in the game
 const trunnion = trunnionRender(range); GROUND.gun.value.set(trunnion.x, trunnion.z);
-await ldStage(0.82, 'Building the gun');
+{ const jobs = blast.ahead({ sea: env.id === 'beach', engines: [...new Set([...(scn.targets ?? []), scn.target].filter((t) => t?.speedMph > 0).map((t) => t.kind))].filter((k) => ['panzer', 'truck', 'halftrack'].includes(k)) });
+  for (let i = 0; i < jobs.length; i++) { await ldStage(0.36 + 0.03 * i / jobs.length, 'Making the sounds', `${i + 1} of ${jobs.length}`); try { jobs[i](); } catch { /* made when it is first heard instead */ } } }
+await ldStage(0.39, 'Building the gun');
 const gun = buildQF6(scene, gunSI, { trunnion, mark: 'II' });
-useTankModels(DETAIL > 1 && !Q.has('codetank')); loadTankModels([...(scn.targets ?? []), scn.target].map(typeOf));   // started now, beside the gun, and waited for when the targets are placed
-if (DETAIL > 1 && !Q.has('codegun')) { const [model, pit] = await Promise.all([loadQF6Model(), loadPitModel()]); if (model) wearQF6Model(gun, model); if (pit) wearPit(props.pit, pit); }   // the Blender model over the rig; ?codegun shows the one drawn in code
+if (gunFiles) { const [model, pit] = await ldDownloads(0.4, 0.6, gunFiles); await ldStage(0.6, 'Building the gun'); if (model) wearQF6Model(gun, model); if (pit) wearPit(props.pit, pit); }   // the Blender model over the rig
 window.__gun = gun;
 
 // ---- shot playback: the sim computes a shot at once; the card is told only when the shell lands on screen
@@ -183,7 +197,7 @@ const armourModel = { K: armourSI.K, a: armourSI.thicknessExponent, n: armourSI.
 // wreck effects, and a group that slides across the range. The variables below belong to the CURRENT target; useSlot() swaps them.
 const _skW = new THREE.Vector3();
 function newParts() {
-  const p3 = createPlates(scene, trunnion), pz = createPanzer3d(scene, trunnion); pz.onDressed = () => { pz.warm(renderer, camera, scene); engine.markShadows(true, true); engine.invalidate(); };
+  const p3 = createPlates(scene, trunnion), pz = createPanzer3d(scene, trunnion); pz.onDressed = () => { warmSoon(); engine.markShadows(true, true); engine.invalidate(); };
   const mv = new THREE.Group(), lu = createLurch();
   scene.add(mv); mv.add(p3.group, pz.group); p3.group.matrixAutoUpdate = pz.group.matrixAutoUpdate = false;   // a struck vehicle is shoved back and rocks on its tracks: the model and its plates move together
   const sk = skullSprite(); mv.add(sk); mv.userData.skull = sk; const sc = scorchMesh(); mv.add(sc); mv.userData.scorch = sc;   // the mark over a knocked-out vehicle while others still stand
@@ -241,6 +255,9 @@ function aimAtTarget(hit) {
   const R = whole.reduce((m, q) => Math.max(m, Math.hypot(q.c[0] - c[0], q.c[1] - c[1], q.c[2] - c[2]) + 0.5 * Math.hypot(q.width ?? 1, q.height ?? 1)) * 0.7, 0.8);
   cams.setImpact(A, along, R);   // the target view stands back far enough to show all of it
 }
+let warmTimer = 0; const standIns = () => [...new Set([panzer3d, ...slots.map((S) => S.panzer3d)])].map((p) => p.standIns);
+/** A target placed during the game: build and draw the explosion's parts and everything else that is hidden now, not at impact. While loading, the staged warm-up at the end does it. */
+function warmSoon() { if (!booted) return; clearTimeout(warmTimer); warmTimer = setTimeout(() => warmup.now(standIns()), 0); }
 function placePlates(spec) {
   targetSpec = spec; slots[cur].met = false;
   route = { speed: MOVERS.includes(spec.layout) ? (spec.speedMph || 0) * MPH : 0, dir: spec.dir === -1 ? -1 : 1, t0: wclock, frozen: null, course: spec.course === 'along' ? 'along' : 'across', kind: ['once', 'weave', 'advance'].includes(spec.route) ? spec.route : 'fro', sway: spec.sway === -1 ? -1 : 1, coast: null }; mover.position.set(0, 0, 0); mover.rotation.y = 0; slots[cur]._lx = slots[cur]._lz = 0;
@@ -257,7 +274,7 @@ function placePlates(spec) {
   platesNow = spec.layout === 'one' ? [mk(1, 0, spec.slopeDeg, e)]
     : spec.layout === 'slopes' ? [mk(1, -2.4, 0, e), mk(2, 0, 30, e), mk(3, 2.4, 60, e)]
     : spec.layout === 'ladder' ? [mk(1, -2.4, spec.slopeDeg, e * 0.6), mk(2, 0, spec.slopeDeg, e), mk(3, 2.4, spec.slopeDeg, e * 1.5)] : [];
-  plates3d.set(platesNow); aimAtTarget(null); if (tankNow && !inReplay) setTimeout(() => { panzer3d.warm(renderer, camera, scene); setTimeout(warmNow, 100); }, 0);   /* build and compile the explosion's parts, and draw them once to upload them, now, not at impact */ engine.invalidate();
+  plates3d.set(platesNow); aimAtTarget(null); if (tankNow && !inReplay) warmSoon(); engine.invalidate();
 }
 /** A wreck's rounds cook off with a pop, but not after a high-explosive hit, where the pops read as tapping. The same for every target. */
 const popSound = (p3d) => { p3d.onPop = () => { if (!lastHe) blast.impact('pop', heard(p3d.center)); }; };
@@ -788,7 +805,7 @@ const applyUpdate = () => {
 const menuUp = () => { const m = $('menu'); return !!m && !m.hidden; };
 // on the main menu nothing is at stake, so a waiting update is applied at once (also when the app comes back to the front); in a game the bar offers it
 document.addEventListener('visibilitychange', () => { if (!document.hidden && pendingRestart && menuUp()) applyUpdate(); });
-const updates = setupUpdates({ onReady: (restart) => { pendingRestart = restart; if (menuUp()) { applyUpdate(); return; } const bar = $('update-bar'); bar.hidden = false; $('update-go').onclick = applyUpdate;   // a new version starts again from the main menu
+const updates = setupUpdates({ loaded, onReady: (restart) => { pendingRestart = restart; if (menuUp()) { applyUpdate(); return; } const bar = $('update-bar'); bar.hidden = false; $('update-go').onclick = applyUpdate;   // a new version starts again from the main menu
    $('update-later').onclick = () => { bar.hidden = true; }; } });
 const firedRounds = (() => { try { const a = JSON.parse(localStorage.getItem('ord-fired') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })();   // rounds this player has fired: the NEW mark goes
 function noteFired(id) { if (firedRounds.includes(id)) return; firedRounds.push(id); try { localStorage.setItem('ord-fired', JSON.stringify(firedRounds)); } catch { /* ignore */ } panel.clearFresh(id); }
@@ -919,7 +936,8 @@ function shimmerUpdate() {
   u.uHorizon.value = horizonV.project(camera).y * 0.5 + 0.5; u.uTime.value = performance.now() / 1000;
 }
 let engine;
-engine = createEngine({ renderer, scene, camera, lights, hooks });
+engine = createEngine({ renderer, scene, camera, lights, hooks, wait: true });   // it starts when everything is ready, at the end of this file
+const warmup = createWarmup({ scene, renderer, camera, engine });
 // the recoiling barrel and breech are the moving part the smoothing pass must not smear (box in the part's own frame)
 const setGunMover = (on) => engine.setMovers(on ? [gun.recoiling] : [], on ? { centre: new THREE.Vector3(0, 0, gun.breechBack - gun.barrelLength / 2), half: new THREE.Vector3(0.45, 0.45, gun.barrelLength / 2 + 0.3) } : null);
 setGunMover(true);
@@ -1001,7 +1019,6 @@ engine.resize(innerWidth, innerHeight);
 refresh();
 { const v = document.getElementById('version'); if (v) { const base = `v${BUILD.version} · build ${BUILD.build} · ${BUILD.time.replace('T', ' ').replace(/:\d\dZ$/, ' UTC')}`; let last = ''; v.textContent = base;
   engine.onLoad = (l) => { const t = l ? `${base}\nCPU ${Math.round(l.pct)}% · ${Math.round(l.fps)} fps` : `${base}\nCPU idle`; if (t !== last) { last = t; v.textContent = t; } }; } }   // the load of the page's own frame work, shown beside the build
-{ try { sessionStorage.removeItem('ord-updating'); } catch { /* ignore */ } window.__ld?.(1, 'Ready'); const ld = document.getElementById('loading'); if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 500); } }
 const sharedShot = /^#s=/.test(location.hash) ? decodeLink(location.hash) : null;   // a share link: skip the start menu and replay the shot
 if (new URLSearchParams(location.search).get('menu') !== '0' && !sessionStorage.getItem('ord-started') && !sharedShot) {   // the start menu: scenario, difficulty, gun; scenario and gun apply on a reload
   const menu = $('menu');
@@ -1081,9 +1098,10 @@ const { runIntro } = createIntro({ $, scn, slots, cams, panel, engine, terrain, 
 }
 // (updates: ui/update.js asks the service worker for a new build and shows the Restart bar; with no service worker the page just stays as it is)
 window.__cases = caseGroup; window.__engine = engine; window.__breakAll = () => breakers().reduce((n, f) => n + f(0, 0, 500).length, 0); window.__checkUpdate = () => updates.check(); window.__setMetric = setMetric; window.__openLog = () => openShotLog(); window.__plates3d = plates3d; window.__panzer3d = panzer3d; window.__fx = fx; window.__camera = camera; window.__plates = () => platesNow; window.__muzzleFx = muzzleFx; window.__bore = bore;
-await loadTankModels((missionSpecs ?? [targetFor(scn, remembered.target)]).map(typeOf));   // the Blender tanks and vehicles this range needs; ?codetank shows the ones drawn in code
+await ldDownloads(0.6, 0.62, loadTankModels((missionSpecs ?? [targetFor(scn, remembered.target)]).map(typeOf)));   // the Blender tanks and vehicles this range needs; ?codetank shows the ones drawn in code
+await ldStage(0.62, 'Placing the targets');
 if (missionSpecs) placeTargets(missionSpecs); else { const t = targetFor(scn, remembered.target); placePlates({ ...t, layout: layoutOf(t) }); }
-try { if (sessionStorage.getItem('ord-intro') && !sharedShot && $('menu').hidden) { sessionStorage.removeItem('ord-intro'); setTimeout(() => { introDue = false; runIntro(); }, 600); } else introDue = false; } catch { introDue = false; }   // after the targets are placed: they wait for their models
+try { if (sessionStorage.getItem('ord-intro') && !sharedShot && $('menu').hidden) { sessionStorage.removeItem('ord-intro'); startIntro = () => setTimeout(() => { introDue = false; runIntro(); }, 600); } else introDue = false; } catch { introDue = false; }   // once the loading screen has gone
 // test hooks: set the target or weather without the start menu
 window.__setTarget = (o) => { const t = { ...targetFor(scn), ...(targetSpec || {}), ...o }; placePlates({ ...t, layout: layoutOf(t) }); };
 window.__setWeather = (o) => { Object.assign(weather, o); };
@@ -1101,9 +1119,7 @@ if (qualityName() !== 'saver') setInterval(() => {
   if (!menuUp() && !worldHeld()) slots.forEach((S, i) => { const r = S.route, k = S.targetSpec?.kind; if (['panzer', 'truck', 'halftrack'].includes(k) && r?.speed > 0 && r.frozen == null && !r.coast && !S.met && S.mover.visible) { const c = S.panzer3d.center; engines.push({ id: i, kind: k, ...heard({ x: c.x + S.mover.position.x, y: c.y, z: c.z + S.mover.position.z }) }); } });
   blast.ambience({ windMph: weather.windMph, sea: env.id === 'beach', guns: !!scn.mission && !menuUp() && !inReplay, engines });
 }, 250);
-window.__blast = blast; window.__ready = true;
-/* compile every shader the game will use while the loading screen is still up or the page is idle, so the first shot, flash or view change never stalls on a compile: everything hidden is shown for one compile pass and put back */
-createLifecycle({ scene, renderer, camera, engine, cams, say });   // ui/lifecycle.js
+window.__blast = blast;
 if (sharedShot) {   // a shared shot: a pop-up with the shot report and a Start replay button first, then the replay (Exit goes to the main menu)
   history.replaceState(null, '', location.pathname + location.search);
   const r = sharedShot, OUT = { perforation: 'Through the armour', ricochet: 'Ricochet', shatter: 'The shell shattered', failure: 'The shell failed', embedded: 'Stuck in the armour', ground: 'Hit the ground', burst: 'Burst' };
@@ -1132,3 +1148,10 @@ $('snap').addEventListener('click', () => {
 // A fixed screen on a phone: no pinch zoom, no double-tap zoom, no page scroll (Safari ignores the viewport lock).
 for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, (e) => e.preventDefault());
 document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || !e.target.closest?.('.app-controls, .app-card, #settings, #menu .mn-box, #card, #shotlog, #help')) e.preventDefault(); }, { passive: false });
+
+// ---- the end of loading: build every shader and send every picture and shape to the graphics chip behind the bar (ui/warmup.js), so nothing is left to stall the intro, the first shot or an explosion (?warm=0 does it in one go after the start instead, for checks that are not about loading: with no graphics chip it takes most of a page's start)
+if (num('warm', 1)) await warmup.staged((f, t, detail) => window.__ld?.(0.64 + 0.36 * f, t, detail), standIns());
+booted = true; engine.start(); if (!num('warm', 1)) warmSoon(); createLifecycle({ renderer, engine, cams });   // ui/lifecycle.js
+try { sessionStorage.removeItem('ord-updating'); } catch { /* ignore */ }
+{ window.__ld?.(1, 'Ready', ''); const ld = $('loading'); if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 500); } }
+startIntro?.(); tellLoaded(); window.__ready = true;

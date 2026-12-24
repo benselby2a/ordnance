@@ -47,7 +47,8 @@ export function createRenderer(canvas) {
   return renderer;
 }
 
-export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
+/** wait: draw nothing until start() is called (the app gets everything ready behind the loading bar first). */
+export function createEngine({ renderer, scene, camera, lights, hooks = {}, wait = false }) {
   const { sun, nearSun, sunBase, nearBase, sunU, sunV, sunDir } = lights;
   const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
 
@@ -311,8 +312,8 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
     lastT = 0;
     if (acc.k >= 0) { accFrame(); if (acc.k >= 0) kick(); }   // settled: refine, one frame per refresh
   }
-  let suspended = false;
-  const kick = () => { if (!rafId && !suspended) rafId = requestAnimationFrame(tick); };
+  let suspended = false, waiting = wait;
+  const kick = () => { if (!rafId && !suspended && !waiting) rafId = requestAnimationFrame(tick); };
 
   Object.assign(engine, {
     kick, markShadows, placeNearShadow, accRestore, renderWorld,
@@ -320,6 +321,10 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
     invalidate() { engine.pending = true; kick(); },
     /** Keep drawing for up to ms after a gesture ends, so easing can finish (capped at 4 s). */
     hold(ms) { coastUntil = performance.now() + Math.min(4000, ms); kick(); },
+    /** Draw one plain frame and one refining frame now, so the shaders of both are built. */
+    prime() { renderWorld(); if (acc.k >= 0) { accFrame(); if (acc.k >= 0) accFrame(); } },
+    /** Begin drawing (after createEngine({ wait: true })). */
+    start() { waiting = false; engine.invalidate(); },
     /** Set the size and draw; refinement then starts. */
     resize(W, H) {
       lastW = W; lastH = H;
@@ -330,7 +335,7 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {} }) {
       lens.uniforms.uAspect.value = W / H;
       const db = renderer.getDrawingBufferSize(new THREE.Vector2());
       acc.a.setSize(db.x, db.y); acc.b.setSize(db.x, db.y);
-      placeNearShadow(true);
+      placeNearShadow(true); if (waiting) return;
       renderWorld();
       kick();   // start refining
     },

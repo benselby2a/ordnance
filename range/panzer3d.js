@@ -254,14 +254,13 @@ export function createPanzer3d(scene, origin) {
       };
     });
   }
-  /** Make the explosion's parts and compile their shaders now, while the scenario loads: tiny stand-ins are drawn once by the renderer's compile and then removed. */
-  function warm(renderer, camera, scene) {
-    if (!body || !renderer?.compile) return; assets(); armHoles();
+  /** Make the explosion's parts now, while the scenario loads: tiny stand-ins go in the scene for the warm-up (ui/warmup.js) to build and draw. Returns what takes them out again. */
+  function standIns() {
+    if (!body) return () => {}; assets(); armHoles();
     const A = shared, dummies = [], put = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.scale.setScalar(0.0001); m.position.copy(tankPos); m.frustumCulled = false; group.add(m); dummies.push(m); };
     for (const m of [...A.plateMats, ...A.tornMats]) put(new THREE.BoxGeometry(1, 1, 1), m);
     put(A.roundGeo, A.roundMat); for (const m of A.chipMats) put(A.chipGeo, m);
-    const done = () => { for (const d of dummies) { group.remove(d); if (d.geometry !== A.roundGeo && d.geometry !== A.chipGeo) d.geometry.dispose(); } };
-    try { renderer.compile(scene, camera); } catch { /* a failed warm-up only costs the old hitch */ } done();
+    return () => { for (const d of dummies) { group.remove(d); if (d.geometry !== A.roundGeo && d.geometry !== A.chipGeo) d.geometry.dispose(); } };
   }
   /** A ricochet: the shell glances off at P and flies on along `dir` (unit, render frame): a white strike flash, a streak of glowing orange along the new line and a fan of sparks that way. */
   function ricochet(P, dir) {
@@ -440,5 +439,5 @@ export function createPanzer3d(scene, origin) {
     return live || moving;
   }
 
-  return { group, footprint, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, surfaceAt, restore, warm, ricochet, set onPop(f) { onPop = f; }, set onDressed(f) { onDressed = f; }, get exploded() { return exploded; }, set debrisRate(v) { debrisRate = v; }, get settled() { return pieces.every((p) => p.rest); }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest, big: !!p.big, low: p.big ? lowestY(p.obj) : p.obj.position.y - p.rad })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
+  return { group, footprint, get center() { return tankPos.clone(); }, get groundY() { return groundY; }, set, clear, setFire, explode, react, surfaceAt, restore, standIns, ricochet, set onPop(f) { onPop = f; }, set onDressed(f) { onDressed = f; }, get exploded() { return exploded; }, set debrisRate(v) { debrisRate = v; }, get settled() { return pieces.every((p) => p.rest); }, debris: () => pieces.map((p) => ({ x: p.obj.position.x, y: p.obj.position.y, z: p.obj.position.z, rest: p.rest, big: !!p.big, low: p.big ? lowestY(p.obj) : p.obj.position.y - p.rad })), update, get burning() { return burn > 0; }, dispose() { wfx.dispose(); clear(); scene.remove(group); own.forEach((o) => o.dispose()); } };
 }

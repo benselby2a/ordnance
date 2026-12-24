@@ -6,7 +6,7 @@
 // The 3D models (models/) are the exception: each is fetched the first time a mission needs it and then kept in a cache of its own, which
 // outlives updates; a model is fetched again only when its fingerprint in precache.json changes. With no network and no copy, the game
 // draws its built-in shape instead.
-const BUILD = 390;   // stamped by tools/stamp.mjs
+const BUILD = 391;   // stamped by tools/stamp.mjs
 const CACHE = 'ordnance-b' + BUILD;
 const MODELS = 'ordnance-models';
 const url = (f) => new URL(f, self.registration.scope).href;
@@ -16,7 +16,9 @@ async function models() { const r = await (await caches.open(CACHE)).match(url('
 async function model(req, f) {
   const h = (await models())[f]; if (!h) return fetch(req);
   const kept = await caches.open(MODELS), key = url(f) + '?h=' + h, hit = await kept.match(key); if (hit) return hit;
-  const r = await fetch(url(f), { cache: 'no-cache' }); if (r.ok) await kept.put(key, r.clone()).catch(() => {}); return r;   // no room to keep it: still usable now
+  const r = await fetch(url(f), { cache: 'no-cache' }); if (!r.ok || !r.body) return r;
+  const [page, copy] = r.body.tee(), head = { status: r.status, headers: r.headers }, stored = kept.put(key, new Response(copy, head)).catch(() => {});   // no room to keep it: still usable now
+  return new Response(page.pipeThrough(new TransformStream({ flush: () => stored })), head);   // passed on as it arrives, so the loading bar can count it; it ends once the copy is kept
 }
 
 self.addEventListener('install', (e) => {

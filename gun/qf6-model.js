@@ -2,19 +2,11 @@
 // that elevate, traverse and recoil), in place of the shapes drawn in code; those stay as the fallback when the files cannot be loaded and on
 // the two lightest quality settings.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { loadModelFiles } from '../render/assets.js';
 import { makeLitMaterial } from '../render/materials.js';
 
-const DIR = new URL('../models/', import.meta.url).href;
-
-/** Fetch the model and its pictures. Resolves to null when anything is missing or it takes longer than `patience` ms. */
-export async function loadQF6Model(patience = 20000) {
-  const tex = new THREE.TextureLoader(), pic = async (name, srgb) => { const t = await tex.loadAsync(`${DIR}qf6-${name}.webp`); t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const all = Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}qf6.glb`), pic('base', true), pic('normal'), pic('orm')]);
-  const late = new Promise((r) => { setTimeout(r, patience, null); });
-  try { const got = await Promise.race([all, late]); if (!got) return null; const [g, base, normal, orm] = got; return { scene: g.scene, base, normal, orm }; } catch (e) { console.warn('gun model not loaded, using the built-in one', e); return null; }
-}
+/** Fetch the model and its pictures. Resolves to null when anything is missing. */
+export const loadQF6Model = () => loadModelFiles('qf6', 'the 6-pounder').catch((e) => { console.warn('gun model not loaded, using the built-in one', e); return null; });
 
 /** Dress the rig `gun` (from buildQF6) in the loaded model. */
 export function wearQF6Model(gun, model) {

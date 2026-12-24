@@ -1,18 +1,13 @@
 // The sandbags and ammunition boxes round the gun, built and baked in Blender (tools/models/pit.py) and stored in models/. buildProps() draws plain
 // ones in code first; wearPit() puts these in their places. The code-drawn ones stay when the files cannot be loaded and on the two lightest settings.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { loadModelFiles } from '../render/assets.js';
 import { makeLitMaterial } from '../render/materials.js';
 
-const DIR = new URL('../models/', import.meta.url).href, BAGS = ['bag0', 'bag1', 'bag2'];
+const BAGS = ['bag0', 'bag1', 'bag2'];
 
-/** Fetch the model and its pictures. Resolves to null when anything is missing or it takes longer than `patience` ms. */
-export async function loadPitModel(patience = 20000) {
-  const tex = new THREE.TextureLoader(), pic = async (name, srgb) => { const t = await tex.loadAsync(`${DIR}pit-${name}.webp`); t.flipY = false; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const all = Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}pit.glb`), pic('base', true), pic('normal'), pic('orm')]), late = new Promise((r) => { setTimeout(r, patience, null); });
-  try { const got = await Promise.race([all, late]); if (!got) return null; const [g, base, normal, orm] = got; return { scene: g.scene, base, normal, orm }; } catch (e) { console.warn('sandbags and boxes not loaded, using the built-in ones', e); return null; }
-}
+/** Fetch the model and its pictures. Resolves to null when anything is missing. */
+export const loadPitModel = () => loadModelFiles('pit', 'the gun pit').catch((e) => { console.warn('sandbags and boxes not loaded, using the built-in ones', e); return null; });
 
 /**
  * Put the model's bags and boxes where the code-drawn ones stand.
