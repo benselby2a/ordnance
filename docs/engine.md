@@ -60,6 +60,8 @@ To add a material that matches the canyon's look, patch it the same way, or the 
 - **Anything that animates must stop kicking when it stops.** If you forget, the page redraws forever and drains phone batteries.
 - The browser checks fail if the page is still looping after a gesture settles (`__canyonDebug().looping`).
 - **Never queue a second requestAnimationFrame directly.** It makes every frame draw twice.
+- **Continuous motion belongs in `hooks.update` (return true), never on a timer of its own that calls `invalidate()`.** Between such calls the engine thinks the scene is still and draws refining frames, shadow maps included, which judders. Place it by `engine.frameTime`; `engine.frameMs` caps the pace.
+- **Time anything in a scenario with `ui/clock.js`** (`now`, `later`, `cancel`), not `performance.now()` or `setTimeout`: the game's clock stands still while the page is hidden. `engine.frameTime` is the screen's clock; subtract `clock.lost`. Sound also stops when the window loses focus (`audio/blast.js`).
 - **Pace animation by elapsed time, not per frame.** Easing per frame speeds up and slows down with the frame rate, which reads as judder.
 
 ## Refining the picture when still (accumulation)

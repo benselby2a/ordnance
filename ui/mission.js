@@ -1,6 +1,7 @@
 // What the game is about: the coach banner (the tutorial's next instruction, or a challenge's goal and verdict), the shot
 // budget and stars, and the game over card with the kill camera. `d` carries the app's parts; its getters read what
 // changes during play.
+import { later, cancel } from './clock.js';
 import { achieved, status as chStatus, starText, parseBest } from './challenges.js';
 import { tutorialStep } from './tutorial.js';
 import { describe } from './setup.js';
@@ -15,7 +16,7 @@ export function createMission(d) {
   let chUsed = 0, chMet = false, chBusy = false, tutorDone = false, tutorSawReport = false;
   // a mission can have several targets on the range at once (scn.targets): the shot budget is shared and the mission is won when every one is down (or just the named one);
   // a 'hold' mission also fails if one reaches the gun
-  const missionSpecs = scn.targets?.length > 1 ? scn.targets.map(targetSpecOf) : null; let breached = false;
+  const missionSpecs = scn.targets?.length > 1 ? scn.targets.map(targetSpecOf) : null; let breached = false, escaped = false;   // lost: one reached the gun, or one drove out of sight
   const namedIx = scn.objective === 'named' && missionSpecs ? Math.min(missionSpecs.length - 1, scn.named ?? missionSpecs.length - 1) : -1;
   const missionMet = () => (namedIx >= 0 ? !!slots[namedIx]?.met : slots.every((S) => S.met));
   const goalFor = (spec) => (scn.mission && spec?.kind !== 'wall' ? 'knockout' : ch.goal);   // in a mission a vehicle counts only when it is out of action, not merely pierced
@@ -26,14 +27,14 @@ export function createMission(d) {
   // ---- game over: when the target is destroyed the result is stored, the stars are locked for the rest of the visit, and a card offers the menu or carrying on
   let finished = false, goPending = false, sessionShots = 0, sessionHits = 0, results = (() => { try { return parseResults(
     localStorage.getItem('ord-results') || '[]'); } catch { return []; } })();
-  let goStars = 0, killRec = null;
+  let goStars = 0, killRec = null, goShown = false;   // goShown: the "complete" card has been up, so End Scenario may show once it is closed
   function flagOver(stars) {
     if (finished) return;
     if (scn.tutorial) markDone();   // the tutorial's shot counts as done before the kill cam locks the stars
     finished = true; goPending = true; goStars = stars; killRec = d.lastRec; killShown = false;
     results = addResult(results, { scn: scn.id, title: scn.title.replace(/\s+[★☆]+$/, ''), t: Date.now(), shots: sessionShots, hits: sessionHits, stars: ch ? stars : 0, year: gunYear });
     if (!scn.tutorial) try { localStorage.setItem('ord-results', JSON.stringify(results)); } catch { /* storage full or off */ }
-    if ($('card').hidden) setTimeout(tryGameOver, 700);   // otherwise the report's closing starts it
+    if ($('card').hidden) later(tryGameOver, 700);   // otherwise the report's closing starts it
   }
   let goReplay = false, goTimer = 0, reportAfter = false, killShown = false, numSnap = '';   // reportAfter: the killing shot's replay comes first, then its report, then the card
   function tryGameOver() {
@@ -52,7 +53,7 @@ export function createMission(d) {
     const body = $('go-body'); body.textContent = '';
     for (const [k, v] of summarise(r, !!ch, goStars)) { const row = body.insertRow(); row.insertCell().textContent = k; row.insertCell().textContent = v; }
     $('go-report').hidden = true; $('go-show').setAttribute('aria-expanded', 'false'); $('go-show').hidden = !killRec; $('go-replay').hidden = $('go-link').hidden = !killRec;
-    box.hidden = false; engine.invalidate();
+    box.hidden = false; goShown = true; coach(); engine.invalidate();
   }
   // the killing shot's report, replay and link, from the game over card
   const OUTCOME_TEXT = { perforation: 'Went through', ricochet: 'Ricochet', shatter: 'Shattered', failure: 'Failed', embedded: 'Stuck in the plate', ground: 'Hit the ground', burst: 'Burst' };
@@ -76,7 +77,7 @@ export function createMission(d) {
     const url = location.origin + location.pathname + '#s=' + encodeLink(killRec);
     (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(() => {
       $('go-link').textContent = 'Link copied';
-      setTimeout(() => { $('go-link').textContent = 'Copy replay link'; }, 2500);
+      later(() => { $('go-link').textContent = 'Copy replay link'; }, 2500);
     }, () => {
       prompt('Copy this link', url);
     });
@@ -130,7 +131,11 @@ export function createMission(d) {
       if (step.done) { markDone(); if (tutorSawReport) { tutorDone = true; highlight(''); box.hidden = true; return; } action = ['Got it', () => { tutorDone = true; coach(); }]; }   // the report has been read and closed: the last tip goes with it
     } else if (ch) {
       const st = chStatus(ch, chUsed, chMet && !breached);
-      if (breached) { text = 'It reached the gun. Hold the position, then try again.'; action = ['Try again', challengeReset]; action2 = ['Back to campaign', leaveToMenu]; }
+      if (breached) {
+        text = escaped ? 'It got away. Stop every vehicle before it leaves the road, then try again.' : 'It reached the gun. Hold the position, then try again.';
+        action = ['Try again', challengeReset];
+        action2 = ['Back to campaign', leaveToMenu];
+      }
       else if (chBusy) text = `Shot ${chUsed} of ${ch.shots} is on its way.`;
       else if (st.state === 'won') { text = `Done in ${chUsed} shot${chUsed > 1 ? 's' : ''}: ${starText(st.stars)}${best[scn.id] ? `  Best ${starText(best[scn.id])}` : ''}`; }
       else if (st.state === 'lost') { text = 'Out of shots. '; action = ['Try again', challengeReset]; action2 = ['Back to campaign', leaveToMenu]; }
@@ -142,16 +147,20 @@ export function createMission(d) {
     }
     if (!(scn.tutorial && !tutorDone)) highlight('');
     document.body.dataset.spent = ch && !chBusy && (breached || chStatus(ch, chUsed, chMet && !breached).state === 'lost') ? '1' : '';   // out of shots (or overrun): the controls go until Try again
-    { const over = finished || (!!ch && !chBusy && (breached || chStatus(ch, chUsed, chMet && !breached).state !== 'playing')), b = $('endscn'); if (b) b.hidden = !over || scn.tutorial && !finished; }   // the scenario is won or lost: it can be ended
+    // won: only after the "complete" card has been up; lost: with the verdict
+    {
+      const over = goShown || (!!ch && !finished && !chBusy && (breached || chStatus(ch, chUsed, chMet && !breached).state === 'lost')), b = $('endscn');
+      if (b) b.hidden = !over || scn.tutorial && !finished;
+    }
     tgtIcons();
     box.hidden = !text;
     // a mission's status slides down for three seconds when it changes, then slides away; a verdict with a button, and the tutorial, stay up
     const auto = !!ch && !scn.tutorial && !action && !!text, key = text + '|' + (action ? action[0] : '');
     if (ch && chBusy && !breached) { /* a shot in the air: leave the banner as it is */ }
-    else if (!auto) { clearTimeout(coachTimer); box.classList.remove('away'); lastCoachKey = ''; }
+    else if (!auto) { cancel(coachTimer); box.classList.remove('away'); lastCoachKey = ''; }
     else if (key !== lastCoachKey) {
-      lastCoachKey = key; clearTimeout(coachTimer); box.classList.remove('away', 'drop'); void box.offsetWidth; box.classList.add('drop');
-      coachTimer = setTimeout(() => { box.classList.remove('drop'); box.classList.add('away'); }, 3000);
+      lastCoachKey = key; cancel(coachTimer); box.classList.remove('away', 'drop'); void box.offsetWidth; box.classList.add('drop');
+      coachTimer = later(() => { box.classList.remove('drop'); box.classList.add('away'); }, 3000);
     } txt.textContent = text; btn.hidden = !action;
     if (action) { btn.textContent = action[0]; btn.onclick = action[1]; }
     btn2.hidden = !action2; if (action2) { btn2.textContent = action2[0]; btn2.onclick = action2[1]; }
@@ -160,7 +169,7 @@ export function createMission(d) {
     chUsed = 0;
     chMet = false;
     chBusy = false;
-    breached = false;
+    breached = escaped = false;
     if (missionSpecs) placeTargets(missionSpecs); else if (d.targetSpec) placePlates(d.targetSpec);
     coach();
   }
@@ -177,7 +186,7 @@ export function createMission(d) {
       if (st.state === 'won') flagOver(st.stars);
     };
     win();   // a winning shot is known the moment it is fired: flag it now so its replay comes before the shot report
-    setTimeout(() => {   // the rest of the verdict waits for the shell to land
+    later(() => {   // the rest of the verdict waits for the shell to land
       chBusy = false; win();
       coach();
     }, 3500 + tof * 1000);
@@ -203,24 +212,24 @@ export function createMission(d) {
   }
   /** End the kill camera's replay after `ms` unless it has ended itself. */
   function armKillCamEnd(ms) {
-    if (goReplay) { clearTimeout(goTimer); goTimer = setTimeout(() => { if (goReplay) d.endReplay(); }, ms); }
+    if (goReplay) { cancel(goTimer); goTimer = later(() => { if (goReplay) d.endReplay(); }, ms); }
   }
   function replayEnded() {
     if (!goReplay) return;
     goReplay = false;
-    clearTimeout(goTimer);
+    cancel(goTimer);
     if (reportAfter) {
       reportAfter = false;
       killShown = true;
-      setTimeout(() => { $('numbers').innerHTML = numSnap; d.showReport(); }, 400);   /* the replay cleared the figures: put back the ones of the real shot */
-    } else setTimeout(showGameOver, 300);
+      later(() => { $('numbers').innerHTML = numSnap; d.showReport(); }, 400);   /* the replay cleared the figures: put back the ones of the real shot */
+    } else later(showGameOver, 300);
   }
   return {
     coach, flagOver, tryGameOver, shotFired, markDone, leaveToMenu, noteLaid, killCamDue, startKillCam, armKillCamEnd, replayEnded, tutorCtx, missionSpecs,
-    /** A hold mission still being fought: a vehicle that reaches the line loses it. */
-    get holding() { return !!ch && !!scn.hold && !breached && !finished; },
+    /** Still being fought: a vehicle that reaches the line, or drives out of sight, can still lose it. */
+    get running() { return !!ch && !breached && !finished; },
     holdLine: HOLD_LINE_M,
-    breach() { breached = true; coach(); },
+    breach(away = false) { breached = true; if (away) escaped = true; coach(); },
     get breached() { return breached; },
     get finished() { return finished; },
     get best() { return best; },

@@ -62,8 +62,32 @@ function makeBocage(seed, lane = true) {
   };
 }
 
-/** @returns {(x:number, z:number)=>number} ground height in metres for any point; 0 beyond the edge. */
-export function makeHeight(seed = 1, style = 'dunes') {
+// High ground (a mission's `perch`): the firing point stays at height 0 on the brow of a broad spur, and the country below lies `drop` metres lower.
+export const SPUR = { brow: 8, round: 6, run: 230, wide: 1.8 };   // m: level ground on top, the brow rounded over this, the slope down (steep, then easing), and how much wider than deep it is
+export const ROAD = { half: 3.5, verge: 14, blend: 40, reach: 320 };   // m: half the road's width; level this far each side, back to the country's own shape by `blend`; and how far it runs left and right
+
+/** How far down the spur a point is: 0 at the brow, 1 at the foot and beyond. */
+export function spurAt(x, z) {
+  const r = Math.hypot(x / SPUR.wide, z) - SPUR.brow, c = SPUR.round, u = r <= 0 ? 0 : r < c ? r * r / (2 * c) : r - c / 2;
+  return Math.min(1, u / SPUR.run);
+}
+
+/** The road across the range below the spur, at `roadM` metres: 1 on it and its verges, 0 clear of it. */
+export const roadAt = (x, z, roadM) => (1 - smooth(ROAD.verge, ROAD.blend, Math.abs(z + roadM))) * (1 - smooth(ROAD.reach, ROAD.reach + 60, Math.abs(x)));
+
+/**
+ * @param {{drop:number, roadM?:number}|null} perch  the gun on high ground: how far below it the country lies (m), and the road across it
+ * @returns {(x:number, z:number)=>number} ground height in metres for any point; 0 (or -drop) beyond the edge.
+ */
+export function makeHeight(seed = 1, style = 'dunes', perch = null) {
+  const raw = rawHeight(seed, style, !!perch); if (!perch) return raw;
+  return (x, z) => {
+    const s = spurAt(x, z), front = perch.roadM ? smooth(perch.roadM + 60, perch.roadM - 60, -z) : 0, relief = (0.2 + 0.8 * s) * (1 - 0.6 * front), road = perch.roadM ? roadAt(x, z, perch.roadM) : 0;   // the slope, and the country this side of the road, are smoother than the rest, so no rise hides the road
+    return raw(x, z) * relief * (1 - road) - perch.drop * (1 - Math.pow(1 - s, 2.5));
+  };
+}
+
+function rawHeight(seed, style, dry) {
   if (style === 'terraces') return makeTerraces(seed);
   if (style === 'bocage') return makeBocage(seed);
   if (style === 'shore') return makeBocage(seed, false);   // the landing beach: the same gentle ground, flatter, with no sunken lane
@@ -83,8 +107,8 @@ export function makeHeight(seed = 1, style = 'dunes') {
     const ridgeMask = smooth(2300, 2900, d);
     const ridge = ridgeMask * (12 + 40 * n3(x / 800 + 2, z / 800 + 7));   // long, low swells
     const edge = (1 - smooth(330, 480, Math.abs(x))) * (1 - smooth(3000, 3300, d)) * (1 - smooth(150, 300, z));
-    const od = Math.hypot(x - OASIS.x, z - OASIS.z), hollow = od < OASIS.hollow ? OASIS.depth * (1 - smooth(OASIS.pond * 0.6, OASIS.hollow, od)) : 0;
-    return edge * (pad * dunes * (od < OASIS.hollow * 1.6 ? smooth(OASIS.hollow, OASIS.hollow * 1.6, od) : 1) + ridge) - hollow;
+    const od = Math.hypot(x - OASIS.x, z - OASIS.z), hollow = !dry && od < OASIS.hollow ? OASIS.depth * (1 - smooth(OASIS.pond * 0.6, OASIS.hollow, od)) : 0;
+    return edge * (pad * dunes * (!dry && od < OASIS.hollow * 1.6 ? smooth(OASIS.hollow, OASIS.hollow * 1.6, od) : 1) + ridge) - hollow;
   };
 }
 
@@ -97,19 +121,19 @@ function lines(from, to, stepAt) {
 }
 
 /** Grid lines (xs ascending, zs from +z to -z) and the height at every vertex, row by row over z. */
-export function makeGrid(seed = 1, style = 'dunes') {
-  const height = makeHeight(seed, style);
+export function makeGrid(seed = 1, style = 'dunes', perch = null) {
+  const height = makeHeight(seed, style, perch);
   const xs = lines(EXTENT.xMin, EXTENT.xMax, (x) => Math.min(9, 2.5 + 0.015 * Math.abs(x)));
   const zs = lines(EXTENT.zMax, EXTENT.zMin, (z) => Math.min(8, 2 + 0.004 * Math.max(0, -z)));
   const h = new Float32Array(xs.length * zs.length);
   for (let j = 0; j < zs.length; j++) for (let i = 0; i < xs.length; i++) h[j * xs.length + i] = height(xs[i], zs[j]);
-  return { xs, zs, h, height };
+  return { xs, zs, h, height, outside: perch ? -perch.drop : 0 };
 }
 
 /** Height of the rendered mesh (triangle interpolation) at x, z: what the eye sees. */
 export function meshHeight(grid, x, z) {
   const { xs, zs, h } = grid, W = xs.length;
-  if (x < xs[0] || x > xs[W - 1] || z > zs[0] || z < zs[zs.length - 1]) return 0;
+  if (x < xs[0] || x > xs[W - 1] || z > zs[0] || z < zs[zs.length - 1]) return grid.outside;
   let i = 0, lo = 0, hi = W - 1;
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; }
   i = lo;

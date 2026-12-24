@@ -74,7 +74,7 @@ export function volcanoGeometry(rnd, height, width) {
   return g;
 }
 
-export function buildBackdrop(scene, { seed = 5, style = 'dunes', volcano = null } = {}) {
+export function buildBackdrop(scene, { seed = 5, style = 'dunes', volcano = null, base = 0 } = {}) {
   const rnd = mulberry32(seed), group = new THREE.Group(), own = [];
   const mat = makeLitMaterial({ vertexColors: true, roughness: 1 }); own.push(mat);
   const sand = makeLitMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }); own.push(sand);
@@ -105,6 +105,6 @@ export function buildBackdrop(scene, { seed = 5, style = 'dunes', volcano = null
       group.add(sm);
     }
   }
-  scene.add(group);
+  group.position.y = base; scene.add(group);
   return { group, dispose() { scene.remove(group); own.forEach((o) => o.dispose()); } };
 }

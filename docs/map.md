@@ -8,6 +8,7 @@ Find the code with `grep -n "<function name>" app.js`, then `Read` with `offset`
 | prefs, toasts, loading bar | `const prefs`, `const say`, `ldStage`, `ldDownloads`; the bar itself is `__ld` in `index.html`; the end of loading is the last lines of `app.js` |
 | targets on the range (slots) | `useSlot`, `placePlates`, `addTarget`, `placeTargets`, `buildVehicle` |
 | moving targets | `routeAt`, `offAt` (maths in `sim/route.js`) |
+| high ground (a mission's `perch`), the road below it | `perch`, `plainY`, `onRoad` (shape in `range/heightfield.js`: `SPUR`, `ROAD`; missions in `data/campaigns.js`: `column`) |
 | hit marks, knock-downs | `skinHit`, `hitNormal`, `knockDown` |
 | drill, animations, breech | `// ---- the drill`, `moveBreech`, `cartAnim`, `recoilAnim` |
 | replay | `replayShot`, `endReplay`, `replayImpact` |
@@ -29,6 +30,7 @@ Each is a `createX(deps)` that `app.js` calls once; `deps` getters read what cha
 | pointers (drag/pinch) | `ui/pointers.js` |
 | intro, briefing | `ui/intro.js` |
 | shader warm-up | `ui/warmup.js` (`staged` behind the loading bar, `now` for a target placed later) |
+| pausing while hidden: the game's clock and timers | `ui/clock.js` |
 | lost graphics context, return from the background | `ui/lifecycle.js` |
 
 ## Folders

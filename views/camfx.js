@@ -1,5 +1,6 @@
 // Camera response to a shot (exposure dips after the flash and recovers, a brief radial smear, heat shimmer over the muzzle)
 // and the heat shimmer of a hot day.
+import { now } from '../ui/clock.js';
 import * as THREE from 'three';
 import { qualityName } from '../render/params.js';
 
@@ -25,7 +26,7 @@ export function createCamFx(d) {
       ? 1.4 : 1);
     u.uShim.value = s; if (!s) return;
     camera.getWorldDirection(horizonV); horizonV.y = 0; if (horizonV.lengthSq() < 1e-6) horizonV.set(0, 0, -1); horizonV.normalize().multiplyScalar(4000).add(camera.position).setY(0);
-    u.uHorizon.value = horizonV.project(camera).y * 0.5 + 0.5; u.uTime.value = performance.now() / 1000;
+    u.uHorizon.value = horizonV.project(camera).y * 0.5 + 0.5; u.uTime.value = now() / 1000;
   }
   /** A shot fired from `muzzle` along `dir`. A replay lingers on it longer. */
   function start(replay, muzzle, dir) {

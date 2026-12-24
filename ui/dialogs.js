@@ -1,4 +1,5 @@
 // The dialogs round the game: the shot log (and its store), the settings, and the report a shared shot opens with.
+import { later } from './clock.js';
 import { renderLog } from './logview.js';
 import { scenarioById } from './scenarios.js';
 import { append, parseLog, toCsv, encodeLink } from '../sim/shotlog.js';
@@ -66,5 +67,5 @@ export function openSharedShot({ $, shot, metric, engine, replayShot }) {
     body.appendChild(p);
   }
   $('brief-x').textContent = 'Start replay'; $('briefing').hidden = false; engine.invalidate();
-  $('brief-x').addEventListener('click', () => setTimeout(() => replayShot(shot), 200), { once: true });
+  $('brief-x').addEventListener('click', () => later(() => replayShot(shot), 200), { once: true });
 }

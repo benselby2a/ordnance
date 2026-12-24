@@ -18,8 +18,8 @@ const checks = ['engine-shots', 'ui-dialogs', 'missions', 'envs-app', 'audio'].f
     const release = await B.acquireLock();   // one suite at a time on this machine; the workers use locks of their own
     const names = checks.map(([n]) => n).filter((n) => n !== 'kit-loads' && n !== 'layout');
     // longest first (times measured with 3 workers), so the end of the run is not one long straggler
-    const slow = ['mission-targets', 'shot-log', 'shot-log-share', 'campaign-return', 'no-truncation', 'drill-flow', 'remembered', 'fire-shot', 'soft-shot', 'coach', 'game-over', 'sight-pad',
-      'replay-before-report-challenge', 'destructible', 'offline-update', 'follow-shell', 'update-on-menu', 'report-popup', 'intro', 'loading-complete', 'armour-shot', 'mission-attack'];
+    const slow = ['shot-log-share', 'shot-log', 'no-truncation', 'campaign-return', 'drill-flow', 'fire-shot', 'remembered', 'mission-targets', 'soft-shot', 'coach', 'sight-pad', 'game-over',
+      'follow-shell', 'replay-before-report-challenge', 'update-on-menu', 'offline-update', 'destructible', 'report-popup', 'intro', 'loading-complete', 'armour-shot'];
     const queue = [...slow.filter((n) => names.includes(n)), ...names.filter((n) => !slow.includes(n)), 'kit-loads', 'layout'];
     let running = 0, next = 0, bad = 0;
     await new Promise((done) => {

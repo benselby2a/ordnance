@@ -17,8 +17,17 @@ export function createBlast() {
   let tickBuf = null, flight = null, flightBuf = null, crackBuf = null, ctx = null, master = null, dull = null, small = null, bus = null, wet = null, actions = 0, ears = null, noise = null,
     on = true, shots = 0;
   let space = 'desert', lastTake = -1, life = null, wanted = null, gunsAt = 0; const made = new Map(), queue = []; let working = 0; const R = rng(20431);
+  // silence while the player is elsewhere: the page hidden, or another window in front. Sounds that would start then are dropped, not saved up to play all at once
+  let away = false;
+  const setAway = (v) => { if (v === away) return; away = v; if (!ctx) return; if (away) ctx.suspend().catch(() => {}); else if (on) ctx.resume().catch(() => {}); };
+  if (typeof document !== 'undefined') {
+    away = document.hidden;
+    document.addEventListener('visibilitychange', () => setAway(document.hidden));
+    addEventListener('blur', () => setAway(true)); addEventListener('focus', () => setAway(document.hidden));
+    for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => setAway(false), true);   // a touch means the player is here, even if the browser never said so
+  }
   function ensure() {
-    if (!on) return null;
+    if (!on || away) return null;
     if (!ctx) {
       const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
       if (!AC) return null;
@@ -42,14 +51,9 @@ export function createBlast() {
       ir.copyToChannel(roomImpulse(ctx.sampleRate, 0.45, 6), 1);
       room.buffer = ir;
       wet = ctx.createGain(); wet.gain.value = TUNING.wet; bus.connect(wet); wet.connect(room); room.connect(small);
-      // no wind blowing from a page nobody is looking at
-      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
-        if (!ctx) return;
-        if (document.hidden) ctx.suspend().catch(() => {}); else if (on) ctx.resume().catch(() => {});
-      });
       prepare();
     }
-    if (ctx.state !== 'running' && !(typeof document !== 'undefined' && document.hidden)) ctx.resume().catch(() => {});   // suspended, or 'interrupted' after the app was in the background
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});   // suspended, or 'interrupted' after the app was in the background
     return ctx;
   }
   const env = (g, t0, peak, attack, decay) => {

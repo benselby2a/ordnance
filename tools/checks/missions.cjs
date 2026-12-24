@@ -71,8 +71,9 @@ module.exports = [
     const page = await B.openPage(c.browser, c.base, '/index.html?scenario=c-wall', { width: 390, height: 780, query: B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', timeout: 60000 });
     await page.evaluate(() => window.__ordFire(10, 0));
     const vis = (sel) => page.evaluate((q) => { const e = document.querySelector(q); return !!e && !e.hidden && !e.closest('[hidden]'); }, sel);
-    let order = '';
+    let order = '', early = false;
     for (let i = 0; i < 600 && !order.includes('G'); i++) {
+      if (!order.includes('G') && await page.evaluate(() => document.querySelector('#gameover').hidden && !document.querySelector('#endscn').hidden)) early = true;
       const [r, k, g] = [await vis('#replay-exit'), await vis('#card'), await vis('#gameover')];
       for (const [on, ch] of [[r, 'R'], [k, 'K'], [g, 'G']]) if (on && !order.includes(ch)) order += ch;
       if (await page.evaluate(() => {
@@ -81,6 +82,8 @@ module.exports = [
       })) bad.push('the coach banner overlaps the shot report');
       await page.waitForTimeout(100);
     }
+    if (early) bad.push('End Scenario showed before the challenge complete card');
+    await page.click('#go-continue'); await page.waitForTimeout(300); if (!(await page.isVisible('#endscn'))) bad.push('no End Scenario button after the challenge complete card');
     if (order !== 'RKG') bad.push('expected replay, report, card but saw ' + order);
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
@@ -153,7 +156,7 @@ module.exports = [
       await page.screenshot({ path: process.env.REPORT_SHOT });
       await page.evaluate(() => { document.querySelector('#card').hidden = true; });
     }
-    await page.evaluate(() => { for (let i = 0; i < 3; i++) window.__setMet(i); });
+    await page.evaluate(() => { for (let i = 0; i < window.__targets(); i++) window.__setMet(i); });
     if ((await shown()) !== 'false,false') bad.push('the controls should go under the last report: ' + await shown());
     if (page.errors.length) bad.push(page.errors.join('; '));
     await ctx.close();
@@ -308,6 +311,38 @@ module.exports = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
+  // Pieces knocked off a moving vehicle lie still on the ground while it drives on.
+  ['debris-stays', async (c) => {
+    const bad = [], page = await B.openPage(c.browser, c.base, '/index.html?scenario=proving', { width: 390, height: 780, query: B.STD_QUERY + '&brief=0', timeout: 60000 });
+    const r = await page.evaluate(async () => {
+      const pz = window.__panzer3d, m = window.__mover; pz.explode(); for (let i = 0; i < 400; i++) pz.update(50);
+      const seen = () => pz.debris().map((p) => p.at), a = seen(), x0 = m.position.x;
+      for (let i = 0; i < 60; i++) { m.position.x += 0.2; m.rotation.y += 0.004; pz.update(16); }
+      const b = seen(); m.position.x += 50; pz.update(16); const c = seen(); m.position.x = x0; m.rotation.y = 0;
+      return { n: a.length, rest: pz.settled, slid: Math.max(...a.map((p, i) => Math.hypot(...p.map((v, k) => v - b[i][k])))), carried: Math.min(...b.map((p, i) => c[i][0] - p[0])) };
+    });
+    if (r.n < 5 || !r.rest) bad.push('no settled debris to look at: ' + JSON.stringify(r));
+    if (r.slid > 0.02) bad.push(`debris moved ${r.slid.toFixed(2)} m while the vehicle drove 12 m`);
+    if (Math.abs(r.carried - 50) > 0.1) bad.push('debris was left behind when the vehicle was put somewhere else');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close(); return bad.length === 0 || bad.join('; ');
+  }],
+  // Hidden, the game stands still: the world clock, the intro's timers and the drawing all wait, and carry on when the page is back.
+  ['pause-hidden', async (c) => {
+    const bad = [], page = await B.openPage(c.browser, c.base, '/index.html?scenario=si1', { width: 390, height: 780, query: B.STD_QUERY.replace('intro=0', 'brief=0') , timeout: 60000 });
+    const hide = (h) => page.evaluate((v) => {
+      for (const [k, x] of [['hidden', v], ['visibilityState', v ? 'hidden' : 'visible']]) Object.defineProperty(document, k, { configurable: true, get: () => x });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, h);
+    await page.evaluate(() => { window.__rang = 0; window.__clock.later(() => { window.__rang++; }, 1500); });
+    await hide(true); await page.waitForTimeout(300); const a = await page.evaluate(() => [window.__clock.now(), window.__route().wclock, window.__engine.renders]);
+    await page.waitForTimeout(2500); const b = await page.evaluate(() => [window.__clock.now(), window.__route().wclock, window.__engine.renders, window.__rang]);
+    if (a.join() !== b.slice(0, 3).join() || b[3]) bad.push(`something went on while hidden: ${a} then ${b}`);
+    await hide(false); await page.waitForFunction(() => window.__rang === 1, null, { timeout: 10000 }).catch(() => bad.push('the timers did not carry on'));
+    if (!(await page.evaluate((n) => window.__engine.renders > n, b[2]))) bad.push('the picture did not come back');
+    if (page.errors.length) bad.push(page.errors.join('; '));
+    await page.context().close(); return bad.length === 0 || bad.join('; ');
+  }],
   // The scenario intro: round the gun, all the targets at once with a circle round each, a pan back; no controls on screen meanwhile; a tap skips it.
   ['intro', async (c) => {
     const bad = [];
@@ -380,6 +415,32 @@ module.exports = [
 
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
+    return bad.length === 0 || bad.join('; ');
+  }],
+  // High ground: the column drives the road below the gun, a shot led and laid downward hits it, the cameras stay above the low ground, and a vehicle that gets away loses the mission.
+  ['high-ground', async (c) => {
+    const page = await B.openPage(c.browser, c.base, '/index.html?scenario=no2', { width: 640, height: 360, query: B.STD_QUERY + '&brief=0&misfire=0&hangfire=0', timeout: 60000 }), bad = [];
+    const x0 = await page.evaluate(() => window.__mover.position.x);
+    await page.waitForFunction((x) => window.__mover.position.x > x + 1, x0, { timeout: 20000 }).catch(() => bad.push('the column did not drive along the road'));
+    await toView(page, 'impact');
+    await page.waitForFunction(() => window.__cam.position.y < -10, null, { timeout: 15000 }).catch(() => bad.push('the target view did not go down to the target'));
+    if (process.env.HIGH_SHOT) await page.screenshot({ path: process.env.HIGH_SHOT });
+    const shot = await page.evaluate(async () => {   // laid on the middle of the vehicle where it will be when the shell arrives
+      const m = await import('/sim/route.js'), mid = [0, 1, 2].map((k) => { const p = window.__plates(); return p.reduce((a, q) => a + q.c[k], 0) / p.length; }), r = window.__route();
+      const tof = Math.hypot(mid[0], mid[2]) / 800, z = mid[2] + m.routeOffset(r.wclock + tof - r.t0, r).dz, min = 10800 / Math.PI;
+      const elev = Math.atan2(mid[1] + 4.905 * tof * tof, Math.hypot(mid[0], z)) * min; window.__ordFire(elev, Math.atan2(z, mid[0]) * min);
+      return { y: mid[1], elev, out: window.__shotLog()[0]?.out.outcome };
+    });
+    if (!(shot.y < -20 && shot.elev < -60)) bad.push('the target is not well below the gun: ' + JSON.stringify(shot));
+    if (!shot.out || shot.out === 'ground') bad.push('a shot led and laid downward missed: ' + JSON.stringify(shot));
+    await page.context().close();
+    const p2 = await B.openPage(c.browser, c.base, '/index.html?scenario=no4', { width: 640, height: 360, query: B.STD_QUERY + '&brief=0', timeout: 60000 });
+    if (/got away/.test(await p2.textContent('#coach-text'))) bad.push('lost before it began');
+    await p2.evaluate(() => window.__setTarget({ zM: -205 }));   // five metres short of the end of the road
+    await p2.waitForFunction(() => /got away/.test(document.querySelector('#coach-text').textContent), null, { timeout: 30000 }).catch(
+      () => bad.push('a vehicle that drove out of sight did not lose the mission'));
+    for (const p of [page, p2]) if (p.errors.length) bad.push(p.errors.join('; '));
+    await p2.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
   // Campaign: its own sub menu with three campaigns, the first open and the others locked; a mission opens only after the one before is done.

@@ -5,9 +5,10 @@
 import * as THREE from 'three';
 import { makeLitMaterial } from '../render/materials.js';
 import { mulberry32 } from '../render/params.js';
-import { makeGrid, OASIS } from './heightfield.js';
+import { makeGrid, OASIS, EXTENT, ROAD } from './heightfield.js';
 import { patchGround } from './grounddetail.js';
 
+const TRACK = [0.66, 0.58, 0.44];   // the colour of a beaten road
 const GROUND_TILE = 6;   // metres per texture repeat
 
 /** Pasture detail that tiles (greyscale: the vertex colour sets the hue): dense short blades in two tones, bare earth and clover flecks, a few stones, no cracks. */
@@ -106,10 +107,28 @@ function groundTexture(seed, kind = 'sand') {
  * @returns {{ groundAt: (x:number, z:number) => number, mesh: THREE.Object3D, dispose: () => void }}
  *   groundAt: ground height (m) at render-frame x, z, for any point; flat (0) beyond the generated edge.
  */
-export function buildTerrain(scene, { seed = 1, style = 'dunes', sunDir = null, detail = true, ground: gnd = { base: [0.70, 0.54, 0.31], speck: 0.04 } } = {}) {
-  const grid = makeGrid(seed, style);
+export function buildTerrain(scene, { seed = 1, style = 'dunes', sunDir = null, detail = true, perch = null, ground: gnd = { base: [0.70, 0.54, 0.31], speck: 0.04 } } = {}) {
+  const grid = makeGrid(seed, style, perch);
   const { xs, zs, h } = grid, W = xs.length, H = zs.length, hf = grid.height;
   const NE = 0.8, CE = 3;   // metres: the step for the slope, and the wider one for the curvature (crest or trough)
+
+  // the ground's colour at a point, before specks and light: the mesh and the plain beyond it share this, so no edge shows between them
+  const colourAt = (x, z) => {
+    const wx = x + 55 * Math.sin(z * 0.0071 + 1.3) + 22 * Math.sin(z * 0.021), wz = z + 55 * Math.sin(x * 0.0059) + 22 * Math.sin(x * 0.017 + 2);   // the colour field is warped, so its patches wander instead of lining up
+    let v = 0.82 + 0.36 * (0.5 + 0.5 * Math.sin(wx * 0.013 + wz * 0.007) * Math.cos(wz * 0.011 - wx * 0.005)), tone = gnd.base;   // varied by long and short patches
+    if (gnd.fields) {   // fields: each rectangle of pasture, crop or stubble has its own tone, with crisp edges, so the ground reads as farmland
+      const fw = gnd.fields.w ?? 110, fh = gnd.fields.h ?? 140, ci = Math.floor(wx / fw), cj = Math.floor(wz / fh), hsh = (a, b) => {
+        const t = Math.sin(a * 127.1 + b * 311.7 + seed) * 43758.5453;
+        return t - Math.floor(t);
+      };
+      tone = gnd.fields.alt[Math.floor(hsh(ci, cj) * gnd.fields.alt.length)]; v *= 0.9 + 0.2 * hsh(cj, ci);
+    }
+    if (perch?.roadM) {   // the road below the high ground: a pale beaten track
+      const off = Math.abs(z + perch.roadM), k = off < ROAD.half ? 1 : off < 2 * ROAD.half ? 2 - off / ROAD.half : 0, on = k * Math.max(0, Math.min(1, (ROAD.reach + 60 - Math.abs(x)) / 60));
+      if (on > 0) { tone = tone.map((c, i) => c * (1 - on) + TRACK[i] * on); v = v * (1 - on) + on; }
+    }
+    return { tone, v };
+  };
 
   const pos = new Float32Array(W * H * 3), col = new Float32Array(W * H * 3), uv = new Float32Array(W * H * 2);
   const rnd = mulberry32(seed ^ 0xC01025);
@@ -117,25 +136,15 @@ export function buildTerrain(scene, { seed = 1, style = 'dunes', sunDir = null, 
     for (let i = 0; i < W; i++) {
       const k = j * W + i;
       pos[3 * k] = xs[i]; pos[3 * k + 1] = h[k]; pos[3 * k + 2] = zs[j]; uv[2 * k] = xs[i] / GROUND_TILE; uv[2 * k + 1] = zs[j] / GROUND_TILE;
-      // pale sand, varied by long and short patches, and a few dark gravel specks
-      const wx = xs[i] + 55 * Math.sin(zs[j] * 0.0071 + 1.3) + 22 * Math.sin(zs[j] * 0.021), wz = zs[j] + 55 * Math.sin(xs[i] * 0.0059) + 22 * Math.sin(xs[i] * 0.017 + 2);   // the colour field is warped, so its patches wander instead of lining up
-      const patch = 0.82 + 0.36 * (0.5 + 0.5 * Math.sin(wx * 0.013 + wz * 0.007) * Math.cos(wz * 0.011 - wx * 0.005));
+      const { tone: bs, v: v0 } = colourAt(xs[i], zs[j]);
       // curvature from the height function: crests a little paler, troughs a little darker
       const hc = h[k], curv = (hf(xs[i] - CE, zs[j]) + hf(xs[i] + CE, zs[j]) + hf(xs[i], zs[j] - CE) + hf(xs[i], zs[j] + CE) - 4 * hc) / (CE * CE);
       const cv = 1 - Math.max(-0.14, Math.min(0.14, curv * 2.2));
       const speck = rnd() < gnd.speck ? 0.8 : 1;
-      let v = patch * speck * cv, tone = null;
-      if (gnd.fields) {   // fields: each rectangle of pasture, crop or stubble has its own tone, with crisp edges, so the ground reads as farmland
-        const fw = gnd.fields.w ?? 110, fh = gnd.fields.h ?? 140, ci = Math.floor(wx / fw), cj = Math.floor(wz / fh), hsh = (a, b) => {
-          const t = Math.sin(a * 127.1 + b * 311.7 + seed) * 43758.5453;
-          return t - Math.floor(t);
-        };
-        tone = gnd.fields.alt[Math.floor(hsh(ci, cj) * gnd.fields.alt.length)]; v *= 0.9 + 0.2 * hsh(cj, ci);
-      }
+      const v = v0 * speck * cv;
       // pale Saharan gold; round the oasis the sand darkens and greens with damp and scrub
-      const od = style === 'dunes' ? Math.hypot(xs[i] - OASIS.x, zs[j] - OASIS.z) : 1e9, t = Math.min(1, Math.max(0, (OASIS.hollow * 1.3 - od) / (OASIS.hollow * 1.3 - OASIS.pond))),
+      const od = style === 'dunes' && !perch ? Math.hypot(xs[i] - OASIS.x, zs[j] - OASIS.z) : 1e9, t = Math.min(1, Math.max(0, (OASIS.hollow * 1.3 - od) / (OASIS.hollow * 1.3 - OASIS.pond))),
         gr = t * t * (3 - 2 * t);
-      const bs = tone ?? gnd.base;
       col[3 * k] = (bs[0] * (1 - gr) + 0.28 * gr) * v; col[3 * k + 1] = (bs[1] * (1 - gr) + 0.33 * gr) * v; col[3 * k + 2] = (bs[2] * (1 - gr) + 0.14 * gr) * v;
     }
   }
@@ -196,17 +205,30 @@ export function buildTerrain(scene, { seed = 1, style = 'dunes', sunDir = null, 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
 
-  // Beyond the grid the ground is flat at height 0, just under the mesh edge so the two never z-fight.
-  const skirtMat = makeLitMaterial({ color: style === 'dunes' ? new THREE.Color(0.64, 0.47, 0.27) : new THREE.Color(gnd.base[0] * 1.1, gnd.base[1] * 1.1, gnd.base[2] * 1.1), roughness: 0.96 });
-  // The plain to the horizon, cut into cells: as two 40 km triangles its depth was rounded so coarsely that it drew over wheels close to the eye.
-  const cuts = [-20000, -8000, -3000, ...Array.from({ length: 21 }, (_, i) => (i - 10) * 100), 3000, 8000, 20000], plain = new THREE.PlaneGeometry(40000, 40000, cuts.length - 1, cuts.length - 1);
-  {
-    const P = plain.attributes.position, U = plain.attributes.uv, n = cuts.length;
-    for (let i = 0; i < P.count; i++) { const x = cuts[i % n], y = -cuts[Math.floor(i / n)]; P.setXY(i, x, y); U.setXY(i, x / 40000 + 0.5, y / 40000 + 0.5); }
-    plain.computeBoundingSphere();
+  // Beyond the grid the ground is a flat plain at height 0, in the same sand. It has a hole under the grid (which is flat at 0 along its edges, and
+  // overlaps the plain a little): a plain running on beneath would cover every trough deeper than itself with a flat sheet.
+  // It is cut into cells: as two 40 km triangles its depth was rounded so coarsely that it drew over wheels close to the eye.
+  const HOLE = { x0: EXTENT.xMin + 10, x1: EXTENT.xMax - 10, z0: EXTENT.zMin + 50, z1: EXTENT.zMax - 20 };
+  const steps = (lo, hi) => {
+    const n = Math.round((hi - lo) / 90), far = [1.5, 4, 9, 20].map((k) => k * 1000), near = [90, 180, 270, 360, 500, 700, 1000];
+    return [...far.map((d) => lo - d).reverse(), ...near.map((d) => lo - d).reverse(), ...Array.from({ length: n + 1 }, (_, i) => lo + (hi - lo) * i / n), ...near.map((d) => hi + d),
+      ...far.map((d) => hi + d)];
+  };
+  const px = steps(HOLE.x0, HOLE.x1), pz = steps(HOLE.z0, HOLE.z1), PW = px.length, pp = [], pn = [], pc = [], pu = [], pi = [];
+  const mean = gnd.fields ? [0, 1, 2].map((k) => gnd.fields.alt.reduce((sum, c) => sum + c[k], 0) / gnd.fields.alt.length) : gnd.base;
+  for (const z of pz) for (const x of px) {   // the colour carries on across the edge, then fades to the average, as the cells grow too wide to hold the patches
+    const out = Math.max(HOLE.x0 - x, x - HOLE.x1, HOLE.z0 - z, z - HOLE.z1, 0), k = Math.min(1, out / 700), { tone, v } = colourAt(x, z);
+    pp.push(x, 0, z); pn.push(0, 1, 0); pu.push(x / GROUND_TILE, z / GROUND_TILE); for (let c = 0; c < 3; c++) pc.push(tone[c] * v * (1 - k) + mean[c] * k);
   }
-  const skirt = new THREE.Mesh(plain, skirtMat);
-  skirt.rotation.x = -Math.PI / 2; skirt.position.y = -0.02; skirt.receiveShadow = true;
+  for (let j = 0; j < pz.length - 1; j++) for (let i = 0; i < PW - 1; i++) {
+    if (px[i] >= HOLE.x0 && px[i + 1] <= HOLE.x1 && pz[j] >= HOLE.z0 && pz[j + 1] <= HOLE.z1) continue;
+    const a = j * PW + i, c = a + PW; pi.push(a, c, c + 1, a, c + 1, a + 1);
+  }
+  const plain = new THREE.BufferGeometry(); plain.setIndex(pi);
+  for (const [name, list, size] of [['position', pp, 3], ['normal', pn, 3], ['color', pc, 3], ['uv', pu, 2]]) plain.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  plain.computeBoundingSphere();
+  const skirt = new THREE.Mesh(plain, mat);
+  skirt.position.y = grid.outside - 0.02; skirt.receiveShadow = true;   // just under the mesh's edge, so the two never fight for the same depth
 
   const group = new THREE.Group();
   group.add(mesh, skirt);
@@ -214,6 +236,6 @@ export function buildTerrain(scene, { seed = 1, style = 'dunes', sunDir = null, 
   return {
     groundAt: (x, z) => grid.height(x, z),
     mesh: group, grid,
-    dispose() { texOwn.forEach((t) => t.dispose()); geo.dispose(); mat.dispose(); skirt.geometry.dispose(); skirtMat.dispose(); scene.remove(group); },
+    dispose() { texOwn.forEach((t) => t.dispose()); geo.dispose(); mat.dispose(); skirt.geometry.dispose(); scene.remove(group); },
   };
 }

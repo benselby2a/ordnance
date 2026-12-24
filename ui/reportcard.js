@@ -1,5 +1,6 @@
 // The shot report card: it slides down when the shell lands, shows a short report (More shows the rest) and a picture of the
 // target as it stands. `d` carries the app's parts; its getters read what changes during play.
+import { later, cancel } from './clock.js';
 import * as THREE from 'three';
 import { describe } from './setup.js';
 import { layout } from './layout.js';
@@ -17,7 +18,7 @@ export function createReportCard(d) {
   new MutationObserver(fitReport).observe($('numbers'), { childList: true });
   const setMore = (on) => {
     card.classList.toggle('more', on);
-    if (on) clearTimeout(toastTimer); else toastStart();
+    if (on) cancel(toastTimer); else toastStart();
     $('card-more').textContent = on ? 'Less' : 'More';
     $('card-more').setAttribute('aria-expanded', String(on));
     fitReport();
@@ -26,9 +27,9 @@ export function createReportCard(d) {
   $('card-more').addEventListener('click', () => setMore(!card.classList.contains('more')));
   // the report is a toast: it slides down from the top after a shot, waits 2 seconds (touching or hovering over it, or opening More, keeps it), then slides back up
   let toastTimer = 0, toastHeld = false, toastHide = 0;
-  const toastStart = () => { clearTimeout(toastTimer); if (!card.hidden && !toastHeld && !card.classList.contains('more')) toastTimer = setTimeout(hideReport, 2000); };
-  card.addEventListener('pointerenter', () => { toastHeld = true; clearTimeout(toastTimer); }); card.addEventListener('pointerleave', () => { toastHeld = false; toastStart(); });
-  card.addEventListener('pointerdown', () => { toastHeld = true; clearTimeout(toastTimer); });
+  const toastStart = () => { cancel(toastTimer); if (!card.hidden && !toastHeld && !card.classList.contains('more')) toastTimer = later(hideReport, 2000); };
+  card.addEventListener('pointerenter', () => { toastHeld = true; cancel(toastTimer); }); card.addEventListener('pointerleave', () => { toastHeld = false; toastStart(); });
+  card.addEventListener('pointerdown', () => { toastHeld = true; cancel(toastTimer); });
   // a picture of the target as it stands now (damage, fire and its number), taken from a three-quarter view with the camera moved for one draw and put back
   const thumbSize = new THREE.Vector3(), thumbC = new THREE.Vector3(), thumbSave = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
   function targetThumb() {
@@ -66,7 +67,7 @@ export function createReportCard(d) {
     targetThumb();
     $('card-tip').hidden = true;
     document.querySelectorAll('#card .tut-hi').forEach((e) => e.classList.remove('tut-hi'));
-    clearTimeout(toastHide);
+    cancel(toastHide);
     setMore(false);
     $('card-replay').hidden = d.inReplay || !d.lastRec;
     toastHeld = false;
@@ -79,11 +80,11 @@ export function createReportCard(d) {
     engine.invalidate();
   };
   function hideReport() {
-    clearTimeout(toastTimer);
+    cancel(toastTimer);
     if (card.hidden) return;
     card.classList.remove('in');
-    clearTimeout(toastHide);
-    toastHide = setTimeout(() => { card.hidden = true; coach(); engine.invalidate(); setTimeout(tryGameOver, 400); }, reduceMotion ? 0 : 350);
+    cancel(toastHide);
+    toastHide = later(() => { card.hidden = true; coach(); engine.invalidate(); later(tryGameOver, 400); }, reduceMotion ? 0 : 350);
     engine.invalidate();
   }
   $('card-replay').addEventListener('click', () => { if (d.lastRec) { hideReport(); replayShot(d.lastRec); } });
