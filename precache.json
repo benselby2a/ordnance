@@ -1,5 +1,5 @@
 {
- "build": 399,
+ "build": 401,
  "files": [
   "./",
   "app.js",
@@ -319,7 +319,7 @@
   "ui/panel.js": 16938,
   "ui/pointers.js": 4973,
   "ui/report.js": 1661,
-  "ui/reportcard.js": 6061,
+  "ui/reportcard.js": 6073,
   "ui/restart.js": 2313,
   "ui/results.js": 1365,
   "ui/scenarios.js": 5625,
