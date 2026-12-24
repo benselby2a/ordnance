@@ -15,25 +15,35 @@ export function gatherSkin(body, P, N, reach) {
   const frame = new THREE.Matrix4().compose(P, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), N), new THREE.Vector3(1, 1, 1));
   const into = frame.clone().invert(), m = new THREE.Matrix4(), one = new THREE.Matrix4(), home = new THREE.Matrix4(), ball = new THREE.Sphere();
   const v = [0, 1, 2].map(() => new THREE.Vector3()), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), parts = [];
+  // true if all three corners are beyond the same side of the slab h ± far
+  const apart = (a, b, c, h, far) => (a > h + far && b > h + far && c > h + far) || (a < h - far && b < h - far && c < h - far);
   const shown = (o) => { for (let q = o; q && q !== body.parent; q = q.parent) if (!q.visible) return false; return true; };
   body.traverse((o) => {
     if (!o.isMesh || o.userData.decal || !o.geometry?.attributes.position || !shown(o)) return;
     const g = o.geometry, pos = g.attributes.position, idx = g.index, n = idx ? idx.count : pos.count, tris = [];
     if (!g.boundingSphere) g.computeBoundingSphere();
     for (let k = 0; k < (o.isInstancedMesh ? o.count : 1); k++) {
-      m.copy(o.matrixWorld); if (o.isInstancedMesh) { o.getMatrixAt(k, one); if (Math.abs(one.determinant()) < 1e-12) continue; m.multiply(one); }
-      m.premultiply(into); ball.copy(g.boundingSphere).applyMatrix4(m); if (ball.center.length() > ball.radius + reach) continue;
+      m.copy(o.matrixWorld);
+      if (o.isInstancedMesh) {
+        o.getMatrixAt(k, one);
+        if (Math.abs(one.determinant()) < 1e-12) continue;
+        m.multiply(one);
+      }
+      m.premultiply(into); ball.copy(g.boundingSphere).applyMatrix4(m);
+      if (ball.center.length() > ball.radius + reach) continue;
+      // the point of the hit and the reach of the mark, in the part's own frame
       const flip = m.determinant() < 0 ? -1 : 1, near = home.copy(m).invert(), hx = near.elements[12], hy = near.elements[13], hz = near.elements[14], far = reach * 1.75 * near.getMaxScaleOnAxis();
-      const A = pos.isInterleavedBufferAttribute || pos.normalized ? null : pos.array, apart = (a, b, c, h) => (a > h + far && b > h + far && c > h + far) || (a < h - far && b < h - far && c < h - far);
+      const A = pos.isInterleavedBufferAttribute || pos.normalized ? null : pos.array;
       for (let i = 0; i + 2 < n; i += 3) {
         if (A) {   // most of a vehicle is nowhere near: passed over on its raw numbers, so a hit does not hold up the frame
           const a = 3 * (idx ? idx.array[i] : i), b = 3 * (idx ? idx.array[i + 1] : i + 1), c = 3 * (idx ? idx.array[i + 2] : i + 2);
-          if (apart(A[a], A[b], A[c], hx) || apart(A[a + 1], A[b + 1], A[c + 1], hy) || apart(A[a + 2], A[b + 2], A[c + 2], hz)) continue;
+          if (apart(A[a], A[b], A[c], hx, far) || apart(A[a + 1], A[b + 1], A[c + 1], hy, far) || apart(A[a + 2], A[b + 2], A[c + 2], hz, far)) continue;
         }
         for (let c = 0; c < 3; c++) v[c].fromBufferAttribute(pos, idx ? idx.getX(i + c) : i + c).applyMatrix4(m);
-        if (Math.min(v[0].x, v[1].x, v[2].x) > reach || Math.max(v[0].x, v[1].x, v[2].x) < -reach || Math.min(v[0].y, v[1].y, v[2].y) > reach || Math.max(v[0].y, v[1].y, v[2].y) < -reach
-          || Math.min(v[0].z, v[1].z, v[2].z) > reach || Math.max(v[0].z, v[1].z, v[2].z) < -reach) continue;
-        e1.subVectors(v[1], v[0]).cross(e2.subVectors(v[2], v[0])); const l = e1.length(); if (!(l > 0) || e1.z * flip / l < FACING) continue;
+        if (apart(v[0].x, v[1].x, v[2].x, 0, reach) || apart(v[0].y, v[1].y, v[2].y, 0, reach) || apart(v[0].z, v[1].z, v[2].z, 0, reach)) continue;
+        e1.subVectors(v[1], v[0]).cross(e2.subVectors(v[2], v[0]));
+        const l = e1.length();
+        if (!(l > 0) || e1.z * flip / l < FACING) continue;
         for (const q of v) tris.push(q.x, q.y, q.z);
       }
     }

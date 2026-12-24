@@ -1,5 +1,5 @@
 {
- "build": 61,
+ "build": 62,
  "files": [
   "./",
   "app.js",
@@ -276,7 +276,7 @@
   "range/trackpath.js": 1681,
   "range/trail.js": 2366,
   "range/vehicle-models.js": 26884,
-  "range/wrap.js": 5743,
+  "range/wrap.js": 5839,
   "range/wreckfx.js": 8232,
   "render/air.js": 6276,
   "render/assets.js": 4376,
@@ -351,7 +351,7 @@
   "vendor/three/addons/utils/BufferGeometryUtils.js": 31768,
   "vendor/three/three.module.min.js": 691648,
   "version.js": 100,
-  "views/cameras.js": 21502,
+  "views/cameras.js": 21525,
   "views/camfx.js": 2817,
   "views/keepout.js": 2805,
   "views/serveanim.js": 4197,

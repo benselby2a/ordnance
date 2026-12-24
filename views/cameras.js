@@ -160,7 +160,8 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     /** The clipping distance (m) for where the camera is: `far` when it can be, less when it is so low that the bottom of the picture would be cut open under the ground. */
     nearOverGround(far, least) {
       camera.updateMatrixWorld(); const e = camera.matrixWorld.elements;
-      return nearClear({ pos: camera.position.toArray(), right: [e[0], e[1], e[2]], up: [e[4], e[5], e[6]], ahead: [-e[8], -e[9], -e[10]], tan: Math.tan(camera.fov * Math.PI / 360), aspect: camera.aspect }, groundAt, far, least);
+      const eye = { pos: camera.position.toArray(), right: [e[0], e[1], e[2]], up: [e[4], e[5], e[6]], ahead: [-e[8], -e[9], -e[10]], tan: Math.tan(camera.fov * Math.PI / 360), aspect: camera.aspect };
+      return nearClear(eye, groundAt, far, least);
     },
     locked: false, menuLock: false,
     /** Circle slowly round the crew or target view, or stop. */
