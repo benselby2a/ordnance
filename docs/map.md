@@ -46,4 +46,6 @@ Each is a `createX(deps)` that `app.js` calls once; `deps` getters read what cha
 - Haze: `render/passes.js` defaults, `data/looks.js`. Grain/vignette: `render/lens.js`.
 
 ## Checks
-- `npm test` (~6 s). Browser checks: `node tools/check.cjs --only a,b` (checks live in `tools/checks/{engine-shots,ui-dialogs,missions,envs-app}.cjs`; `grep -n "\['name'" tools/checks/*.cjs` finds one; comma-separated names). Full run 10-20 min in the background, output to a file, then grep `^FAIL|all passed`. Run `node tools/stamp.mjs` first.
+- **Before a push:** `node tools/stamp.mjs`, `npm test` (~7 s), then `node tools/check.cjs --changed`: only the browser checks that cover the files changed since `origin/main` (in the background, output to a file, then grep `^FAIL|all passed`). `tools/affected.cjs` says which checks cover which files: add a rule there with a new kind of file, and add a check by name if a change needs one it does not pick.
+- **Do not run the full suite for an ordinary change** (`node tools/check.cjs`, 10-20 min): the weekly refactor routine runs it. `--changed` runs everything by itself when the checks' own shared tools or three.js change.
+- One check: `node tools/check.cjs --only a,b` (comma-separated names; they live in `tools/checks/{engine-shots,ui-dialogs,missions,envs-app,audio}.cjs`; `grep -n "\['name'" tools/checks/*.cjs` finds one).

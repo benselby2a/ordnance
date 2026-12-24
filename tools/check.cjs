@@ -1,5 +1,6 @@
 // Tier 2: browser checks. One Chromium launch, named checks run in order, pass/FAIL lines,
-// and a final no-page-errors check.   usage: node tools/check.cjs [--only <name>]
+// and a final no-page-errors check.   usage: node tools/check.cjs [--only <name>[,<name>]] [--changed [<ref>]]
+// --changed runs only the checks that cover what differs from origin/main (or <ref>): tools/affected.cjs says which. Run it before a push.
 const B = require('./browser.cjs');
 const checks = ['engine-shots', 'ui-dialogs', 'missions', 'envs-app', 'audio'].flatMap((f) => require('./checks/' + f + '.cjs'));   // the checks live in tools/checks/, in this order
 // Each check: async (ctx) => true | string (failure detail). ctx = { browser, base, page }.
@@ -10,17 +11,24 @@ const checks = ['engine-shots', 'ui-dialogs', 'missions', 'envs-app', 'audio'].f
   const only = i > 0 ? process.argv[i + 1] : null, onlySet = only ? new Set(only.split(',')) : null;   // --only a,b runs just those
   const unknown = onlySet ? [...onlySet].filter((o) => !checks.some(([n]) => n === o)) : [];
   if (unknown.length) { console.log(`FAIL  unknown check "${unknown[0]}" (have: ${checks.map(([n]) => n).join(', ')})`); process.exit(1); }
-  let failed = 0;
+  let failed = 0, picked = null;
+  const ci = process.argv.indexOf('--changed');
+  if (ci > 0) {
+    const ref = process.argv[ci + 1], { files, names } = require('./affected.cjs').affected(ref && !ref.startsWith('--') ? ref : undefined);
+    if (names === 'all') console.log(`${files.length} files changed, one of them behind every check: running them all`);
+    else if (!names.length) { console.log(`all passed: no browser check covers the ${files.length} files changed`); process.exit(0); }
+    else { picked = new Set(names); console.log(`${files.length} files changed: running ${names.length} of ${checks.length} checks (${names.join(', ')})`); }
+  }
   // Without --only the checks run in worker processes, each with its own Chromium (jobs = CPUs - 1 up to 3; --jobs N to change, --jobs 1 for one after another).
   const ji = process.argv.indexOf('--jobs'), jobs = ji > 0 ? Math.max(1, Number(process.argv[ji + 1]) || 1) : Math.min(3, Math.max(1, require('os').cpus().length - 1));
-  if (!only && jobs > 1) {
+  if (!only && (jobs > 1 || picked)) {
     const { spawn } = require('child_process'), os = require('os'), path = require('path');
     const release = await B.acquireLock();   // one suite at a time on this machine; the workers use locks of their own
     const names = checks.map(([n]) => n).filter((n) => n !== 'kit-loads' && n !== 'layout');
     // longest first (times measured with 3 workers), so the end of the run is not one long straggler
     const slow = ['shot-log-share', 'shot-log', 'no-truncation', 'campaign-return', 'drill-flow', 'fire-shot', 'remembered', 'mission-targets', 'soft-shot', 'coach', 'sight-pad', 'game-over',
       'follow-shell', 'replay-before-report-challenge', 'update-on-menu', 'offline-update', 'destructible', 'report-popup', 'intro', 'loading-complete', 'armour-shot'];
-    const queue = [...slow.filter((n) => names.includes(n)), ...names.filter((n) => !slow.includes(n)), 'kit-loads', 'layout'];
+    const queue = [...slow.filter((n) => names.includes(n)), ...names.filter((n) => !slow.includes(n)), 'kit-loads', 'layout'].filter((n) => !picked || picked.has(n));
     let running = 0, next = 0, bad = 0;
     await new Promise((done) => {
       const pump = () => {
