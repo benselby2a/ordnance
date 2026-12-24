@@ -54,7 +54,6 @@ export function foleyPlan(kind, dur, { eject = false } = {}) {
  */
 export function playFoley(c, dest, noise, plan, t0, seed = 1, T = TUNING) {
   const rand = rng(seed * 7919 + 13);
-  const env = (g, t, peak, attack, decay) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay); };
   for (const e of plan) {
     const jit = (rand() - 0.5) * 2 * T.vary, t = t0 + e.t + Math.max(0, jit * 0.006);
     if (e.type === 'strike') {

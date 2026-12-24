@@ -102,7 +102,7 @@ function finish(out, peak = 1) {
  */
 export function renderFlight(sr, seconds = 2.4, { seed = 1 } = {}) {
   const R = rng(seed * 7717 + 3), fade = Math.floor(sr * 0.12), n = Math.floor(sr * seconds) + fade, raw = new Float32Array(n);
-  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, lo = 0, lo2 = 0, hp = 0, buf1 = 0, buf2 = 0, ph = 0, ph2 = 0, fm = 0, am = 0, amT = 0;
+  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, lo = 0, lo2 = 0, hp = 0, buf1 = 0, ph = 0, ph2 = 0, fm = 0, am = 0, amT = 0;
   const bp = (f, q) => {
     const w = 2 * Math.PI * f / sr, al = Math.sin(w) / (2 * q), a0 = 1 + al;
     return { b0: al / a0, b2: -al / a0, a1: -2 * Math.cos(w) / a0, a2: (1 - al) / a0, x1: 0, x2: 0, y1: 0, y2: 0 };

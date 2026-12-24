@@ -23,7 +23,7 @@ export function barrelRadius(s, L) {
 
 /** @param {object} c  the builder's context (see buildQF6) */
 export function addDetail2(c) {
-  const { geo, parts, gun, H, wr, axleZ, Lbarrel, BREECH_BACK, M, trailEnd, lower, top, cradle, rec, blockG } = c;
+  const { geo, parts, gun, H, wr, axleZ, Lbarrel, BREECH_BACK, M, trailEnd, lower, top, cradle, rec } = c;
   const { paint, steel, gunmetal, rubber, brass } = M, sandMetal = M.sandMetal || gunmetal;
   const T = THREE, PI = Math.PI, TAU = PI * 2;
   const lists = new Map(), cache = new Map();

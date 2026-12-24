@@ -3,7 +3,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { deflateSync, crc32 } from 'node:zlib';
 
-const BG = [47, 45, 38], PAPER = [232, 223, 196], RED = [179, 38, 30], INK = [28, 26, 23];
+const BG = [47, 45, 38], PAPER = [232, 223, 196], RED = [179, 38, 30];
 
 /** Colour at (u, v) in -1..1 (art box), or null for the background. Design "A": thick sight ring, four ticks, red dot (same as icons/favicon.svg). */
 function art(u, v) {

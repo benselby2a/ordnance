@@ -8,7 +8,7 @@ import { barrelRadius } from './detail2.js';
 
 /** @param {object} c  the builder's context: helpers and materials from buildQF6 */
 export function addDetail(c) {
-  const { add, geo, group, bar, lower, top, cradle, rec, blockG, parts, gun, H, wr, axleZ, Lbarrel, BREECH_BACK, M, trailEnd } = c;
+  const { add, geo, bar, lower, top, cradle, rec, blockG, parts, gun, H, wr, axleZ, Lbarrel, BREECH_BACK, M, trailEnd } = c;
   const { paint, steel, gunmetal, rubber, brass } = M;
   const sweep = (x) => 0.5 * Math.max(0, Math.abs(x) - 0.4);
   const T = THREE;

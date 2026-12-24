@@ -196,7 +196,7 @@ export function buildQF6(scene, gun, { trunnion, mark = 'II' } = {}) {
     }
     bg.setAttribute('color', new THREE.BufferAttribute(bcol, 3));
     add(rec, bg, boreMat, 0, 0, BREECH_BACK, 'bore').rotation.x = -Math.PI / 2;
-    const lip = add(rec, geo(new THREE.RingGeometry(0.0335, 0.041, 32)), gunmetal, 0, 0, BREECH_BACK + 0.0605, 'chamberLip');   // the bright bevelled mouth of the chamber
+    add(rec, geo(new THREE.RingGeometry(0.0335, 0.041, 32)), gunmetal, 0, 0, BREECH_BACK + 0.0605, 'chamberLip');   // the bright bevelled mouth of the chamber
   }
   const blockG = group(rec, 'block', 0, 0, BREECH_BACK + 0.03);
   add(blockG, geo(rbox(rw * 0.82, 0.1, 0.07)), steel, 0, 0.005, 0, 'blockSlab');   // it covers the chamber mouth when closed and drops clear of it when open

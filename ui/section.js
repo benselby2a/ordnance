@@ -27,7 +27,7 @@ export function createSection(canvas) {
     g.lineWidth = 3; g.lineCap = 'round';
     g.strokeStyle = '#b3261e'; g.beginPath(); g.moveTo(ax - len * dx, ay - len * dy); g.lineTo(ax, ay); g.stroke();
     if (a.outcome === 'perforated') {
-      const ex = pw / 2 + 0, ey = (pw) * Math.tan(th) * 0; g.beginPath(); g.moveTo(ax, ay); g.lineTo(pw / 2, pw * dy / dx); g.stroke();
+      g.beginPath(); g.moveTo(ax, ay); g.lineTo(pw / 2, pw * dy / dx); g.stroke();
       const k = Math.max(0.3, a.vResidual / a.speed); g.beginPath(); g.moveTo(pw / 2, pw * dy / dx); g.lineTo(pw / 2 + 70 * k * dx, pw * dy / dx + 70 * k * dy); g.stroke();
       g.fillStyle = '#2d3033'; g.fillRect(pw / 2 - 1, pw * dy / dx - 5, 8, 10);                 // the plug pushed out of the back
     } else if (a.outcome === 'stopped') {

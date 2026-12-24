@@ -1,7 +1,7 @@
 // Armour plates in the ballistic frame (task 4.A1): where a flight meets a plate, and what the armour model says.
 // A plate stands at range D (x), offset z, on the ground, `width` wide and `height` tall, leaning back by `slope`
 // (top further from the gun) and turned by `yaw` about the vertical. Pure and deterministic.
-import { sin, cos, atan2, pow } from '../core/dmath.js';
+import { sin, cos, atan2 } from '../core/dmath.js';
 import { hit as armourHit } from '../core/penetration.js';
 
 const sqrt = Math.sqrt, DEG = Math.PI / 180;

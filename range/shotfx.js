@@ -33,7 +33,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
   };
   // APDS in a replay: the three sabot petals start on the dart and peel away from it as it leaves the barrel, then are handed on to fall
   let muzzleAt = null;   // where the muzzle was as the shot was fired: the flight starts back at the trunnions, so the shell is not drawn until it is out of the barrel
-  let peel = null, peelSet = null; const _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
+  let peel = null, peelSet = null; const _v = new THREE.Vector3();
   const PEEL_M = 4;   // metres of travel over which they come away
   function startPeel(onSabot) {
     peelSet ??= (() => { const mat = new THREE.MeshStandardMaterial({ color: 0x6a6d70, metalness: 0.8, roughness: 0.35, side: THREE.DoubleSide }); own.push(mat);
@@ -133,7 +133,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     group.add(mesh);
     let trim = pts.length / 3;
     {
-      const n = trim, e = pts.length - 3;
+      const e = pts.length - 3;
       while (trim > 2 && Math.hypot(pts[3 * (trim - 1)] - pts[e], pts[3 * (trim - 1) + 1] - pts[e + 1], pts[3 * (trim - 1) + 2] - pts[e + 2]) < 20) trim--;
     }
     history.push({ mesh, pts, ts: d.ts, trim, cam: cam.clone() });
@@ -309,7 +309,7 @@ export function createShotFx(scene, groundAt, { onLand } = {}) {
     /** Start playback of a trajectory {t: Float64Array, pos: Float64Array (x,y,z per sample)}. */
     launch(trajectory, cameraPos, opts = {}) {
       clear(); peel = null; muzzleAt = opts.muzzle ?? null; traj = trajectory; clock = 0; flying = true; lastCam.copy(cameraPos || at.set(0, 0, 0));
-      const n = traj.t.length, line = new THREE.BufferGeometry();
+      const line = new THREE.BufferGeometry();
       line.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(traj.pos), 3));
       path = new THREE.Line(line, pathMat);
       path.frustumCulled = false;

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSoft } from './soft.js';
 import { firstPlateHit } from './plates.js';
-import { traceInside, applyDamage, freshState, statusOf } from './tank.js';
+import { applyDamage, freshState, statusOf } from './tank.js';
 import { burstOnVehicle } from './burst.js';
 import { ROUNDS } from './defaults.js';
 import { load } from '../data/load.js';

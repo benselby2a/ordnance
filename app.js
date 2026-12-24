@@ -43,7 +43,7 @@ import { buildPanzer, freshState } from './sim/tank.js';
 import panzerData from './data/panzer3.js';
 import { makePlate } from './sim/plates.js';
 import armourData from './data/armour.js';
-import { ballisticGround, toRender } from './sim/frames.js';
+import { toRender } from './sim/frames.js';
 import { createSection } from './ui/section.js';
 import { createBlast } from './audio/blast.js';
 import { bindReport } from './ui/report.js';
@@ -291,7 +291,6 @@ const offAtR = (r, t) => {
   const c = r.coast; if (!c || t < c.t0) return routeAtR(r, t);
   return coastOffset(c, t);
 };
-const offAt = (t) => offAtR(route, t);
 function buildVehicle(spec, off) {
   const D = spec.rangeYd * 0.9144 + off.dx, z = off.dz + (spec.zM || 0), groundY = -trunnion.y, yaw = Number.isFinite(off.yaw) ? off.yaw : spec.yawDeg;   // a moving vehicle is pointed along its path
   let tk = null;
@@ -545,8 +544,6 @@ function cartAnim(kind, dur, opts, delay = 0, onDone = null) {
 function moveBreech(to, dur) { const from = breechK; tween(dur * 1000, (k) => setBreech(from + (to - from) * ease(k))); }
 // Recoil plays back the physics history (core/recoil.js): the gun goes out, is caught by the buffer, and runs out.
 let inReplay = false;
-const SPEEDS = { normal: 1, slow: 0.2, slower: 0.06 };
-const replaySpeed = 'slow';   // replays always run the same sequence: no saved speed is used
 let impactStage = 0;   // a replay shows the hit three ways: slow motion circling the target, then the last half second in real time from the side, then circling again
 let replayPhase = 'fire';   // a replay: the gun fires slowly, the flight is followed a little faster, and the last moments before the hit crawl
 let pacer = null, pacerTof = 0, flightK = 1;   // the shell in a replay is paced on its own (range/pacer.js): slow leaving the gun, fast, then slow at the target; the whole flight about 6 seconds
@@ -1001,10 +998,6 @@ function shoot(roundId, replay = null) {
   if (fired.result.armour?.tank) tankState = fired.result.armour.tank.state;   // damage counts from the moment of the hit, not when the shell is seen to land
   if (replay) {   // a replay cuts between close-up angles on the gun as it fires, then rides the shell, then circles the target
     viewBeforeShell = 'crew'; { const keep = replayCam; stopCuts(); replayCam = keep; } replayCuts = { after: null };
-    const M = gun.muzzle().clone(), Bk = gun.breechFace().clone(), fwd = M.clone().sub(Bk).normalize(), right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize(),
-      up = new THREE.Vector3(0, 1, 0);
-    const at = (v, ...k) => { const o = v.clone(); for (const [d, m] of k) o.addScaledVector(d, m); o.y = Math.max(0.4, o.y); return o; };
-    const cut = (p, a, f) => { cams.lookFrom(p, a, f); document.body.dataset.view = 'fire'; panel.setView('fire'); engine.kick(); };
     if (replayCam) replayCam.t0 = performance.now();
     const d = roundId === 'apds' ? 3400 : 2600;   /* the sabot petals peel away over the first few metres: stay on the gun for them */ // the whole gun fires in slow motion from the side-on view the replay opened on; then the camera follows the shell
     cutTimers = [setTimeout(() => {
@@ -1032,7 +1025,6 @@ function shoot(roundId, replay = null) {
   camFx.d.set(Math.sin(toRad(aimNow.trav)), Math.sin(toRad(aimNow.elev)), -Math.cos(toRad(aimNow.trav)));
   engine.kick();
 }
-const st0 = () => drill.state;
 // what the gun crew reports for each step of the drill that goes well (a problem is reported by its own event, after this)
 const STEP_SAYS = {
   chooseRound: (st) => `${ROUNDS[st.selected]?.label ?? 'Round'} selected.`,
@@ -1052,7 +1044,7 @@ function runStep(id, args = {}) {
   if (!res.ok) { for (const ev of res.events) handle(ev); say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1) + '.', true); if (res.events.length) refresh(); return false; }
   if (id === 'chooseRound') { tutorCtx.chosen = true; coach(); }
   // choosing a round does not tie up the gun
-  say(STEP_SAYS[id]?.(st0()) ?? '');
+  say(STEP_SAYS[id]?.(drill.state) ?? '');
   if (id !== 'chooseRound') {
     busyUntil = now + res.duration;
     panel.setBusy(true);

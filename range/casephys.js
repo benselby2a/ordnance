@@ -24,7 +24,7 @@ function closest(p1, u1, p2, u2, h, c1, c2) {
 export function flyCase(start, groundAt, others = []) {
   const pos = start.pos.clone(), vel = start.vel.clone(), q = start.quat.clone(), w = start.spin.clone(), L2 = CASE.length / 2, r = CASE.radius;
   const ts = [], ps = [], qs = []; let step = 0, calm = 0;
-  const axis = new THREE.Vector3(), push = new THREE.Vector3(), c1 = new THREE.Vector3(), c2 = new THREE.Vector3(), oa = new THREE.Vector3(), op = new THREE.Vector3();
+  const axis = new THREE.Vector3(), push = new THREE.Vector3(), c1 = new THREE.Vector3(), c2 = new THREE.Vector3(), oa = new THREE.Vector3();
   const record = () => { ts.push(step * DT); ps.push(pos.x, pos.y, pos.z); qs.push(q.x, q.y, q.z, q.w); };
   record();
   while (step < 120 * 7) {

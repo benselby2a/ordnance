@@ -50,7 +50,7 @@ export function addMan(parent, m, x, y, z, { sit = false, face = 0, rifle = true
   if (sit) { put(g, B(0.35, 0.1, 0.18), m.cloth, 0.2, 0.38, 0.09); put(g, B(0.35, 0.1, 0.18), m.cloth, 0.2, 0.38, -0.09); }
   put(g, Cy(0.17, 0.2, torso, 10), m.cloth, 0, leg + torso / 2, 0);
   put(g, new THREE.SphereGeometry(0.115, seg(12), seg(10)), m.skin, 0, leg + torso + 0.12, 0);
-  const helmet = put(g, new THREE.SphereGeometry(0.135, seg(12), seg(8), 0, 6.2832, 0, 1.45), m.dark, 0, leg + torso + 0.14, 0);
+  put(g, new THREE.SphereGeometry(0.135, seg(12), seg(8), 0, 6.2832, 0, 1.45), m.dark, 0, leg + torso + 0.14, 0);
   put(g, Cy(0.14, 0.14, 0.012, 14), m.dark, 0, leg + torso + 0.14, 0);   // the brim
   put(g, Cy(0.04, 0.04, 0.4, 6), m.cloth, 0.12, leg + torso - 0.05, 0.2, [0.4, 0, 0.15]); put(g, Cy(0.04, 0.04, 0.4, 6), m.cloth, 0.12, leg + torso - 0.05, -0.2, [-0.4, 0, 0.15]);   // arms
   put(g, B(0.2, 0.09, 0.1), m.dark, 0.14, 0.045, 0.09); put(g, B(0.2, 0.09, 0.1), m.dark, 0.14, 0.045, -0.09);   // boots
@@ -221,7 +221,6 @@ export function buildTruckModel(body, parts, mark) {
   return withMark(() => {
     dispose();
     for (const g of baked.geometries) g.dispose();
-    for (const k of ['sand', 'tilt']) { /* painted: disposed with the rest */ }
     m.chrome.dispose();
     m.plate.dispose();
   }, body, mark, [[1.1, 1.3, 1.075], [1.1, 1.3, -1.075]]);

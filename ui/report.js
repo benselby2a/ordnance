@@ -1,6 +1,6 @@
 // The gun report (task 3.C1): what happened inside and around the gun for the last shot, beside the range card.
 // Pure rows plus a small binder. Period units, with the card's metric toggle.
-import { speed, seconds } from './format.js';
+import { speed } from './format.js';
 
 const PSI = 6894.757, IN = 0.0254;
 

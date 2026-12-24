@@ -93,17 +93,8 @@ export function buildPanel(root, { rounds, levels = [], level: level0, onStep, o
     b.addEventListener('click', () => { const v = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(v)); b.textContent = label + ': ' + (v ? 'on' : 'off'); cb(v); });
     return b;
   };
-  // Follow shell is in the View tab and in Settings: one setting, two switches
+  // Follow shell: an icon button (below), one setting
   const followSwitches = [];
-  const followToggle = () => {
-    const b = toggle('Follow shell', follow0, (v) => {
-      followSwitches.forEach((x) => { x.setAttribute('aria-pressed', String(v)); if (!x.dataset.icon) x.textContent = 'Follow shell: ' + (v ? 'on' : 'off'); });
-      onFollow(v);
-    });
-    b.dataset.follow = '1';
-    followSwitches.push(b);
-    return b;
-  };
   const traceSwitches = [];   // Trace is in the View tab and in the replay bar: one setting, two switches
   const traceToggle = () => {
     const b = toggle('Trace', trace0, (v) => {

@@ -93,14 +93,6 @@ export function createPanzer3d(scene, origin) {
     const K = tank.scale || 1, m = new THREE.Matrix4().makeBasis(new THREE.Vector3(f.x * K, f.y * K, f.z * K), new THREE.Vector3(0, K, 0), new THREE.Vector3(r.x * K, r.y * K, r.z * K));
     m.setPosition(b.x, b.y, b.z);
     body.matrix.copy(m); body.matrixWorldNeedsUpdate = true;
-    const add = (geo, mat, x, y, z, rot) => {
-      const o = new THREE.Mesh(geo, mat);
-      o.position.set(x, y, z);
-      if (rot) o.rotation.set(...rot);
-      o.castShadow = o.receiveShadow = true;
-      body.add(o);
-      return o;
-    };
     if (tank.id === 'pz3') {
       const tur = new THREE.Group(); tur.rotation.y = -(tank.turretYaw || 0) * Math.PI / 180; body.add(tur); turretNode = tur;
       body.userData.paint = 0xa08a58; disposeModel = (hasTankModel(tank.version) ? dressTank : buildPanzerModel)(body, tur, tank);
@@ -335,15 +327,6 @@ export function createPanzer3d(scene, origin) {
     const n = h.face.normal.clone().applyMatrix3(nm.getNormalMatrix(h.object.matrixWorld)).normalize(); if (n.dot(dir) > 0) n.negate();
     return { point: h.point.clone(), normal: n };
   }
-  function decal(P, N, size, opacity, color) {
-    const m = new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
-    const q = new THREE.Mesh(new THREE.PlaneGeometry(size, size), m);
-    q.position.copy(P).addScaledVector(N, 0.03);
-    q.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), N);
-    q.rotateZ(Math.random() * 6.28);
-    group.add(q);
-    decals.push(q);
-  }
   /* Everything an explosion or a hit needs is made and compiled when the target is set, so nothing is built (and no shader compiled) at the moment of impact. */
   let shared = null;
   function assets() {
@@ -420,7 +403,7 @@ export function createPanzer3d(scene, origin) {
     wfx.puff(P, 0.8, 1.4, { rise: 0.6, vx: N ? N.x * 1.2 : 0, vz: N ? N.z * 1.2 : 0, grow: 3.4, color: 0x2a2622, color2: 0x7a756c, opacity: 0.55 });   // a puff of burnt paint and dust off the plate
     if (hitLight) { hitLight.position.copy(P); if (N) hitLight.position.addScaledVector(N, 0.3); hitLight.intensity = 90 * Math.min(2, power + 0.5); hitT = 0.18; }
     chips(P, N, power); knockOff(P, N, power);
-    { const Nn = N ?? new THREE.Vector3(0, 1, 0), up = new THREE.Vector3(0, 1, 0), pw = Math.min(2, power + 0.4);
+    { const Nn = N ?? new THREE.Vector3(0, 1, 0), pw = Math.min(2, power + 0.4);
       crumple(P, Nn, power); bite(P, Nn, power); charAround(P, 0.9 * pw, 0.8);
       wfx.pop(P, 4.5 * pw, 0.9, { rise: 1.4, hot: 0xffe0a0, cool: 0xff6a20 });
       for (let k = 0; k < 7; k++) wfx.puff(P.clone().addScaledVector(Nn, 0.2 + k * 0.1), 1.4, 2 + k * 0.5, { rise: 2.2 + k * 0.6, vx: Nn.x * 2, vz: Nn.z * 2, grow: 3.4, color: 0x151311,
