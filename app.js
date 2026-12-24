@@ -18,7 +18,6 @@ import { createLurch } from './range/lurch.js';
 import { buildScatter } from './range/scatter.js';
 import { buildOasis } from './range/oasis.js';
 import { buildBackdrop } from './range/backdrop.js';
-import { flyCase, poseAt, duration } from './range/casephys.js';
 import range from './data/range.js';
 import { buildQF6 } from './gun/qf6pdr.js';
 import { loadQF6Model, wearQF6Model } from './gun/qf6-model.js';
@@ -78,6 +77,7 @@ import { createRestart } from './ui/restart.js';
 import { createStartMenu } from './ui/startmenu.js';
 import { createShotLog, wireSettings, openSharedShot } from './ui/dialogs.js';
 import { createTrail } from './range/trail.js';
+import { createServeAnim } from './views/serveanim.js';
 
 const $ = (id) => document.getElementById(id);
 // the gun's date is chosen on the start menu (or remembered from last time); ?menu=0 skips the menu
@@ -506,57 +506,16 @@ numbers.setMetric(metric); report.setMetric(metric);
 const drill = createDrill(gunSI, { seed: shotSeed, rounds: Object.keys(ROUNDS), selected: Object.keys(ROUNDS)[0] });
 // target and weather: the scenario's defaults, over which the start menu's choices for this scenario sit (a challenge or the tutorial is fixed)
 const fixedSetup = !!(scn.challenge || scn.tutorial), remembered = !fixedSetup && prefs.setup && prefs.setup.scenario === scn.id ? prefs.setup : {};
-let weather = weatherFor(scn, remembered.weather), busyUntil = 0, breechK = 0;
-const anims = [];
-const tween = (dur, fn, done) => { anims.push({ t0: now(), dur, fn, done }); engine.kick(); };
-const ease = (k) => k * k * (3 - 2 * k);
-function setBreech(k) { breechK = k; gun.setBreech(k); }
-let cartBusy = 0;   // while the round or case is being animated, refresh() leaves the cartridge alone
-// spent cases thrown out of the breech are flown with real physics (range/casephys.js): gravity, a dead bounce on sand, friction, rolling, and
-// contact with the cases already on the ground, so they land, roll, nest and pile up where they fall, and stay
-const caseGeo = new THREE.CylinderGeometry(0.031, 0.026, 0.3, 14).rotateX(Math.PI / 2), caseMat = new THREE.MeshStandardMaterial({ color: 0x9e7330, roughness: 0.4, metalness: 0.85 });
-const caseGroup = new THREE.Group(); scene.add(caseGroup); const caseRest = []; let caseN = 0;
-function throwCase() {
-  const p = gun.casePose(), n = caseN++, j = (k) => Math.sin(n * 12.9898 + k * 78.233) * 0.5;   // a repeatable scatter from case to case
-  const vel = new THREE.Vector3().addScaledVector(p.back, 2.3 + j(1) * 0.5).addScaledVector(p.left, 0.75 + j(2) * 0.5); vel.y += 0.35 + j(3) * 0.3;
-  const spin = new THREE.Vector3(7 + j(4) * 6, j(5) * 6, 2 + j(6) * 4);
-  const flight = flyCase({ pos: p.pos, quat: p.quat, vel, spin }, terrain.groundAt, caseRest); caseRest.push(flight.rest);
-  const m = new THREE.Mesh(caseGeo, caseMat); m.castShadow = true; caseGroup.add(m); poseAt(flight, 0, m.position, m.quaternion);
-  const dur = duration(flight) * 1000;
-  anims.push({ t0: now(), dur: dur / slowK(), fn(k) {
-    poseAt(flight, k * duration(flight), m.position, m.quaternion);
-    engine.invalidate();
-  }, done() {
-    poseAt(flight, duration(flight), m.position, m.quaternion);
-    engine.invalidate();
-  } });
-  engine.kick();
-}
-function ejectCase(delay) {
-  cartBusy++;
-  later(() => tween(120 / slowK(), (k) => { gun.animateCartridge('eject', k, { live: false }); engine.invalidate(); }, () => { throwCase(); cartBusy--; refresh(); }), delay);
-}
-function cartAnim(kind, dur, opts, delay = 0, onDone = null) {
-  cartBusy++; gun.animateCartridge(kind, 0, opts);
-  const go = () => tween(Math.max(80, dur * 1000) / slowK(), (k) => { gun.animateCartridge(kind, k, opts); engine.invalidate(); }, () => { cartBusy--; if (onDone) onDone(); refresh(); });
-  if (delay) later(go, delay); else go();
-}
-function moveBreech(to, dur) { const from = breechK; tween(dur * 1000, (k) => setBreech(from + (to - from) * ease(k))); }
-// Recoil plays back the physics history (core/recoil.js): the gun goes out, is caught by the buffer, and runs out.
+let weather = weatherFor(scn, remembered.weather), busyUntil = 0;
+// the breech, the round, the spent cases and the recoil, as they move (views/serveanim.js)
+const anim = createServeAnim({ scene, gun, get engine() { return engine; }, groundAt: terrain.groundAt, normalRecoil: gunSI.recoil.normalLength, slowK: () => slowK(), done: () => refresh() });
+const { setBreech, moveBreech } = anim;
 let inReplay = false;
 let impactStage = 0;   // a replay shows the hit three ways: slow motion circling the target, then the last half second in real time from the side, then circling again
 let replayPhase = 'fire';   // a replay: the gun fires slowly, the flight is followed a little faster, and the last moments before the hit crawl
 let pacer = null, pacerTof = 0, flightK = 1;   // the shell in a replay is paced on its own (range/pacer.js): slow leaving the gun, fast, then slow at the target; the whole flight about 6 seconds
 // everything else in a replay (recoil, smoke, the hit) runs in slow motion, or in real time for the side view of the hit
 const slowK = () => (inReplay ? (replayPhase === 'real' ? 1 : replayPhase === 'final' ? 0.05 : 0.06) : 1);
-function recoilAnim(rc) {
-  const T = rc.t, X = rc.x, normal = gunSI.recoil.normalLength;
-  anims.push({ t0: now(), dur: Math.max(60, 1000 * T[T.length - 1]) / slowK(), fn(k) {
-    const t = k * T[T.length - 1]; let i = 1; while (i < T.length - 1 && T[i] < t) i++;
-    const f = (t - T[i - 1]) / ((T[i] - T[i - 1]) || 1), x = X[i - 1] + f * (X[i] - X[i - 1]);
-    gun.setRecoil(Math.min(1.2, x / normal)); engine.invalidate();
-  }, done() { gun.setRecoil(0); } });
-}
 
 const shootRange = (r, e) => shootRange0(r, e).range;
 let aimNow = { elev: 0, trav: 0 };   // minutes of arc, may be fractional (handwheels)
@@ -593,7 +552,7 @@ const mission = createMission({ $, scn, gunYear, engine: { invalidate: () => eng
 function refresh() {
   const st = drill.state; mission.coach();
   panel.setState(st, (id) => drill.can(id)); panel.setHint(LEVELS[level].hints ? hintFor(st) : '');
-  if (!cartBusy) gun.setCartridge(st.chamber, st.breech === 'open');
+  if (!anim.cartridgeBusy) gun.setCartridge(st.chamber, st.breech === 'open');
   cams.setRound(ROUNDS[st.selected] ?? ROUNDS.ap);
   engine.invalidate();
 }
@@ -831,7 +790,7 @@ function shoot(roundId, replay = null) {
     blast.bang({ power: roundId === 'apcbc' ? 1.08 : 1, ears: level !== 'recruit', dist: h.dist, pan: h.pan, cos, delay: far ? Math.min(2.5, h.dist / 343) : 0 }); gunHeardAt = far ? 1 : 0;
     blast.expect(lastKind, { mm: hitMm, soft: GROUND_SOFT }); }
   if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(level === 'recruit' ? 25 : 45);   // a thump in the hand where the browser allows it
-  recoilAnim(rc);
+  anim.recoil(rc);
   { const e = toRad(aimNow.elev), t = toRad(aimNow.trav), c = Math.cos(e);
     muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { sight: cams.view === 'sight' ? { pos: camera.position.clone(),
       dir: camera.getWorldDirection(new THREE.Vector3()) } : null, power: roundId === 'apcbc' ? 1.1 : 1, sabot: roundId === 'apds', replay: inReplay, smoke: inReplay ? 2 : 1, wind: (() => {
@@ -872,19 +831,19 @@ function runStep(id, args = {}) {
   const st = drill.state;
   if (id === 'openBreech') {
     moveBreech(1, res.duration);
-    if (before && before.kind === 'case') ejectCase(res.duration * 920 / slowK());   // the case is flung out once the block is down, clear of it
+    if (before && before.kind === 'case') anim.ejectCase(res.duration * 920 / slowK());   // the case is flung out once the block is down, clear of it
     if (hadCase || res.events.some((e) => e.type === 'caseEjected')) {   // opened on a fired case: the gas that is left curls out
       const b = gun.breechFace(), m = gun.muzzle(), back = new THREE.Vector3().subVectors(b, m).normalize();
       muzzleFx.breechSmoke(b, back, { amount: 1 }); engine.kick();
     }
   }
   else if (id === 'closeBreech') moveBreech(0, res.duration);
-  else if (id === 'ram') { moveBreech(0, res.duration); cartAnim('ram', res.duration * 0.6, { live: true, home: false }); }
+  else if (id === 'ram') { moveBreech(0, res.duration); anim.cartridge('ram', res.duration * 0.6, { live: true, home: false }); }
   else if (id === 'load') {
-    cartAnim('load', res.duration * (st.chamber?.home ? 0.6 : 1), { live: true, home: !!st.chamber?.home });
-    if (st.breech === 'closed') { const to = later(() => moveBreech(0, res.duration * 0.4), res.duration * 600); void to; }   // a round fully home: the block rises once it is in
+    anim.cartridge('load', res.duration * (st.chamber?.home ? 0.6 : 1), { live: true, home: !!st.chamber?.home });
+    if (st.breech === 'closed') later(() => moveBreech(0, res.duration * 0.4), res.duration * 600);   // a round fully home: the block rises once it is in
   }
-  else if (id === 'unload') cartAnim('unload', res.duration, { live: before?.kind !== 'case', home: !!before?.home });
+  else if (id === 'unload') anim.cartridge('unload', res.duration, { live: before?.kind !== 'case', home: !!before?.home });
   for (const ev of res.events) handle(ev);
   refresh();
   return true;
@@ -976,11 +935,7 @@ const hooks = {
   },
   update(dtMs) {
     const clockT = now();
-    for (let i = anims.length - 1; i >= 0; i--) {
-      const a = anims[i], k = Math.min(1, (clockT - a.t0) / a.dur);
-      a.fn(k);
-      if (k >= 1) { anims.splice(i, 1); a.done?.(); }
-    }
+    anim.step(clockT);
     const late = drill.tick(clockT / 1000);
     if (late.length) { late.forEach(handle); refresh(); }
     startMenu.drift(engine.frameTime - clock.lost);
@@ -1069,7 +1024,7 @@ const hooks = {
       (f, S) => f | S.panzer3d.update(sdt) | (S.lurch.active ? (S.lurch.update(sdt), lurchApplyTo(S), 1) : 0), 0);
     if (inReplay && cams.view === 'shell') cams.update();   // the close shell camera must be placed after the shell has moved this frame, or it trails behind
     engine.ambient = SAND_BLOWS && !reduceMotion && !menuUp() && GROUND.str.value > 0;   // the sand keeps moving when nothing else does: drawn at a slower pace, and not at all on the two lightest settings
-    return startMenu.drifting || moving || blast || flying || anims.length > 0 || camMoving || drill.state.pending !== null;
+    return startMenu.drifting || moving || blast || flying || anim.running || camMoving || drill.state.pending !== null;
   },
   focusPoint: focus,
   layoutCamera(W, H) { camera.aspect = W / H; cams.resize(W, H); },
@@ -1137,7 +1092,7 @@ const { runIntro } = createIntro({ $, scn, slots, cams, panel, engine, terrain, 
 }, get targetSpec() {
   return targetSpec;
 }, afterIntro: () => mission.announce() });
-window.__cases = caseGroup;
+window.__cases = anim.cases;
 window.__engine = engine;
 window.__breakAll = () => breakers().reduce((n, f) => n + f(0, 0, 500).length, 0);
 window.__checkUpdate = () => restart.check();

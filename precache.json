@@ -1,5 +1,5 @@
 {
- "build": 406,
+ "build": 61,
  "files": [
   "./",
   "app.js",
@@ -167,7 +167,8 @@
   "version.js",
   "views/cameras.js",
   "views/camfx.js",
-  "views/keepout.js"
+  "views/keepout.js",
+  "views/serveanim.js"
  ],
  "models": {
   "models/halftrack-base.webp": "081ad2fcf2c8",
@@ -204,7 +205,7 @@
   "models/truck.glb": "f230bfe3ea4a"
  },
  "sizes": {
-  "app.js": 88225,
+  "app.js": 85296,
   "audio/ambience.js": 3393,
   "audio/blast.js": 20750,
   "audio/foley.js": 5813,
@@ -353,6 +354,7 @@
   "views/cameras.js": 21502,
   "views/camfx.js": 2817,
   "views/keepout.js": 2805,
+  "views/serveanim.js": 4197,
   "models/halftrack-base.webp": 418436,
   "models/halftrack-normal.webp": 97092,
   "models/halftrack-orm.webp": 187016,

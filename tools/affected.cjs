@@ -30,6 +30,7 @@ const RULES = [
   [/^range\/(wreckfx|firetex|firelook|sparktex|muzzlefx|dust)\.js$/, ['fire-shot', 'destructible', 'he-shot']],
   [/^range\/pit-model\.js$/, ['app-loads', 'loading-complete']],
   [/^render\//, ['engine-demo', 'fire-shot', 'battery-saver', 'beach-env', 'pause-hidden', 'loading-complete']],
+  [/^views\/serveanim\.js$/, ['drill-flow', 'fire-shot', 'replay-before-report']],
   [/^views\//, ['camera-button', 'follow-shell', 'sight-pad', 'mission-intro', 'high-ground', 'replay-before-report']],
   [/^ui\/(intro|briefing)\.js$/, ['intro', 'mission-intro', 'brief-locked']],
   [/^ui\/(clock|lifecycle)\.js$/, ['pause-hidden', 'intro', 'replay-before-report', 'coach']],

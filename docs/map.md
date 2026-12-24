@@ -1,6 +1,6 @@
 # Where things live (read this instead of searching)
 
-Find the code with `grep -n "<function name>" app.js`, then `Read` with `offset`/`limit`. `app.js` is ~1200 lines: never read it whole.
+Find the code with `grep -n "<function name>" app.js`, then `Read` with `offset`/`limit`. `app.js` is ~1150 lines: never read it whole.
 
 ## app.js (the glue)
 | Looking for | Search for |
@@ -11,7 +11,8 @@ Find the code with `grep -n "<function name>" app.js`, then `Read` with `offset`
 | high ground (a mission's `perch`), the road below it | `perch`, `plainY`, `onRoad` (shape in `range/heightfield.js`: `SPUR`, `ROAD`; missions in `data/campaigns.js`: `column`) |
 | marks that follow a vehicle's skin | `gatherSkin`, `cutMark` in `range/wrap.js`; laid by `wear` in `range/plates3d.js` |
 | hit marks, knock-downs | `skinHit`, `hitNormal`, `knockDown` |
-| drill, animations, breech | `// ---- the drill`, `moveBreech`, `cartAnim`, `recoilAnim` |
+| drill | `// ---- the drill`, `runStep` |
+| what moves as the gun is served and fired (breech, round, spent cases, recoil) | `views/serveanim.js` |
 | replay | `replayShot`, `endReplay`, `replayImpact` |
 | firing a shot | `function shoot`, `runStep` |
 | the frame loop | `const hooks` |
