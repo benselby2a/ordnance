@@ -76,6 +76,7 @@ import { createHitPicture } from './ui/hitpicture.js';
 import { createMission } from './ui/mission.js';
 import { createCamFx } from './views/camfx.js';
 import { createRestart } from './ui/restart.js';
+import { keepModels } from './ui/keepmodels.js';
 import { createStartMenu } from './ui/startmenu.js';
 import { createShotLog, wireSettings, openSharedShot } from './ui/dialogs.js';
 import { createTrail } from './range/trail.js';
@@ -876,6 +877,7 @@ function applyView(n, force = false, dur = 0) {
 }
 const menuUp = () => { const m = $('menu'); return !!m && !m.hidden; };
 const restart = createRestart({ $, loaded, menuUp });   // ui/restart.js
+keepModels({ loaded, say: (t) => { const e = $('mn-offline'); if (e) e.textContent = t; } });
 const firedRounds = (() => { try { const a = JSON.parse(localStorage.getItem('ord-fired') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })();   // rounds this player has fired: the NEW mark goes
 function noteFired(id) {
   if (firedRounds.includes(id)) return;

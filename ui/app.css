@@ -255,6 +255,8 @@ body .pw-panel { box-shadow: 0 6px 14px rgba(0,0,0,.45); }
 #menu .mn-scn { display: flex; flex-direction: column; }
 #menu .mn-scn[hidden] { display: none; }
 #menu .mn-note:empty { display: none; }
+#menu #mn-data-msg:empty, #menu #mn-offline:empty { display: none; }
+#menu #mn-offline { margin: 0 0 6px; font-size: 11px; line-height: 1.3; color: var(--ink-soft); text-align: left; }
 #menu .mn-col-opt:disabled { opacity: .42; box-shadow: none; cursor: default; }
 #menu .mn-camp { padding-right: 10px; }   /* no stars to clear */
 #menu .mn-next { background: var(--stamp); color: var(--paper-light); }

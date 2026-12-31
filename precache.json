@@ -1,5 +1,5 @@
 {
- "build": 414,
+ "build": 415,
  "files": [
   "./",
   "app.js",
@@ -127,6 +127,7 @@
   "ui/hitpath.js",
   "ui/hitpicture.js",
   "ui/intro.js",
+  "ui/keepmodels.js",
   "ui/layout.js",
   "ui/lifecycle.js",
   "ui/logview.js",
@@ -209,7 +210,7 @@
   "models/truck.glb": "f230bfe3ea4a"
  },
  "sizes": {
-  "app.js": 88326,
+  "app.js": 88469,
   "audio/ambience.js": 3393,
   "audio/blast.js": 21634,
   "audio/foley.js": 5813,
@@ -321,10 +322,11 @@
   "ui/hitpath.js": 2598,
   "ui/hitpicture.js": 7541,
   "ui/intro.js": 6776,
+  "ui/keepmodels.js": 2854,
   "ui/layout.js": 1531,
   "ui/lifecycle.js": 2058,
   "ui/logview.js": 2713,
-  "ui/menu.js": 12489,
+  "ui/menu.js": 12632,
   "ui/mission.js": 17419,
   "ui/numbers.js": 4416,
   "ui/panel.js": 17063,

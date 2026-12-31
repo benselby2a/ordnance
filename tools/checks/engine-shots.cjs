@@ -293,11 +293,12 @@ module.exports = [
         const want = JSON.parse(fs.readFileSync(path.join(root, 'precache.json'), 'utf8'));
         if (info.ks.length !== 1 || info.ks[0] !== 'ordnance-b' + want.build) bad.push('cache names ' + info.ks);
         if (info.n < want.files.length - 1) bad.push(`cached ${info.n} of ${want.files.length} files`);
-        // a model is not fetched on install; once a mission has asked for it, it is there with no network
+        // the models are not fetched on install but in the background afterwards, all of them; then they are there with no network
         if (want.files.some((f) => f.startsWith('models/'))) bad.push('models are fetched on install');
-        const kept = () => page.evaluate(async () => (await (await caches.open('ordnance-models')).keys()).map((k) => k.url).filter((u) => /m13\.glb/.test(u)).length);
-        if (await kept()) bad.push('a model was kept before it was needed'); await page.waitForTimeout(1500);
-        await page.evaluate(async () => { await (await fetch('models/m13.glb')).arrayBuffer(); }); if ((await kept()) !== 1) bad.push('a used model was not kept');
+        const kept = () => page.evaluate(async () => (await (await caches.open('ordnance-models')).keys()).map((k) => k.url.split('/').slice(-2).join('/')).sort());
+        const all = Object.entries(want.models).map(([f, h]) => f + '?h=' + h).sort();
+        await page.waitForFunction(() => /Ready/.test(document.querySelector('#mn-offline').textContent), null, { timeout: 60000 }).catch(() => bad.push('the settings screen never said the game is ready to play offline'));
+        if (String(await kept()) !== String(all)) bad.push(`kept ${(await kept()).length} of ${all.length} models`);
         // offline: reload with no network
         await page.context().setOffline(true);
         await page.reload(); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });

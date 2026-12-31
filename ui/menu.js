@@ -138,6 +138,7 @@ export function buildMenu(box, { editable = false, campaigns = [], openCampaign 
   const helpBtn = btn('How to play…', 'mn-help', 'mn-nav'); helpBtn.addEventListener('click', () => onHelp());
   // saved data: everything the game keeps on this device, as a file to keep or move
   const exp = btn('Export saved data', 'mn-export', 'mn-nav'), imp = btn('Import saved data', 'mn-import', 'mn-nav'), dataMsg = el('p', 'note', '');
+  const offline = el('p', 'note', ''); offline.id = 'mn-offline';   // how far the saving for offline play has got (ui/keepmodels.js)
   dataMsg.id = 'mn-data-msg';
   dataMsg.setAttribute('role', 'status');
   const file = document.createElement('input'); file.type = 'file'; file.accept = 'application/json,.json'; file.id = 'mn-import-file'; file.hidden = true;
@@ -156,7 +157,7 @@ export function buildMenu(box, { editable = false, campaigns = [], openCampaign 
     clearTimeout(armed); reset.textContent = 'Resetting…'; await onReset();
   });
   const done = btn('Done', 'mn-done-g', 'mn-nav'); done.addEventListener('click', () => go('main'));
-  views.settings.append(back('mn-back-g', 'main', '‹ Back to the menu'), radio('Units', [{ id: false, label: 'Yards, ft/s' }, { id: true, label: 'Metres, m/s' }], 'metric', (b, u) => two(b, u.label)),
+  views.settings.append(back('mn-back-g', 'main', '‹ Back to the menu'), offline, radio('Units', [{ id: false, label: 'Yards, ft/s' }, { id: true, label: 'Metres, m/s' }], 'metric', (b, u) => two(b, u.label)),
     radio('Graphics quality', [{ id: 'saver', label: 'Battery saver' }, { id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }], 'quality',
       (b, q) => two(b, q.label)),
     exp, imp, file, dataMsg, reset, helpBtn, done);

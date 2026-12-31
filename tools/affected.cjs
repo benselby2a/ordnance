@@ -14,7 +14,7 @@ const RULES = [
   [/^tools\//, ['kit-loads']],
   [/^vendor\//, ALL],
   [/^app\.js$/, WIDE],
-  [/^(sw\.js|ui\/(update|restart)\.js)$/, ['app-loads', 'offline-update', 'update-on-menu']],
+  [/^(sw\.js|ui\/(update|restart|keepmodels)\.js)$/, ['app-loads', 'offline-update', 'update-on-menu']],
   [/^(index\.html|manifest\.webmanifest)$/, ['app-loads', 'app-layout', 'start-menu', 'loading-complete']],
   [/^audio\//, ['sound-mix', 'pause-hidden', 'fire-shot']],
   [/^core\/|^sim\/(sim|plates|frames|solve|defaults|realism|muzzle|events|recoilsys)\.js$/, ['fire-shot', 'armour-shot', 'panzer-shot', 'moving-target', 'shot-log']],
