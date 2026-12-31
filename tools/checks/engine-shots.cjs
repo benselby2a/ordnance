@@ -163,7 +163,7 @@ module.exports = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
-  // The start menu: scenario, difficulty and gun are chosen outside the game; 1942 has no APDS round; the scenario sets the target and weather.
+  // The start menu: scenario and gun are chosen outside the game; 1942 has no APDS round; the scenario sets the target and weather.
   ['start-menu', async (c) => {
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 390, height: 700, query: B.STD_QUERY + '&menu=1&setup=1&free=1', timeout: 60000 });
     const bad = [];
@@ -172,7 +172,7 @@ module.exports = [
     if (box.l < 0 || box.r > box.w + 1 || box.t < -1 || box.b > box.h + 1) bad.push('menu box off screen ' + JSON.stringify(box));
     const mains = await page.$$eval('#menu .mn-main', (b) => b.filter((x) => x.offsetParent).map((x) => x.textContent.trim()));
     if (!mains.join().startsWith('Tutorial,Free Range,Campaign') || !mains.join().endsWith('Settings,Shot Log')) bad.push('main menu options: ' + mains.join());
-    await page.click('#mn-settings'); await page.click('#menu [aria-label="Difficulty"] [data-id="expert"]'); await page.click('#mn-done-g');
+    await page.click('#mn-settings'); if (await page.$('#menu [aria-label="Difficulty"]')) bad.push('there is no choice of difficulty any more'); await page.click('#mn-done-g');
     await page.click('#mn-pick');
     if (await page.isVisible('[aria-label="Scenario"]')) bad.push('scenarios are shown before a weapon is chosen');
     await page.click('.mn-col-opt[data-year="1942"]');

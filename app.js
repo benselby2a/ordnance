@@ -28,7 +28,7 @@ import { makePacer } from './range/pacer.js';
 import { createMuzzleFx } from './range/muzzlefx.js';
 import { createSim } from './sim/sim.js';
 import { createBus, EVENTS } from './sim/events.js';
-import { createBore, scaledOdds, LEVELS } from './sim/realism.js';
+import { createBore } from './sim/realism.js';
 import { shotRecoil } from './sim/recoilsys.js';
 import { createPlates } from './range/plates3d.js';
 import softData from './data/soft.js';
@@ -164,14 +164,6 @@ await ldStage(0.36, 'Reading the gun data');
 const gunSI = load(gunData, 'gun');
 gunSI.firing.misfireProbability = num('misfire', gunSI.firing.misfireProbability);   // ?misfire=0 and ?hangfire=0 for tests
 gunSI.firing.hangfireProbability = num('hangfire', gunSI.firing.hangfireProbability);
-const baseOdds = { misfire: gunSI.firing.misfireProbability, hangfire: gunSI.firing.hangfireProbability };
-let level = (() => { try { return JSON.parse(localStorage.getItem('ord-ui') || '{}').level; } catch { return undefined; } })();
-if (!LEVELS[level]) level = 'gunner';
-function setLevel(id) {
-  level = id; const o = scaledOdds(baseOdds, id); gunSI.firing.misfireProbability = o.misfire; gunSI.firing.hangfireProbability = o.hangfire;
-  try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), level: id })); } catch { /* ignore */ }
-}
-setLevel(level);
 const bore = createBore();
 const blast = createBlast(), gunSound = blast;   // gunSound: for scopes where a local `blast` (the muzzle flash) shadows it
 let lastKind = 'ground';
@@ -551,7 +543,7 @@ const mission = createMission({ $, scn, gunYear, engine: { invalidate: () => eng
   get tankState() { return tankState; }, get lastRec() { return lastRec; }, get inReplay() { return inReplay; }, get reportDue() { return reportDue; }, get shellUp() { return shellUp; } });
 function refresh() {
   const st = drill.state; mission.coach();
-  panel.setState(st, (id) => drill.can(id)); panel.setHint(LEVELS[level].hints ? hintFor(st) : '');
+  panel.setState(st, (id) => drill.can(id)); panel.setHint(hintFor(st));
   if (!anim.cartridgeBusy) gun.setCartridge(st.chamber, st.breech === 'open');
   cams.setRound(ROUNDS[st.selected] ?? ROUNDS.ap);
   engine.invalidate();
@@ -787,9 +779,9 @@ function shoot(roundId, replay = null) {
   {
     const M = gun.muzzle(), h = heard(M), back = gun.breechFace(), ax = _hr.set(M.x - back.x, M.y - back.y, M.z - back.z).normalize(), cos = h.dist > 0.1 ? -_hv.dot(ax) / h.dist : -1,
       far = h.dist > 60;
-    blast.bang({ power: roundId === 'apcbc' ? 1.08 : 1, ears: level !== 'recruit', dist: h.dist, pan: h.pan, cos, delay: far ? Math.min(2.5, h.dist / 343) : 0 }); gunHeardAt = far ? 1 : 0;
+    blast.bang({ power: roundId === 'apcbc' ? 1.08 : 1, ears: true, dist: h.dist, pan: h.pan, cos, delay: far ? Math.min(2.5, h.dist / 343) : 0 }); gunHeardAt = far ? 1 : 0;
     blast.expect(lastKind, { mm: hitMm, soft: GROUND_SOFT }); }
-  if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(level === 'recruit' ? 25 : 45);   // a thump in the hand where the browser allows it
+  if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(45);   // a thump in the hand where the browser allows it
   anim.recoil(rc);
   { const e = toRad(aimNow.elev), t = toRad(aimNow.trav), c = Math.cos(e);
     muzzleFx.fire(gun.muzzle(), new THREE.Vector3(Math.sin(t) * c, Math.sin(e), -Math.cos(t) * c), { sight: cams.view === 'sight' ? { pos: camera.position.clone(),
@@ -815,7 +807,7 @@ function runStep(id, args = {}) {
   const clockT = now() / 1000;
   if (clockT < busyUntil) { say('Wait: the gun is still moving.', true); return false; }
   const hadCase = drill.state.chamber?.kind === 'case', before = drill.state.chamber;
-  if (id === 'load') args = { ...args, stickScale: LEVELS[level].failScale };   // a round can stick short: more often at the harder levels
+  if (id === 'load') args = { ...args, stickScale: 1 };   // a round can stick short, at the data-sheet odds
   const res = drill.do(id, args, clockT);
   if (!res.ok) { for (const ev of res.events) handle(ev); say(res.reason.charAt(0).toUpperCase() + res.reason.slice(1) + '.', true); if (res.events.length) refresh(); return false; }
   if (id === 'chooseRound') { mission.tutorCtx.chosen = true; mission.coach(); }
@@ -893,8 +885,6 @@ const panel = buildPanel($('controls'), {
   onGunDate: () => { try { sessionStorage.removeItem('ord-started'); } catch { /* ignore */ } location.reload(); },
   year: gunYear,
   onTrace: (on) => { fx.setTrace(on); savePref('trace', on); say('Trace: ' + (on ? 'on' : 'off')); engine.invalidate(); }, trace: prefs.trace === true, follow: followShell,
-  levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })), level,
-  onLevel: (id) => { setLevel(id); refresh(); },
   sound: soundOn, onSound: (on) => {
     blast.setEnabled(on);
     try { localStorage.setItem('ord-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ord-ui') || '{}'), sound: on })); } catch { /* ignore */ }
@@ -924,7 +914,7 @@ const SIGHT_SMOKE = 0.25;   // the gun's own smoke is thinned through the sight,
 // views/camfx.js
 const camFx = createCamFx({ camera, cams, reduceMotion, menuUp, get engine() { return engine; }, get weather() { return weather; } });
 // ui/startmenu.js
-const startMenu = createStartMenu({ $, scn, prefs, savePref, gunYear, camera, trunnion, reduceMotion, setMetric, setLevel, refresh,
+const startMenu = createStartMenu({ $, scn, prefs, savePref, gunYear, camera, trunnion, reduceMotion, setMetric, refresh,
   get cams() { return cams; }, engine: { invalidate: () => engine.invalidate(), set frameMs(ms) { engine.frameMs = ms; } }, openShotLog: (id) => shotLog.open(id), applyView: (n, force) => applyView(n, force), placePlates,
   setGunMover: (on) => setGunMover(on), setWeather: (w) => { weather = w; }, runIntro: () => runIntro(), get metric() { return metric; }, get best() { return mission.best; } });
 const hooks = {

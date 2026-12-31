@@ -49,7 +49,7 @@ export const GUNS = [
 export const scenarioById = (id) => SCENARIOS.find((s) => s.id === id) || SCENARIOS.find((s) => s.id === DEFAULT_SCENARIO);
 
 /** What the menu remembers, read defensively from an ord-ui preferences object. */
-export function menuChoices(prefs, levels) {
+export function menuChoices(prefs) {
   const p = prefs || {};
-  return { scenario: scenarioById(p.scenario).id, level: levels && levels[p.level] ? p.level : 'gunner', year: p.year === 1942 ? 1942 : 1944 };
+  return { scenario: scenarioById(p.scenario).id, year: p.year === 1942 ? 1942 : 1944 };
 }

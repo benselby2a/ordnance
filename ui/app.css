@@ -253,6 +253,21 @@ body .pw-panel { box-shadow: 0 6px 14px rgba(0,0,0,.45); }
 #menu .mn-col-opt .mn-s { font-size: 11px; text-transform: none; letter-spacing: 0; font-weight: 400; margin-top: 2px; white-space: normal; }
 #menu .mn-star { position: absolute; right: 10px; top: 6px; font-size: 20px; letter-spacing: 0; }
 #menu .mn-scn { display: flex; flex-direction: column; }
+#menu .mn-scn[hidden] { display: none; }
+#menu .mn-note:empty { display: none; }
+@media (max-height: 600px) {   /* the smallest phones: the campaign screens sit closer together */
+  #menu .mn-box:has([data-view="camps"]:not([hidden]), [data-view="camp"]:not([hidden]), [data-view="brief"]:not([hidden])) { padding: 9px 12px 10px; }
+  #menu :is([data-view="camps"], [data-view="camp"], [data-view="brief"]) .mn-back { margin-bottom: 6px; }
+  #menu [data-view="camp"] .mn-note { min-height: 0; margin: 2px 0 3px; }
+  #menu [data-view="camp"] .mn-col-opt { padding-top: 3px; padding-bottom: 3px; margin-top: 4px; }
+  #menu [data-view="brief"] .mn-sum { margin: 4px 0 6px; }
+}
+@media (max-height: 480px) {   /* a phone on its side: wider, with the campaigns and missions side by side, so nothing has to scroll */
+  #menu .mn-box:has([data-view="camps"]:not([hidden]), [data-view="camp"]:not([hidden]), [data-view="brief"]:not([hidden])) { width: min(720px, 94vw); }
+  #menu [data-view="camp"] .mn-scn { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #menu [data-view="camp"] .mn-scn[hidden] { display: none; }
+  #menu [data-view="camp"] .mn-scn .mn-col-opt { margin: 0; }
+}
 #menu .mn-bt { font-size: 18px; margin: 4px 0 6px; text-align: left; }
 #shotlog { z-index: 45; }
 

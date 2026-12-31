@@ -1,6 +1,6 @@
 // The start menu, in screens: Main (Tutorial, Free Range, Campaign, Settings, Shot Log) -> Weapon (gun and year) -> Scenarios for that weapon, each with
-// a star for done or not -> Briefing (the scenario's target and weather, then Start). Settings holds difficulty and units.
-// Built from plain data (ui/scenarios.js, sim/realism.js LEVELS); the app decides what happens on Start.
+// a star for done or not -> Briefing (the scenario's target and weather, then Start). Settings holds units, graphics quality and the saved data.
+// Built from plain data (ui/scenarios.js); the app decides what happens on Start.
 import { buildSetup, describe } from './setup.js';
 const el = (tag, cls, text, attrs = {}) => {
   const e = document.createElement(tag);
@@ -12,12 +12,12 @@ const el = (tag, cls, text, attrs = {}) => {
 
 /**
  * @param {HTMLElement} box  the element to fill
- * @param {{scenarios:{id,title,note,years?:number[],star?:string}[], levels:{id,label,note}[], guns:{year,label,note}[],
- *          choice:{scenario:string, level:string, year:number, metric:boolean},
+ * @param {{scenarios:{id,title,note,years?:number[],star?:string}[], guns:{year,label,note}[],
+ *          choice:{scenario:string, year:number, metric:boolean},
  *          setupFor:(id:string)=>{fixed:boolean, target:object, weather:object},
  *          onStart:(choice:object)=>void, onLog:()=>void}} cfg
  */
-export function buildMenu(box, { editable = false, campaigns = [], openCampaign = '', scenarios, levels, guns, choice, onStart, setupFor, onLog = () => {}, onHelp = () => {}, onExport = () => {},
+export function buildMenu(box, { editable = false, campaigns = [], openCampaign = '', scenarios, guns, choice, onStart, setupFor, onLog = () => {}, onHelp = () => {}, onExport = () => {},
   onImport = async () => '', onReset = async () => {} }) {
   const c = { ...choice };
   const btn = (text, id, cls = '') => el('button', 'pw-btn ' + cls, text, { type: 'button', id });
@@ -64,14 +64,15 @@ export function buildMenu(box, { editable = false, campaigns = [], openCampaign 
   newsBox.append(el('b', null, "What's new"), newsText, newsOk); newsBox.hidden = true;
   const seenKey = 'ord-seen-news', seen = () => { try { const a = JSON.parse(localStorage.getItem(seenKey) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
   let newsFor = '';
-  newsOk.addEventListener('click', () => { try { localStorage.setItem(seenKey, JSON.stringify([...seen(), newsFor])); } catch { /* ignore */ } newsBox.hidden = true; });
+  newsOk.addEventListener('click', () => { try { localStorage.setItem(seenKey, JSON.stringify([...seen(), newsFor])); } catch { /* ignore */ } showNews(false); });
   views.camp.append(back('mn-back-c', 'camps', '‹ Back to the campaigns'), campTitle, campNote, newsBox, campHost);
+  function showNews(on) { newsBox.hidden = !on; campHost.hidden = on; }   // in place of the missions, so the screen never has to scroll
   function campFor(k) {
     campTitle.textContent = k.title; campNote.textContent = k.blurb + (k.new ? ' New: ' + k.new : ''); campHost.replaceChildren();
-    newsFor = k.id; newsText.textContent = k.news || ''; newsBox.hidden = !k.news || seen().includes(k.id);   // the card shows once per campaign, until it is dismissed
+    newsFor = k.id; newsText.textContent = k.news || ''; showNews(!!k.news && !seen().includes(k.id));   // the card shows once per campaign, until it is dismissed
     for (const m of k.missions) {
       const b = el('button', 'pw-btn chip mn-opt mn-col-opt', null, { type: 'button', 'data-id': m.id });
-      two(b, `${m.n}. ${m.title}`, m.open ? `${m.place}: ${m.brief}` : 'Locked: finish the mission before it.'); b.prepend(el('span', 'mn-star', m.star));
+      two(b, `${m.n}. ${m.title}`, m.open ? m.place : 'Locked: finish the mission before it.'); b.prepend(el('span', 'mn-star', m.star));
       b.disabled = !m.open;
       b.addEventListener('click', () => {
         c.scenario = m.id;
@@ -130,7 +131,7 @@ export function buildMenu(box, { editable = false, campaigns = [], openCampaign 
   const backB = btn('‹ Back', 'mn-back-b', 'mn-back'); backB.addEventListener('click', () => go(backTo));
   views.brief.append(backB, briefTitle, briefNote, sum, details, start);
 
-  // ---- settings: difficulty and units
+  // ---- settings: units, graphics quality, saved data
   views.settings = el('div', 'mn-view', null, { 'data-view': 'settings' });
   const helpBtn = btn('How to play…', 'mn-help', 'mn-nav'); helpBtn.addEventListener('click', () => onHelp());
   // saved data: everything the game keeps on this device, as a file to keep or move
@@ -153,12 +154,10 @@ export function buildMenu(box, { editable = false, campaigns = [], openCampaign 
     clearTimeout(armed); reset.textContent = 'Resetting…'; await onReset();
   });
   const done = btn('Done', 'mn-done-g', 'mn-nav'); done.addEventListener('click', () => go('main'));
-  views.settings.append(back('mn-back-g', 'main', '‹ Back to the menu'), radio('Difficulty', levels.map((l) => ({ id: l.id, label: l.label, note: l.note })), 'level', (b, l) => two(b, l.label)),
-    radio('Units', [{ id: false, label: 'Yards, ft/s' }, { id: true, label: 'Metres, m/s' }], 'metric', (b, u) => two(b, u.label)),
+  views.settings.append(back('mn-back-g', 'main', '‹ Back to the menu'), radio('Units', [{ id: false, label: 'Yards, ft/s' }, { id: true, label: 'Metres, m/s' }], 'metric', (b, u) => two(b, u.label)),
     radio('Graphics quality', [{ id: 'saver', label: 'Battery saver' }, { id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }], 'quality',
       (b, q) => two(b, q.label)),
-    el('div', 'mn-h', 'Saved data'), el('p', 'note', 'Settings, best stars and the shot log. Export them to a file to keep or move to another browser; importing replaces what is saved here.'), exp,
-      imp, file, dataMsg, reset, el('p', 'note', 'Wipes the settings, stars, shot log and the stored copy of the game on this device, then reloads a fresh one.'), helpBtn, done);
+    exp, imp, file, dataMsg, reset, helpBtn, done);
 
   box.replaceChildren(views.main, views.camps, views.camp, views.weapon, views.list, views.brief, views.settings);
   brief(scenarios.find((s) => s.id === c.scenario) ?? scenarios[0]);

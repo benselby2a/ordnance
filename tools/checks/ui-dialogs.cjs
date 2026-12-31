@@ -86,7 +86,7 @@ module.exports = [
     await page.click('#settings-close');
     if (!(await page.evaluate(() => document.querySelector('#settings').hidden))) bad.push('Close did not close');
     if (await page.evaluate(() => [...document.querySelectorAll('#controls button')].some((b) => /Sound:|Follow:|Shot report:/.test(b.textContent)))) bad.push('toggles still in the panel');
-    if (await page.locator('#settings button', { hasText: /^(Recruit|Gunner|Expert)$/ }).count()) bad.push('difficulty should be on the start menu, not in settings');
+    if (await page.locator('#settings button', { hasText: /^(Recruit|Gunner|Expert)$/ }).count()) bad.push('there is no choice of difficulty');
     if (page.errors.length) bad.push(page.errors.join('; '));
     await page.context().close();
     return bad.length === 0 || bad.join('; ');

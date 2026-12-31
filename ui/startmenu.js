@@ -1,4 +1,4 @@
-// The start menu (scenario, difficulty, gun; scenario and gun apply on a reload) and the camera that circles the gun behind it.
+// The start menu (scenario, gun; scenario and gun apply on a reload) and the camera that circles the gun behind it.
 import { now, later } from './clock.js';
 import * as THREE from 'three';
 import { buildMenu } from './menu.js';
@@ -7,11 +7,10 @@ import { CAMPAIGNS, doneCount, missionOpen, campaignOpen } from '../data/campaig
 import { starText } from './challenges.js';
 import { targetFor, weatherFor, layoutOf } from './setup.js';
 import { exportData, parseBackup, applyBackup } from './backup.js';
-import { LEVELS } from '../sim/realism.js';
 import { qualityName } from '../render/params.js';
 
 export function createStartMenu(d) {
-  const { $, scn, prefs, savePref, gunYear, camera, trunnion, reduceMotion, engine, openShotLog, setMetric, setLevel, applyView, placePlates, refresh, setGunMover } = d;
+  const { $, scn, prefs, savePref, gunYear, camera, trunnion, reduceMotion, engine, openShotLog, setMetric, applyView, placePlates, refresh, setGunMover } = d;
   // the start menu's still shot, held exactly: whatever else touches the camera while the menu is up is undone just before each draw
   let menuPose = null, menuDrift = null; window.__menuFixes = 0;   // menuDrift(ms): moves the menu's camera on for this frame, while the menu is up
   const holdMenuPose = () => {
@@ -36,7 +35,6 @@ export function createStartMenu(d) {
         open: campaignOpen(ki, d.best), done: doneCount(k, d.best), total: k.missions.length, status: campaignOpen(ki, d.best) ? '' : 'Locked: finish 3 missions in the one before.',
         missions: k.missions.map((m, i) => ({ id: m.id, n: i + 1, title: m.title, place: m.place, brief: m.brief, open: missionOpen(k, i, d.best), star: starText(d.best[m.id] || 0) })) })),
       scenarios: SCENARIOS.map((s) => ({ ...s, star: s.challenge ? starText(d.best[s.id] || 0) : (d.best[s.id] ? '★' : '☆') })), guns: GUNS,
-        levels: Object.entries(LEVELS).map(([id, l]) => ({ id, label: l.label, note: l.note })),
       onLog: () => openShotLog(), onHelp: () => { $('help').hidden = false; engine.invalidate(); },
       onExport: () => {
         try {
@@ -65,14 +63,13 @@ export function createStartMenu(d) {
         setTimeout(() => location.reload(), 900);
         return `Imported${r.shots ? ' (' + r.shots + ' shots)' : ''}. Reloading…`;
       },
-      choice: (() => { const c = { ...menuChoices(prefs, LEVELS), metric: d.metric, quality: qualityName() }; return prefs.scenario ? c : { ...c, scenario: 'tutorial' }; })(),   // a first visit starts on the tutorial
+      choice: (() => { const c = { ...menuChoices(prefs), metric: d.metric, quality: qualityName() }; return prefs.scenario ? c : { ...c, scenario: 'tutorial' }; })(),   // a first visit starts on the tutorial
       setupFor: (id) => {
         const sc = scenarioById(id), fixed = !!(sc.challenge || sc.tutorial), r = !fixed && prefs.setup && prefs.setup.scenario === sc.id ? prefs.setup : {};
         return { fixed, target: targetFor(sc, r.target), weather: weatherFor(sc, r.weather) };
       },
       onStart(c) {
         savePref('scenario', c.scenario);
-        savePref('level', c.level);
         savePref('year', c.year);
         setMetric(!!c.metric);
         const qChanged = c.quality !== qualityName();
@@ -82,7 +79,6 @@ export function createStartMenu(d) {
         try { sessionStorage.setItem('ord-started', '1'); sessionStorage.setItem('ord-intro', '1'); } catch { /* ignore */ }
         if (qChanged || c.year !== gunYear || c.scenario !== scn.id) { const u = new URL(location.href); u.searchParams.delete('year'); u.searchParams.delete('scenario'); location.replace(u); }
         else {
-          setLevel(c.level);
           applyView('crew', true);
           if (!fixed) { d.setWeather({ ...c.weather }); placePlates({ ...c.target, layout: layoutOf(c.target) }); }
           refresh();

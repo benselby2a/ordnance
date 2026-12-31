@@ -20,7 +20,7 @@ const btn = (text, cls = '', attrs) => el('button', 'pw-btn ' + cls, text, { typ
  * @param {{rounds:{id:string,label:string}[], onStep:(id:string,args?:object)=>void, onAim:(aim:{elev:number,trav:number})=>void,
  *          onView:(name:string)=>void, onFire:()=>void}} cb
  */
-export function buildPanel(root, { rounds, levels = [], level: level0, onStep, onAim, onView, onFire, onLevel, sound = true, onSound, battle = true, onBattle, fresh = [], year = 1944,
+export function buildPanel(root, { rounds, onStep, onAim, onView, onFire, sound = true, onSound, battle = true, onBattle, fresh = [], year = 1944,
   onSpeed = () => {}, speed: speed0 = 'slow', onFollow = () => {}, onTrace = () => {}, follow: follow0 = false, trace: trace0 = false, report = true, onReport = () => {}, weatherFx = true,
   onWeatherFx = null, settingsRoot = null, tod: tod0 = 'afternoon', onTod = () => {}, quality: quality0 = 'high', onQuality = () => {}, metric: metric0 = false, onUnits = () => {},
   onGunDate = () => {}, onShotLog = null, onSightNudge = () => {}, onSightZoom = () => {}, onCheckUpdate = null, buildLabel = '' }) {

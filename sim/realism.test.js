@@ -1,14 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createBore, scaledOdds, LEVELS } from './realism.js';
-
-test('levels scale the failure odds', () => {
-  const base = { misfire: 0.004, hangfire: 0.002 };
-  assert.deepEqual(scaledOdds(base, 'recruit'), { misfire: 0, hangfire: 0 });
-  assert.deepEqual(scaledOdds(base, 'gunner'), base);
-  assert.equal(scaledOdds(base, 'expert').misfire, 0.012);
-  assert.equal(LEVELS.expert.hints, false);
-});
+import { createBore } from './realism.js';
 
 test('shots heat the barrel, which cools with time; wear counts full charges', () => {
   const b = createBore();

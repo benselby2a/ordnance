@@ -17,9 +17,8 @@ test('every scenario has a known target kind, a sane range and weather inside th
   }
 });
 test('menu choices are read defensively', () => {
-  const levels = { recruit: 1, gunner: 1, expert: 1 };
-  assert.deepEqual(menuChoices(null, levels), { scenario: DEFAULT_SCENARIO, level: 'gunner', year: 1944 });
-  assert.deepEqual(menuChoices({ scenario: 'long', level: 'expert', year: 1942 }, levels), { scenario: 'long', level: 'expert', year: 1942 });
-  assert.deepEqual(menuChoices({ scenario: 'x', level: 'x', year: 1999 }, levels), { scenario: DEFAULT_SCENARIO, level: 'gunner', year: 1944 });
+  assert.deepEqual(menuChoices(null), { scenario: DEFAULT_SCENARIO, year: 1944 });
+  assert.deepEqual(menuChoices({ scenario: 'long', level: 'expert', year: 1942 }), { scenario: 'long', year: 1942 });
+  assert.deepEqual(menuChoices({ scenario: 'x', level: 'x', year: 1999 }), { scenario: DEFAULT_SCENARIO, year: 1944 });
   assert.equal(GUNS.length, 2);
 });

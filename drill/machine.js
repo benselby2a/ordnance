@@ -85,7 +85,7 @@ export function createDrill(gun, { seed, rounds, selected }) {
           break;
         }
         case 'load': {
-          // a round can stick short on its own (fouled chamber, a bent rim): the chance is scaled by the realism level
+          // a round can stick short on its own (fouled chamber, a bent rim): the chance can be scaled (0: never)
           const stuck = !!args.short || ((args.stickScale ?? 0) > 0 && gun.firing.stickProbability > 0 && rng() < gun.firing.stickProbability * args.stickScale);
           s.chamber = { kind: 'live', round: s.selected, home: !stuck };
           events.push({ type: 'loaded', t, round: s.selected, home: !stuck });

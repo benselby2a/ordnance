@@ -56,6 +56,25 @@ module.exports = [
     if (await page.isVisible('#mn-news')) bad.push("the What's new card came back after Got it");
     const dis = await page.$$eval('#menu [data-view="camp"] button[data-id]', (b) => b.map((x) => x.disabled));
     if (dis.join() !== 'false,true,true,true,true') bad.push('mission locks: ' + dis.join());
+    // the campaign screens fit the smallest phones, upright and on their side, with nothing to scroll
+    const fits = async (what) => {
+      for (const [width, height] of [[402, 752], [320, 568], [667, 375], [390, 700]]) {
+        await page.setViewportSize({ width, height });
+        const over = await page.$eval('#mn-box', (b) => b.scrollHeight - b.clientHeight);
+        if (over > 1) bad.push(`${what} scrolls by ${over} px at ${width}x${height}`);
+      }
+    };
+    await fits('the mission list'); await page.click('#mn-back-c'); await fits('the campaign list');
+    for (const id of ['na', 'sicily', 'normandy']) {
+      await page.evaluate((k) => { const b = document.querySelector('#mn-camp-' + k); b.disabled = false; b.click(); }, id);
+      if (id !== 'na') { await fits("What's new, " + id); await page.click('#mn-news-ok'); await fits('the missions, ' + id); }
+      for (let i = 0; i < 5; i++) {
+        await page.evaluate((k) => { const b = document.querySelectorAll('#menu [data-view="camp"] button[data-id]')[k]; b.disabled = false; b.click(); }, i);
+        await fits(`the briefing, ${id} ${i + 1}`); await page.click('#mn-back-b');
+      }
+      await page.click('#mn-back-c');
+    }
+    await page.click('#mn-camp-na');
     await page.click('#menu [data-view="camp"] [data-id="na1"]');
     if (!(await page.isVisible('#mn-start'))) bad.push('the mission briefing has no Start');
     await page.context().close();
