@@ -57,6 +57,7 @@ module.exports = [
     const dis = await page.$$eval('#menu [data-view="camp"] button[data-id]', (b) => b.map((x) => x.disabled));
     if (dis.join() !== 'false,true,true,true,true') bad.push('mission locks: ' + dis.join());
     const next = await page.$$eval('#menu .mn-next', (b) => b.map((x) => x.dataset.id || x.id).join()); if (next !== 'mn-camp-na,na1') bad.push('marked to play next: ' + next);
+    const tags = await page.$$eval('#menu .mn-tag', (t) => t.map((x) => x.textContent).join()); if (tags !== 'Play first,Play first') bad.push('the first of a list should say Play first: ' + tags);
     if (await page.$eval('#menu [data-id="na2"]', (b) => +getComputedStyle(b).opacity > 0.6)) bad.push('a locked mission is not faded');
     // the campaign screens fit the smallest phones, upright and on their side, with nothing to scroll
     const fits = async (what) => {

@@ -52,10 +52,10 @@ export function buildMenu(box, { editable = false, campaigns = [], openCampaign 
   // ---- Campaign: the three campaigns, each with its progress; a locked one says what opens it
   views.camps = el('div', 'mn-view', null, { 'data-view': 'camps' });
   views.camps.append(back('mn-back-cs', 'main', '‹ Back to the menu'), el('div', 'mn-label', 'Campaign'));
-  const markNext = (b) => { b.classList.add('mn-next'); b.querySelector('.mn-t').append(el('span', 'mn-tag', 'Play next')); };   // the one to play next stands out; what cannot be played yet is faded (app.css)
+  const markNext = (b, first) => { b.classList.add('mn-next'); b.querySelector('.mn-t').append(el('span', 'mn-tag', first ? 'Play first' : 'Play next')); };   // the one to play next stands out; what cannot be played yet is faded (app.css)
   const campNext = campaigns.find((k) => k.open && k.next);
   for (const k of campaigns) {
-    const b = btn('', 'mn-camp-' + k.id, 'pw-btn chip mn-opt mn-col-opt mn-camp'); two(b, k.title, k.status); b.disabled = !k.open; if (k === campNext) markNext(b);
+    const b = btn('', 'mn-camp-' + k.id, 'pw-btn chip mn-opt mn-col-opt mn-camp'); two(b, k.title, k.status); b.disabled = !k.open; if (k === campNext) markNext(b, k === campaigns[0]);
     b.addEventListener('click', () => { campFor(k); go('camp'); }); views.camps.append(b);
   }
 
@@ -75,7 +75,7 @@ export function buildMenu(box, { editable = false, campaigns = [], openCampaign 
     for (const m of k.missions) {
       const b = el('button', 'pw-btn chip mn-opt mn-col-opt', null, { type: 'button', 'data-id': m.id });
       two(b, `${m.n}. ${m.title}`, m.open ? m.place : 'Locked: finish the mission before it.'); b.prepend(el('span', 'mn-star', m.star));
-      b.disabled = !m.open; if (m.id === k.next) markNext(b);
+      b.disabled = !m.open; if (m.id === k.next) markNext(b, m === k.missions[0]);
       b.addEventListener('click', () => {
         c.scenario = m.id;
         c.year = k.year;
