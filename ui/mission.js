@@ -170,6 +170,7 @@ export function createMission(d) {
     chMet = false;
     chBusy = false;
     breached = escaped = false;
+    d.resetGun();   // the gun starts the scenario again too, as well as the targets
     if (missionSpecs) placeTargets(missionSpecs); else if (d.targetSpec) placePlates(d.targetSpec);
     coach();
   }

@@ -2,7 +2,7 @@
 // app.js steps it once a frame and asks whether anything is still moving, so the page can stop drawing when nothing is.
 import * as THREE from 'three';
 import { flyCase, poseAt, duration } from '../range/casephys.js';
-import { now, later } from '../ui/clock.js';
+import { now, later, cancel } from '../ui/clock.js';
 
 const ease = (k) => k * k * (3 - 2 * k);
 
@@ -10,7 +10,8 @@ const ease = (k) => k * k * (3 - 2 * k);
 export function createServeAnim(d) {
   const { scene, gun, groundAt, normalRecoil } = d;
   const anims = [];
-  let breechK = 0, cartBusy = 0;
+  let breechK = 0, cartBusy = 0, waits = [];
+  const wait = (fn, ms) => { waits.push(later(fn, ms)); if (waits.length > 8) waits.shift(); };
   const tween = (dur, fn, done) => { anims.push({ t0: now(), dur, fn, done }); d.engine.kick(); };
   function setBreech(k) { breechK = k; gun.setBreech(k); }
   function moveBreech(to, dur) { const from = breechK; tween(dur * 1000, (k) => setBreech(from + (to - from) * ease(k))); }
@@ -32,13 +33,13 @@ export function createServeAnim(d) {
   }
   function ejectCase(delay) {
     cartBusy++;
-    later(() => tween(120 / d.slowK(), (k) => { gun.animateCartridge('eject', k, { live: false }); d.engine.invalidate(); }, () => { throwCase(); cartBusy--; d.done(); }), delay);
+    wait(() => tween(120 / d.slowK(), (k) => { gun.animateCartridge('eject', k, { live: false }); d.engine.invalidate(); }, () => { throwCase(); cartBusy--; d.done(); }), delay);
   }
   /** Move the round or case (`kind`: load, ram, unload) over `dur` seconds, after `delay` ms. */
   function cartridge(kind, dur, opts, delay = 0) {
     cartBusy++; gun.animateCartridge(kind, 0, opts);
     const go = () => tween(Math.max(80, dur * 1000) / d.slowK(), (k) => { gun.animateCartridge(kind, k, opts); d.engine.invalidate(); }, () => { cartBusy--; d.done(); });
-    if (delay) later(go, delay); else go();
+    if (delay) wait(go, delay); else go();
   }
   /** Recoil plays back the physics history `{t, x}` (core/recoil.js): the gun goes out, is caught by the buffer, and runs out. */
   function recoil({ t: T, x: X }) {
@@ -57,7 +58,13 @@ export function createServeAnim(d) {
     }
   }
 
-  return { cases, setBreech, moveBreech, ejectCase, cartridge, recoil, step,
+  /** The gun at rest as it starts a scenario: nothing moving, the breech closed, the ground clear of spent cases. */
+  function reset() {
+    waits.forEach(cancel); waits = []; anims.length = 0; cartBusy = 0; caseRest.length = 0; cases.clear();
+    gun.setRecoil(0); setBreech(0); gun.setCartridge(null, false);
+  }
+
+  return { cases, reset, setBreech, moveBreech, ejectCase, cartridge, recoil, step,
     /** True while the round or case is being animated: the panel's refresh then leaves the cartridge alone. */
     get cartridgeBusy() { return cartBusy > 0; },
     get running() { return anims.length > 0; } };

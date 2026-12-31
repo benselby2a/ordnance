@@ -255,11 +255,15 @@ body .pw-panel { box-shadow: 0 6px 14px rgba(0,0,0,.45); }
 #menu .mn-scn { display: flex; flex-direction: column; }
 #menu .mn-scn[hidden] { display: none; }
 #menu .mn-note:empty { display: none; }
+#menu .mn-col-opt:disabled { opacity: .42; box-shadow: none; cursor: default; }
+#menu .mn-camp { padding-right: 10px; }   /* no stars to clear */
+#menu .mn-next { background: var(--stamp); color: var(--paper-light); }
+#menu .mn-tag { margin-left: 8px; padding: 0 6px; border: 1px solid currentColor; border-radius: 3px; font-size: 10px; line-height: 1.2; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
 @media (max-height: 600px) {   /* the smallest phones: the campaign screens sit closer together */
   #menu .mn-box:has([data-view="camps"]:not([hidden]), [data-view="camp"]:not([hidden]), [data-view="brief"]:not([hidden])) { padding: 9px 12px 10px; }
   #menu :is([data-view="camps"], [data-view="camp"], [data-view="brief"]) .mn-back { margin-bottom: 6px; }
   #menu [data-view="camp"] .mn-note { min-height: 0; margin: 2px 0 3px; }
-  #menu [data-view="camp"] .mn-col-opt { padding-top: 3px; padding-bottom: 3px; margin-top: 4px; }
+  #menu [data-view="camp"] .mn-col-opt { padding-top: 2px; padding-bottom: 2px; margin-top: 4px; }
   #menu [data-view="brief"] .mn-sum { margin: 4px 0 6px; }
 }
 @media (max-height: 480px) {   /* a phone on its side: wider, with the campaigns and missions side by side, so nothing has to scroll */

@@ -63,7 +63,7 @@ import { environmentById } from './data/environments/index.js';
 import { makeRecord, encodeLink, decodeLink, verify } from './sim/shotlog.js';
 import { shoot as shootRange0 } from './sim/solve.js';
 import { routeOffset, coastOffset, leadAngle, MPH } from './sim/route.js';
-import { achieved } from './ui/challenges.js';
+import { achieved, stopsIn } from './ui/challenges.js';
 import { createPointers } from './ui/pointers.js';
 import { createIntro } from './ui/intro.js';
 import { clock, now, later, cancel } from './ui/clock.js';
@@ -71,6 +71,7 @@ import { createLifecycle } from './ui/lifecycle.js';
 import { createWarmup, breathe } from './ui/warmup.js';
 import { downloads } from './render/assets.js';
 import { createReportCard } from './ui/reportcard.js';
+import { createHitPicture } from './ui/hitpicture.js';
 import { createMission } from './ui/mission.js';
 import { createCamFx } from './views/camfx.js';
 import { createRestart } from './ui/restart.js';
@@ -402,7 +403,7 @@ function placeTargets(specs) {
 }
 const targetSpecOf = (t) => { const o = targetFor({ target: t }); return { ...o, layout: layoutOf(o) }; };
 const sim = createSim({ range });
-let lastHe = false, lastTraj = null, lastBurst = null;
+let lastHe = false, lastTraj = null, lastFull = null, lastBurst = null;
 // scenery is breakable: whatever the shell passes through, or lands on or bursts beside, is knocked down (palms, stones, boards, flags)
 const breakers = () => [...scatters.map((x) => x.destroyNear), oasis.destroyNear, props.destroyNear];
 function knockDown(p) {
@@ -446,6 +447,7 @@ display.on(EVENTS.shotResult, (r) => {
   }
   if (r.armour) {
     const skin = r.armour.tank && r.armour.outcome !== 'burst' ? skinHit(r.armour) : null; if (r.armour.outcome !== 'burst') plates3d.mark(r.armour, skin, r.armour.tank ? panzer3d.body : null);
+    if (reportWanted && reportShown && !deadBefore) hitPicture.take(r, lastFull, skin ?? (r.armour.outcome === 'burst' && r.armour.plateId !== 'ground' ? skinHit(r.armour) : null));   // before the blast and the smoke hide it
     // a wall comes down where it is hit
     {
       const dr = r.he ? Math.min(3, Math.max(0.8, r.he.blastRadius * 0.3)) : 0.35;
@@ -525,6 +527,13 @@ function layGun(a, fromPanel = true) {
   engine.invalidate();
 }
 
+/** The gun as it stands at the start of a scenario, for another try: laid level and straight, empty, cold, the sight at its own power, seen from the crew view. */
+function resetGun() {
+  cancel(busyTimer); busyUntil = 0; panel.setBusy(false);
+  drill.reset(); anim.reset(); bore.reset(); muzzleFx.clear(); trail.clear?.();
+  layGun({ elev: 0, trav: 0 }, false); cams.setSightZoom(1); applyView('crew', true); refresh();
+}
+
 function hintFor(st) {
   if (st.pending) return 'No bang yet. Stand clear.';
   if (st.breech === 'closed') {
@@ -538,7 +547,7 @@ function hintFor(st) {
 // ---- the mission: coach banner, stars and game over (ui/mission.js)
 let shellUp = false;
 const mission = createMission({ $, scn, gunYear, engine: { invalidate: () => engine.invalidate() }, drill, slots, targetSpecOf, saveSlot, placeTargets, placePlates, replayShot, endReplay,
-  showReport: () => showReport(), restartIfWaiting: () => restart.applyIfWaiting(), applyView: (n, force) => applyView(n, force),
+  showReport: () => showReport(), resetGun: () => resetGun(), restartIfWaiting: () => restart.applyIfWaiting(), applyView: (n, force) => applyView(n, force),
   get cams() { return cams; }, get panel() { return panel; }, get cur() { return cur; }, get weather() { return weather; }, get metric() { return metric; }, get targetSpec() { return targetSpec; },
   get tankState() { return tankState; }, get lastRec() { return lastRec; }, get inReplay() { return inReplay; }, get reportDue() { return reportDue; }, get shellUp() { return shellUp; } });
 function refresh() {
@@ -695,7 +704,7 @@ function replayShot(rec, { wait = false, fromMenu = false } = {}, tries = 0) {
 function shoot(roundId, replay = null) {
   const round = ROUNDS[roundId] ?? ROUNDS.ap;
   for (const [n, e] of held) display.emit(n, e);   // a shot still in the air reports first, so its marks and the tank's damage are not lost
-  held = []; numbers.clear(); plates3d.clearMarks(); section.clear();
+  held = []; numbers.clear(); plates3d.clearMarks(); section.clear(); if (!replay) hitPicture.clear();
   let trajectory, shotRound, fired, seedUsed, tankBefore, offUsed = { dx: 0, dz: 0 };
   try {
     // the powder: a cold charge burns slower and the shot leaves slower (core/interior.js)
@@ -730,7 +739,7 @@ function shoot(roundId, replay = null) {
         range: targetSpec.rangeYd * 0.9144 } : null;
       tankBefore = tankState ? JSON.parse(JSON.stringify(tankState)) : null; deadBefore = !replay && (mission.finished || achieved('knockout', '', tankBefore)); }   // (deadBefore: a target that is already dead gets no report)
     reportWanted = !!fired.result.armour; { const r = fired.result.rangeFlat; missText = `No hit: the shell landed ${metric ? Math.round(r) + ' m' : Math.round(r / 0.9144) + ' yd'} from the gun.`; }
-    trajectory = cutAtHit(fired.trajectory, fired.result.armour); lastTraj = trajectory; lastBurst = fired.result.he ?? null;
+    trajectory = cutAtHit(fired.trajectory, fired.result.armour); lastTraj = trajectory; lastFull = fired.trajectory; lastBurst = fired.result.he ?? null;
   } catch (err) { say(err.message, true); return; }
   say('');
   cancel(reportTimer);
@@ -759,9 +768,9 @@ function shoot(roundId, replay = null) {
     if (replay) { window.__replayMatch = verify(replay, fired.result); if (!window.__replayMatch) say(`Replay differs from the log (${replay.out.hash} then, ${fired.result.hash} now).`); }   // a match needs no message
     else if (rec.out.plate != null) {   // only shots that hit the target are kept
       shotLog.add(rec); } }
-  if (fired.result.armour?.tank) {   // a vehicle that is knocked out rolls on and slows to a stop (an ammunition explosion stops it almost at once)
-    const st = fired.result.armour.tank.state, T = st.ammoBlown || st.wrecked ? 0.4 : st.fire || st.dead.includes('driver') ? 4 : 2.5;
-    if (route.speed > 0 && !route.coast && !route.frozen && (st.engineOut || st.fire || st.ammoBlown || st.wrecked || st.tracks.length || st.dead.includes('driver'))) {
+  if (fired.result.armour?.tank) {   // a vehicle that is knocked out rolls on and slows to a stop
+    const T = stopsIn(fired.result.armour.tank.state);
+    if (T && route.speed > 0 && !route.coast && !route.frozen) {
       const a = wclock + fired.result.timeOfFlight, p0 = offUsed, q = routeAt(a + 0.05), q0 = routeAt(a - 0.05), n = Math.hypot(q.dx - q0.dx, q.dz - q0.dz) || 1;
       route.coast = { t0: a, p0, ux: (q.dx - q0.dx) / n, uz: (q.dz - q0.dz) / n, v: route.speed, T };
     }
@@ -917,11 +926,16 @@ const camFx = createCamFx({ camera, cams, reduceMotion, menuUp, get engine() { r
 const startMenu = createStartMenu({ $, scn, prefs, savePref, gunYear, camera, trunnion, reduceMotion, setMetric, refresh,
   get cams() { return cams; }, engine: { invalidate: () => engine.invalidate(), set frameMs(ms) { engine.frameMs = ms; } }, openShotLog: (id) => shotLog.open(id), applyView: (n, force) => applyView(n, force), placePlates,
   setGunMover: (on) => setGunMover(on), setWeather: (w) => { weather = w; }, runIntro: () => runIntro(), get metric() { return metric; }, get best() { return mission.best; } });
+// ui/hitpicture.js
+const hitPicture = createHitPicture({ $, camera, cams, groundAt: terrain.groundAt, get engine() { return engine; }, get renderer() { return renderer; }, toView: (p) => toRender(p, trunnion), hide: [fx.group, muzzleFx.group],
+  get slot() { return slots[cur]; } });
 const hooks = {
   beforeRender() {
     startMenu.holdPose();
     // a nearer clipping plane only where something is close to the lens: the depth buffer then keeps the far hills and ridges apart (at 0.3 m they flicker and tear at 8 km)
-    const nn = ['impact', 'shell', 'menu'].includes(cams.view) || cams.closeToGun ? 0.3 : cams.nearOverGround(1, 0.3); if (camera.near !== nn) { camera.near = nn; camera.updateProjectionMatrix(); }
+    // through the sight everything but the gun's own smoke is far off, and the plates of a tank half a mile away are only told apart with a far clipping plane: at 1 m its fittings flicker
+    const far = cams.view === 'sight' ? (muzzleFx.active ? 3 : 12) : 1;
+    const nn = hitPicture.taking || ['impact', 'shell', 'menu'].includes(cams.view) || cams.closeToGun ? 0.3 : cams.nearOverGround(far, 0.3); if (camera.near !== nn) { camera.near = nn; camera.updateProjectionMatrix(); }
   },
   update(dtMs) {
     const clockT = now();
@@ -1030,8 +1044,8 @@ cams.setView('crew', true);
 
 // ---- HUD placement
 // ui/reportcard.js
-const { showReport, hideReport, placeCard } = createReportCard({ $, engine, renderer, camera, cams, reduceMotion, slots, coach: () => mission.coach(), tryGameOver: () => mission.tryGameOver(),
-  replayShot, get cur() { return cur; }, get weather() { return weather; }, get metric() { return metric; }, get inReplay() { return inReplay; }, get lastRec() { return lastRec; } });
+const { showReport, hideReport, placeCard } = createReportCard({ $, engine, camera, reduceMotion, slots, coach: () => mission.coach(), tryGameOver: () => mission.tryGameOver(),
+  replayShot, hitPicture, get cur() { return cur; }, get weather() { return weather; }, get metric() { return metric; }, get inReplay() { return inReplay; }, get lastRec() { return lastRec; } });
 
 // the camera and ammo buttons sit at the bottom right, just above the control bar wherever its top edge is
 {

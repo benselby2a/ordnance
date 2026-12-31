@@ -8,6 +8,13 @@ export function outOfAction(t) {
   return !!(t.fire || t.ammoBlown || t.wrecked || dead.length >= 2 || (noGun && noMove) || (dead.length >= 1 && (t.gunOut || t.engineOut || (t.tracks?.length ?? 0) > 0)));
 }
 
+/** Seconds a hit vehicle takes to roll to a stop, or 0 if it can drive on. Every vehicle out of action stops, whatever put it out, and so does one that has lost its drive. */
+export function stopsIn(t) {
+  if (t.ammoBlown || t.wrecked) return 2;   // blown apart: soon, but it is never stopped dead
+  if (t.fire || (t.dead ?? []).includes('driver')) return 4;
+  return t.engineOut || (t.tracks?.length ?? 0) > 0 || outOfAction(t) ? 2.5 : 0;
+}
+
 /** Has the goal been met? `outcome` is the last shot's outcome ('perforated', 'ricochet', 'ground'...), `tank` the target's damage so far (or null). */
 export function achieved(goal, outcome, tank) {
   if (goal === 'perforate') return outcome === 'perforated';

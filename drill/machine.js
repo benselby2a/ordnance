@@ -126,6 +126,8 @@ export function createDrill(gun, { seed, rounds, selected }) {
       }
       return { ok: true, reason: '', events, duration: dur };
     },
+    /** The gun as it stood at the start: breech closed on an empty chamber, the first choice of round. */
+    reset() { Object.assign(s, { breech: 'closed', chamber: null, selected: selected ?? null, cocked: false, pending: null, failedAt: null }); },
     /** Advance time with no step (a hangfire may go off). */
     tick(t) { const events = []; settle(t, events); return events; },
     /** True when it is safe to open after a failure at time `failedAt`. */

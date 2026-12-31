@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { achieved, status, starText, parseBest } from './challenges.js';
+import { achieved, status, starText, parseBest, outOfAction, stopsIn } from './challenges.js';
 import { tutorialStep, TUTORIAL_STEPS } from './tutorial.js';
 import { SCENARIOS } from './scenarios.js';
 
@@ -17,6 +17,14 @@ test('a mission target counts only when out of action', () => {
   assert.ok(achieved('knockout', 'perforated', { dead: ['gunner'], engineOut: true }));
   assert.ok(achieved('knockout', 'perforated', { dead: ['loader'], gunOut: true }));   // a crew death and the gun out
   assert.ok(achieved('knockout', 'burst', { wrecked: true, dead: [] }));
+});
+test('every knocked out vehicle rolls to a stop, and never stops dead', () => {
+  const t = (o) => ({ dead: [], tracks: [], ...o });
+  for (const o of [{ dead: ['gunner', 'loader'] }, { dead: ['loader'], gunOut: true }, { fire: true }, { ammoBlown: true }, { wrecked: true }, { dead: ['driver'], gunOut: true }]) {
+    assert.ok(outOfAction(t(o))); assert.ok(stopsIn(t(o)) >= 2, JSON.stringify(o));
+  }
+  assert.ok(stopsIn(t({ tracks: ['left'] })) >= 2 && stopsIn(t({ engineOut: true })) >= 2);   // still fighting, but going nowhere
+  assert.equal(stopsIn(t({ dead: ['loader'] })), 0); assert.equal(stopsIn(t({ gunOut: true })), 0); assert.equal(stopsIn(t({})), 0);
 });
 test('status and stars', () => {
   const ch = { goal: 'perforate', shots: 3, par: 1 };

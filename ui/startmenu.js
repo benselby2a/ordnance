@@ -3,7 +3,7 @@ import { now, later } from './clock.js';
 import * as THREE from 'three';
 import { buildMenu } from './menu.js';
 import { SCENARIOS, GUNS, scenarioById, menuChoices } from './scenarios.js';
-import { CAMPAIGNS, doneCount, missionOpen, campaignOpen } from '../data/campaigns.js';
+import { CAMPAIGNS, doneCount, missionOpen, nextMission, campaignOpen } from '../data/campaigns.js';
 import { starText } from './challenges.js';
 import { targetFor, weatherFor, layoutOf } from './setup.js';
 import { exportData, parseBackup, applyBackup } from './backup.js';
@@ -32,7 +32,7 @@ export function createStartMenu(d) {
       editable: new URLSearchParams(location.search).get('setup') === '1',
       openCampaign: (() => { try { const v = sessionStorage.getItem('ord-opencamp') || ''; sessionStorage.removeItem('ord-opencamp'); return v; } catch { return ''; } })(),
       campaigns: CAMPAIGNS.map((k, ki) => ({ k, ki })).filter(({ k }) => k.ready !== false).map(({ k, ki }) => ({ id: k.id, title: k.title, blurb: k.blurb, new: k.new, news: k.news, year: k.year,
-        open: campaignOpen(ki, d.best), done: doneCount(k, d.best), total: k.missions.length, status: campaignOpen(ki, d.best) ? '' : 'Locked: finish 3 missions in the one before.',
+        open: campaignOpen(ki, d.best), next: nextMission(k, d.best)?.id, done: doneCount(k, d.best), total: k.missions.length, status: campaignOpen(ki, d.best) ? '' : 'Locked: finish 3 missions in the one before.',
         missions: k.missions.map((m, i) => ({ id: m.id, n: i + 1, title: m.title, place: m.place, brief: m.brief, open: missionOpen(k, i, d.best), star: starText(d.best[m.id] || 0) })) })),
       scenarios: SCENARIOS.map((s) => ({ ...s, star: s.challenge ? starText(d.best[s.id] || 0) : (d.best[s.id] ? '★' : '☆') })), guns: GUNS,
       onLog: () => openShotLog(), onHelp: () => { $('help').hidden = false; engine.invalidate(); },

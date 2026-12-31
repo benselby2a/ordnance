@@ -24,7 +24,7 @@ Each is a `createX(deps)` that `app.js` calls once; `deps` getters read what cha
 | Looking for | File |
 |---|---|
 | coach banner, challenge shots and stars, game over, kill camera, End Scenario | `ui/mission.js` |
-| shot report card and target picture | `ui/reportcard.js` |
+| shot report card and its picture (the hit close up with the shell's path) | `ui/reportcard.js`, `ui/hitpicture.js`, `ui/hitpath.js` |
 | start menu and the camera circling behind it | `ui/startmenu.js` |
 | shot log, settings dialog, shared-shot pop-up | `ui/dialogs.js` |
 | camera response to a shot, heat shimmer | `views/camfx.js` |

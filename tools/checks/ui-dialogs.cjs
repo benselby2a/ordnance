@@ -19,6 +19,7 @@ module.exports = [
     await page.evaluate(() => document.querySelector('#card-more').click());
     const short = await seen(); if (short.rows !== 'range,effect,tank') bad.push('short report rows: ' + short.rows);
     if (!short.thumb || short.section) bad.push('the short report should have the picture of the tank and no section');
+    if (!/^in\b/.test(await page.getAttribute('#tgt-thumb', 'data-path') || '')) bad.push('the picture is not the hit with its path');
     if (process.env.REPORT_SHOT) await page.screenshot({ path: process.env.REPORT_SHOT });
     await page.waitForFunction(() => document.querySelector('#card').hidden, null, { timeout: 15000 }).catch(() => bad.push('the report did not close by itself'));
     if (page.errors.length) bad.push(page.errors.join('; '));
@@ -107,6 +108,7 @@ module.exports = [
     }
     await toView(page, 'sight'); await page.waitForTimeout(800);
     if (!(await vis())) bad.push('the sight pad is missing in the sight');
+    if ((await page.evaluate(() => window.__cam.near)) < 3) bad.push('the sight clips too near: a distant tank flickers');
     const a0 = await page.evaluate(() => window.__ordAim()), f0 = await page.evaluate(() => window.__camera.fov);
     await page.click('#sight-pad [aria-label="Elevation up one minute"]'); await page.click('#sight-pad [aria-label="Traverse right one minute"]');
     const a1 = await page.evaluate(() => window.__ordAim());

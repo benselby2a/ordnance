@@ -36,7 +36,7 @@ const RULES = [
   [/^ui\/(clock|lifecycle)\.js$/, ['pause-hidden', 'intro', 'replay-before-report', 'coach']],
   [/^ui\/(menu|startmenu|scenarios|setup|conditions)\.js$/, ['start-menu', 'menu-scroll', 'remembered', 'campaigns-menu', 'settings', 'battery-saver']],
   [/^ui\/tutorial\.js$/, ['coach']],
-  [/^ui\/(numbers|report|reportcard|section|format)\.js$/, ['report-short', 'report-popup', 'fire-shot', 'armour-shot', 'replay-before-report']],
+  [/^ui\/(numbers|report|reportcard|section|format|hitpath|hitpicture)\.js$/, ['report-short', 'report-popup', 'fire-shot', 'armour-shot', 'replay-before-report']],
   [/^ui\/(panel|aim|pointers|shellicons)\.js$/, ['sight-pad', 'sight-ammo', 'drill-flow', 'camera-button', 'no-truncation', 'layout']],
   [/^ui\/(dialogs|results|backup)\.js$/, ['settings', 'save-data', 'game-over', 'shot-log']],
   [/^ui\/warmup\.js$/, ['loading-complete', 'app-loads']],

@@ -83,6 +83,7 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {}, wait
     renderer, scene, camera, composer, atmos, air, taa, bloom, lens, lights,
     overlays: [],           // sprites drawn over the finished picture, clear of haze and tone mapping (render/overlay.js)
     movers: [],             // objects that move: smoothed by TAA, kept out of the wide shadow map redraw
+    single: false,          // set while one picture is taken from another place (ui/hitpicture.js): it must not be smoothed into the frames before and after it
     moving: false,          // set by the app while a gesture is held
     renders: 0, taaFrame: 0, nearKey: '',
     focusPoint: new THREE.Vector3(0, 1.5, -20),
@@ -189,7 +190,8 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {}, wait
     placeNearShadow(false);
     hooks.beforeRender?.(); air.scan();
     atmos.material.uniforms.uFrame.value = 0; atmos.material.uniforms.uAO.value = 0;   // moving frames skip the ambient occlusion
-    if (taa) {   // moving: shift this frame by a fraction of a pixel, for the smoothing pass
+    if (taa && engine.single) taa.enabled = false;
+    else if (taa) {   // moving: shift this frame by a fraction of a pixel, for the smoothing pass
       taa.enabled = true;
       taa.projUnjit.copy(camera.projectionMatrix);
       const k = (engine.taaFrame++ % 8) + 1, e = camera.projectionMatrix.elements;

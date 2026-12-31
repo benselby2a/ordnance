@@ -56,7 +56,9 @@ module.exports = [
     else {
       if (!(await page.isVisible('#coach-btn2')) || !/Back to campaign/.test(await page.textContent('#coach-btn2'))) bad.push('a failed mission has no Back to campaign button');
       if (await page.isVisible('#controls')) bad.push('the controls are still showing with no shots left');
+      await page.evaluate(() => window.__lay(40, 30));
       await page.click('#coach-btn', { timeout: 5000 }).catch(() => bad.push('no Try again button'));
+      const gun = await page.evaluate(() => ({ ...window.__ordAim(), heat: window.__bore.heat })); if (gun.elev || gun.trav || gun.heat) bad.push('Try again left the gun as it was: ' + JSON.stringify(gun));
       if (!/Shot 1 of 2/.test(await text(page))) bad.push('challenge did not restart: ' + await text(page));
       if (!(await page.isVisible('#controls'))) bad.push('the controls did not come back after Try again');
       if (await page.isVisible('#endscn')) bad.push('End Scenario still showing after Try again');
