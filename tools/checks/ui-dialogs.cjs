@@ -81,7 +81,7 @@ module.exports = [
     if (await page.locator('#settings button', { hasText: /Metres|Low|Updates|Sound lab|How to play|Slow-mo|Follow/ }).count()) bad.push(
       'units, quality, updates, help and the shot log belong on the start menu');
     await page.click('#set-log');
-    if (await page.evaluate(() => document.querySelector('#shotlog').hidden || !document.querySelector('#settings').hidden || !/Shots in/.test(
+    if (await page.evaluate(() => document.querySelector('#shotlog').hidden || !document.querySelector('#settings').hidden || !/Kills in/.test(
       document.querySelector('#shotlog-body').textContent))) bad.push('the settings shot log link did not open this scenario\'s log');
     await page.click('#shotlog-close'); await page.click('#cog');
     await page.click('#settings-close');
@@ -182,19 +182,20 @@ module.exports = [
     await page.context().close();
     return bad.length === 0 || bad.join('; ');
   }],
-  // The shot log: each shot is kept, a replay gives the same result hash, a share link opens in a fresh browser and replays to the same hash, CSV has a row.
+  // The shot log: only the shot that knocks the vehicle out is kept, a replay gives the same result hash, a share link opens in a fresh browser and replays to the same hash, CSV has a row.
   ['shot-log', async (c) => {
     const q = B.STD_QUERY + '&misfire=0&hangfire=0&year=1944';
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: q, timeout: 60000 });
     const bad = [];
-    await page.evaluate(() => window.__ordFire(10, 0));
-    await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 30000 });
+    await page.evaluate(() => window.__ordFire(10, 0));   // it goes through but does not knock the vehicle out
+    await page.waitForFunction(() => window.__lastShot() && !window.__fx.flying, null, { timeout: 30000 });
+    if ((await page.evaluate(() => [window.__lastShot().out.outcome, window.__shotLog().length].join())) !== 'perforated,0') bad.push('a hit that did not knock the vehicle out was logged');
     await page.evaluate(() => { window.__ordStep(200); });
     await page.evaluate(() => document.querySelector('[data-step=openBreech]').click()); await page.waitForTimeout(2500);
     if (await page.evaluate(() => window.__cases.children.length) !== 1) bad.push('the spent case should stay on the ground after the breech opens');
     const boreBefore = await page.evaluate(() => JSON.stringify([window.__bore.efc, window.__bore.heat]));
     await page.evaluate(() => { window.__marker = 7; window.__lay(25, 0); });
-    await page.evaluate(() => window.__replay(window.__shotLog()[0]));
+    await page.evaluate(() => window.__replay(window.__lastShot()));
     await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('replay did not match: ' + '' ));
     if (await page.evaluate(() => JSON.stringify([window.__bore.efc, window.__bore.heat])) !== boreBefore) bad.push('a replay changed the barrel (heat or rounds fired)');
     if (/Replay matches/.test(await page.textContent('#msg'))) bad.push('a matching replay should not show a message');
@@ -212,6 +213,9 @@ module.exports = [
       const o = await page.evaluate(() => ({ marker: window.__marker, aim: window.__ordAim(), replay: document.querySelector('#controls').dataset.replay, view: document.body.dataset.view,
         tabs: !!document.querySelector('.ctl-bar').offsetParent }));
       if (o.marker !== 7 || o.replay || !o.tabs || o.view !== 'crew' || Math.abs(o.aim.elev - 25) > 1e-6) bad.push('exiting a replay should restore the game: ' + JSON.stringify(o)); }
+    await page.evaluate(() => window.__ordFire(10, 0));   // the second knocks it out
+    await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 30000 }).catch(() => bad.push('the shot that knocked the vehicle out was not logged'));
+    await page.waitForFunction(() => !window.__fx.flying, null, { timeout: 30000 });
     await page.evaluate(() => window.__replay(window.__shotLog()[0], { wait: true })); await page.waitForTimeout(300);
     await page.evaluate(() => { location.reload(); }); await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
     if ((await page.evaluate(() => window.__shotLog().length)) !== 1) bad.push('the shot log was lost on reload');
@@ -222,13 +226,14 @@ module.exports = [
   ['shot-log-share', async (c) => {
     const q = B.STD_QUERY + '&misfire=0&hangfire=0&year=1944', bad = [];
     const page = await B.openPage(c.browser, c.base, '/index.html', { width: 960, height: 540, query: q, timeout: 60000 });
-    await page.evaluate(() => window.__ordFire(10, 0));
+    await page.evaluate(() => window.__ordFire(10, 0));   // it goes through but does not knock the vehicle out
     await page.waitForFunction(() => !document.getElementById('card').hidden, null, { timeout: 40000 }).catch(() => bad.push('the shot report did not open'));
     if (!(await page.evaluate(() => { const b = document.querySelector('#card-replay'); if (!b || b.hidden) return false; b.click(); return true; }))) bad.push('the shot report has no Replay button');
     await page.waitForFunction(() => window.__replayMatch === true && document.querySelector('#controls').dataset.replay === '1', null, { timeout: 45000 }).catch(
       () => bad.push('Replay on the shot report did not start the replay'));
     await page.waitForFunction(() => !window.__fx.flying, null, { timeout: 30000 });
-    await page.evaluate(() => window.__replay(window.__shotLog()[0], { wait: true }));   // from the menu: it waits on the crew camera for Play
+    if (await page.evaluate(() => window.__shotLog().length)) bad.push('a hit that did not knock the vehicle out was logged');
+    await page.evaluate(() => window.__replay(window.__lastShot(), { wait: true }));   // from the menu: it waits on the crew camera for Play
     await page.waitForTimeout(1500);
     if (Math.abs(await page.evaluate(() => window.__camera.position.x)) < 4 || (await page.evaluate(() => window.__fx.flying))) bad.push('a replay should wait on the side-on camera until Play');
     if ((await page.textContent('#replay-again')) !== 'Play') bad.push('the waiting replay button should say Play');
@@ -244,6 +249,9 @@ module.exports = [
       const v = (await page.evaluate(() => window.__views)).join('>');
       if (!/^(crew>)?fire(>shell)?(>fire)?>impact/.test(v)) bad.push('a replay should cut to the gun, ride the shell, then circle the target: ' + v);
     }
+    await page.click('#replay-exit'); await page.waitForTimeout(500);
+    await page.evaluate(() => window.__ordFire(10, 0));   // the second knocks it out
+    await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 30000 }).catch(() => bad.push('the shot that knocked the vehicle out was not logged'));
     const link = await page.evaluate(async () => { const m = await import('/sim/shotlog.js'); return { code: m.encodeLink(window.__shotLog()[0]), csv: m.toCsv(window.__shotLog()) }; });
     if (link.csv.trim().split('\n').length !== 2) bad.push('csv rows: ' + link.csv);
     await page.evaluate(() => window.__openLog());

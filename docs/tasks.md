@@ -243,7 +243,7 @@ Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the tar
 
 ## Shot log and share links (built, awaiting try-out)
 - sim/shotlog.js: a shot record (round, muzzle velocity, aim, weather, seed, target and its damage) plus a result summary and hash; CSV; share links (`#s=` base64url JSON).
-- Settings, Shot log: every shot kept (last 10, localStorage `ord-log`), Replay (same inputs, must give the same hash; the toast says whether it matched), Share (copies a link; opening it replays the shot and skips the start menu), Download CSV, Clear.
+- Settings, Shot log: shots that knocked a vehicle out are kept (last 10, localStorage `ord-log`), Replay (same inputs, must give the same hash; the toast says whether it matched), Share (copies a link; opening it replays the shot and skips the start menu), Download CSV, Clear.
 - Not done: the target and weather tabs do not update to show a replayed shot's settings; Phase 7 tutorial and challenges still to build.
 
 ## Tutorial and challenges (built, awaiting try-out; completes Phase 7)
@@ -270,7 +270,7 @@ Start menu (ui/menu.js, ui/scenarios.js): scenario (six presets that set the tar
 - Ammo description shows above the drill hint; the shot report is a 5 s toast on desktop; the report has a Replay button; replay has Slow-mo, does not heat the barrel or count a round, and shows the recorded gun figures; a matching replay shows no message.
 
 ## Round 2 of menu and range polish (done)
-- Replay from the menu waits for Play and Exit returns to the shot log; the log keeps only shots that hit, with scenario and date.
+- Replay from the menu waits for Play and Exit returns to the shot log; the log keeps only shots that knocked a vehicle out, with scenario and date.
 - Slow-mo and Trace buttons sit beside Follow shell in the View tab; Trace keeps earlier shots as ribbons (latest vivid and thick, older fainter).
 - The shot report is a toast that slides down from the top and back up after 2 s (touch or hover holds it). Ammo notes only on the Ammo tab. In-game settings are four switches, End scenario, and an X.
 - Mission difficulty (out of 10, judged, not play-tested): North Africa 2, 3, 4, 5, 6; Sicily 5, 6, 7, 7, 8; Normandy 6, 7, 7, 8, 9. Keep the curve when changing `data/campaigns.js`, and keep each `brief` true to its targets.

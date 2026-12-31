@@ -764,8 +764,7 @@ function shoot(roundId, replay = null) {
       mission.shotFired(rec, fired.result.timeOfFlight, fired.result.armour?.tank?.state ?? tankState);
     }
     if (replay) { window.__replayMatch = verify(replay, fired.result); if (!window.__replayMatch) say(`Replay differs from the log (${replay.out.hash} then, ${fired.result.hash} now).`); }   // a match needs no message
-    else if (rec.out.plate != null) {   // only shots that hit the target are kept
-      shotLog.add(rec); } }
+    else if (achieved('knockout', '', fired.result.armour?.tank?.state) && !achieved('knockout', '', tankBefore)) shotLog.add({ ...rec, kill: true }); }   // only the shot that knocks a vehicle out is kept
   if (fired.result.armour?.tank) {   // a vehicle that is knocked out rolls on and slows to a stop
     const T = stopsIn(fired.result.armour.tank.state);
     if (T && route.speed > 0 && !route.coast && !route.frozen) {
@@ -1156,7 +1155,7 @@ if (qualityName() !== 'saver') setInterval(() => {
 }, 250);
 window.__blast = blast; window.__clock = clock;
 if (sharedShot) openSharedShot({ $, shot: sharedShot, metric, engine, replayShot });
-window.__replay = replayShot; window.__shotLog = () => shotLog.list;
+window.__replay = replayShot; window.__shotLog = () => shotLog.list; window.__lastShot = () => lastRec;
 
 // the camera button cycles the camera: crew, then sight, then target, then crew again. (The photo is in Settings.)
 const VIEW_NAMES = { crew: 'Crew view', sight: 'Sight view', impact: 'Target view' };

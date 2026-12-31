@@ -1,4 +1,4 @@
-// The shot log dialog: a list of past shots with Replay and Share for each, and CSV and Clear for the whole log.
+// The shot log dialog: a list of the shots that knocked a vehicle out, with Replay and Share for each, and CSV and Clear for the whole log.
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const OUTCOME = { perforation: 'Through', ricochet: 'Ricochet', shatter: 'Shattered', failure: 'Failed', embedded: 'Stuck', ground: 'Ground', burst: 'Burst' };
 
@@ -9,8 +9,8 @@ const OUTCOME = { perforation: 'Through', ricochet: 'Ricochet', shatter: 'Shatte
 export function renderLog(body, { log: all, only = null, metric, titleOf = (id) => id, onReplay, onShare, onCsv, onClear }) {
   body.textContent = '';
   const log = only ? all.filter((r) => r.scn === only) : all;
-  if (only) body.append(el('p', 'note', 'Shots in ' + titleOf(only)));
-  if (!log.length) { body.append(el('p', 'note', only ? 'No shots in this scenario yet.' : 'No shots yet. Every shot that hits the target is kept here, with what it took to repeat it.')); return; }
+  if (only) body.append(el('p', 'note', 'Kills in ' + titleOf(only)));
+  if (!log.length) { body.append(el('p', 'note', only ? 'No kills in this scenario yet.' : 'No kills yet. Every shot that knocks out a vehicle is kept here, with what it took to repeat it.')); return; }
   const list = el('ol', 'log-list');
   for (const r of [...log].reverse()) {
     const li = el('li', 'log-row');

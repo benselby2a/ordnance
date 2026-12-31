@@ -1,5 +1,5 @@
 {
- "build": 413,
+ "build": 414,
  "files": [
   "./",
   "app.js",
@@ -209,7 +209,7 @@
   "models/truck.glb": "f230bfe3ea4a"
  },
  "sizes": {
-  "app.js": 88196,
+  "app.js": 88326,
   "audio/ambience.js": 3393,
   "audio/blast.js": 21634,
   "audio/foley.js": 5813,
@@ -316,14 +316,14 @@
   "ui/challenges.js": 2577,
   "ui/clock.js": 2020,
   "ui/conditions.js": 1475,
-  "ui/dialogs.js": 4244,
+  "ui/dialogs.js": 4451,
   "ui/format.js": 1241,
   "ui/hitpath.js": 2598,
   "ui/hitpicture.js": 7541,
   "ui/intro.js": 6776,
   "ui/layout.js": 1531,
   "ui/lifecycle.js": 2058,
-  "ui/logview.js": 2681,
+  "ui/logview.js": 2713,
   "ui/menu.js": 12489,
   "ui/mission.js": 17419,
   "ui/numbers.js": 4416,
@@ -339,7 +339,7 @@
   "ui/shellicons.js": 1443,
   "ui/sightarrow.js": 1980,
   "ui/startmenu.js": 9105,
-  "ui/tutorial.js": 2554,
+  "ui/tutorial.js": 2583,
   "ui/update.js": 3808,
   "ui/warmup.js": 7004,
   "vendor/three/addons/libs/meshopt_decoder.module.js": 24850,

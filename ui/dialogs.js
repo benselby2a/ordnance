@@ -4,13 +4,14 @@ import { renderLog } from './logview.js';
 import { scenarioById } from './scenarios.js';
 import { append, parseLog, toCsv, encodeLink } from '../sim/shotlog.js';
 
-/** The log of the shots that hit, and its dialog. */
+/** The log of the shots that knocked a vehicle out, and its dialog. */
 export function createShotLog(d) {
   const { $, engine, say, replayShot } = d;
   let log = (() => { try { return parseLog(localStorage.getItem('ord-log') || '[]'); } catch { return []; } })();
   const dlg = $('shotlog'), body = $('shotlog-body');
   let only = null;
-  const draw = () => renderLog(body, { log, only, metric: d.metric, titleOf: (id) => scenarioById(id).title.replace(/\s+[★☆]+$/, ''),
+  const kills = () => log.filter((r) => r.kill);   // shots kept by builds before 414 do not say whether they killed: they stay out of sight until newer ones push them out
+  const draw = () => renderLog(body, { log: kills(), only, metric: d.metric, titleOf: (id) => scenarioById(id).title.replace(/\s+[★☆]+$/, ''),
     onReplay: (r) => {
       dlg.hidden = true;
       $('settings').hidden = true;
@@ -24,7 +25,7 @@ export function createShotLog(d) {
     },
     onCsv: () => {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([toCsv(log)], { type: 'text/csv' }));
+      a.href = URL.createObjectURL(new Blob([toCsv(kills())], { type: 'text/csv' }));
       a.download = 'ordnance-shots.csv';
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -35,7 +36,7 @@ export function createShotLog(d) {
   $('shotlog-close').addEventListener('click', () => { dlg.hidden = true; engine.invalidate(); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') dlg.hidden = true; });
   return {
-    get list() { return log; },
+    get list() { return kills(); },
     add(rec) {
       log = append(log, rec);
       try { localStorage.setItem('ord-log', JSON.stringify(log)); } catch { /* storage full or off: the log lives for this visit */ }

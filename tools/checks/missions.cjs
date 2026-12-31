@@ -264,7 +264,7 @@ module.exports = [
     await page.evaluate(() => localStorage.setItem('ord-best', JSON.stringify({ proving: 1 })));
     page.on('dialog', (d) => d.dismiss());
     await page.evaluate(() => window.__setTarget({ kind: 'plate', rangeYd: 100, set: 'one', thicknessMm: 30 })); await page.evaluate(() => window.__ordFire(4, 0));
-    await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 40000 }).catch(() => bad.push('no shot to report'));
+    await page.waitForFunction(() => window.__lastShot()?.out.plate != null, null, { timeout: 40000 }).catch(() => bad.push('no shot to report'));
     await page.waitForTimeout(6000);
     await page.evaluate(() => window.__gameOver(1));
     await page.waitForSelector('#replay-exit', { state: 'visible', timeout: 15000 }).catch(() => bad.push('the killing shot did not replay before the card'));   // the slower replay is long: leave it
@@ -424,11 +424,11 @@ module.exports = [
       const m = await import('/sim/route.js'), rt = window.__route(), z = m.routeZ(rt.wclock + 0.5 - rt.t0, rt.speed, rt.dir);
       window.__ordFire(8.5, Math.atan(z / 365.76) * 180 / Math.PI * 60);
     });
-    await page.waitForFunction(() => window.__shotLog().length === 1, null, { timeout: 30000 });
-    const rec = await page.evaluate(() => window.__shotLog()[0]);
+    await page.waitForFunction(() => window.__lastShot(), null, { timeout: 30000 });
+    const rec = await page.evaluate(() => window.__lastShot());
     if (!rec.dz || Math.abs(rec.dz) < 0.5) bad.push('no lateral offset recorded: ' + rec.dz);
     if (rec.out.outcome === 'ground') bad.push('a shot led for the target missed it: ' + JSON.stringify(rec.out));
-    await page.evaluate(() => window.__replay(window.__shotLog()[0]));
+    await page.evaluate(() => window.__replay(window.__lastShot()));
     await page.waitForFunction(() => window.__replayMatch === true, null, { timeout: 15000 }).catch(() => bad.push('replay of a moving-target shot did not match'));
 
     if (page.errors.length) bad.push(page.errors.join('; '));
@@ -447,7 +447,7 @@ module.exports = [
       const m = await import('/sim/route.js'), mid = [0, 1, 2].map((k) => { const p = window.__plates(); return p.reduce((a, q) => a + q.c[k], 0) / p.length; }), r = window.__route();
       const tof = Math.hypot(mid[0], mid[2]) / 800, z = mid[2] + m.routeOffset(r.wclock + tof - r.t0, r).dz, min = 10800 / Math.PI;
       const elev = Math.atan2(mid[1] + 4.905 * tof * tof, Math.hypot(mid[0], z)) * min; window.__ordFire(elev, Math.atan2(z, mid[0]) * min);
-      return { y: mid[1], elev, out: window.__shotLog()[0]?.out.outcome };
+      return { y: mid[1], elev, out: window.__lastShot()?.out.outcome };
     });
     if (!(shot.y < -20 && shot.elev < -60)) bad.push('the target is not well below the gun: ' + JSON.stringify(shot));
     if (!shot.out || shot.out === 'ground') bad.push('a shot led and laid downward missed: ' + JSON.stringify(shot));
