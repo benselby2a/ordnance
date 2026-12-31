@@ -74,9 +74,13 @@ export function createBlast() {
   const report = (k) => sound('report' + k, (sr) => renderReport(sr, { seed: k + 1 }));
   const tail = (k) => { const s = space; return sound('tail' + s + k, (sr) => renderTail(sr, s, { seed: k + 1 }), RATE_LOW); };
   const plate = (mm) => PLATES.reduce((a, b) => (Math.abs(b - mm) < Math.abs(a - mm) ? b : a));
-  const arrival = (kind, { near = false, mm = 50, soft = 0.5 } = {}, k = 0) => {
-    const p = near && !['he', 'explode', 'pop', 'ground', 'wall'].includes(kind) ? plate(mm || 50) : 0;
-    return sound(['hit', kind, near, p, soft, k].join('|'), (sr) => renderImpact(kind, sr, { seed: k + 1, near, mm: p || 50, soft }));
+  const PLAIN = ['he', 'explode', 'pop', 'ground', 'wall'];   // these sound the same whatever they strike
+  const hitKey = (kind, near, p, soft, k) => ['hit', kind, near, p, soft, k].join('|');
+  /** `now`: the shell is landing this moment, so another take that is already made does instead of holding up the frame to make this one. */
+  const arrival = (kind, { near = false, mm = 50, soft = 0.5 } = {}, k = 0, now = false) => {
+    const p = near && !PLAIN.includes(kind) ? plate(mm || 50) : 0;
+    if (now && !made.has(hitKey(kind, near, p, soft, k))) k = [0, 1, 2].find((q) => made.has(hitKey(kind, near, p, soft, q))) ?? k;
+    return sound(hitKey(kind, near, p, soft, k), (sr) => renderImpact(kind, sr, { seed: k + 1, near, mm: p || 50, soft }));
   };
   /** Make sounds ahead of time, one in each quiet moment, so no shot waits for its own sound. */
   function later(...jobs) { queue.push(...jobs); if (!working) work(); }
@@ -95,12 +99,14 @@ export function createBlast() {
     get enabled() { return on; },
     /**
      * The sounds a mission is sure to need, as jobs to run while it loads, before the browser allows an audio context: made later they would each
-     * hold up a frame. A device that plays at another rate converts them. engines: the kinds of vehicle that will be moving.
+     * hold up a frame. A device that plays at another rate converts them. engines: the kinds of vehicle that will be moving. soft: the ground. he: the gun has a high-explosive round.
      */
-    ahead({ sea = false, engines = [] } = {}) {
+    ahead({ sea = false, engines = [], soft = 0.5, he = false } = {}) {
       if (!on || typeof AudioBuffer === 'undefined') return [];
       const bed = (kind) => () => sound('bed' + kind, (sr) => renderBed(kind, sr), RATE_LOW);
-      return [...Array.from({ length: TAKES }, (_, k) => () => report(k)), () => tail(0), () => tail(1), bed('wind'), ...(sea ? [bed('sea')] : []),
+      const hits = ['ground', 'explode', ...(he ? ['he'] : [])].flatMap((kind) => [false, true].map((near) => () => arrival(kind, { near, soft })));
+      for (const kind of ['armour', 'ricochet', 'perforated']) { hits.push(() => arrival(kind, { soft })); for (const mm of PLATES.slice(0, 4)) hits.push(() => arrival(kind, { near: true, mm, soft })); }
+      return [...hits, ...Array.from({ length: TAKES }, (_, k) => () => report(k)), () => tail(0), () => tail(1), bed('wind'), ...(sea ? [bed('sea')] : []),
           ...engines.map((kind) => () => sound('engine' + kind, (sr) => renderEngine(kind, sr), RATE_LOW))];
     },
     /** Which country the echoes belong to: desert, hammada, sicily, normandy or beach. */
@@ -185,7 +191,7 @@ export function createBlast() {
       if (kind === 'explode') gunsAt = Math.max(gunsAt, t0 + 20);   // no distant guns for a while: their dull thuds would seem to come from the wreck
       const k = wanted?.kind === kind ? wanted.k : Math.floor(R() * 3), D = near ? { gain: 1, cutoff: 20000 } : overDistance(dist);
       const lv = (LEVEL[kind] ?? (near ? LEVEL.near : LEVEL.far)) * (near && big ? 0.5 : 1) * power * D.gain;
-      play(arrival(kind, { near, mm, soft }, k), { gain: lv, pan, cutoff: D.cutoff, at: t0, rate: 0.96 + 0.08 * R() });
+      play(arrival(kind, { near, mm, soft }, k, true), { gain: lv, pan, cutoff: D.cutoff, at: t0, rate: 0.96 + 0.08 * R() });
       if (big) { play(tail(shots % 2), { gain: LEVEL.tail * tailLevel(space) * 0.8 * power * Math.sqrt(D.gain), pan: pan * 0.4, at: t0 }); duck(t0, 0.35, 0.3, 0.35); }
     },
     /**

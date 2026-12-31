@@ -187,7 +187,7 @@ export function createEngine({ renderer, scene, camera, lights, hooks = {}, wait
   function renderWorldInner() {
     accRestore();
     camera.updateMatrixWorld();
-    placeNearShadow(false);
+    if (!engine.single) placeNearShadow(false);   // the sharp shadows stay round the player
     hooks.beforeRender?.(); air.scan();
     atmos.material.uniforms.uFrame.value = 0; atmos.material.uniforms.uAO.value = 0;   // moving frames skip the ambient occlusion
     if (taa && engine.single) taa.enabled = false;

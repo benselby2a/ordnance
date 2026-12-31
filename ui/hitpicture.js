@@ -87,7 +87,7 @@ export function createHitPicture(d) {
           const seen = S.panzer3d.surfaceAt(C, D.clone().negate()); pos ??= q;
           if (seen && seen.point.distanceTo(C) < 0.12) { pos = q; break; }   // nothing of the vehicle stands between
         }
-        const cv = Object.assign(document.createElement('canvas'), { width: 480, height: 270 }), hidden = d.hide.filter((g) => g.visible);
+        const cv = Object.assign(document.createElement('canvas'), { width: 480, height: 270 }), hidden = d.hide.flatMap((g) => g.children).filter((o) => o.visible && !o.isLight);   // never a light: with one fewer, every shader would be built again
         hidden.forEach((g) => { g.visible = false; });
         try {
           const toCv = snapshot(cv, pos, C, 2 * Math.atan(Math.max(HALF_H, HALF_W / camera.aspect) / STAND_OFF) * 180 / Math.PI);

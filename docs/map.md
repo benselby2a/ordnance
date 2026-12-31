@@ -37,7 +37,7 @@ Each is a `createX(deps)` that `app.js` calls once; `deps` getters read what cha
 
 ## Folders
 - `core/` pure physics (no DOM, three.js, Date or Math.random). `sim/` glue from physics to game: shots, plates, tanks, routes, shot log. `data/` numbers with sources, campaigns (`campaigns.js`), looks, environments.
-- `ui/` DOM: `panel.js` (controls + ammo menu), `menu.js` (start menu), `briefing.js`, `tutorial.js`, `scenarios.js` (scenarios, GUNS), `report.js`, `shellicons.js`, CSS in `app.css`/`paperwork.css`.
+- `ui/` DOM: `panel.js` (controls + ammo menu), `menu.js` (start menu), `briefing.js`, `tutorial.js`, `scenarios.js` (scenarios, GUNS), `report.js`, `shellicons.js`, `sightarrow.js` (the way to a target out of the sight's picture), CSS in `app.css`/`paperwork.css`.
 - `range/` scene objects: `terrain`, `panzer3d`/`plates3d` (target + hit marks), `tank-model` (Blender tanks and vehicles; `panzer-model`/`vehicle-models` draw them in code), `grounddetail` (stones, blowing dust and what shelters it), `shotfx` (tracer, smoke, impact), `wreckfx`, `firelook` (how fire and sunlit smoke are shaded), `marks.js` (skull, scorch). `render/` engine, `assets.js` (model downloads and their progress), haze/atmosphere `passes.js`, film `lens.js`, `looks`. `views/cameras.js` camera views. `gun/` the gun model and sight.
 - `index.html` shell + loading bar; `sw.js`, `precache.json`, `version.js` are written by `node tools/stamp.mjs` (run it after any file change). Models in `models/` are not precached: `sw.js` keeps each one when a mission first needs it, until its fingerprint changes.
 

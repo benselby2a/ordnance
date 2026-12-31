@@ -71,6 +71,7 @@ import { createLifecycle } from './ui/lifecycle.js';
 import { createWarmup, breathe } from './ui/warmup.js';
 import { downloads } from './render/assets.js';
 import { createReportCard } from './ui/reportcard.js';
+import { createSightArrow, offSight } from './ui/sightarrow.js';
 import { createHitPicture } from './ui/hitpicture.js';
 import { createMission } from './ui/mission.js';
 import { createCamFx } from './views/camfx.js';
@@ -195,7 +196,7 @@ addEventListener('pointerdown', (e) => {
 }, { passive: true, capture: true });
 const trunnion = trunnionRender(range); GROUND.gun.value.set(trunnion.x, trunnion.z);
 {
-  const jobs = blast.ahead({ sea: env.id === 'beach', engines: [...new Set([...(scn.targets ?? []), scn.target].filter((t) => t?.speedMph > 0).map((t) => t.kind))].filter(
+  const jobs = blast.ahead({ sea: env.id === 'beach', soft: GROUND_SOFT, he: gunYear >= 1943, engines: [...new Set([...(scn.targets ?? []), scn.target].filter((t) => t?.speedMph > 0).map((t) => t.kind))].filter(
     (k) => ['panzer', 'truck', 'halftrack'].includes(k)) });
   for (let i = 0; i < jobs.length; i++) {
     await ldStage(0.36 + 0.03 * i / jobs.length, 'Making the sounds', `${i + 1} of ${jobs.length}`);
@@ -303,19 +304,16 @@ function saveSlot() { Object.assign(slots[cur], { plates3d, panzer3d, mover, lur
 function loadSlot(i) { cur = i; ({ plates3d, panzer3d, mover, lurch, route, tankNow, tankState, platesNow, targetSpec, damageLog, lastHit } = slots[i]); }
 function useSlot(i) { if (i === cur || !slots[i]) return; saveSlot(); loadSlot(i); }
 const noRoute = () => ({ speed: 0, dir: 1, t0: 0, frozen: null, coast: null, course: 'across', kind: 'fro' });
+/** Where a slot's vehicle is on the range now. */
+const slotAt = (S) => { S.mover.updateWorldMatrix(true, false); return S.mover.localToWorld(S.panzer3d.center.clone()); };
+/** The middles of the vehicles still to deal with (all of them once every one is down), for the target view. */
+function targetGroup() { const all = slots.filter((S) => S.tankNow && S.mover.visible), live = all.filter((S) => !S.met); return (live.length ? live : all).map(slotAt); }
 /** The Target camera: stands off the target and looks at it; with several plates it looks at the one last hit (a vehicle or wall is taken whole). */
 function aimAtTarget(hit) {
   if (!hit && slots.length > 1) {   // several targets: stand back far enough to take in all of them, seen from the gun's side
     saveSlot();
-    const pts = slots.filter((S) => S.tankNow).map((S) => {
-      const q = S.tankNow.plates, c = [0, 1, 2].map((k) => q.reduce((a, pl) => a + pl.c[k], 0) / q.length), r = toRender({ x: c[0], y: c[1], z: c[2] }, trunnion);
-      return new THREE.Vector3(r.x, r.y, r.z);
-    });
-    if (pts.length > 1) {
-      const A = pts.reduce((a, v) => a.add(v), new THREE.Vector3()).multiplyScalar(1 / pts.length), R = pts.reduce((m, v) => Math.max(m, v.distanceTo(A)), 0) + 3;
-      cams.setImpact(A, new THREE.Vector3(trunnion.x - A.x, 0, trunnion.z - A.z).normalize(), R);
-      return;
-    }
+    const g = targetGroup();
+    if (g.length) { const m = g.reduce((a, v) => a.add(v), new THREE.Vector3()).divideScalar(g.length); cams.setGroup(g, new THREE.Vector3(trunnion.x - m.x, 0, trunnion.z - m.z).normalize()); return; }
   }
   if (!platesNow.length) { cams.clearImpact(); return; }
   const pl = hit ?? platesNow[Math.floor(platesNow.length / 2)], whole = pl.tankId ? platesNow.filter((q) => q.tankId === pl.tankId) : [pl];
@@ -477,11 +475,11 @@ display.on(EVENTS.shotResult, (r) => {
       panzer3d.setFire(tankState.fire || tankState.ammoBlown || tankState.wrecked);
       if ((tankState.ammoBlown || tankState.wrecked) && !panzer3d.exploded) {
         panzer3d.explode();
-        blast.impact('explode', { delay: 0.05, ...heard(panzer3d.center) });
+        blast.impact('explode', { delay: 0.05, soft: GROUND_SOFT, ...heard(panzer3d.center) });
       }
     }
     const pl = platesNow.find((q) => q.id === r.armour.plateId);
-    if (pl && r.armour.outcome !== 'burst') aimAtTarget(pl);   // the Target view turns to the last target hit
+    if (inReplay || slots.length < 2 || mission.finished) { if (pl && r.armour.outcome !== 'burst') aimAtTarget(pl); } else if (!cams.onGroup) aimAtTarget(null);   // the Target view turns to the last target hit
     if (r.armour.outcome !== 'burst') section.draw(r.armour, pl);
   }
   engine.invalidate();
@@ -929,6 +927,12 @@ const startMenu = createStartMenu({ $, scn, prefs, savePref, gunYear, camera, tr
 // ui/hitpicture.js
 const hitPicture = createHitPicture({ $, camera, cams, groundAt: terrain.groundAt, get engine() { return engine; }, get renderer() { return renderer; }, toView: (p) => toRender(p, trunnion), hide: [fx.group, muzzleFx.group],
   get slot() { return slots[cur]; } });
+// ui/sightarrow.js
+const sightArrow = createSightArrow();
+const plateMiddle = (S) => {
+  const c = [0, 1, 2].map((k) => S.platesNow.reduce((a, q) => a + q.c[k], 0) / (S.platesNow.length || 1)), v = toRender({ x: c[0], y: c[1], z: c[2] }, trunnion);
+  return new THREE.Vector3(v.x, v.y, v.z);
+};
 const hooks = {
   beforeRender() {
     startMenu.holdPose();
@@ -1015,6 +1019,11 @@ const hooks = {
         }
       }   /* dust behind a moving vehicle; the cameras that show the target move with it */
     });
+    // the targets drive about and go down one by one: the target view eases after those that are left
+    if (cams.onGroup && cams.view === 'impact' && !inReplay && cams.frameGroup(targetGroup(), 1 - Math.exp(-dtMs / 350))) moving = true;
+    sightArrow.show(cams.view !== 'sight' || inReplay ? null : offSight(slots.filter((S) => S.targetSpec && S.targetSpec.kind !== 'none' && !S.met && S.mover.visible).map((S) => {
+      const p = (S.tankNow ? slotAt(S) : plateMiddle(S)).applyMatrix4(camera.matrixWorldInverse); return [p.x, p.y, -p.z];
+    }), { fov: camera.fov * Math.PI / 180, W: innerWidth, H: innerHeight }));
     camFx.shimmer();
     blockDust([...slots.map((S) => S.targetSpec && S.mover.visible ? S.panzer3d.footprint() : null).filter(Boolean).slice(0, 5),
       { x: trunnion.x, z: trunnion.z, fx: 0, fz: -1, l: 1.2, w: 0.95, h: 1.1 }]);
@@ -1065,6 +1074,7 @@ window.__ordStep = (n) => { engine.step(n); };
 window.__ordView = (pos, tgt) => { camera.position.set(...pos); camera.lookAt(...tgt); dome.position.copy(camera.position); engine.invalidate(); };
 window.__ordDrill = () => drill.state;
 window.__ordScreenOf = (name) => screenOf(gun.parts[name]);   // pixel position of a gun part, for gesture tests
+window.__targetsSeen = () => { saveSlot(); return targetGroup().map((p) => p.project(camera).toArray().map((v) => +v.toFixed(2))); };   // where each target falls in the picture, -1 to 1
 window.__ordAim = () => ({ ...aimNow });
 window.__lay = (e, t = 0) => layGun({ elev: e, trav: t }, false);
 // Serve one round through the whole drill with no waiting, then fire it. Returns true if it fired.
@@ -1161,7 +1171,25 @@ document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || !e.t
   { passive: false });
 
 // ---- the end of loading: build every shader and send every picture and shape to the graphics chip behind the bar (ui/warmup.js), so nothing is left to stall the intro, the first shot or an explosion (?warm=0 does it in one go after the start instead, for checks that are not about loading: with no graphics chip it takes most of a page's start)
-if (num('warm', 1)) await warmup.staged((f, t, detail) => window.__ld?.(0.64 + 0.36 * f, t, detail), standIns());
+/** A hit on every target before the game starts, then wiped off again: the first real one then finds its shapes measured and its code already run in, and does not hold up the picture. */
+async function rehearseHits() {
+  const was = cur; saveSlot();
+  for (let i = 0; i < slots.length; i++) {
+    loadSlot(i); if (!tankNow) continue;
+    for (const pl of [platesNow[0], platesNow[platesNow.length >> 1]]) {
+      const a = { plateId: pl.id, u: 0, w: 0, outcome: 'perforated', energyFraction: 1, t: 1, pos: { x: pl.c[0], y: pl.c[1], z: pl.c[2] }, tank: {} }, skin = skinHit(a), p = toRender(a.pos, trunnion); if (!skin) continue;
+      plates3d.mark(a, skin, panzer3d.body);
+      hitPicture.take({ hash: 'rehearsal' + i + pl.id, armour: a }, { t: [0, 1, 2], pos: [trunnion.x, trunnion.y, trunnion.z, p.x, p.y, p.z, p.x, p.y, p.z - 1] }, skin); await breathe();
+    }
+    plates3d.clearMarks(); saveSlot();
+  }
+  loadSlot(was); hitPicture.clear();
+}
+engine.overlays = slots.map((S) => S.mover.userData.skull);   // so the marker of a downed vehicle is made ready with everything else
+if (num('warm', 1)) {
+  await warmup.staged((f, t, detail) => window.__ld?.(0.64 + 0.36 * f, t, detail), standIns());
+  try { await rehearseHits(); } catch (e) { console.warn('rehearsal not finished', e); } engine.renderWorld();
+}
 booted = true; engine.start(); if (!num('warm', 1)) warmSoon(); createLifecycle({ renderer, engine, cams });   // ui/lifecycle.js
 try { sessionStorage.removeItem('ord-updating'); } catch { /* ignore */ }
 { window.__ld?.(1, 'Ready', ''); const ld = $('loading'); if (ld) { ld.classList.add('done'); setTimeout(() => ld.remove(), 500); } }

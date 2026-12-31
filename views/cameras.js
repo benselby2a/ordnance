@@ -3,6 +3,7 @@
 // Render frame: x right, y up, -z downrange.
 import { now } from '../ui/clock.js';
 import * as THREE from 'three';
+import { groupFrame, EL } from './groupframe.js';
 import { nearestAllowed, gunOutline, nearClear } from './keepout.js';
 import { graticule, markPixels, leadMarks } from '../gun/sight.js';
 
@@ -117,9 +118,14 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
   }
 
   // the target view stands back far enough that the whole target (a sphere of `radius` round `at`) fits the picture, whatever the screen shape
-  function refit() {
+  function refit(ease = 1) {
     const P = impactPose; if (!P) return;
     const v = 40 * Math.PI / 180, aspect = size[0] / Math.max(1, size[1]), h = 2 * Math.atan(Math.tan(v / 2) * aspect);
+    if (P.group) {   // several targets: high up, looking down on them (views/groupframe.js)
+      const F = groupFrame(P.group, P.along.toArray(), { h: Math.tan(h / 2), v: Math.tan(v / 2) }), to = new THREE.Vector3(...F.at); P.off = P.at.distanceTo(to) + Math.abs(P.fit - F.fit);
+      P.at.lerp(to, ease); P.fit += (F.fit - P.fit) * ease;
+      P.pos.copy(P.at).addScaledVector(P.along, P.fit * Math.cos(EL)); P.pos.y += P.fit * Math.sin(EL); Object.assign(P, lookAngles(P.pos, P.at)); return;
+    }
     P.fit = Math.max(2.5, P.radius * 0.82 / Math.sin(Math.min(v, h) / 2));
     P.pos.copy(P.at).addScaledVector(P.along, P.fit); P.pos.y += 0.9;
     Object.assign(P, lookAngles(P.pos, P.at));
@@ -230,9 +236,22 @@ export function createCameras({ camera, gun, gunData, round: round0, trunnion, e
     /** What the depth of field should keep sharp in the views that look at something: the hit, or the shell. */
     get focusTarget() { return view === 'impact' && impactPose ? impactPose.at : view === 'shell' ? shellT : null; },
     clearImpact() { impactPose = null; },
+    /** True while the target view takes in a group of targets, which drive apart and together. */
+    get onGroup() { return !!impactPose?.group; },
+    /** The target view for several targets, `pts` their middles, from the side `along`. */
+    setGroup(pts, along) { impactPose = { group: pts.map((p) => p.toArray()), at: new THREE.Vector3(), along: along.clone(), radius: 0, pos: new THREE.Vector3(), yaw: 0, pitch: 0, fit: 1 }; refit(); },
+    /** The group is at `pts` now: ease after it by the share `k`, from whichever side the player has turned to. True while there is some way to go. */
+    frameGroup(pts, k) {
+      const P = impactPose; if (!P?.group) return false;
+      const old = P.at.clone(), fit = P.fit, move = (p) => p.sub(old).multiplyScalar(P.fit / fit).add(P.at);
+      P.group = pts.map((p) => p.toArray()); refit(k); if (view !== 'impact') return false;
+      if (tween) move(tween.to.pos); else { move(s.pos); keepAbove(); Object.assign(s, lookAngles(s.pos, P.at)); apply(); }
+      return P.off > 0.05;
+    },
     /** The target moved by `d` (render frame): cameras that show it move with it, so a moving target stays where it was in the picture. The crew view, the sight and the shell camera do not follow. */
     followTarget(d) {
-      if (impactPose) { impactPose.at.add(d); impactPose.pos.add(d); }
+      if (impactPose?.group) { if (view === 'impact') return; }   // framed as a whole instead (frameGroup)
+      else if (impactPose) { impactPose.at.add(d); impactPose.pos.add(d); }
       if (view === 'crew' || view === 'sight' || view === 'shell') return;
       if (tween) { tween.to.pos.add(d); tween.from.pos.add(d); } else { s.pos.add(d); apply(); }
     },

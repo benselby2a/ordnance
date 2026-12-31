@@ -171,6 +171,14 @@ module.exports = [
     const coach = () => page.textContent('#coach-text');
     if (await page.evaluate(() => window.__targets()) !== 2) bad.push('expected two targets on the range, saw ' + await page.evaluate(() => window.__targets()));
     if (!/Targets down: 0 of 2/.test(await coach())) bad.push('mission should start with 0 of 2 down: ' + await coach());
+    // the target view shows both tanks; in the sight an arrow points the way while neither can be seen, and goes when one can
+    const next = () => page.evaluate(() => document.querySelector('#snap').click()), arrow = () => page.evaluate(() => { const a = document.querySelector('#sight-arrow'); return a.hidden ? '' : a.style.transform; });
+    await page.evaluate(() => window.__lay(0, -600)); if (await arrow()) bad.push('an arrow outside the sight');
+    await next(); await page.waitForTimeout(700); if (!/rotate\((8|9)\d/.test(await arrow())) bad.push('the sight arrow should point right: ' + await arrow());
+    await page.evaluate(() => window.__lay(0, -88)); await page.waitForTimeout(500); if (await arrow()) bad.push('the sight arrow stays with a tank in the picture');
+    await next(); await page.waitForTimeout(2500);
+    const seen = await page.evaluate(() => window.__targetsSeen()); if (seen.length !== 2 || !seen.every(([x, y]) => Math.abs(x) < 0.95 && y < 0.85 && y > -0.55)) bad.push('the target view does not show both tanks: ' + JSON.stringify(seen));
+    await next(); await page.waitForTimeout(500);
     const aims = [[-88, 300], [66, 400]];   // traverse in minutes toward each tank (7 m left, 7 m right), and its range
     for (const [trav] of aims) {
       for (const e of [2, 3, 4, 5, 1, 6, 7, 0]) {
@@ -433,7 +441,7 @@ module.exports = [
     const x0 = await page.evaluate(() => window.__mover.position.x);
     await page.waitForFunction((x) => window.__mover.position.x > x + 1, x0, { timeout: 20000 }).catch(() => bad.push('the column did not drive along the road'));
     await toView(page, 'impact');
-    await page.waitForFunction(() => window.__cam.position.y < -10, null, { timeout: 15000 }).catch(() => bad.push('the target view did not go down to the target'));
+    await page.waitForFunction(() => window.__cam.position.y < -10 && window.__targetsSeen().every(([x, y]) => Math.abs(x) < 0.95 && y < 0.85 && y > -0.2), null, { timeout: 15000 }).catch(() => bad.push('the target view did not go down over the valley to show every target clear of the controls'));
     if (process.env.HIGH_SHOT) await page.screenshot({ path: process.env.HIGH_SHOT });
     const shot = await page.evaluate(async () => {   // laid on the middle of the vehicle where it will be when the shell arrives
       const m = await import('/sim/route.js'), mid = [0, 1, 2].map((k) => { const p = window.__plates(); return p.reduce((a, q) => a + q.c[k], 0) / p.length; }), r = window.__route();

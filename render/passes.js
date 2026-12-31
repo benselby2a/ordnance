@@ -210,6 +210,17 @@ export class TAAPass extends Pass {
                  + texture2D(tHist, vec2(t12.x, t3.y)).rgb * w12.x * w3.y;
           return max(r / (w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y), 0.0);
         }
+        // was the same surface there last frame? The old frame carries its distance in alpha: ground that has just come out from behind a shell or a tank
+        // must not take that thing's colour, or it leaves a dark trail. One pixel round is allowed, so edges are still smoothed
+        bool sameThere(vec2 uv, float d){
+          ivec2 p = ivec2(uv / uTexel), top = textureSize(tHist, 0) - 1; float lo = 1e9, hi = 0.0;
+          for (int i = 0; i < 5; i++) {
+            ivec2 o = i == 4 ? ivec2(0) : ivec2((i & 1) * 2 - 1, (i >> 1) * 2 - 1);
+            float q = texelFetch(tHist, clamp(p + o, ivec2(0), top), 0).a; lo = min(lo, q); hi = max(hi, q);
+          }
+          return d > lo * 0.8 - 0.05 && d < hi * 1.25 + 0.05;
+        }
+        const float FARTHEST = 60000.0;   // what the half-float buffer can hold
         void main(){
           vec3 cur = tm(cur3(vUv)), mn = cur, mx = cur;
           for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
@@ -226,18 +237,18 @@ export class TAAPass extends Pass {
           vec2 puv = pc.xy / pc.w * 0.5 + 0.5;
           float a = 1.0;
           vec3 h = cur;
-          if (uValid > 0.5 && pc.w > 0.0 && all(greaterThan(puv, vec2(0.0))) && all(lessThan(puv, vec2(1.0)))) {
+          if (uValid > 0.5 && pc.w > 0.0 && all(greaterThan(puv, vec2(0.0))) && all(lessThan(puv, vec2(1.0))) && sameThere(puv, min(pc.w, FARTHEST))) {
             vec3 old = histCR(puv);
             if (!broken(old)) { h = clamp(tm(old), mn, mx); a = 0.15; }
           }
-          gl_FragColor = vec4(itm(mix(h, cur, a)), 1.0);
+          gl_FragColor = vec4(itm(mix(h, cur, a)), min(-v.z, FARTHEST));
         }`,
       depthTest: false, depthWrite: false,
     });
     this.copyMat = new THREE.ShaderMaterial({
       uniforms: { t: { value: null } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }',
+      fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = vec4(texture2D(t, vUv).rgb, 1.0); }',
       depthTest: false, depthWrite: false,
     });
     this.fsQuad = new FullScreenQuad(this.material);
