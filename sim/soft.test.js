@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { buildSoft } from './soft.js';
 import { firstPlateHit } from './plates.js';
 import { applyDamage, freshState, statusOf } from './tank.js';
-import { burstOnVehicle } from './burst.js';
+import { burstOnVehicle, directBurst } from './burst.js';
+import { buildPanzer } from './tank.js';
+import panzerData from '../data/panzer3.js';
 import { ROUNDS } from './defaults.js';
 import { load } from '../data/load.js';
 import softData from '../data/soft.js';
@@ -57,4 +59,16 @@ test('the lower part of a truck or halftrack (chassis, wheels, tracks) is hit, n
   const t = buildSoft('truck', D, { range: 90 }), h = buildSoft('halftrack', D, { range: 90 });
   const low = (v) => v.plates.filter((p) => p.c[1] - v.base[1] + p.height / 2 <= 1.1 + 1e-9 && p.c[1] - v.base[1] - p.height / 2 <= 0.01 && Math.abs(p.n[1]) < 0.5);
   assert.ok(low(t).length >= 4, 'truck: ' + low(t).map((p) => p.id)); assert.ok(low(h).length >= 4, 'halftrack: ' + low(h).map((p) => p.id));
+});
+
+test('one direct hit with high explosive destroys a truck or a halftrack wherever it lands, the front plate included; a tank keeps it out', () => {
+  for (const kind of ['truck', 'halftrack']) {
+    const t = buildSoft(kind, D, { range: 400 });
+    for (const p of t.plates) for (let seed = 1; seed < 30; seed++) {
+      const B = directBurst(ROUNDS.he, t, p, p.c, p.n.map((q) => -700 * q)), r = applyDamage(freshState(), p, { outcome: 'burst', inside: B.inside }, B.report, seed);
+      assert.ok(r.state.wrecked, `${kind} ${p.id} seed ${seed}`);
+    }
+  }
+  const z = buildPanzer(load(panzerData, 'panzer'), { version: 'III', range: 400 });
+  for (const p of z.plates) assert.equal(directBurst(ROUNDS.he, z, p, p.c, p.n.map((q) => -700 * q)).inside, false);
 });

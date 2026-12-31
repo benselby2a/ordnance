@@ -28,6 +28,20 @@ export function burstOnVehicle(round, tank, pos, skinE) {
   return { hits, depth: 0 };
 }
 
+/**
+ * Does a high-explosive shell break in before it goes off? The fuze takes a moment to work, and skin no thicker than a third of the shell's
+ * diameter gives way at once (a rule of thumb, E): the sheet metal of a truck and the 6 to 14.5 mm of a halftrack do, tank armour does not.
+ */
+export const breaksIn = (round, plate) => (plate.tankId === 'truck' || plate.tankId === 'halftrack') && plate.e <= round.diameter / 3;
+const IN = 0.6;   // how far inside it bursts (m, E)
+
+/** A direct hit at `pos` going along `vel`: {report, inside} for tank.js applyDamage, bursting inside the vehicle if the skin gives way, else on it. */
+export function directBurst(round, tank, plate, pos, vel) {
+  if (!breaksIn(round, plate)) return { inside: false, report: burstOnVehicle(round, tank, pos, plate.e) };
+  const v = Math.sqrt(vel[0] * vel[0] + vel[1] * vel[1] + vel[2] * vel[2]) || 1;
+  return { inside: true, report: burstOnVehicle(round, tank, pos.map((q, k) => q + vel[k] / v * IN), 0) };
+}
+
 export function burstReport(round, pos, vel, plateId) {
   const { metal, charge } = round.he, key = metal + ':' + charge;
   let c = cache.get(key);

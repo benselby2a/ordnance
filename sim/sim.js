@@ -7,7 +7,7 @@ import { sin, cos, atan2 } from '../core/dmath.js';
 import { createBus, EVENTS } from './events.js';
 import { trunnionRender, toRender, ballisticGround } from './frames.js';
 import { firstPlateHit, resolveHit } from './plates.js';
-import { burstReport, burstOnVehicle } from './burst.js';
+import { burstReport, burstOnVehicle, directBurst } from './burst.js';
 import { resolveStructure } from './structure.js';
 
 const f64 = new Float64Array(1);
@@ -68,8 +68,8 @@ export function createSim({ range, bus = createBus() }) {
           flight = { ...flight, t: Float64Array.from([...flight.t.subarray(0, n), h.t]), r: Float64Array.from([...flight.r.subarray(0, 3 * n), ...h.pos]),
             v: Float64Array.from([...flight.v.subarray(0, 3 * n), ...h.vel]), impact: { t: h.t, pos: h.pos, vel: h.vel } };
           burstOn = h.plate.id;
-          if (h.plate.tankId && TG.tank) {   // fragments of a burst on a vehicle's skin: what gets in through that skin
-            const d = applyDamage(TG.tankState ?? freshState(), h.plate, { outcome: 'burst' }, burstOnVehicle(round, TG.tank, h.pos, h.plate.e), seed);
+          if (h.plate.tankId && TG.tank) {   // on a vehicle: thin skin gives way and it bursts inside, armour lets in only the fragments that can pass it
+            const B = directBurst(round, TG.tank, h.plate, h.pos, h.vel), d = applyDamage(TG.tankState ?? freshState(), h.plate, { outcome: 'burst', inside: B.inside }, B.report, seed);
             armour = { tgt: h.plate.tgt, plateId: h.plate.id, outcome: 'burst', vLimit: 0, vResidual: 0, theta: 0, u: 0, w: 0, eEff: h.plate.e, shattered: false, spall: false, energyFraction: 0,
               speed: Math.sqrt(h.vel[0] ** 2 + h.vel[1] ** 2 + h.vel[2] ** 2), pos: h.pos, t: h.t, out: null, tank: { area: h.plate.area, effects: d.effects, state: d.state,
               status: statusOf(d.state, TG.tank), hits: [] } };

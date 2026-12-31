@@ -159,8 +159,8 @@ export function applyDamage(state, plate, armour, report, seed) {
     }
     if (!effects.length) effects.push(armour.outcome === 'burst' ? 'burst: nothing vital reached' : 'penetrated: nothing vital hit');
   } else if (!effects.length) effects.push(armour.outcome === 'burst' ? 'burst: nothing vital reached' : armour.outcome === 'ricochet' ? 'ricochet' : 'stopped by the armour');
-  // A high-explosive burst that sets a lorry or half-track alight or kills most of those aboard blows it apart: thin skin, fuel, ammunition and stores all go at once
-  if (armour.outcome === 'burst' && (plate.tankId === 'truck' || plate.tankId === 'halftrack') && !s.wrecked && (s.fire || s.dead.length >= 2)) { s.wrecked = true; effects.push('blown apart'); }
+  // A high-explosive burst that sets a lorry or half-track alight, kills most of those aboard or goes off inside it blows it apart: thin skin, fuel, ammunition and stores all go at once
+  if (armour.outcome === 'burst' && (plate.tankId === 'truck' || plate.tankId === 'halftrack') && !s.wrecked && (armour.inside || s.fire || s.dead.length >= 2)) { s.wrecked = true; effects.push('blown apart'); }
   return { state: s, effects };
 }
 
