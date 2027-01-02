@@ -1,5 +1,5 @@
 {
- "build": 416,
+ "build": 417,
  "files": [
   "./",
   "app.js",
@@ -260,7 +260,7 @@
   "range/firetex.js": 2522,
   "range/grounddetail.js": 9310,
   "range/heightfield.js": 10517,
-  "range/lurch.js": 2836,
+  "range/lurch.js": 3312,
   "range/marks.js": 4597,
   "range/muzzlefx.js": 16628,
   "range/oasis.js": 9535,
